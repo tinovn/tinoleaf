@@ -685,6 +685,16 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self.clusters()
             .find(|cluster| cluster.resources().any(|resource| resource.slug() == resource_slug))
     }
+
+    /// Finds a detail `ChartWidget` declared inside any resource's `list_kpis`, returning the erased
+    /// widget and whether `user` satisfies the owning resource's `can_view_any(user)`.
+    pub(crate) fn find_list_kpi_chart(&self, id: &str, user: &U) -> Option<(DashboardWidget<U>, bool)> {
+        self.resources().find_map(|resource| {
+            resource
+                .find_list_kpi_chart(id)
+                .map(|widget| (widget, resource.can_view_any(user)))
+        })
+    }
 }
 
 impl<U> Panel<U>

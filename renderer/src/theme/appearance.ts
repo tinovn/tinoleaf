@@ -78,11 +78,15 @@ export function writeStoredAppearance(panelId: string, next: UserAppearance): vo
   if (next.palette && isKnownPalette(next.palette)) clean.palette = next.palette;
   if (next.font && isKnownFont(next.font)) clean.font = next.font;
   if (next.corners && isKnownCorners(next.corners)) clean.corners = next.corners;
+  const key = appearanceStorageKey(panelId);
   try {
     if (Object.keys(clean).length === 0) {
-      window.localStorage.removeItem(appearanceStorageKey(panelId));
+      window.localStorage.removeItem(key);
     } else {
-      window.localStorage.setItem(appearanceStorageKey(panelId), JSON.stringify(clean));
+      window.localStorage.setItem(key, JSON.stringify(clean));
+    }
+    if (typeof window !== "undefined" && typeof StorageEvent !== "undefined") {
+      window.dispatchEvent(new StorageEvent("storage", { key }));
     }
   } catch {
     // storage blocked: choices stay in memory for the current tab
@@ -186,17 +190,34 @@ export interface AppearanceController {
   readonly resetAppearance: () => void;
 }
 
+function equalUserAppearance(a: UserAppearance, b: UserAppearance): boolean {
+  return a.palette === b.palette && a.font === b.font && a.corners === b.corners;
+}
+
 /** Keeps DOM appearance synced with panel defaults, theme, route (auth vs signed-in), and localStorage. */
 export function useAppearance(panel: PanelInfo, theme: Theme, authRoute: boolean): AppearanceController {
   const panelId = panel.id;
   const enabled = Boolean(panel.appearance?.user_choice);
+  const scopeKey = `${panelId}:${enabled ? "1" : "0"}`;
   const [stored, setStored] = useState<UserAppearance>(() => (enabled ? readStoredAppearance(panelId) : {}));
-  const [seenPanelId, setSeenPanelId] = useState(panelId);
+  const [seenScopeKey, setSeenScopeKey] = useState(scopeKey);
 
-  if (panelId !== seenPanelId) {
-    setSeenPanelId(panelId);
+  if (scopeKey !== seenScopeKey) {
+    setSeenScopeKey(scopeKey);
     setStored(enabled ? readStoredAppearance(panelId) : {});
   }
+
+  useEffect(() => {
+    if (!enabled) return;
+    const targetKey = appearanceStorageKey(panelId);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== targetKey && event.key !== null) return;
+      const next = readStoredAppearance(panelId);
+      setStored((prev) => (equalUserAppearance(prev, next) ? prev : next));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [enabled, panelId]);
 
   const defaults = useMemo(() => panelAppearanceDefaults(panel), [panel]);
   const hiddenPalette = useMemo(() => hiddenPaletteForPanel(panel), [panel]);
@@ -208,13 +229,11 @@ export function useAppearance(panel: PanelInfo, theme: Theme, authRoute: boolean
 
   const update = useCallback(
     (updater: (prev: UserAppearance) => UserAppearance) => {
-      setStored((prev) => {
-        const next = updater(prev);
-        writeStoredAppearance(panelId, next);
-        return next;
-      });
+      const next = updater(stored);
+      setStored(next);
+      writeStoredAppearance(panelId, next);
     },
-    [panelId],
+    [panelId, stored],
   );
 
   const setPalette = useCallback(

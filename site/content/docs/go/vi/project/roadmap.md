@@ -1,11 +1,17 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.3.2 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.3.3 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.3.2` (đồng bộ với Rust `v0.3.2` và PHP `v0.3.2`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.3.3` (đồng bộ với Rust `v0.3.3` và PHP `v0.3.3`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở go/v0.3.3 {#da-phat-hanh-0-3-3}
+
+- **Số liệu phía trên danh sách:** `Resource.ListKPIs` hiện một đến sáu con số cố định tính trên toàn bộ dữ liệu người dùng được xem, chỉ tốn một câu SQL; bấm vào con số thì mở tab lọc tương ứng, và tối đa hai biểu đồ nằm trong phần chỉ nạp khi mở. (`CHANGELOG.md`)
+- **Xem nhanh:** `Table.QuickView()` mở bản ghi trong ngăn bên phải ngay trên danh sách, bằng nút hoặc phím `Space`, có bản ghi trước / sau và đủ thao tác của bản ghi. Địa chỉ trang giữ bản ghi đang mở. (`CHANGELOG.md`)
+- **Biểu mẫu:** cảnh báo khi rời trang còn dữ liệu chưa lưu (tắt bằng `Form.UnsavedWarning(false)`), đăng nhập lại ở tab khác mà không mất dữ liệu đang nhập, thanh lưu đi theo biểu mẫu dài (`Form.FloatingSaveBar(false)`), **Lưu và tạo tiếp** (`Resource.CreateAnother`, `.KeepOnCreateAnother()`), nút chọn nhanh (`Radio.Buttons()`), bộ đếm ký tự và giới hạn tệp hiện dưới ô tải lên. (`CHANGELOG.md`)
 
 ## Đã phát hành ở go/v0.3.2 {#da-phat-hanh-0-3-2}
 
@@ -89,6 +95,6 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.3.2` và `v0.3.2`.
-- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `go/v0.3.2`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.3.3` và `v0.3.3`.
+- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `go/v0.3.3`.
 :::

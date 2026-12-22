@@ -22,6 +22,13 @@ In Tinoleaf for Go, `Resource.Form` describes how the create and edit screens ar
 - **Compile-time field pointers:** every field builder takes a typed pointer into the prototype struct (`tinoleaf.NewTextInput(&p.Name)`, `tinoleaf.NewMoneyInput(&p.Price)`), catching invalid types at `go build` time and resolving column names via `db.Fields`.
 - **Minimal network writes:** creates omit empty fields; edits (`PATCH`) send only modified fields, paired with `validation.Sometimes[T]` and `db.Values` on `UpdateWith`.
 - **Field-level validation errors:** `422` validation errors map directly back to their matching controls in the panel's language.
+- **Built-in leave protection and floating save bar:** forms automatically confirm before discarding unsaved edits or in-flight uploads across SPA links, browser Back/Forward, and tab close, and reveal a floating `SaveBar` whenever a dirty resource form's footer scrolls out of view. Either behavior can be disabled per form:
+
+```go check="NewForm,UnsavedWarning,FloatingSaveBar"
+form := tinoleaf.NewForm().
+	UnsavedWarning(false).
+	FloatingSaveBar(false)
+```
 
 :::cards
 - forms/sections-and-layout | Sections and layout | Configure one- or two-column grids, titled sections, `.Aside()` panels, and full-width spans.

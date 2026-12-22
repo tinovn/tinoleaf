@@ -7,13 +7,17 @@
 //   pass keyboard navigation and axe-core accessibility checks, and reset cleanly via "Về mặc định".
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getActiveChromeColor } from "../brand/chrome-tokens";
-import type { Boot, Page } from "../schema";
+import { TextProvider } from "../i18n";
+import type { Boot, Page, PanelInfo } from "../schema";
+import { THEME_STORAGE_KEY, useTheme } from "../shell/use-theme";
 import { boot, fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
-import { appearanceStorageKey, clearAppearance, readStoredAppearance } from "./appearance";
+import { appearanceStorageKey, clearAppearance, readStoredAppearance, useAppearance } from "./appearance";
+import { AppearanceSections } from "./appearance-drawer";
 
 interface AxeViolation {
   id: string;
@@ -137,7 +141,8 @@ describe("panel appearance", () => {
     expect(profileItem.compareDocumentPosition(appearanceItem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(appearanceItem);
-    const dialog = await screen.findByRole("dialog", { name: "Giao diện" });
+    await screen.findByRole("button", { name: "Nút chính" });
+    const dialog = screen.getByRole("dialog", { name: "Giao diện" });
 
     // Preview box is inert and shows real primary button, status badges, and sample order line.
     const previewButton = within(dialog).getByRole("button", { name: "Nút chính" });
@@ -256,7 +261,8 @@ describe("panel appearance", () => {
 
     await user.click(await screen.findByRole("button", { name: /Tài khoản/ }));
     await user.click(screen.getByRole("menuitem", { name: "Giao diện" }));
-    const dialog = await screen.findByRole("dialog", { name: "Giao diện" });
+    await screen.findByRole("tablist", { name: "Chế độ" });
+    const dialog = screen.getByRole("dialog", { name: "Giao diện" });
     const modeGroup = within(dialog).getByRole("tablist", { name: "Chế độ" });
     await user.click(within(modeGroup).getByRole("tab", { name: "Theo máy" }));
 
@@ -321,5 +327,125 @@ describe("panel appearance", () => {
     const group3 = within(dialog3).getByRole("radiogroup", { name: "Bộ màu" });
     expect(within(group3).getAllByRole("radio")).toHaveLength(9);
     expect(within(group3).getByRole("radio", { name: "Xanh lá" })).toBeTruthy();
+  });
+
+  it("synchronizes AppearanceSections and useTheme two-way across two React trees on the same page via storage events", async () => {
+    const user = userEvent.setup();
+    const panel: PanelInfo = {
+      ...boot.panel,
+      id: "demo-sync",
+      appearance: { palette: "teal", font: "inter", corners: "round", user_choice: true },
+    };
+
+    function TreeHarness({ label }: { label: string }) {
+      const { theme, mode, setMode, toggle } = useTheme();
+      const appearance = useAppearance(panel, theme, false);
+      return (
+        <TextProvider locale="vi">
+          <div data-testid={label} data-mode={mode} data-palette={appearance.selectedPalette} data-font={appearance.resolved.font}>
+            <button type="button" onClick={toggle}>
+              {`toggle-${label}`}
+            </button>
+            <AppearanceSections
+              active
+              panel={panel}
+              theme={theme}
+              mode={mode}
+              onModeChange={setMode}
+              appearance={appearance}
+              showPreview={false}
+            />
+          </div>
+        </TextProvider>
+      );
+    }
+
+    const addSpy = vi.spyOn(window, "addEventListener");
+    const removeSpy = vi.spyOn(window, "removeEventListener");
+    const errSpy = vi.spyOn(console, "error");
+    const warnSpy = vi.spyOn(console, "warn");
+
+    const treeA = render(
+      <StrictMode>
+        <TreeHarness label="tree-a" />
+      </StrictMode>,
+    );
+    const treeB = render(
+      <StrictMode>
+        <TreeHarness label="tree-b" />
+      </StrictMode>,
+    );
+
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+
+    // Change palette and mode in Tree B -> Tree A updates immediately without ping-pong writes or React warnings.
+    const rootB = screen.getByTestId("tree-b");
+    const rootA = screen.getByTestId("tree-a");
+    await user.click(within(rootB).getByRole("radio", { name: "Chàm" }));
+    expect(rootA.getAttribute("data-palette")).toBe("indigo");
+    expect(rootB.getAttribute("data-palette")).toBe("indigo");
+    expect(setItemSpy).toHaveBeenCalledTimes(1);
+
+    setItemSpy.mockClear();
+    await user.click(within(rootB).getByRole("tab", { name: "Tối" }));
+    expect(rootA.getAttribute("data-mode")).toBe("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(setItemSpy).toHaveBeenCalledTimes(1);
+
+    // Reverse direction: Tree A toggles theme and picks font -> Tree B updates immediately without StrictMode render warnings.
+    await user.click(within(rootA).getByRole("button", { name: "toggle-tree-a" }));
+    expect(rootB.getAttribute("data-mode")).toBe("light");
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+
+    await user.click(within(rootA).getByRole("radio", { name: /Nunito/ }));
+    expect(rootB.getAttribute("data-font")).toBe("nunito");
+    expect(document.documentElement.dataset.font).toBe("nunito");
+    expect(errSpy).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    // Foreign storage keys are ignored.
+    setItemSpy.mockClear();
+    act(() => {
+      window.localStorage.setItem("unrelated.key", "123");
+      window.dispatchEvent(new StorageEvent("storage", { key: "unrelated.key" }));
+      window.localStorage.setItem(appearanceStorageKey("other-panel"), JSON.stringify({ palette: "lotus" }));
+      window.dispatchEvent(new StorageEvent("storage", { key: appearanceStorageKey("other-panel") }));
+    });
+    expect(rootA.getAttribute("data-palette")).toBe("indigo");
+    expect(rootB.getAttribute("data-palette")).toBe("indigo");
+
+    // Corrupt values in localStorage fall back safely without throwing or looping.
+    act(() => {
+      window.localStorage.setItem(appearanceStorageKey("demo-sync"), "{bad-json");
+      window.dispatchEvent(new StorageEvent("storage", { key: appearanceStorageKey("demo-sync") }));
+      window.localStorage.setItem(THEME_STORAGE_KEY, "invalid-theme");
+      window.dispatchEvent(new StorageEvent("storage", { key: THEME_STORAGE_KEY }));
+    });
+    expect(rootA.getAttribute("data-palette")).toBe("default");
+    expect(rootB.getAttribute("data-palette")).toBe("default");
+    expect(rootA.getAttribute("data-mode")).toBe("system");
+    expect(rootB.getAttribute("data-mode")).toBe("system");
+
+    // Panels without user_choice still ignore storage events.
+    const lockedPanel: PanelInfo = { ...panel, id: "locked", appearance: { palette: "ocean" } };
+    function LockedHarness() {
+      const { theme } = useTheme();
+      const appearance = useAppearance(lockedPanel, theme, false);
+      return <div data-testid="locked" data-resolved={appearance.resolved.palette ?? ""} />;
+    }
+    const lockedTree = render(<LockedHarness />);
+    act(() => {
+      window.localStorage.setItem(appearanceStorageKey("locked"), JSON.stringify({ palette: "lotus" }));
+      window.dispatchEvent(new StorageEvent("storage", { key: appearanceStorageKey("locked") }));
+    });
+    expect(screen.getByTestId("locked").getAttribute("data-resolved")).toBe("ocean");
+
+    // Unmount cleans up every storage listener added by the mounted trees.
+    const storageAdded = addSpy.mock.calls.filter(([event]) => event === "storage").length;
+    treeA.unmount();
+    treeB.unmount();
+    lockedTree.unmount();
+    const storageRemoved = removeSpy.mock.calls.filter(([event]) => event === "storage").length;
+    expect(storageRemoved).toBeGreaterThanOrEqual(storageAdded);
   });
 });

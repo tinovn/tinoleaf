@@ -23,7 +23,7 @@ const RUST_SHOP_CONSOLE = fileURLToPath(new URL("../../examples/shop/src/console
 const GO_SHOP_COMMANDS = fileURLToPath(new URL("../../go/examples/shop/commands", import.meta.url));
 const EDITIONS = ["rust", "go", "php"];
 
-const ALLOWED_EXTERNAL_PATHS = new Set(["/rust/admin", "/go/admin", "/docs", "/vi/docs"]);
+const ALLOWED_EXTERNAL_PATHS = new Set(["/demo", "/rust/admin", "/go/admin", "/docs", "/vi/docs"]);
 const FRAMEWORK_COMMANDS = new Set([
   "migrate",
   "migrate:fresh",

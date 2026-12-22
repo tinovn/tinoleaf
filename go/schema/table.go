@@ -754,4 +754,5 @@ type Table struct {
 	Tabs            []TableTabSpec         `json:"tabs,omitempty"`
 	DefaultTab      string                 `json:"default_tab,omitempty"`
 	SavedViews      *SavedViewsCapability  `json:"saved_views,omitempty"`
+	QuickView       bool                   `json:"quick_view,omitzero"`
 }

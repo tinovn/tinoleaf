@@ -34,21 +34,22 @@ func buildMoneyInput(base fieldBase) *MoneyInput {
 	}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.MoneyField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			Currency:     f.currency,
-			Decimals:     cloneIntPtr(f.decimals),
-			Min:          cloneInt64Ptr(f.min),
-			Max:          cloneInt64Ptr(f.max),
-			InWords:      f.inWords,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Currency:            f.currency,
+			Decimals:            cloneIntPtr(f.decimals),
+			Min:                 cloneInt64Ptr(f.min),
+			Max:                 cloneInt64Ptr(f.max),
+			InWords:             f.inWords,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -148,6 +149,12 @@ func (f *MoneyInput) Default(value int64) *MoneyInput {
 // InWords displays the live amount written out in words underneath the input as the user types.
 func (f *MoneyInput) InWords() *MoneyInput {
 	f.inWords = true
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *MoneyInput) KeepOnCreateAnother() *MoneyInput {
+	f.setKeepOnCreateAnother()
 	return f
 }
 

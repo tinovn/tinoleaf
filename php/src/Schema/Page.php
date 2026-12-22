@@ -46,5 +46,6 @@ final readonly class Page implements JsonSerializable
         #[OneOf(CustomPageBlock::class)]
         public array $blocks = [],
         public ?DashboardPeriodSpec $period = null,
+        public ?ListKpisSpec $list_kpis = null,
     ) {}
 }

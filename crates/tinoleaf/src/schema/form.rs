@@ -16,6 +16,27 @@ pub struct Form {
     /// Form tabs. Omitted when the form does not use tabs; when present, `sections` is `[]`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tabs: Vec<FormTab>,
+    /// Offer the "Save and add another" secondary submit action on a create page (`schema/v1` 1.20); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub create_another: bool,
+    /// Disable the unsaved-changes leave confirmation on this form (`schema/v1` 1.20); omitted when active.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub no_unsaved_warning: bool,
+    /// Disable the floating SaveBar when the footer SaveBar scrolls out of view on a dirty form (`schema/v1` 1.20); omitted when active.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub no_floating_save_bar: bool,
 }
 
 /// One tab of a multi-tab form.
@@ -199,6 +220,13 @@ pub struct Field {
     /// repeater items, never null.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
+    /// Retain the current value when resetting the create form after "Save and add another" (`schema/v1` 1.20); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub keep_on_create_another: bool,
     #[serde(flatten)]
     pub kind: FieldKind,
 }
@@ -308,12 +336,26 @@ pub enum FieldKind {
             skip_serializing_if = "is_false"
         )]
         phone_e164: bool,
+        /// Hide the live `{count} / {max_length}` counter when `max_length` is set (`schema/v1` 1.20); omitted when shown.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        no_character_count: bool,
     },
     Textarea {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         max_length: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rows: Option<u8>,
+        /// Hide the live `{count} / {max_length}` counter when `max_length` is set (`schema/v1` 1.20); omitted when shown.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        no_character_count: bool,
     },
     Select {
         /// Static choices. `None`: the renderer loads them from `GET {path}/_options/{resource}/{name}`
@@ -411,6 +453,13 @@ pub enum FieldKind {
         options: Vec<ChoiceWithDescription>,
         #[serde(default, skip_serializing_if = "is_false")]
         cards: bool,
+        /// Draw choices as `ChoiceButtons` with optional icon and color (`schema/v1` 1.20); mutually exclusive with `cards`.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        buttons: bool,
     },
     Tags {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -429,6 +478,13 @@ pub enum FieldKind {
         max_files: Option<u8>,
         max_kb: u32,
         accept: Vec<String>,
+        /// Hide the automatic file count, format, and size summary below the dropzone (`schema/v1` 1.20); omitted when shown.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        no_constraints_hint: bool,
     },
     /// Monospace JSON text input exchanging JSON text strings.
     Json {

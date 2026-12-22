@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tinoleaf\Schema;
 
 use JsonSerializable;
+use Tinoleaf\Schema\Attributes\ListOf;
 use Tinoleaf\Schema\Attributes\MapOf;
 
 /** Response of GET {path}/_infolist/{resource}/{key} ($defs/InfolistRecord). */
@@ -15,6 +16,7 @@ final readonly class InfolistRecord implements JsonSerializable
     /**
      * @param  array<string, string|int|float|bool|null>  $data
      * @param  array<string, string>  $_urls
+     * @param  list<CustomAction>  $actions
      */
     public function __construct(
         public string $key,
@@ -24,5 +26,8 @@ final readonly class InfolistRecord implements JsonSerializable
         #[MapOf('string')]
         public array $_urls = [],
         public ?string $version = null,
+        public ?string $title = null,
+        #[ListOf(CustomAction::class)]
+        public array $actions = [],
     ) {}
 }

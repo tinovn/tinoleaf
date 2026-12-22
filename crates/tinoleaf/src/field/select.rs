@@ -4,7 +4,10 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{ActionField, ErasedOptionsProvider, FieldBase, FormField, OptionsContext, Untyped, field_options};
+use super::{
+    ActionField, ErasedOptionsProvider, FieldBase, FormField, OptionsContext, Untyped, field_options,
+    keep_on_create_another_option,
+};
 use crate::column::Relation;
 use crate::schema::{Choice, FieldKind};
 
@@ -22,6 +25,7 @@ pub struct Select<M> {
 }
 
 field_options!(Select);
+keep_on_create_another_option!(Select);
 
 impl<M: Model> Select<M> {
     /// Takes the model column the chosen value is stored in.

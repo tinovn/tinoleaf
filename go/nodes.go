@@ -93,9 +93,10 @@ type fieldDef struct {
 	// upload is the disk and folder of a NewFileUpload field, nil for any other field.
 	upload *uploadSpec
 	// repeater holds the sub-field configuration of a Repeater field, nil for any other field.
-	repeater  *repeaterDef
-	vnFormat  schema.VNTextFormat
-	phoneE164 bool
+	repeater            *repeaterDef
+	vnFormat            schema.VNTextFormat
+	phoneE164           bool
+	keepOnCreateAnother bool
 }
 
 type repeaterDef struct {

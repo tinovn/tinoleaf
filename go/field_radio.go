@@ -6,11 +6,12 @@ import (
 	"github.com/tinovn/tinoleaf/go/schema"
 )
 
-// Radio is a single-choice form field rendered as a vertical radio group or as RadioCards (.Cards()).
+// Radio is a single-choice form field rendered as a vertical radio group, RadioCards (.Cards()), or ChoiceButtons (.Buttons()).
 type Radio struct {
 	fieldBase
 	options []schema.ChoiceWithDescription
 	cards   bool
+	buttons bool
 }
 
 // NewRadio returns a radio field for the model field pointer storing the chosen value (like NewSelect).
@@ -27,6 +28,12 @@ func NewInputRadio(name, label string) *Radio {
 func buildRadio(base fieldBase) *Radio {
 	f := &Radio{fieldBase: base}
 	f.def.validate = func(name string) error {
+		if f.cards && f.buttons {
+			return fmt.Errorf("Radio `%s` cannot enable both cards() and buttons()", name)
+		}
+		if f.buttons && (len(f.options) == 0 || len(f.options) > 6) {
+			return fmt.Errorf("Radio `%s` with buttons() supports 1 to 6 options (got %d); use Select or standard Radio for larger lists", name, len(f.options))
+		}
 		if len(f.options) == 0 {
 			return fmt.Errorf("radio `%s` needs at least one option", name)
 		}
@@ -36,18 +43,20 @@ func buildRadio(base fieldBase) *Radio {
 		options := make([]schema.ChoiceWithDescription, len(f.options))
 		copy(options, f.options)
 		return schema.RadioField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			Options:      options,
-			Cards:        f.cards,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Options:             options,
+			Cards:               f.cards,
+			Buttons:             f.buttons,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -151,8 +160,33 @@ func (f *Radio) Cards() *Radio {
 	return f
 }
 
+// Buttons draws the choices as compact ChoiceButtons (tino-ui 2.23.0) with optional icon and semantic color.
+// Mutually exclusive with Cards(); requires 1..=6 options (checked at boot).
+func (f *Radio) Buttons() *Radio {
+	f.buttons = true
+	return f
+}
+
+// OptionButton appends one choice with icon and semantic color in declaration order.
+func (f *Radio) OptionButton(value, label string, icon schema.Icon, color schema.Color) *Radio {
+	f.options = append(f.options, schema.ChoiceWithDescription{
+		Value: value,
+		Label: label,
+		Icon:  icon,
+		Color: color,
+	})
+	f.def.choices = append(f.def.choices, value)
+	return f
+}
+
 // Default sets the initially chosen value on the create form.
 func (f *Radio) Default(value string) *Radio {
 	f.defaultVal = schema.String(value)
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *Radio) KeepOnCreateAnother() *Radio {
+	f.setKeepOnCreateAnother()
 	return f
 }

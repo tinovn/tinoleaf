@@ -20,6 +20,7 @@ use Tinoleaf\Relations\RelationManager;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\ResourceMeta;
 use Tinoleaf\Tables\Table;
+use Tinoleaf\Widgets\ListKpis;
 
 /**
  * Base declaration for an Eloquent model's admin resource: row scope, deny-by-default policy bindings,
@@ -41,6 +42,8 @@ abstract class Resource
     protected static bool $hiddenInNavigation = false;
 
     protected static bool $conflictCheck = false;
+
+    protected static bool $createAnother = false;
 
     /** @var class-string|null */
     protected static ?string $policy = null;
@@ -177,6 +180,15 @@ abstract class Resource
         return null;
     }
 
+    /**
+     * Fixed business KPI strip and optional collapsed detail charts shown above the list table (`schema/v1` 1.20).
+     * Must query through `static::query($ctx->user)` so tenant/branch scoping is always enforced.
+     */
+    public static function listKpis(): ?ListKpis
+    {
+        return null;
+    }
+
     /** @return list<string> */
     public static function globallySearchableColumns(): array
     {
@@ -261,6 +273,11 @@ abstract class Resource
     public static function conflictCheck(): bool
     {
         return static::$conflictCheck;
+    }
+
+    public static function hasCreateAnother(): bool
+    {
+        return static::$createAnother;
     }
 
     /** @return class-string|null */

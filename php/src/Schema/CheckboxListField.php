@@ -41,6 +41,8 @@ final readonly class CheckboxListField implements Field, JsonSerializable
         public bool $bulk_toggleable = false,
         public ?int $min_items = null,
         public ?int $max_items = null,
+        #[ValueKind('const_true')]
+        public bool $keep_on_create_another = false,
     ) {
         $this->type = self::TYPE;
     }

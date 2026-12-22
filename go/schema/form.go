@@ -373,22 +373,24 @@ const (
 
 // TextField is a single-line text input field.
 type TextField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      Scalar          `json:"default,omitzero"`
-	Input        TextInputType   `json:"input,omitempty"`
-	MaxLength    int             `json:"max_length,omitzero"`
-	Mono         bool            `json:"mono,omitzero"`
-	Suffix       string          `json:"suffix,omitempty"`
-	VNFormat     VNTextFormat    `json:"vn_format,omitempty"`
-	PhoneE164    bool            `json:"phone_e164,omitzero"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             Scalar          `json:"default,omitzero"`
+	Input               TextInputType   `json:"input,omitempty"`
+	MaxLength           int             `json:"max_length,omitzero"`
+	Mono                bool            `json:"mono,omitzero"`
+	Suffix              string          `json:"suffix,omitempty"`
+	VNFormat            VNTextFormat    `json:"vn_format,omitempty"`
+	PhoneE164           bool            `json:"phone_e164,omitzero"`
+	NoCharacterCount    bool            `json:"no_character_count,omitzero"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (TextField) isField()       {}
@@ -408,18 +410,20 @@ func (f *TextField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // TextareaField is a multi-line text input field.
 type TextareaField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      Scalar          `json:"default,omitzero"`
-	MaxLength    int             `json:"max_length,omitzero"`
-	Rows         int             `json:"rows,omitzero"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             Scalar          `json:"default,omitzero"`
+	MaxLength           int             `json:"max_length,omitzero"`
+	Rows                int             `json:"rows,omitzero"`
+	NoCharacterCount    bool            `json:"no_character_count,omitzero"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (TextareaField) isField()       {}
@@ -439,20 +443,21 @@ func (f *TextareaField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // SelectField selects one value from static choices, remote relationship options, or server-computed options.
 type SelectField struct {
-	Name              string          `json:"name"`
-	Label             string          `json:"label"`
-	Required          bool            `json:"required,omitzero"`
-	Disabled          bool            `json:"disabled,omitzero"`
-	DisabledWhen      *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen       *FieldCondition `json:"visible_when,omitempty"`
-	Hint              string          `json:"hint,omitempty"`
-	Placeholder       string          `json:"placeholder,omitempty"`
-	Span              FieldSpan       `json:"span,omitzero"`
-	Default           Scalar          `json:"default,omitzero"`
-	Options           []Choice        `json:"options,omitempty"`
-	Searchable        bool            `json:"searchable,omitzero"`
-	OptionsFromServer bool            `json:"options_from_server,omitzero"`
-	DependsOn         []string        `json:"depends_on,omitempty"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             Scalar          `json:"default,omitzero"`
+	Options             []Choice        `json:"options,omitempty"`
+	Searchable          bool            `json:"searchable,omitzero"`
+	OptionsFromServer   bool            `json:"options_from_server,omitzero"`
+	DependsOn           []string        `json:"depends_on,omitempty"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (SelectField) isField()       {}
@@ -472,16 +477,17 @@ func (f *SelectField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // ToggleField is a boolean switch input field.
 type ToggleField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      Scalar          `json:"default,omitzero"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             Scalar          `json:"default,omitzero"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (ToggleField) isField()       {}
@@ -501,20 +507,21 @@ func (f *ToggleField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // NumberField is a numeric input field with optional bounds, step, and unit suffix.
 type NumberField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      Scalar          `json:"default,omitzero"`
-	Min          *float64        `json:"min,omitempty"`
-	Max          *float64        `json:"max,omitempty"`
-	Step         *float64        `json:"step,omitempty"`
-	Suffix       string          `json:"suffix,omitempty"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             Scalar          `json:"default,omitzero"`
+	Min                 *float64        `json:"min,omitempty"`
+	Max                 *float64        `json:"max,omitempty"`
+	Step                *float64        `json:"step,omitempty"`
+	Suffix              string          `json:"suffix,omitempty"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (NumberField) isField()       {}
@@ -534,21 +541,22 @@ func (f *NumberField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // MoneyField is an integer minor-unit currency input field.
 type MoneyField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      Scalar          `json:"default,omitzero"`
-	Currency     string          `json:"currency"`
-	Decimals     *int            `json:"decimals,omitempty"`
-	Min          *int64          `json:"min,omitempty"`
-	Max          *int64          `json:"max,omitempty"`
-	InWords      bool            `json:"in_words,omitzero"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             Scalar          `json:"default,omitzero"`
+	Currency            string          `json:"currency"`
+	Decimals            *int            `json:"decimals,omitempty"`
+	Min                 *int64          `json:"min,omitempty"`
+	Max                 *int64          `json:"max,omitempty"`
+	InWords             bool            `json:"in_words,omitzero"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (MoneyField) isField()       {}
@@ -568,17 +576,18 @@ func (f *MoneyField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // DateField is a calendar date input field exchanging YYYY-MM-DD values.
 type DateField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      Scalar          `json:"default,omitzero"`
-	Lunar        bool            `json:"lunar,omitzero"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             Scalar          `json:"default,omitzero"`
+	Lunar               bool            `json:"lunar,omitzero"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (DateField) isField()       {}
@@ -598,17 +607,18 @@ func (f *DateField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // DatetimeField is a timestamp input field exchanging RFC 3339 values with offset.
 type DatetimeField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      Scalar          `json:"default,omitzero"`
-	Lunar        bool            `json:"lunar,omitzero"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             Scalar          `json:"default,omitzero"`
+	Lunar               bool            `json:"lunar,omitzero"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (DatetimeField) isField()       {}
@@ -628,22 +638,23 @@ func (f *DatetimeField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // MultiSelectField selects multiple values from static choices, remote relationship options, or server-computed options.
 type MultiSelectField struct {
-	Name              string          `json:"name"`
-	Label             string          `json:"label"`
-	Required          bool            `json:"required,omitzero"`
-	Disabled          bool            `json:"disabled,omitzero"`
-	DisabledWhen      *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen       *FieldCondition `json:"visible_when,omitempty"`
-	Hint              string          `json:"hint,omitempty"`
-	Placeholder       string          `json:"placeholder,omitempty"`
-	Span              FieldSpan       `json:"span,omitzero"`
-	Default           FieldValue      `json:"default,omitzero"`
-	Options           []Choice        `json:"options,omitempty"`
-	Searchable        bool            `json:"searchable,omitzero"`
-	MinItems          int             `json:"min_items,omitzero"`
-	MaxItems          int             `json:"max_items,omitzero"`
-	OptionsFromServer bool            `json:"options_from_server,omitzero"`
-	DependsOn         []string        `json:"depends_on,omitempty"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             FieldValue      `json:"default,omitzero"`
+	Options             []Choice        `json:"options,omitempty"`
+	Searchable          bool            `json:"searchable,omitzero"`
+	MinItems            int             `json:"min_items,omitzero"`
+	MaxItems            int             `json:"max_items,omitzero"`
+	OptionsFromServer   bool            `json:"options_from_server,omitzero"`
+	DependsOn           []string        `json:"depends_on,omitempty"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (MultiSelectField) isField()       {}
@@ -663,21 +674,22 @@ func (f *MultiSelectField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // CheckboxListField selects multiple values from a checklist with optional descriptions.
 type CheckboxListField struct {
-	Name           string                  `json:"name"`
-	Label          string                  `json:"label"`
-	Required       bool                    `json:"required,omitzero"`
-	Disabled       bool                    `json:"disabled,omitzero"`
-	DisabledWhen   *FieldCondition         `json:"disabled_when,omitempty"`
-	VisibleWhen    *FieldCondition         `json:"visible_when,omitempty"`
-	Hint           string                  `json:"hint,omitempty"`
-	Placeholder    string                  `json:"placeholder,omitempty"`
-	Span           FieldSpan               `json:"span,omitzero"`
-	Default        FieldValue              `json:"default,omitzero"`
-	Options        []ChoiceWithDescription `json:"options"`
-	Columns        int                     `json:"columns,omitzero"`
-	BulkToggleable bool                    `json:"bulk_toggleable,omitzero"`
-	MinItems       int                     `json:"min_items,omitzero"`
-	MaxItems       int                     `json:"max_items,omitzero"`
+	Name                string                  `json:"name"`
+	Label               string                  `json:"label"`
+	Required            bool                    `json:"required,omitzero"`
+	Disabled            bool                    `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition         `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition         `json:"visible_when,omitempty"`
+	Hint                string                  `json:"hint,omitempty"`
+	Placeholder         string                  `json:"placeholder,omitempty"`
+	Span                FieldSpan               `json:"span,omitzero"`
+	Default             FieldValue              `json:"default,omitzero"`
+	Options             []ChoiceWithDescription `json:"options"`
+	Columns             int                     `json:"columns,omitzero"`
+	BulkToggleable      bool                    `json:"bulk_toggleable,omitzero"`
+	MinItems            int                     `json:"min_items,omitzero"`
+	MaxItems            int                     `json:"max_items,omitzero"`
+	KeepOnCreateAnother bool                    `json:"keep_on_create_another,omitzero"`
 }
 
 func (CheckboxListField) isField()       {}
@@ -697,18 +709,20 @@ func (f *CheckboxListField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // RadioField selects one value from a radio list or radio cards.
 type RadioField struct {
-	Name         string                  `json:"name"`
-	Label        string                  `json:"label"`
-	Required     bool                    `json:"required,omitzero"`
-	Disabled     bool                    `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition         `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition         `json:"visible_when,omitempty"`
-	Hint         string                  `json:"hint,omitempty"`
-	Placeholder  string                  `json:"placeholder,omitempty"`
-	Span         FieldSpan               `json:"span,omitzero"`
-	Default      Scalar                  `json:"default,omitzero"`
-	Options      []ChoiceWithDescription `json:"options"`
-	Cards        bool                    `json:"cards,omitzero"`
+	Name                string                  `json:"name"`
+	Label               string                  `json:"label"`
+	Required            bool                    `json:"required,omitzero"`
+	Disabled            bool                    `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition         `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition         `json:"visible_when,omitempty"`
+	Hint                string                  `json:"hint,omitempty"`
+	Placeholder         string                  `json:"placeholder,omitempty"`
+	Span                FieldSpan               `json:"span,omitzero"`
+	Default             Scalar                  `json:"default,omitzero"`
+	Options             []ChoiceWithDescription `json:"options"`
+	Cards               bool                    `json:"cards,omitzero"`
+	Buttons             bool                    `json:"buttons,omitzero"`
+	KeepOnCreateAnother bool                    `json:"keep_on_create_another,omitzero"`
 }
 
 func (RadioField) isField()       {}
@@ -728,19 +742,20 @@ func (f *RadioField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // TagsField enters free-text tags with optional suggestions.
 type TagsField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      FieldValue      `json:"default,omitzero"`
-	Suggestions  []string        `json:"suggestions,omitempty"`
-	MaxItems     int             `json:"max_items,omitzero"`
-	MaxTagLength int             `json:"max_tag_length,omitzero"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             FieldValue      `json:"default,omitzero"`
+	Suggestions         []string        `json:"suggestions,omitempty"`
+	MaxItems            int             `json:"max_items,omitzero"`
+	MaxTagLength        int             `json:"max_tag_length,omitzero"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (TagsField) isField()       {}
@@ -760,21 +775,22 @@ func (f *TagsField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // FileUploadField uploads one or more files or images via private staging endpoints.
 type FileUploadField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      FieldValue      `json:"default,omitzero"`
-	Image        bool            `json:"image,omitzero"`
-	Multiple     bool            `json:"multiple,omitzero"`
-	MaxFiles     int             `json:"max_files,omitzero"`
-	MaxKB        int             `json:"max_kb"`
-	Accept       []string        `json:"accept"`
+	Name              string          `json:"name"`
+	Label             string          `json:"label"`
+	Required          bool            `json:"required,omitzero"`
+	Disabled          bool            `json:"disabled,omitzero"`
+	DisabledWhen      *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen       *FieldCondition `json:"visible_when,omitempty"`
+	Hint              string          `json:"hint,omitempty"`
+	Placeholder       string          `json:"placeholder,omitempty"`
+	Span              FieldSpan       `json:"span,omitzero"`
+	Default           FieldValue      `json:"default,omitzero"`
+	Image             bool            `json:"image,omitzero"`
+	Multiple          bool            `json:"multiple,omitzero"`
+	MaxFiles          int             `json:"max_files,omitzero"`
+	MaxKB             int             `json:"max_kb"`
+	Accept            []string        `json:"accept"`
+	NoConstraintsHint bool            `json:"no_constraints_hint,omitzero"`
 }
 
 func (FileUploadField) isField()       {}
@@ -794,17 +810,18 @@ func (f *FileUploadField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // JSONField is a monospace JSON text input field exchanging JSON text strings.
 type JSONField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      Scalar          `json:"default,omitzero"`
-	Rows         int             `json:"rows,omitzero"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Placeholder         string          `json:"placeholder,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             Scalar          `json:"default,omitzero"`
+	Rows                int             `json:"rows,omitzero"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (JSONField) isField()       {}
@@ -824,26 +841,27 @@ func (f *JSONField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // RepeaterField is a repeatable list of structured sub-field items (up to 2 levels deep).
 type RepeaterField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      []RepeaterItem  `json:"default,omitempty"`
-	Fields       Fields          `json:"fields"`
-	AddLabel     string          `json:"add_label,omitempty"`
-	ItemKey      string          `json:"item_key,omitempty"`
-	ItemLabel    string          `json:"item_label,omitempty"`
-	LockField    string          `json:"lock_field,omitempty"`
-	Reorderable  bool            `json:"reorderable,omitzero"`
-	Collapsible  bool            `json:"collapsible,omitzero"`
-	Cloneable    bool            `json:"cloneable,omitzero"`
-	MinItems     *int            `json:"min_items,omitempty"`
-	MaxItems     int             `json:"max_items,omitzero"`
-	Columns      int             `json:"columns,omitzero"`
+	Name                string          `json:"name"`
+	Label               string          `json:"label"`
+	Required            bool            `json:"required,omitzero"`
+	Disabled            bool            `json:"disabled,omitzero"`
+	DisabledWhen        *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen         *FieldCondition `json:"visible_when,omitempty"`
+	Hint                string          `json:"hint,omitempty"`
+	Span                FieldSpan       `json:"span,omitzero"`
+	Default             []RepeaterItem  `json:"default,omitempty"`
+	Fields              Fields          `json:"fields"`
+	AddLabel            string          `json:"add_label,omitempty"`
+	ItemKey             string          `json:"item_key,omitempty"`
+	ItemLabel           string          `json:"item_label,omitempty"`
+	LockField           string          `json:"lock_field,omitempty"`
+	Reorderable         bool            `json:"reorderable,omitzero"`
+	Collapsible         bool            `json:"collapsible,omitzero"`
+	Cloneable           bool            `json:"cloneable,omitzero"`
+	MinItems            *int            `json:"min_items,omitempty"`
+	MaxItems            int             `json:"max_items,omitzero"`
+	Columns             int             `json:"columns,omitzero"`
+	KeepOnCreateAnother bool            `json:"keep_on_create_another,omitzero"`
 }
 
 func (RepeaterField) isField()       {}
@@ -902,7 +920,10 @@ type FormTab struct {
 
 // Form describes the layout and sections (or tabs) of a create or edit page.
 type Form struct {
-	Columns  int       `json:"columns,omitzero"`
-	Sections []Section `json:"sections"`
-	Tabs     []FormTab `json:"tabs,omitempty"`
+	Columns           int       `json:"columns,omitzero"`
+	Sections          []Section `json:"sections"`
+	Tabs              []FormTab `json:"tabs,omitempty"`
+	CreateAnother     bool      `json:"create_another,omitzero"`
+	NoUnsavedWarning  bool      `json:"no_unsaved_warning,omitzero"`
+	NoFloatingSaveBar bool      `json:"no_floating_save_bar,omitzero"`
 }

@@ -1,10 +1,32 @@
-// `radio` field: draws Tino UI `RadioCards` when `cards: true`, or an accessible vertical radiogroup (items >= 36 px)
-// with optional descriptions and Arrow/Home/End/Space keyboard navigation.
+// `radio` field: draws Tino UI `ChoiceButtons` when `buttons: true`, `RadioCards` when `cards: true`, or an accessible
+// vertical radiogroup (items >= 36 px) with optional descriptions and Arrow/Home/End/Space keyboard navigation.
+// Kept free of API/query imports so `StaticFieldNode` and documentation showcases remain acyclic.
 import { useRef, type FocusEvent, type KeyboardEvent } from "react";
-import { cx, FOCUS_RING, RadioCards } from "../../tino-ui";
-import type { RadioField as RadioFieldNode } from "../../schema";
+import {
+  ChoiceButtons,
+  DUO,
+  DuoIcon,
+  FOCUS_RING,
+  RadioCards,
+  cx,
+  type DuoIconName,
+  type Tone,
+} from "../../tino-ui";
+import type { Color, RadioField as RadioFieldNode } from "../../schema";
 import type { FieldProps } from "./field-props";
 import { FieldShell } from "./field-shell";
+
+const COLOR_TO_TONE: Record<Color, Tone> = {
+  neutral: "off",
+  success: "ok",
+  warning: "warn",
+  danger: "bad",
+  info: "info",
+};
+
+function isKnownDuoIcon(name: string | undefined): name is DuoIconName {
+  return name !== undefined && Object.prototype.hasOwnProperty.call(DUO, name);
+}
 
 export function RadioField({ field, value, onChange, onBlur, error, ids }: FieldProps<RadioFieldNode>) {
   const groupRef = useRef<HTMLDivElement>(null);
@@ -40,6 +62,33 @@ export function RadioField({ field, value, onChange, onBlur, error, ids }: Field
       onBlur();
     }
   };
+
+  if (field.buttons) {
+    return (
+      <FieldShell field={field} ids={ids} error={error}>
+        <div onBlur={handleGroupBlur}>
+          <ChoiceButtons
+            id={ids.control}
+            label={field.label}
+            value={current}
+            onChange={(next) => {
+              if (!field.disabled) onChange(next);
+            }}
+            disabled={field.disabled}
+            invalid={Boolean(error)}
+            describedBy={describedBy}
+            options={field.options.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+              hint: opt.description,
+              tone: opt.color ? COLOR_TO_TONE[opt.color] : undefined,
+              icon: isKnownDuoIcon(opt.icon) ? <DuoIcon name={opt.icon} /> : undefined,
+            }))}
+          />
+        </div>
+      </FieldShell>
+    );
+  }
 
   if (field.cards) {
     const cardOptions: Array<[string, string?]> = field.options.map((o) => [o.label, o.description]);

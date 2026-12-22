@@ -23,6 +23,7 @@ use Tinoleaf\Forms\Components\JsonInput;
 use Tinoleaf\Forms\Components\MoneyInput;
 use Tinoleaf\Forms\Components\MultiSelect;
 use Tinoleaf\Forms\Components\NumberInput;
+use Tinoleaf\Forms\Components\Radio;
 use Tinoleaf\Forms\Components\Repeater;
 use Tinoleaf\Forms\Components\Select;
 use Tinoleaf\Forms\Components\TagsInput;
@@ -78,6 +79,8 @@ final class ProductResource extends Resource
     protected static string $pluralLabel = 'Sản phẩm';
 
     protected static bool $conflictCheck = true;
+
+    protected static bool $createAnother = true;
 
     // docs:start product-access
 
@@ -196,12 +199,13 @@ final class ProductResource extends Resource
                 ->section(
                     Section::make('Thông tin sản phẩm')
                         ->columns(3)
-                        ->field(TextInput::make('name')->label('Tên')->columnSpan(2)->required())
+                        ->field(TextInput::make('name')->label('Tên')->maxLength(120)->columnSpan(2)->required())
                         ->field(TextInput::make('sku')->label('SKU')->mono()->required())
                         ->field(
                             Select::make('category_id')
                                 ->label('Danh mục')
                                 ->relationship(Category::class, 'name')
+                                ->keepOnCreateAnother()
                                 ->columnSpanFull()
                                 ->required(),
                         )
@@ -264,14 +268,15 @@ final class ProductResource extends Resource
                                 ->columns(2)
                                 ->field(TextInput::make('name')->label('Tên nhóm')->required()->maxLength(80))
                                 ->field(
-                                    Select::make('display')
+                                    Radio::make('display')
                                         ->label('Kiểu hiển thị')
                                         ->required()
                                         ->disabledWhen(Condition::eq('locked', true))
                                         ->default('buttons')
-                                        ->option('buttons', 'Nút chọn')
-                                        ->option('dropdown', 'Danh sách thả')
-                                        ->option('swatch', 'Ô màu'),
+                                        ->buttons()
+                                        ->optionButton('buttons', 'Nút chọn', Icon::Blocks, Color::Info)
+                                        ->optionButton('dropdown', 'Danh sách thả', Icon::List, Color::Neutral)
+                                        ->optionButton('swatch', 'Ô màu', Icon::Tag, Color::Warning),
                                 )
                                 ->field(
                                     TextInput::make('swatch_note')
@@ -505,7 +510,7 @@ final class ProductResource extends Resource
 
         return [
             'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:120'],
             'sku' => ['required', 'string', 'max:255', $skuUnique],
             'price' => ['required', 'integer', 'min:0', 'max:9007199254740991'],
             'compare_price' => ['nullable', 'integer', 'min:0', 'max:9007199254740991'],

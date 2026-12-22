@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "../../renderer/src/tino-ui/tino.css";
+@import "../../renderer/src/tino-ui/tino-fonts.css";
+@import "../../renderer/src/theme/fonts.css";
+
+@source "../../renderer/src";
+@source ".";
+
+/* Reserve bottom clearance in the desktop sidebar (>= 1025 px) for the docked "Đổi ngành, đổi màu" trigger,
+   and bottom scroll padding on narrow viewports (<= 1024 px) so pagination never hides behind the 44 px FAB. */
+@media (width >= 1025px) {
+  #tinoleaf aside {
+    padding-bottom: 68px;
+  }
+}
+
+@media (width <= 1024px) {
+  #noi-dung {
+    padding-bottom: 84px;
+  }
+}

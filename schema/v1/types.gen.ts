@@ -327,6 +327,18 @@ export type Form = Form1 & {
    * @minItems 1
    */
   tabs?: [FormTab, ...FormTab[]];
+  /**
+   * Offer the 'Save and add another' secondary submit action on a create page (schema/v1 1.20); emitted only when page.kind is 'create', page.can.create is true, and the resource opted in.
+   */
+  create_another?: true;
+  /**
+   * Disable the unsaved-changes leave confirmation on this form (schema/v1 1.20); omitted when the default warning is active.
+   */
+  no_unsaved_warning?: true;
+  /**
+   * Disable the floating SaveBar when the footer SaveBar scrolls out of view on a dirty form (schema/v1 1.20); omitted when active.
+   */
+  no_floating_save_bar?: true;
 };
 export type Form1 =
   | {
@@ -429,6 +441,18 @@ export type PeriodPresetKind = "today" | "7d" | "30d" | "quarter" | "year";
  */
 export type FilterRuleOp =
   "eq" | "neq" | "contains" | "gt" | "gte" | "lt" | "lte" | "between" | "is_empty" | "is_not_empty";
+/**
+ * Computed value or isolated failure state for one tile in ListKpisData (schema/v1 1.20).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ListKpiItemData".
+ */
+export type ListKpiItemData = {
+  id: Slug;
+  value?: number;
+  note?: string;
+  error?: true;
+};
 
 /**
  * Tinoleaf schema v1: the JSON a Tinoleaf server sends to its renderer, the same for every server language. See http-contract.md.
@@ -465,6 +489,8 @@ export interface ChoiceWithDescription {
   value: string;
   label: string;
   description?: string;
+  icon?: Icon;
+  color?: Color;
 }
 /**
  * Custom same-origin hero artwork and optional copy for the sign-in page, replacing the 3D leaf scene and hero logo.
@@ -790,6 +816,7 @@ export interface Page {
    */
   blocks?: CustomPageBlock[];
   period?: DashboardPeriodSpec;
+  list_kpis?: ListKpisSpec;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -900,6 +927,10 @@ export interface Table {
    */
   default_tab?: string;
   saved_views?: SavedViewsCapability;
+  /**
+   * Enable the quick-view drawer on the resource list page via GET {path}/_infolist/{resource}/{key} (schema/v1 1.20); omitted when false.
+   */
+  quick_view?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1201,6 +1232,14 @@ export interface TextField {
    * Normalize validated Vietnamese phone numbers to +84... E.164 format instead of local 0... format (schema/v1 1.19); omitted when false.
    */
   phone_e164?: true;
+  /**
+   * Hide the live {count} / {max_length} counter when max_length is set (schema/v1 1.20); omitted when shown.
+   */
+  no_character_count?: true;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1223,6 +1262,14 @@ export interface TextareaField {
   default?: DefaultValue;
   max_length?: number;
   rows?: number;
+  /**
+   * Hide the live {count} / {max_length} counter when max_length is set (schema/v1 1.20); omitted when shown.
+   */
+  no_character_count?: true;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1269,6 +1316,10 @@ export interface SelectField {
     | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
     | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
     | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName];
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1289,6 +1340,10 @@ export interface ToggleField {
    */
   span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1313,6 +1368,10 @@ export interface NumberField {
   max?: number;
   step?: number;
   suffix?: string;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1341,6 +1400,10 @@ export interface MoneyField {
    * Show live money amount in words below the input (schema/v1 1.19); omitted when false.
    */
   in_words?: true;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * Value YYYY-MM-DD.
@@ -1367,6 +1430,10 @@ export interface DateField {
    * Show Vietnamese lunar dates (UTC+7) in the calendar picker and below the input (schema/v1 1.19); omitted when false.
    */
   lunar?: true;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * Value RFC 3339 with offset; shown in the panel time zone.
@@ -1393,6 +1460,10 @@ export interface DatetimeField {
    * Show Vietnamese lunar dates (UTC+7) in the calendar picker and below the input (schema/v1 1.19); omitted when false.
    */
   lunar?: true;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * Select multiple values from static choices, remote relationship options, or server-computed options.
@@ -1443,6 +1514,10 @@ export interface MultiSelectField {
     | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
     | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
     | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName];
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * Select multiple values from a checklist with optional descriptions.
@@ -1476,6 +1551,10 @@ export interface CheckboxListField {
   bulk_toggleable?: boolean;
   min_items?: number;
   max_items?: number;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * Select one value from a radio list or radio cards.
@@ -1506,6 +1585,14 @@ export interface RadioField {
    * When true, draw as RadioCards.
    */
   cards?: boolean;
+  /**
+   * When true, draw choices as ChoiceButtons with optional icon and color (schema/v1 1.20); mutually exclusive with cards.
+   */
+  buttons?: true;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * Free-text tag list with optional suggestions.
@@ -1531,6 +1618,10 @@ export interface TagsField {
   suggestions?: string[];
   max_items?: number;
   max_tag_length?: number;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * Upload one or more files or images via private staging endpoints.
@@ -1561,6 +1652,10 @@ export interface FileUploadField {
    * @minItems 1
    */
   accept: [string, ...string[]];
+  /**
+   * Hide the automatic file count, format, and size summary below the dropzone (schema/v1 1.20); omitted when shown.
+   */
+  no_constraints_hint?: true;
 }
 /**
  * Monospace JSON text field. Its value in Record and RecordInput is a JSON text string (FieldValue string): the server validates syntax, caps size at 65536 bytes, and returns 2-space indented JSON.
@@ -1587,6 +1682,10 @@ export interface JsonField {
    * Visible text rows. Default 8.
    */
   rows?: number;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * Repeatable list of structured sub-field items. Maximum nesting depth is 2 levels (a child repeater cannot contain another repeater); when max_items is omitted the server caps items at 200. item_key is server-owned to match existing items on update (new items have no key until set by the application). item_label names a non-repeater sub-field shown as the item heading. lock_field is server-owned (client values are ignored) and locked items cannot be removed.
@@ -1649,6 +1748,10 @@ export interface RepeaterField {
    * Grid columns for sub-fields inside each item (1..4). Default 1.
    */
   columns?: 1 | 2 | 3 | 4;
+  /**
+   * Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false.
+   */
+  keep_on_create_another?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2257,6 +2360,52 @@ export interface PeriodPreset {
   label: string;
 }
 /**
+ * Fixed business KPI strip and optional collapsed detail charts declared on Page.list_kpis (schema/v1 1.20).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ListKpisSpec".
+ */
+export interface ListKpisSpec {
+  /**
+   * @minItems 1
+   * @maxItems 6
+   */
+  items:
+    | [ListKpiSpec]
+    | [ListKpiSpec, ListKpiSpec]
+    | [ListKpiSpec, ListKpiSpec, ListKpiSpec]
+    | [ListKpiSpec, ListKpiSpec, ListKpiSpec, ListKpiSpec]
+    | [ListKpiSpec, ListKpiSpec, ListKpiSpec, ListKpiSpec, ListKpiSpec]
+    | [ListKpiSpec, ListKpiSpec, ListKpiSpec, ListKpiSpec, ListKpiSpec, ListKpiSpec];
+  /**
+   * Detail ChartWidgets rendered inside a closed-by-default Collapsible; not fetched until expanded.
+   *
+   * @minItems 1
+   * @maxItems 2
+   */
+  charts?: [ChartWidget] | [ChartWidget, ChartWidget];
+  charts_label?: string;
+}
+/**
+ * Static definition of one KPI tile in Page.list_kpis, allowing the renderer to reserve exact tile slots without CLS while GET {path}/_list-kpis/{resource} loads (schema/v1 1.20).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ListKpiSpec".
+ */
+export interface ListKpiSpec {
+  id: Slug;
+  label: string;
+  format: "number" | "money" | "percent";
+  currency?: Currency;
+  decimals?: Decimals;
+  icon?: Icon;
+  color?: Color;
+  /**
+   * Resource slug used in URLs.
+   */
+  filter_tab?: string;
+}
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "FilterRule".
  */
@@ -2573,6 +2722,14 @@ export interface InfolistRecord {
    * Opaque record version token emitted when optimistic concurrency checking is enabled on the resource (schema/v1 1.19).
    */
   version?: string;
+  /**
+   * Record display title resolved via Resource::RECORD_TITLE when quick_view is enabled (schema/v1 1.20).
+   */
+  title?: string;
+  /**
+   * Authorized record-level header actions (with per-record link URLs resolved) when quick_view is enabled (schema/v1 1.20); omitted when quick_view is off or no actions are permitted.
+   */
+  actions?: CustomAction[];
 }
 /**
  * Response of POST (201) and PATCH (200) on _records.
@@ -3357,4 +3514,23 @@ export interface TabCountsResponse {
   counts: {
     [k: string]: number;
   };
+}
+/**
+ * 200 JSON body of GET {path}/_list-kpis/{resource} (schema/v1 1.20).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ListKpisData".
+ */
+export interface ListKpisData {
+  /**
+   * @minItems 1
+   * @maxItems 6
+   */
+  items:
+    | [ListKpiItemData]
+    | [ListKpiItemData, ListKpiItemData]
+    | [ListKpiItemData, ListKpiItemData, ListKpiItemData]
+    | [ListKpiItemData, ListKpiItemData, ListKpiItemData, ListKpiItemData]
+    | [ListKpiItemData, ListKpiItemData, ListKpiItemData, ListKpiItemData, ListKpiItemData]
+    | [ListKpiItemData, ListKpiItemData, ListKpiItemData, ListKpiItemData, ListKpiItemData, ListKpiItemData];
 }

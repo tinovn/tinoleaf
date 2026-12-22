@@ -22,6 +22,13 @@ In Tinoleaf for PHP, `Resource::form(Form $form)` describes how the create and e
 - **Boot checks and live table verification:** every field builder takes a column name string (`TextInput::make('name')`, `MoneyInput::make('price')`), validated structurally at boot by `Panel::check()` and checked against real database columns by `php artisan tinoleaf:check`.
 - **Minimal network writes:** creates omit empty fields; edits (`PATCH`) send only modified fields, automatically prepending `'sometimes'` to top-level rules via `Resource::updateRules($record)`.
 - **Field-level validation errors:** `422` validation errors map directly back to their matching controls in the panel's language.
+- **Built-in leave protection and floating save bar:** forms automatically confirm before discarding unsaved edits or in-flight uploads across SPA links, browser Back/Forward, and tab close, and reveal a floating `SaveBar` whenever a dirty resource form's footer scrolls out of view. Either behavior can be disabled per form:
+
+```php check="Form,unsavedWarning,floatingSaveBar"
+$form = Form::make()
+    ->unsavedWarning(false)
+    ->floatingSaveBar(false);
+```
 
 :::cards
 - forms/sections-and-layout | Sections and layout | Configure 1–4 column grids, `Section`, `Tab`, `Fieldset`, `->aside()` panels, and full-width spans.

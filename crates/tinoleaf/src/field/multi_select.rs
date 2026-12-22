@@ -5,6 +5,7 @@ use laravel::model::{Column, IntoKeys, JoinItem, ManyToMany, Model};
 
 use super::{
     ActionField, ErasedOptionsProvider, FieldBase, FieldSpec, FormField, OptionsContext, Untyped, field_options,
+    keep_on_create_another_option,
 };
 use crate::column::Relation;
 use crate::join::Join;
@@ -29,6 +30,7 @@ pub struct MultiSelect<M> {
 }
 
 field_options!(MultiSelect);
+keep_on_create_another_option!(MultiSelect);
 
 impl<M: Model> MultiSelect<M> {
     /// Takes a JSON string-list column (`Vec<String>`, `Option<Vec<String>>`, or `Json<Vec<String>>`).

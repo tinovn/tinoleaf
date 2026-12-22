@@ -5,10 +5,11 @@ import "github.com/tinovn/tinoleaf/go/schema"
 // TextInput is a single-line text form field: NewTextInput(&p.Name).Required().
 type TextInput struct {
 	fieldBase
-	input     schema.TextInputType
-	maxLength uint32
-	mono      bool
-	suffix    string
+	input            schema.TextInputType
+	maxLength        uint32
+	mono             bool
+	suffix           string
+	noCharacterCount bool
 }
 
 // NewTextInput returns a single-line text field for a string or *string model field pointer.
@@ -26,22 +27,24 @@ func buildTextInput(base fieldBase) *TextInput {
 	f := &TextInput{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.TextField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			Input:        f.input,
-			MaxLength:    int(f.maxLength),
-			Mono:         f.mono,
-			Suffix:       f.suffix,
-			VNFormat:     f.def.vnFormat,
-			PhoneE164:    f.def.phoneE164,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Input:               f.input,
+			MaxLength:           int(f.maxLength),
+			Mono:                f.mono,
+			Suffix:              f.suffix,
+			VNFormat:            f.def.vnFormat,
+			PhoneE164:           f.def.phoneE164,
+			NoCharacterCount:    f.noCharacterCount,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -181,5 +184,17 @@ func (f *TextInput) VNPhoneWithLandline() *TextInput {
 // Requires VNPhone() or VNPhoneWithLandline() (enforced by Panel.Register).
 func (f *TextInput) VNPhoneE164() *TextInput {
 	f.def.phoneE164 = true
+	return f
+}
+
+// CharacterCount shows or hides the {count} / {max_length} counter when MaxLength is set. Default: true.
+func (f *TextInput) CharacterCount(enabled bool) *TextInput {
+	f.noCharacterCount = !enabled
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *TextInput) KeepOnCreateAnother() *TextInput {
+	f.setKeepOnCreateAnother()
 	return f
 }

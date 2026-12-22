@@ -118,11 +118,20 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 					slices.Contains(table.BulkActions, schema.BulkAction{Type: schema.BulkActionDelete}),
 			}}
 			page.Table = &table
+			if page.ListKPIs, err = res.listKPIsSpec(r, p, user, table); err != nil {
+				return web.Fail(err)
+			}
+			if table.QuickView {
+				page.Infolist = m.infolistSchema()
+			}
 		} else {
 			if !canCreate || m.form == nil || !m.creates {
 				return web.Fail(errForbidden)
 			}
 			form := m.form.schema
+			if m.createAnother {
+				form.CreateAnother = true
+			}
 			page.Page = schema.PageMeta{Kind: schema.PageKindCreate, Title: textCreate.in(p.locale) + " " + m.label,
 				Resource: m.schemaMeta(), Can: schema.Can{Create: true}}
 			page.Form = &form

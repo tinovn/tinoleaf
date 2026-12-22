@@ -22,6 +22,13 @@ In Tinoleaf, `Resource::form` describes how the create and edit screens arrange 
 - **Compile-time model binding:** every field builder takes a typed `Column<M, T>` (`TextInput::make(Product::name)`, `MoneyInput::make(Product::price)`), catching field-name typos and type mismatches during `cargo build`.
 - **Minimal network writes:** a create request omits empty fields so database defaults apply cleanly; an edit (`PATCH`) sends only modified fields, paired with `Sometimes<T>` on `UpdateInput`.
 - **Server-side validation errors:** `422` validation errors map directly back to their matching field names in the panel's language.
+- **Built-in leave protection and floating save bar:** forms automatically confirm before discarding unsaved edits or in-flight uploads across SPA links, browser Back/Forward, and tab close, and reveal a floating `SaveBar` whenever a dirty resource form's footer scrolls out of view. Either behavior can be disabled per form:
+
+```rust check="Form,new,unsaved_warning,floating_save_bar"
+let form = Form::new()
+    .unsaved_warning(false)
+    .floating_save_bar(false);
+```
 
 :::cards
 - forms/sections-and-layout | Sections and layout | Configure one- or two-column grids, titled sections, `.aside()` panels, and full-width spans.

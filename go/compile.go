@@ -80,6 +80,7 @@ type compiledField struct {
 	repeater             *compiledRepeater
 	vnFormat             schema.VNTextFormat
 	phoneE164            bool
+	keepOnCreateAnother  bool
 }
 
 type compiledRepeater struct {
@@ -265,6 +266,7 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			Columns:    []schema.Column{},
 			PerPage:    t.perPage,
 			EmptyState: emptyState,
+			QuickView:  t.quickView,
 		},
 		emptyAction: emptyAction,
 	}
@@ -478,7 +480,12 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 
 func compileForm(f *Form, r resolver) (*compiledForm, error) {
 	out := &compiledForm{
-		schema:     schema.Form{Columns: f.columns, Sections: []schema.Section{}},
+		schema: schema.Form{
+			Columns:           f.columns,
+			Sections:          []schema.Section{},
+			NoUnsavedWarning:  f.noUnsavedWarning,
+			NoFloatingSaveBar: f.noFloatingSaveBar,
+		},
 		hasColumns: f.hasColumns,
 	}
 	for i, s := range f.sections {
@@ -616,6 +623,7 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 		repeater:             compiledRep,
 		vnFormat:             def.vnFormat,
 		phoneE164:            def.phoneE164,
+		keepOnCreateAnother:  def.keepOnCreateAnother,
 		node:                 def.build(n),
 	}, nil
 }
@@ -759,7 +767,7 @@ func (ct *compiledTable) stripEditableColumns() {
 	}
 }
 
-// stripShortcuts removes preset tabs and saved_views when a resource table is inherited by a
+// stripShortcuts removes preset tabs, saved_views, and quick_view when a resource table is inherited by a
 // relation manager without a custom .Table(..).
 func (ct *compiledTable) stripShortcuts() {
 	if ct == nil {
@@ -771,6 +779,7 @@ func (ct *compiledTable) stripShortcuts() {
 	ct.schema.Tabs = nil
 	ct.schema.DefaultTab = ""
 	ct.schema.SavedViews = nil
+	ct.schema.QuickView = false
 }
 
 func buildEditableCellSpec(cc *compiledColumn, field *compiledField) *schema.EditableCellSpec {

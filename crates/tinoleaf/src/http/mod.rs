@@ -11,6 +11,7 @@ pub(crate) mod csv;
 pub(crate) mod custom_pages;
 pub(crate) mod headers;
 mod infolist;
+mod list_kpis;
 mod notifications;
 pub(crate) mod options;
 pub(crate) mod options_access;
@@ -447,6 +448,13 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                     "/_tab-counts/{resource}",
                     on_panel!(panel, |auth: Auth<U>, params: Params<String>| {
                         saved_views::tab_counts(auth, panel, params).await
+                    }),
+                );
+                // Fixed business KPI strip above resource list tables (schema v1.20).
+                route.get(
+                    "/_list-kpis/{resource}",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<String>| {
+                        list_kpis::show(auth, panel, params).await
                     }),
                 );
                 route.get(

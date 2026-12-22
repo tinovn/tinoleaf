@@ -9,7 +9,7 @@ use super::profile::{PanelArea, ProfileCapabilities};
 use super::relation::RelationManager;
 use super::search::GlobalSearchConfig;
 use super::table::Table;
-use super::widget::{DashboardPeriodSpec, Widget};
+use super::widget::{DashboardPeriodSpec, ListKpisSpec, Widget};
 
 /// Custom same-origin hero artwork and optional copy for the sign-in page, replacing the 3D leaf scene and hero logo.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -404,4 +404,7 @@ pub struct Page {
     /// Page-level period picker specification, on the dashboard page when configured on the panel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub period: Option<DashboardPeriodSpec>,
+    /// Fixed business KPI strip and optional collapsed detail charts on a resource list page (`schema/v1` 1.20).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_kpis: Option<ListKpisSpec>,
 }

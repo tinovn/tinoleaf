@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{FieldBase, FieldSpec, FormField, Untyped, When};
+use super::{FieldBase, FieldSpec, FormField, Untyped, When, keep_on_create_another_option};
 use crate::schema::{FieldKind, FieldSpan, RepeaterField, RepeaterItem};
 use crate::value::RepeaterValue;
 
@@ -29,6 +29,8 @@ pub struct Repeater<M> {
     columns: Option<u8>,
     model: PhantomData<fn() -> M>,
 }
+
+keep_on_create_another_option!(Repeater);
 
 impl<M: Model> Repeater<M> {
     /// Takes a JSON column (`serde_json::Value`, `laravel::db::Json<T>`, or their `Option`s).

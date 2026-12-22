@@ -6,8 +6,11 @@ import { resolve } from "node:path";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { formExtrasLoader } from "./lazy/loaders";
 import type { Page, RecordData, Rows } from "./schema";
 import { fixture, json, renderPanel, type Route } from "./test-utils/render-panel";
+
+await formExtrasLoader.load();
 
 interface AxeViolation {
   id: string;

@@ -75,6 +75,18 @@ tinoleaf.NewFileUpload(&o.Attachments).
 	AcceptedTypes("application/pdf", "image/jpeg", "image/png")
 ```
 
+### `ConstraintsHint` {#constraints-hint}
+
+By default, `NewFileUpload` renders an automatic summary of file count, accepted formats (`JPG`, `PNG`, `WebP`, `GIF`, `PDF`, `ZIP`, `DOCX`, `XLSX`, `PPTX`), and `MaxKB` size limit beneath the dropzone. Call `.ConstraintsHint(false)` to hide the automatic summary when supplying your own `.Hint(..)`. `FileUpload` never supports `KeepOnCreateAnother` because staged upload tokens are consumed on the first save:
+
+```go check="NewFileUpload,Image,MaxKB,Hint,ConstraintsHint"
+tinoleaf.NewFileUpload(&p.ImagePath).
+	Image().
+	MaxKB(2048).
+	Hint("Square light-background photo for the storefront catalog.").
+	ConstraintsHint(false)
+```
+
 ### `Label`, `Required`, `Disabled`, `Hint`, `ColumnSpanFull` {#common}
 
 Supports all shared Go form field modifiers (`NewFileUpload` spans the full row in a two-column form by default; when `.Disabled()`, existing files are shown read-only with no pick, remove, or reorder controls).

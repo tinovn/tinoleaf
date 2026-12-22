@@ -59,12 +59,13 @@ tinoleaf.NewTextarea(&p.Description).
 tinoleaf.NewTextarea(&p.Description).Rows(6)
 ```
 
-### `MaxLength` {#max-length}
+### `MaxLength` và `CharacterCount` {#max-length}
 
-Giới hạn số ký tự tối đa và bật bộ đếm `đã gõ / tối đa`.
+Giới hạn số ký tự Unicode tối đa và bật sẵn bộ đếm `{đã gõ} / {tối đa}` theo mã điểm Unicode. Gọi `.CharacterCount(false)` nếu muốn ẩn bộ đếm:
 
-```go check="NewTextarea,MaxLength"
+```go check="NewTextarea,MaxLength,CharacterCount"
 tinoleaf.NewTextarea(&p.Description).MaxLength(500)
+tinoleaf.NewTextarea(&o.Note).MaxLength(300).CharacterCount(false)
 ```
 
 ### `Default` {#default}

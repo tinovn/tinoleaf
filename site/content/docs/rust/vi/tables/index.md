@@ -25,6 +25,7 @@ order: 50
 | `.advanced_filters()` | Mở khung dựng câu điều kiện nâng cao (`?rules=`, tối đa 10 dòng `và`/`hoặc`) từ các cột không nhạy cảm của bảng; bổ sung hoặc ghi đè bằng `.advanced_filter_field(..)` / `.advanced_filter_fields(..)` |
 | `.tab(..)`, `.tabs(..)`, `.default_tab(..)` | Khai báo tối đa 12 tab lọc định sẵn `TableTab` trên dải `PageTabs`, kèm huy hiệu số đếm bất đồng bộ `.badge()` theo phạm vi quyền |
 | `.saved_views()` | Cho phép người dùng lưu, đổi tên, cập nhật và xoá lối tắt cá nhân hoặc chia sẻ nhóm trên cùng dải `PageTabs` (cần `Panel::saved_views`) |
+| `.quick_view()` | Bật ngăn xem nhanh bên phải (`?preview=<key>`) ngay trên trang danh sách, dùng lại `infolist`, `can_view` và `header_actions()` |
 | `.default_sort(col, dir)` | Cột và chiều sắp xếp ban đầu `SortDirection::Asc` / `Desc` (mặc định khoá chính giảm dần) |
 | `.reorderable(col)` | Bật kéo thả đổi thứ tự dòng theo cột số nguyên (`i16`/`i32`/`i64`/`u16`/`u32`/`u64` hoặc `Option<...>`) qua `POST _records/{resource}/_reorder`; khi URL không có `sort`, `_rows` mặc định sắp theo cột này tăng dần rồi khoá |
 | `.before_reorder(hook)` | Chạy `|ctx: ActionContext<U>, records: Vec<M>| async move { ... }` trong cùng transaction trước khi ghi cột thứ tự; trả lỗi `422` (`invalid!`) để từ chối cả đợt |
@@ -78,6 +79,7 @@ Table::<Category>::new()
 - tables/columns | Các loại cột | Cấu hình sáu loại cột, dòng phụ `.description(..)`, nhãn màu và ẩn cột trên màn hẹp.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL, lọc theo quan hệ, chip lọc và sắp xếp.
 - tables/shortcuts-and-tabs | Dải lối tắt và góc nhìn đã lưu | Gộp tab lọc định sẵn có huy hiệu đếm bất đồng bộ và lối tắt cá nhân / chia sẻ nhóm trên một dải PageTabs.
+- tables/quick-view | Ngăn xem nhanh | Tra cứu chi tiết bản ghi, đối chiếu dữ liệu đang che và chạy thao tác ngay trên trang danh sách.
 - tables/summaries | Thanh tổng theo lựa chọn | Hiển thị Tổng, Trung bình, Thấp nhất và Cao nhất của truy vấn đang lọc ở chân bảng và đối soát tức thì theo dòng tick.
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Xem biểu thức gấp dấu theo dialect và cách đánh chỉ mục cho bảng lớn.
 - actions | Action | Cơ chế cờ `_can` từng dòng và xoá hàng loạt trong một transaction.

@@ -986,12 +986,23 @@ fn every_kind_equals_the_all_kinds_fixture() {
         got_table["bulk_actions"].as_array().unwrap().iter().collect::<Vec<_>>(),
         expected_v10_bulk
     );
-    // page.all-kinds.json also carries v1.5 file_upload (tested in tests/uploads.rs);
-    // compare the form after removing file_upload here.
+    // page.all-kinds.json also carries v1.5 file_upload (tested in tests/uploads.rs) and
+    // v1.20 P11 form flags whose builders land in P11; compare the built subset here.
     let mut expected_form = expected["form"].clone();
+    if let Some(obj) = expected_form.as_object_mut() {
+        obj.remove("create_another");
+        obj.remove("no_unsaved_warning");
+        obj.remove("no_floating_save_bar");
+    }
     for section in expected_form["sections"].as_array_mut().unwrap() {
         let fields = section["fields"].as_array_mut().unwrap();
-        fields.retain(|f| f["type"].as_str() != Some("file_upload"));
+        fields.retain(|f| f["type"].as_str() != Some("file_upload") && f["buttons"] != json!(true));
+        for field in fields.iter_mut() {
+            if let Some(obj) = field.as_object_mut() {
+                obj.remove("no_character_count");
+                obj.remove("keep_on_create_another");
+            }
+        }
     }
     assert_eq!(to_value(&form.schema()), expected_form);
 }

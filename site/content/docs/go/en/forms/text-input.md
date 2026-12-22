@@ -101,12 +101,13 @@ phone := tinoleaf.NewTextInput(&c.Phone).Tel()
 website := tinoleaf.NewTextInput(&c.Website).URL()
 ```
 
-### `MaxLength` {#max-length}
+### `MaxLength` and `CharacterCount` {#max-length}
 
-Caps the maximum character count accepted in the browser.
+Sets the maximum Unicode character length and automatically displays a live `{count} / {max_length}` counter in the field header (highlighting overflow without silently truncating pasted text so operators can edit before saving). Call `.CharacterCount(false)` to hide the counter:
 
-```go check="NewTextInput,MaxLength"
-tinoleaf.NewTextInput(&p.SKU).MaxLength(40)
+```go check="NewTextInput,MaxLength,CharacterCount"
+tinoleaf.NewTextInput(&p.Name).MaxLength(120)
+tinoleaf.NewTextInput(&p.SKU).MaxLength(40).CharacterCount(false)
 ```
 
 ### `Mono` {#mono}

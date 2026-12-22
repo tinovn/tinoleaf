@@ -126,3 +126,68 @@ describe("RadioField (cards mode)", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+describe("RadioField (buttons mode - ChoiceButtons v1.20)", () => {
+  const buttonsField: Node = {
+    type: "radio",
+    name: "display",
+    label: "Kiểu hiển thị",
+    buttons: true,
+    options: [
+      { value: "buttons", label: "Nút chọn", icon: "blocks", color: "info", description: "Một chạm" },
+      { value: "dropdown", label: "Danh sách thả", icon: "list", color: "neutral" },
+      { value: "swatch", label: "Ô màu", icon: "tag", color: "warning" },
+    ],
+  };
+
+  it("renders ChoiceButtons with icons, semantic tones, hints, click selection, and Arrow/Home/End keys", async () => {
+    const user = userEvent.setup();
+    const { onChange, onBlur } = renderField(RadioField, {
+      field: { ...buttonsField, hint: "Chọn cách vẽ cho khách" },
+      value: "buttons",
+      error: "Không hợp lệ",
+    });
+
+    const group = screen.getByRole("radiogroup", { name: "Kiểu hiển thị" });
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    expect(describedBy(group)).toEqual(["h", "e"]);
+    expect(screen.getByText("Một chạm")).toBeTruthy();
+
+    const radios = screen.getAllByRole("radio");
+    expect(radios).toHaveLength(3);
+    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+    expect(radios[0]!.className).toContain("bg-info-bg");
+
+    await user.click(radios[2]!);
+    expect(onChange).toHaveBeenLastCalledWith("swatch");
+    expect(radios[2]!.getAttribute("aria-checked")).toBe("true");
+    expect(radios[2]!.className).toContain("bg-warn-bg");
+
+    await user.keyboard("{ArrowRight}");
+    expect(onChange).toHaveBeenLastCalledWith("buttons");
+    expect(document.activeElement).toBe(radios[0]);
+
+    await user.keyboard("{End}");
+    expect(onChange).toHaveBeenLastCalledWith("swatch");
+    expect(document.activeElement).toBe(radios[2]);
+
+    await user.keyboard("{Home}");
+    expect(onChange).toHaveBeenLastCalledWith("buttons");
+    expect(document.activeElement).toBe(radios[0]);
+
+    await user.tab();
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables ChoiceButtons when field.disabled is true", async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderField(RadioField, {
+      field: { ...buttonsField, disabled: true },
+      value: "dropdown",
+    });
+    const radios = screen.getAllByRole("radio") as HTMLButtonElement[];
+    expect(radios.every((r) => r.disabled)).toBe(true);
+    await user.click(radios[0]!);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

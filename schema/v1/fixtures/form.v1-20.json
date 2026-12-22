@@ -1,0 +1,85 @@
+{
+  "columns": 2,
+  "sections": [
+    {
+      "title": "Thông tin sản phẩm",
+      "fields": [
+        {
+          "type": "text",
+          "name": "name",
+          "label": "Tên sản phẩm",
+          "required": true,
+          "max_length": 120,
+          "no_character_count": true
+        },
+        {
+          "type": "select",
+          "name": "category_id",
+          "label": "Danh mục",
+          "required": true,
+          "searchable": true,
+          "keep_on_create_another": true
+        },
+        {
+          "type": "radio",
+          "name": "display_mode",
+          "label": "Kiểu hiển thị",
+          "required": true,
+          "default": "featured",
+          "options": [
+            {
+              "value": "featured",
+              "label": "Nổi bật",
+              "description": "Ưu tiên đầu danh sách",
+              "icon": "crown",
+              "color": "warning"
+            },
+            {
+              "value": "standard",
+              "label": "Thông thường",
+              "icon": "cube",
+              "color": "neutral"
+            },
+            {
+              "value": "hidden",
+              "label": "Ẩn khỏi cửa hàng",
+              "icon": "lock",
+              "color": "danger"
+            }
+          ],
+          "buttons": true,
+          "keep_on_create_another": true
+        },
+        {
+          "type": "textarea",
+          "name": "description",
+          "label": "Mô tả",
+          "span": "full",
+          "max_length": 500,
+          "rows": 4,
+          "no_character_count": true,
+          "keep_on_create_another": true
+        },
+        {
+          "type": "file_upload",
+          "name": "photos",
+          "label": "Ảnh sản phẩm",
+          "span": "full",
+          "image": true,
+          "multiple": true,
+          "max_files": 5,
+          "max_kb": 5120,
+          "accept": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ],
+          "no_constraints_hint": true
+        }
+      ]
+    }
+  ],
+  "create_another": true,
+  "no_unsaved_warning": true,
+  "no_floating_save_bar": true
+}

@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 
-use super::{ActionField, FieldBase, FormField, Untyped, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options, keep_on_create_another_option};
 use crate::schema::FieldKind;
 use crate::value::{DateTimeValue, DateValue};
 
@@ -15,6 +15,7 @@ pub struct DatePicker<M> {
 }
 
 field_options!(DatePicker);
+keep_on_create_another_option!(DatePicker);
 
 impl<M: Model> DatePicker<M> {
     /// Takes a `civil::Date` column.
@@ -70,6 +71,7 @@ pub struct DateTimePicker<M> {
 }
 
 field_options!(DateTimePicker);
+keep_on_create_another_option!(DateTimePicker);
 
 impl<M: Model> DateTimePicker<M> {
     /// Takes a `Timestamp` column.

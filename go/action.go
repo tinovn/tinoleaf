@@ -462,6 +462,9 @@ func compileActionFields(fields []Field, r resolver) ([]compiledField, schema.Fi
 			validate:             def.validate,
 			upload:               def.upload,
 			repeater:             compiledRep,
+			vnFormat:             def.vnFormat,
+			phoneE164:            def.phoneE164,
+			keepOnCreateAnother:  def.keepOnCreateAnother,
 			node:                 def.build(n),
 		}
 		out = append(out, cf)

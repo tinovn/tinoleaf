@@ -29,6 +29,7 @@ impl Resource for ProductResource {
     const SLUG: &'static str = "products";
     const ICON: Icon = Icon::Cube;
     const CONFLICT_CHECK: bool = true;
+    const CREATE_ANOTHER: bool = true;
 
     fn label() -> &'static str {
         "sản phẩm"
@@ -141,12 +142,19 @@ impl Resource for ProductResource {
             Tab::make("thong-tin", "Thông tin & Giá").icon(Icon::Cube).section(
                 Section::make("Thông tin sản phẩm")
                     .columns(3)
-                    .field(TextInput::make(Product::name).label("Tên").column_span(2).required())
+                    .field(
+                        TextInput::make(Product::name)
+                            .label("Tên")
+                            .max_length(120)
+                            .column_span(2)
+                            .required(),
+                    )
                     .field(TextInput::make(Product::sku).label("SKU").mono().required())
                     .field(
                         Select::make(Product::category_id)
                             .label("Danh mục")
                             .relationship(Category::name)
+                            .keep_on_create_another()
                             .column_span_full()
                             .required(),
                     )
@@ -235,16 +243,15 @@ impl Resource for ProductResource {
                                         .max_length(80),
                                 )
                                 .field(
-                                    Select::make_untyped("display")
+                                    Radio::make_untyped("display")
                                         .label("Kiểu hiển thị")
                                         .required()
                                         .disabled_when(When::eq_untyped("locked", true))
                                         .default("buttons")
-                                        .options([
-                                            ("buttons", "Nút chọn"),
-                                            ("dropdown", "Danh sách thả"),
-                                            ("swatch", "Ô màu"),
-                                        ]),
+                                        .buttons()
+                                        .option_button("buttons", "Nút chọn", Icon::Blocks, Color::Info)
+                                        .option_button("dropdown", "Danh sách thả", Icon::List, Color::Neutral)
+                                        .option_button("swatch", "Ô màu", Icon::Tag, Color::Warning),
                                 )
                                 .field(
                                     TextInput::make_untyped("swatch_note")
@@ -669,7 +676,7 @@ fn next_code_number(items: &[serde_json::Value], prefix: &str) -> u64 {
 pub struct ProductCreateInput {
     #[validate(required, exists(Category::id))]
     pub category_id: u64,
-    #[validate(required, max_length(255))]
+    #[validate(required, max_length(120))]
     pub name: String,
     #[validate(required, max_length(255), unique(Product::sku))]
     pub sku: String,
@@ -715,7 +722,7 @@ pub struct ProductCreateInput {
 pub struct ProductUpdateInput {
     #[validate(required, exists(Category::id))]
     pub category_id: Sometimes<u64>,
-    #[validate(required, max_length(255))]
+    #[validate(required, max_length(120))]
     pub name: Sometimes<String>,
     #[validate(required, max_length(255), unique(Product::sku, ignore = route("key")))]
     pub sku: Sometimes<String>,

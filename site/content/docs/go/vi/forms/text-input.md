@@ -101,12 +101,13 @@ phone := tinoleaf.NewTextInput(&c.Phone).Tel()
 website := tinoleaf.NewTextInput(&c.Website).URL()
 ```
 
-### `MaxLength` {#max-length}
+### `MaxLength` và `CharacterCount` {#max-length}
 
-Giới hạn số ký tự tối đa gõ được trên trình duyệt.
+Giới hạn số ký tự Unicode tối đa và tự động hiển thị bộ đếm trực tiếp `{đã gõ} / {tối đa}` ở góc trên bên phải trường (chuyển màu cảnh báo khi vượt ngưỡng mà không cắt cụt chuỗi vừa dán để người dùng tiện sửa lại). Gọi `.CharacterCount(false)` khi muốn ẩn bộ đếm:
 
-```go check="NewTextInput,MaxLength"
-tinoleaf.NewTextInput(&p.SKU).MaxLength(40)
+```go check="NewTextInput,MaxLength,CharacterCount"
+tinoleaf.NewTextInput(&p.Name).MaxLength(120)
+tinoleaf.NewTextInput(&p.SKU).MaxLength(40).CharacterCount(false)
 ```
 
 ### `Mono` {#mono}

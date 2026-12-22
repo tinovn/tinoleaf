@@ -97,26 +97,27 @@ func buildRepeater(base fieldBase, checkCol bool) *Repeater {
 			minPtr = &v
 		}
 		return schema.RepeaterField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Span:         f.span,
-			Default:      slices.Clone(f.defaultItems),
-			Fields:       n.SubFields,
-			AddLabel:     f.addLabel,
-			ItemKey:      f.rep.itemKey,
-			ItemLabel:    f.rep.itemLabel,
-			LockField:    f.rep.lockField,
-			Reorderable:  f.reorderable,
-			Collapsible:  f.collapsible,
-			Cloneable:    f.cloneable,
-			MinItems:     minPtr,
-			MaxItems:     f.rep.maxItems,
-			Columns:      f.rep.columns,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Span:                f.span,
+			Default:             slices.Clone(f.defaultItems),
+			Fields:              n.SubFields,
+			AddLabel:            f.addLabel,
+			ItemKey:             f.rep.itemKey,
+			ItemLabel:           f.rep.itemLabel,
+			LockField:           f.rep.lockField,
+			Reorderable:         f.reorderable,
+			Collapsible:         f.collapsible,
+			Cloneable:           f.cloneable,
+			MinItems:            minPtr,
+			MaxItems:            f.rep.maxItems,
+			Columns:             f.rep.columns,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -242,6 +243,12 @@ func (f *Repeater) MaxItems(n int) *Repeater {
 func (f *Repeater) Columns(n int) *Repeater {
 	f.rep.columns = n
 	f.rep.hasColumns = true
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *Repeater) KeepOnCreateAnother() *Repeater {
+	f.setKeepOnCreateAnother()
 	return f
 }
 

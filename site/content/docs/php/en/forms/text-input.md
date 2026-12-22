@@ -101,12 +101,13 @@ $phone = TextInput::make('phone')->tel();
 $website = TextInput::make('website')->url();
 ```
 
-### `maxLength` {#max-length}
+### `maxLength` and `characterCount` {#max-length}
 
-Caps the maximum character count accepted in the browser.
+Sets the maximum Unicode character length and automatically displays a live `{count} / {max_length}` counter in the field header (highlighting overflow without silently truncating pasted text so operators can edit before saving). Call `->characterCount(false)` to hide the counter:
 
-```php check="TextInput,maxLength"
-TextInput::make('sku')->maxLength(40);
+```php check="TextInput,maxLength,characterCount"
+TextInput::make('name')->maxLength(120);
+TextInput::make('sku')->maxLength(40)->characterCount(false);
 ```
 
 ### `mono` {#mono}

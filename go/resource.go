@@ -85,9 +85,17 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// this resource. Default: false (off).
 	ConflictCheck bool
 
+	// CreateAnother enables the "Save and add another" button on the create page when CanCreate holds.
+	// Default: false.
+	CreateAnother bool
+
 	// Relations declares related-records managers (has_many and belongs_to_many) shown below the edit
 	// and view pages of this resource.
 	Relations []RelationOf[M, U]
+
+	// ListKPIs declares an optional fixed business KPI strip (1..=6 tiles) and collapsed detail charts
+	// (0..=2) shown above the list table (schema/v1 1.20). Nil: disabled.
+	ListKPIs func() *ListKPIs[U]
 }
 
 // Creator stores a record from the input of a create request. Build it with CreateWith.

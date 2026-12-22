@@ -180,4 +180,127 @@ describe("History API router", () => {
     goToLogin(router, "/admin");
     expect(router.current()).toBe("/admin/login?next=%2Fadmin%2Fproducts%3Fpage%3D2");
   });
+
+  it("supports browser Back and Forward when no blocker is active", async () => {
+    const router = createRouter();
+    const seen = vi.fn();
+    const stop = router.subscribe(seen);
+    try {
+      router.navigate("/admin/orders");
+      router.navigate("/admin/customers");
+      expect(router.current()).toBe("/admin/customers");
+
+      window.history.back();
+      await vi.waitFor(() => expect(router.current()).toBe("/admin/orders"));
+
+      window.history.forward();
+      await vi.waitFor(() => expect(router.current()).toBe("/admin/customers"));
+    } finally {
+      stop();
+    }
+  });
+
+  it("blocks navigate when a blocker returns true, coalesces multiple blockers, and proceeds on confirm", () => {
+    const router = createRouter();
+    const seen = vi.fn();
+    const stopSub = router.subscribe(seen);
+    let pendingConfirm: (() => void) | null = null;
+    let pendingCancel: (() => void) | null = null;
+    const onConfirm1 = vi.fn();
+    const onConfirm2 = vi.fn();
+    const shouldBlock2 = vi.fn(() => true);
+
+    const stop1 = router.registerBlocker({
+      shouldBlock: (_nextUrl, _kind, confirm, cancel) => {
+        pendingConfirm = confirm;
+        pendingCancel = cancel;
+        return true;
+      },
+      onConfirmLeave: onConfirm1,
+    });
+    const stop2 = router.registerBlocker({
+      shouldBlock: shouldBlock2,
+      onConfirmLeave: onConfirm2,
+    });
+
+    try {
+      router.navigate("/admin/orders");
+      expect(router.current()).toBe("/admin/products?page=2");
+      expect(seen).not.toHaveBeenCalled();
+      // Second blocker was not invoked once the first blocked, preventing duplicate confirmation dialogs.
+      expect(shouldBlock2).not.toHaveBeenCalled();
+
+      pendingCancel!();
+      expect(router.current()).toBe("/admin/products?page=2");
+
+      router.navigate("/admin/orders");
+      pendingConfirm!();
+      expect(onConfirm1).toHaveBeenCalledTimes(1);
+      expect(onConfirm2).toHaveBeenCalledTimes(1);
+      expect(router.current()).toBe("/admin/orders");
+      expect(seen).toHaveBeenCalledTimes(1);
+    } finally {
+      stop1();
+      stop2();
+      stopSub();
+    }
+  });
+
+  it("restores history stack on rapid Back x2 -> Cancel, then pops to target on Confirm", async () => {
+    window.history.replaceState(null, "", "/admin");
+    const router = createRouter();
+    const seen = vi.fn();
+    const stopSub = router.subscribe(seen);
+
+    router.navigate("/admin/products");
+    router.navigate("/admin/products/create");
+    expect(router.current()).toBe("/admin/products/create");
+    seen.mockClear();
+
+    let pendingConfirm: (() => void) | null = null;
+    let pendingCancel: (() => void) | null = null;
+    const onConfirmLeave = vi.fn();
+    const stopBlocker = router.registerBlocker({
+      shouldBlock: (_nextUrl, _kind, confirm, cancel) => {
+        pendingConfirm = confirm;
+        pendingCancel = cancel;
+        return true;
+      },
+      onConfirmLeave,
+    });
+
+    try {
+      // Simulate rapid Back twice in a row (Entry 2 -> Entry 1 -> Entry 0) before user answers the dialog.
+      window.history.replaceState({ __tlIdx: 1 }, "", "/admin/products");
+      window.dispatchEvent(new PopStateEvent("popstate", { state: { __tlIdx: 1 } }));
+      window.history.replaceState({ __tlIdx: 0 }, "", "/admin");
+      window.dispatchEvent(new PopStateEvent("popstate", { state: { __tlIdx: 0 } }));
+
+      // Router kept active URL stable without unmounting subscribers.
+      expect(router.current()).toBe("/admin/products/create");
+      expect(seen).not.toHaveBeenCalled();
+      expect(pendingCancel).toBeTruthy();
+
+      // Simulate browser completing restoration back to __tlIdx: 2 and user clicking Cancel ("Stay").
+      window.history.replaceState({ __tlIdx: 2 }, "", "/admin/products/create");
+      window.dispatchEvent(new PopStateEvent("popstate", { state: { __tlIdx: 2 } }));
+      pendingCancel!();
+      expect(router.current()).toBe("/admin/products/create");
+      expect(seen).not.toHaveBeenCalled();
+
+      // Now user presses real JSDOM history.back() and confirms leaving.
+      window.history.back();
+      await vi.waitFor(() => expect(pendingConfirm).toBeTruthy());
+      expect(router.current()).toBe("/admin/products/create");
+      await vi.waitFor(() => expect(window.location.pathname).toBe("/admin/products/create"));
+
+      pendingConfirm!();
+      expect(onConfirmLeave).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(router.current()).toBe("/admin/products"));
+      expect(seen).toHaveBeenCalledTimes(1);
+    } finally {
+      stopBlocker();
+      stopSub();
+    }
+  });
 });

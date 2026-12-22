@@ -8,10 +8,12 @@ use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\ChoiceWithDescription;
+use Tinoleaf\Schema\Color;
+use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\RadioField;
 
 /**
- * Single-choice radio list or radio card form field.
+ * Single-choice radio list, radio card, or choice button form field.
  */
 final class Radio extends Field
 {
@@ -19,6 +21,14 @@ final class Radio extends Field
     private array $options = [];
 
     private bool $cards = false;
+
+    private bool $buttons = false;
+
+    /** @var array<string, Icon> */
+    private array $optionIcons = [];
+
+    /** @var array<string, Color> */
+    private array $optionColors = [];
 
     private ?string $default = null;
 
@@ -41,6 +51,44 @@ final class Radio extends Field
             label: $label,
             description: $description === '' ? null : $description,
         );
+
+        return $this;
+    }
+
+    public function optionButton(
+        string $value,
+        string $label,
+        ?Icon $icon = null,
+        ?Color $color = null,
+        ?string $description = null,
+    ): self {
+        $this->options[] = new ChoiceWithDescription(
+            value: $value,
+            label: $label,
+            description: ($description === null || $description === '') ? null : $description,
+            icon: $icon,
+            color: $color,
+        );
+
+        return $this;
+    }
+
+    /** @param  array<string, Icon>  $icons */
+    public function icons(array $icons): self
+    {
+        foreach ($icons as $value => $icon) {
+            $this->optionIcons[(string) $value] = $icon;
+        }
+
+        return $this;
+    }
+
+    /** @param  array<string, Color>  $colors */
+    public function colors(array $colors): self
+    {
+        foreach ($colors as $value => $color) {
+            $this->optionColors[(string) $value] = $color;
+        }
 
         return $this;
     }
@@ -78,6 +126,13 @@ final class Radio extends Field
         return $this;
     }
 
+    public function buttons(bool $buttons = true): self
+    {
+        $this->buttons = $buttons;
+
+        return $this;
+    }
+
     public function default(string $value): self
     {
         $this->default = $value;
@@ -88,7 +143,20 @@ final class Radio extends Field
     /** @return list<ChoiceWithDescription> */
     public function getOptions(): array
     {
-        return $this->options;
+        if ($this->optionIcons === [] && $this->optionColors === []) {
+            return $this->options;
+        }
+
+        return array_map(
+            fn (ChoiceWithDescription $opt): ChoiceWithDescription => new ChoiceWithDescription(
+                value: $opt->value,
+                label: $opt->label,
+                description: $opt->description,
+                icon: $this->optionIcons[$opt->value] ?? $opt->icon,
+                color: $this->optionColors[$opt->value] ?? $opt->color,
+            ),
+            $this->options,
+        );
     }
 
     /** @return list<string> */
@@ -100,6 +168,11 @@ final class Radio extends Field
     public function isCards(): bool
     {
         return $this->cards;
+    }
+
+    public function isButtons(): bool
+    {
+        return $this->buttons;
     }
 
     public function getDefault(): ?string
@@ -121,6 +194,17 @@ final class Radio extends Field
 
     public function validate(): void
     {
+        if ($this->cards && $this->buttons) {
+            throw new InvalidArgumentException("Radio `{$this->name}` cannot enable both cards() and buttons().");
+        }
+        if ($this->buttons) {
+            $count = count($this->options);
+            if ($count === 0 || $count > 6) {
+                throw new InvalidArgumentException(
+                    "Radio `{$this->name}` with buttons() supports 1 to 6 options (got {$count}); use Select or standard Radio for larger lists.",
+                );
+            }
+        }
         if ($this->options === []) {
             throw new InvalidArgumentException("Radio `{$this->name}` needs at least one option.");
         }
@@ -133,7 +217,7 @@ final class Radio extends Field
         return new RadioField(
             name: $this->name,
             label: $this->getLabel(),
-            options: $this->options,
+            options: $this->getOptions(),
             required: $this->required,
             disabled: $this->disabled,
             disabled_when: $this->disabledWhen?->toSchema(),
@@ -143,6 +227,8 @@ final class Radio extends Field
             span: $this->span,
             default: $this->default,
             cards: $this->cards,
+            buttons: $this->buttons,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 }

@@ -75,6 +75,18 @@ FileUpload::make('attachments')
     ->acceptedTypes('application/pdf', 'image/jpeg', 'image/png');
 ```
 
+### `constraintsHint` {#constraints-hint}
+
+By default, `FileUpload` renders an automatic summary of file count, accepted formats (`JPG`, `PNG`, `WebP`, `GIF`, `PDF`, `ZIP`, `DOCX`, `XLSX`, `PPTX`), and `maxKb` size limit beneath the dropzone. Call `->constraintsHint(false)` to hide the automatic summary when supplying your own `->hint(..)`. Calling `->keepOnCreateAnother()` on `FileUpload` throws `InvalidArgumentException` because staged upload tokens are consumed on the first save:
+
+```php check="FileUpload,image,maxKb,hint,constraintsHint"
+FileUpload::make('image_path')
+    ->image()
+    ->maxKb(2048)
+    ->hint('Square light-background photo for the storefront catalog.')
+    ->constraintsHint(false);
+```
+
 ### `label`, `required`, `disabled`, `hint`, `columnSpanFull` {#common}
 
 Supports shared PHP form field modifiers (`FileUpload` spans the full row in a multi-column form by default; when `->disabled()`, existing files are shown read-only with no pick, remove, or reorder controls; `disabledWhen` is not supported on `FileUpload`).

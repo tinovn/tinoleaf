@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::{Number, Value};
 
-use super::{ActionField, FieldBase, FormField, Untyped, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options, keep_on_create_another_option};
 use crate::schema::FieldKind;
 use crate::value::{NumberLiteral, NumberValue};
 
@@ -19,6 +19,7 @@ pub struct NumberInput<M> {
 }
 
 field_options!(NumberInput);
+keep_on_create_another_option!(NumberInput);
 
 impl<M: Model> NumberInput<M> {
     /// Takes a number column: an integer, `f32` or `f64`.

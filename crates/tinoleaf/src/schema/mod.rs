@@ -57,8 +57,8 @@ pub use table::{
 };
 pub use widget::{
     ChartRangeOption, ChartSeriesData, ChartValueFormat, ChartVariant, ChartWidgetData, DashboardPeriodSpec,
-    PeriodPreset, PeriodPresetKind, Stat, StatBadge, StatFormat, StatsData, TableWidgetData, Widget, WidgetKind,
-    WidgetSpan,
+    ListKpiItemData, ListKpiSpec, ListKpisData, ListKpisSpec, PeriodPreset, PeriodPresetKind, Stat, StatBadge,
+    StatFormat, StatsData, TableWidgetData, Widget, WidgetKind, WidgetSpan,
 };
 
 /// Version of the schema this crate sends. A renderer built for another version must not be used.

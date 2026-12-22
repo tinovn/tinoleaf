@@ -111,52 +111,114 @@ test.describe("signed in", () => {
 });
 
 // Its own logins: tab 2 signs out, which would end the shared session of signed-in.setup.ts.
-test("after another tab signs in as someone else, a save in this tab writes nothing and the page reloads", async ({ context }) => {
-  const tab1 = await context.newPage();
-  await signIn(tab1, ADMIN);
-  const key = await cakeKey(tab1);
+// Tests both dirty-form Save lock (preserves typed text, 0 PATCH, no reload) and clean-form reload (0.3.2 behavior)
+// under a single account switch so `/admin/_login` stays well within its 20-per-15m IP rate limit.
+test("after another tab signs in as someone else, a dirty form locks Save without writing while a clean form reloads the page", async ({
+  context,
+}) => {
+  const tabDirty = await context.newPage();
+  await signIn(tabDirty, ADMIN);
+  const key = await cakeKey(tabDirty);
   const before = await productName(context, key);
-  await tab1.goto(`/admin/products/${key}/edit`);
-  await tab1.getByRole("textbox", { name: "Tên" }).fill("Ghi bởi người cũ");
+
+  await tabDirty.goto(`/admin/products/${key}/edit`);
+  await tabDirty.getByRole("textbox", { name: "Tên" }).fill("Ghi bởi người cũ");
+
+  const tabClean = await context.newPage();
+  await tabClean.goto(`/admin/products/${key}/edit`);
+  await expect(tabClean.getByRole("textbox", { name: "Tên" })).toHaveValue(before);
 
   const tab2 = await context.newPage();
   await tab2.goto("/admin");
   await signOut(tab2);
   await signIn(tab2, ADMIN_2);
 
-  let writes = 0;
-  tab1.on("request", (r) => {
-    if (r.method() === "PATCH") writes += 1;
+  // 1. Dirty form: locks Save, does NOT reload, keeps typed text, shows lock alert, and refuses second submit too.
+  let dirtyWrites = 0;
+  let dirtyReloads = 0;
+  tabDirty.on("request", (r) => {
+    if (r.method() === "PATCH") dirtyWrites += 1;
   });
-  const reloaded = tab1.waitForEvent("load");
-  await tab1.getByRole("button", { name: "Lưu" }).click();
-  await reloaded;
-  expect(writes, "no write is sent as the new user").toBe(0);
+  tabDirty.on("load", () => {
+    dirtyReloads += 1;
+  });
+
+  await tabDirty.getByRole("button", { name: "Lưu" }).first().click();
+  const lockAlert = tabDirty
+    .getByRole("alert")
+    .filter({ hasText: "Phiên đăng nhập đã chuyển sang tài khoản khác" });
+  await expect(lockAlert).toBeVisible();
+  await expect(lockAlert.getByRole("button", { name: "Tải lại trang" })).toBeVisible();
+  await expect(tabDirty.getByRole("textbox", { name: "Tên" })).toHaveValue("Ghi bởi người cũ");
+  await expect(tabDirty.getByRole("button", { name: "Lưu" }).first()).toBeDisabled();
+
+  await tabDirty.locator("form").evaluate((f: HTMLFormElement) => f.requestSubmit());
+  await tabDirty.waitForTimeout(300);
+
+  expect(dirtyReloads, "dirty form is held without reloading").toBe(0);
+  expect(dirtyWrites, "no write is sent as the new user from dirty form").toBe(0);
   expect(await productName(context, key)).toBe(before);
-  await expect(tab1.getByRole("textbox", { name: "Tên" })).toHaveValue(before);
+
+  // 2. Clean form (no unsaved edits): sends 0 PATCH requests and automatically reloads the page as in 0.3.2.
+  let cleanWrites = 0;
+  tabClean.on("request", (r) => {
+    if (r.method() === "PATCH") cleanWrites += 1;
+  });
+  const reloaded = tabClean.waitForEvent("load");
+  await tabClean.getByRole("button", { name: "Lưu" }).click();
+  await reloaded;
+  expect(cleanWrites, "no write is sent as the new user from clean form").toBe(0);
+  expect(await productName(context, key)).toBe(before);
+  await expect(tabClean.getByRole("textbox", { name: "Tên" })).toHaveValue(before);
 });
 
-test("no page of the panel breaks the CSP or logs an error", async ({ page }) => {
+test("no page of the panel breaks the CSP or logs an error", async ({ browser }, testInfo) => {
   const problems: string[] = [];
-  page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
-  page.on("console", (message) => {
-    // The browser logs every 401 answer (the login page asks _me before anyone signed in): expected.
-    if (/status of 401/.test(message.text())) return;
-    if (message.type() === "error" || message.type() === "warning") problems.push(`${message.type()}: ${message.text()}`);
-  });
-  await page.addInitScript(() => {
-    document.addEventListener("securitypolicyviolation", (event) =>
-      console.error(`CSP ${event.effectiveDirective} blocked ${event.blockedURI || "inline"}`),
-    );
-  });
-  // Its own login: the sign-in page is checked too.
-  await page.goto("/admin/login");
-  await signIn(page, ADMIN);
-  const key = await cakeKey(page);
-  for (const path of ["/admin", "/admin/orders", "/admin/customers", "/admin/products", "/admin/products/create", `/admin/products/${key}/edit`, "/admin/categories"]) {
-    await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+  const attachGuards = async (p: Page) => {
+    p.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
+    p.on("console", (message) => {
+      // The browser logs every 401 answer (the login page asks _me before anyone signed in): expected.
+      if (/status of 401/.test(message.text())) return;
+      if (message.type() === "error" || message.type() === "warning") {
+        problems.push(`${message.type()}: ${message.text()}`);
+      }
+    });
+    await p.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", (event) =>
+        console.error(`CSP ${event.effectiveDirective} blocked ${event.blockedURI || "inline"}`),
+      );
+    });
+  };
+
+  const { baseURL, locale, timezoneId, viewport } = testInfo.project.use;
+  const guestCtx = await browser.newContext({ baseURL, locale, timezoneId, viewport });
+  const signedCtx = await browser.newContext({ baseURL, locale, timezoneId, viewport, storageState: ADMIN_STATE });
+  try {
+    const guestPage = await guestCtx.newPage();
+    await attachGuards(guestPage);
+    await guestPage.goto("/admin/login");
+    await expect(guestPage.getByRole("heading", { level: 1 })).toBeVisible();
+    await guestPage.waitForLoadState("networkidle");
+
+    const page = await signedCtx.newPage();
+    await attachGuards(page);
+    const key = await cakeKey(page);
+    for (const path of [
+      "/admin",
+      "/admin/orders",
+      "/admin/customers",
+      "/admin/products",
+      "/admin/products/create",
+      `/admin/products/${key}/edit`,
+      "/admin/categories",
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+    }
+    expect(problems).toEqual([]);
+  } finally {
+    await guestCtx.close();
+    await signedCtx.close();
   }
-  expect(problems).toEqual([]);
 });

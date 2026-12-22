@@ -1004,6 +1004,112 @@ describe("schema/v1 fixtures", () => {
     ).toBe(false);
   });
 
+  it("validates v1.20 Form flags, ChoiceWithDescription icon/color, RadioField.buttons, ListKpis, Table.quick_view, and InfolistRecord", () => {
+    const validateForm = ajv.getSchema("tinoleaf#/$defs/Form")!;
+    const validateRadio = ajv.getSchema("tinoleaf#/$defs/RadioField")!;
+    const validateUpload = ajv.getSchema("tinoleaf#/$defs/FileUploadField")!;
+    const validateTable = ajv.getSchema("tinoleaf#/$defs/Table")!;
+    const validateListKpisSpec = ajv.getSchema("tinoleaf#/$defs/ListKpisSpec")!;
+    const validateListKpiItem = ajv.getSchema("tinoleaf#/$defs/ListKpiItemData")!;
+    const validateListKpisData = ajv.getSchema("tinoleaf#/$defs/ListKpisData")!;
+    const validateInfolistRecord = ajv.getSchema("tinoleaf#/$defs/InfolistRecord")!;
+
+    expect(
+      validateForm({
+        sections: [{ fields: [{ type: "text", name: "a", label: "A", no_character_count: true, keep_on_create_another: true }] }],
+        create_another: true,
+        no_unsaved_warning: true,
+        no_floating_save_bar: true,
+      }),
+    ).toBe(true);
+    expect(
+      validateForm({
+        sections: [{ fields: [{ type: "text", name: "a", label: "A" }] }],
+        create_another: false,
+      }),
+    ).toBe(false);
+
+    expect(
+      validateRadio({
+        type: "radio",
+        name: "mode",
+        label: "Mode",
+        options: [{ value: "a", label: "A", icon: "crown", color: "warning" }],
+        buttons: true,
+        keep_on_create_another: true,
+      }),
+    ).toBe(true);
+    expect(
+      validateRadio({
+        type: "radio",
+        name: "mode",
+        label: "Mode",
+        options: [{ value: "a", label: "A" }],
+        buttons: false,
+      }),
+    ).toBe(false);
+
+    expect(
+      validateUpload({
+        type: "file_upload",
+        name: "photos",
+        label: "Photos",
+        max_kb: 1024,
+        accept: ["image/png"],
+        no_constraints_hint: true,
+      }),
+    ).toBe(true);
+    expect(
+      validateUpload({
+        type: "file_upload",
+        name: "photos",
+        label: "Photos",
+        max_kb: 1024,
+        accept: ["image/png"],
+        keep_on_create_another: true,
+      }),
+    ).toBe(false);
+
+    expect(validateTable({ columns: [{ type: "text", name: "a", label: "A" }], quick_view: true })).toBe(true);
+    expect(validateTable({ columns: [{ type: "text", name: "a", label: "A" }], quick_view: false })).toBe(false);
+
+    expect(validateListKpisSpec({ items: [{ id: "pending", label: "Chờ xử lý", format: "number", filter_tab: "pending" }] })).toBe(true);
+    expect(validateListKpisSpec({ items: [] })).toBe(false);
+    expect(
+      validateListKpisSpec({
+        items: Array.from({ length: 7 }, (_, i) => ({ id: `k-${i}`, label: `K${i}`, format: "number" })),
+      }),
+    ).toBe(false);
+
+    expect(validateListKpiItem({ id: "pending", value: 0, note: "Hôm nay: +3" })).toBe(true);
+    expect(validateListKpiItem({ id: "cancel-rate", error: true })).toBe(true);
+    expect(validateListKpiItem({ id: "pending" })).toBe(false);
+    expect(validateListKpiItem({ id: "pending", value: 1, error: true })).toBe(false);
+    expect(validateListKpiItem({ id: "pending", note: "x", error: true })).toBe(false);
+    expect(validateListKpiItem({ id: "pending", value: 1, error: false })).toBe(false);
+
+    expect(validateListKpisData({ items: [{ id: "pending", value: 12 }, { id: "cancel-rate", error: true }] })).toBe(true);
+    expect(validateListKpisData({ items: [] })).toBe(false);
+
+    expect(
+      validateInfolistRecord({
+        key: "1",
+        data: { name: "Lan" },
+        can: { view: true, update: true, delete: false },
+        title: "Lan",
+        actions: [{ type: "custom", name: "upgrade-vip", label: "Nâng hạng" }],
+      }),
+    ).toBe(true);
+    expect(
+      validateInfolistRecord({
+        key: "1",
+        data: { name: "Lan" },
+        can: { view: true, update: true, delete: false },
+        title: "",
+      }),
+    ).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
@@ -1061,7 +1167,7 @@ describe("Page fixtures render", () => {
               ? orderActionUrlRows
               : name === "page.shop-orders-link-column.json"
                 ? orderLinkRows
-                : name === "page.shop-orders-filter-defaults.json"
+                : name === "page.shop-orders-filter-defaults.json" || name === "page.list-kpis.json"
                   ? orderRows
                   : name === "page.shop-products-inline-edit.json"
                     ? inlineEditRows
@@ -1173,5 +1279,50 @@ describe("Page fixtures render", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it("ignores v1.20 form, list_kpis, and quick_view fields gracefully without crashing", async () => {
+    const createBase = fixtures.find(([n]) => n === "page.shop-products-create.json")![1] as Page;
+    const formV20 = fixtures.find(([n]) => n === "form.v1-20.json")![1] as Page["form"];
+    const quickViewRecord = fixtures.find(([n]) => n === "infolist-record.quick-view.json")![1];
+    const viewBase = fixtures.find(([n]) => n === "page.shop-order-view.json")![1] as Page;
+
+    const renderPage = (page: Page, infolistBody: unknown = infolistRecord) => {
+      const api = createApiClient({
+        base: "/admin",
+        guard: createSessionGuard({ reload: () => {}, toLogin: () => {} }),
+        fetch: async (input) => {
+          const url = String(input);
+          if (url.includes("/_options/")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+          if (url.includes("/_infolist/")) return new Response(JSON.stringify(infolistBody), { status: 200 });
+          return new Response(JSON.stringify(page), { status: 200 });
+        },
+        cookie: () => "",
+      });
+      return render(
+        <QueryClientProvider client={createQueryClient()}>
+          <ApiContext.Provider value={api}>
+            <RouterContext.Provider value={createRouter()}>
+              <TextProvider locale="vi">
+                <TinoUIProvider>
+                  <ToastProvider>
+                    <SchemaPage pageId="x" />
+                  </ToastProvider>
+                </TinoUIProvider>
+              </TextProvider>
+            </RouterContext.Provider>
+          </ApiContext.Provider>
+        </QueryClientProvider>,
+      );
+    };
+
+    const formRender = renderPage({ ...createBase, form: formV20 });
+    expect(await screen.findByLabelText(/Tên sản phẩm/)).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Kiểu hiển thị" })).toBeTruthy();
+    formRender.unmount();
+
+    const viewRender = renderPage(viewBase, quickViewRecord);
+    expect(await screen.findByRole("heading", { name: viewBase.page.title })).toBeTruthy();
+    viewRender.unmount();
   });
 });

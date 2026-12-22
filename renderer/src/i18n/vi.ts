@@ -552,6 +552,45 @@ export const vi = {
   // Khác biệt Việt Nam & che dữ liệu nhạy cảm (1.19)
   csvExportMaskedOption: "Xuất CSV (đã che dữ liệu nhạy cảm)",
   csvExportUnmaskedOption: "Xuất CSV (dữ liệu gốc)",
+  // Nạp mô-đun giao diện theo yêu cầu
+  chunkLoadFailedTitle: "Không tải được thành phần giao diện",
+  chunkLoadFailedText:
+    "Ứng dụng có thể vừa được cập nhật hoặc kết nối mạng bị gián đoạn. Thử lại hoặc tải lại trang.",
+  chunkRetry: "Thử lại",
+  chunkReloadPage: "Tải lại trang",
+  // Dải số liệu đầu danh sách (1.20)
+  listKpisLabel: "Chỉ số vận hành",
+  listKpisTileError: "Không tải được",
+  listKpisToggleCharts: "Xem biểu đồ chi tiết",
+  // Ngăn kéo xem nhanh trên danh sách (1.20)
+  quickViewButton: "Xem nhanh",
+  quickViewRowLabel: (name: string) => `Xem nhanh: ${name}`,
+  quickViewPrev: "Bản ghi trước",
+  quickViewNext: "Bản ghi tiếp theo",
+  quickViewOpenDetail: "Mở trang chi tiết",
+  quickViewPosition: (index: number, total: number) => `${index} / ${total}`,
+  quickViewClose: "Đóng",
+  quickViewLoading: "Đang tải chi tiết bản ghi",
+  // Nâng cấp biểu mẫu (1.20)
+  formSaveAndCreateAnother: "Lưu và tạo tiếp",
+  formCreatedAnother: (singular: string) => `Đã tạo ${singular}. Bạn có thể nhập tiếp bản ghi mới.`,
+  formOpenCreatedRecord: "Mở bản ghi vừa tạo",
+  formLeaveTitle: "Rời trang khi chưa lưu?",
+  formLeaveText: "Các thay đổi bạn vừa nhập chưa được lưu và sẽ bị mất nếu rời trang.",
+  formLeaveUploadText: "Tệp đang tải lên dở sẽ bị huỷ và các thay đổi chưa lưu sẽ bị mất nếu rời trang.",
+  formLeaveStay: "Ở lại tiếp tục sửa",
+  formLeaveDiscard: "Bỏ thay đổi và rời trang",
+  formSessionExpiredDiscard: "Bỏ thay đổi và đăng nhập lại",
+  formAccountChangedTitle: "Phiên đăng nhập đã chuyển sang tài khoản khác",
+  formAccountChangedText:
+    "Bạn vừa đăng nhập bằng tài khoản khác ở tab mới. Để bảo vệ dữ liệu, không thể lưu biểu mẫu này dưới tên tài khoản mới. Hãy tải lại trang.",
+  formContextChangedTitle: "Ngữ cảnh làm việc đã thay đổi",
+  formContextChangedText:
+    "Phiên đăng nhập mới đang ở ngữ cảnh làm việc khác lúc mở biểu mẫu. Hãy tải lại trang trước khi tiếp tục.",
+  formReloadPage: "Tải lại trang",
+  uploadConstraintMaxFiles: (maxFiles: string) => `Tối đa ${maxFiles} tệp`,
+  uploadConstraintFormats: (formats: string) => `Định dạng: ${formats}`,
+  uploadConstraintMaxEach: (maxSize: string) => `Tối đa ${maxSize} mỗi tệp`,
 };
 
 export type Text = typeof vi;

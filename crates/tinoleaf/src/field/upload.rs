@@ -31,6 +31,7 @@ pub struct FileUpload<M> {
     accept: Vec<String>,
     disk: Option<String>,
     directory: Option<String>,
+    constraints_hint: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -49,6 +50,7 @@ impl<M: Model> FileUpload<M> {
             accept: Vec::new(),
             disk: None,
             directory: None,
+            constraints_hint: true,
             model: PhantomData,
         }
     }
@@ -105,6 +107,13 @@ impl<M> FileUpload<M> {
         self.directory = Some(directory.into());
         self
     }
+
+    /// Shows or hides the automatic file-count, format, and size summary below the dropzone. Default: `true`.
+    #[must_use]
+    pub fn constraints_hint(mut self, enabled: bool) -> Self {
+        self.constraints_hint = enabled;
+        self
+    }
 }
 
 impl<M> From<FileUpload<M>> for FormField<M> {
@@ -120,6 +129,7 @@ impl<M> From<FileUpload<M>> for FormField<M> {
             max_files: field.max_files,
             max_kb: field.max_kb.unwrap_or(DEFAULT_MAX_KB),
             accept,
+            no_constraints_hint: !field.constraints_hint,
         };
         let mut spec = field.base.spec(kind, None);
         spec.upload = Some(UploadSpec {

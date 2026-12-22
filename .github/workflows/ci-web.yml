@@ -63,3 +63,8 @@ jobs:
       - run: pnpm -C renderer test
       # Builds the renderer (tinoleaf.js gzip budget) and compares it with crates/tinoleaf-react/dist/
       - run: pnpm check:dist
+      # Browser-only multi-industry demo (@tinoleaf/demo)
+      - run: pnpm -C demo lint
+      - run: pnpm -C demo typecheck
+      - run: pnpm -C demo test
+      - run: pnpm -C demo build

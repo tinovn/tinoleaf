@@ -74,6 +74,8 @@ final class FileUpload extends Field
 
     private ?string $directory = null;
 
+    private bool $constraintsHint = true;
+
     public static function make(string $name): self
     {
         return new self($name);
@@ -183,6 +185,23 @@ final class FileUpload extends Field
         return $this;
     }
 
+    public function constraintsHint(bool $enabled = true): self
+    {
+        $this->constraintsHint = $enabled;
+
+        return $this;
+    }
+
+    public function hasConstraintsHint(): bool
+    {
+        return $this->constraintsHint;
+    }
+
+    public function keepOnCreateAnother(bool $keep = true): static
+    {
+        throw new InvalidArgumentException("Field `{$this->name}` cannot use keep_on_create_another().");
+    }
+
     public function isImage(): bool
     {
         return $this->image;
@@ -268,6 +287,7 @@ final class FileUpload extends Field
             image: $this->image,
             multiple: $this->multiple,
             max_files: $this->maxFiles,
+            no_constraints_hint: ! $this->constraintsHint,
         );
     }
 }

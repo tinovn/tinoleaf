@@ -87,22 +87,23 @@ func (f *MultiSelect) initDef() {
 			dependsOn = slices.Clone(f.def.dependsOn)
 		}
 		return schema.MultiSelectField{
-			Name:              n.Name,
-			Label:             f.resolvedLabel(n.Label),
-			Required:          f.def.required,
-			Disabled:          f.disabled,
-			DisabledWhen:      n.DisabledWhen,
-			VisibleWhen:       n.VisibleWhen,
-			Hint:              f.hint,
-			Placeholder:       f.placeholder,
-			Span:              f.span,
-			Default:           f.defaultVal,
-			Options:           options,
-			Searchable:        f.searchable,
-			MinItems:          f.minItems,
-			MaxItems:          f.maxItems,
-			OptionsFromServer: f.def.optionsUsing != nil,
-			DependsOn:         dependsOn,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Options:             options,
+			Searchable:          f.searchable,
+			MinItems:            f.minItems,
+			MaxItems:            f.maxItems,
+			OptionsFromServer:   f.def.optionsUsing != nil,
+			DependsOn:           dependsOn,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 }
@@ -233,6 +234,12 @@ func (f *MultiSelect) OptionsUsing[U any](fn func(ctx context.Context, oc *Optio
 // re-fetch server-computed choices via POST _options. Requires OptionsUsing.
 func (f *MultiSelect) DependsOn(fields ...string) *MultiSelect {
 	f.def.dependsOn = append(f.def.dependsOn, fields...)
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *MultiSelect) KeepOnCreateAnother() *MultiSelect {
+	f.setKeepOnCreateAnother()
 	return f
 }
 

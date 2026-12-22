@@ -48,6 +48,7 @@ final class Toggle extends Field
             placeholder: $this->optionalText($this->placeholder),
             span: $this->span,
             default: $this->default,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 }

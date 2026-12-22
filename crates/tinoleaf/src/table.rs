@@ -65,6 +65,7 @@ pub struct Table<M> {
     tabs: Vec<TabSpec>,
     default_tab: Option<String>,
     saved_views: bool,
+    quick_view: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -96,6 +97,7 @@ impl<M> Default for Table<M> {
             tabs: Vec::new(),
             default_tab: None,
             saved_views: false,
+            quick_view: false,
             model: PhantomData,
         }
     }
@@ -358,6 +360,17 @@ impl<M: Model> Table<M> {
         self
     }
 
+    /// Enables the right-side quick-view drawer on the resource list page (`?preview=<key>`, schema/v1 1.20),
+    /// reusing `R::infolist()`, `R::can_view(user, &record)`, and record actions.
+    ///
+    /// `Panel::check` verifies that `R::infolist()` is non-empty when enabled.
+    /// Automatically stripped when a table is embedded in a `RelationManager` or `CustomPage` `PageTable`.
+    #[must_use]
+    pub fn quick_view(mut self) -> Self {
+        self.quick_view = true;
+        self
+    }
+
     /// The table as schema v1.
     pub fn schema(&self) -> schema::Table {
         self.clone().into_spec().schema
@@ -413,6 +426,7 @@ impl<M: Model> Table<M> {
             tabs: tab_schemas,
             default_tab,
             saved_views: None,
+            quick_view: self.quick_view,
         };
         let mut spec = TableSpec {
             schema,
@@ -771,7 +785,7 @@ impl TableSpec {
         }
     }
 
-    /// Removes resource-list-only shortcuts metadata (`tabs`, `default_tab`, `saved_views`) when a
+    /// Removes resource-list-only shortcuts metadata (`tabs`, `default_tab`, `saved_views`, `quick_view`) when a
     /// resource table is inherited by a relation manager.
     pub(crate) fn strip_shortcuts(&mut self) {
         self.tabs.clear();
@@ -779,6 +793,12 @@ impl TableSpec {
         self.schema.tabs.clear();
         self.schema.default_tab = None;
         self.schema.saved_views = None;
+        self.schema.quick_view = false;
+    }
+
+    /// Strips `quick_view` from tables embedded in relation managers or custom page table blocks.
+    pub(crate) fn strip_quick_view(&mut self) {
+        self.schema.quick_view = false;
     }
 
     /// Builds `Table.saved_views` capability for `_schema` when both panel and table enable `saved_views`.

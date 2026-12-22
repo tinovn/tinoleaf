@@ -1,4 +1,5 @@
 // Renderer text, English. Same keys as vi.ts (typed by it).
+import { registerLocaleText } from "./registry";
 import type { Text } from "./vi";
 
 export const en: Text = {
@@ -541,4 +542,46 @@ export const en: Text = {
   // Vietnam localization & sensitive data masking (1.19)
   csvExportMaskedOption: "Export CSV (masked sensitive data)",
   csvExportUnmaskedOption: "Export CSV (original unmasked data)",
+  // On-demand interface chunks
+  chunkLoadFailedTitle: "Could not load interface component",
+  chunkLoadFailedText:
+    "The application may have been updated or the network connection was interrupted. Try again or reload the page.",
+  chunkRetry: "Try again",
+  chunkReloadPage: "Reload page",
+  // List header KPI strip (1.20)
+  listKpisLabel: "Operational metrics",
+  listKpisTileError: "Unavailable",
+  listKpisToggleCharts: "View detailed charts",
+  // Quick-view drawer on list page (1.20)
+  quickViewButton: "Quick view",
+  quickViewRowLabel: (name) => `Quick view: ${name}`,
+  quickViewPrev: "Previous record",
+  quickViewNext: "Next record",
+  quickViewOpenDetail: "Open detail page",
+  quickViewPosition: (index, total) => `${index} / ${total}`,
+  quickViewClose: "Close",
+  quickViewLoading: "Loading record details",
+  // Form upgrades (1.20)
+  formSaveAndCreateAnother: "Save and create another",
+  formCreatedAnother: (singular) =>
+    `${singular.charAt(0).toUpperCase()}${singular.slice(1)} created. Ready for the next entry.`,
+  formOpenCreatedRecord: "Open created record",
+  formLeaveTitle: "Leave with unsaved changes?",
+  formLeaveText: "Your unsaved changes will be lost if you leave this page.",
+  formLeaveUploadText: "In-progress file uploads will be cancelled and unsaved changes will be lost if you leave.",
+  formLeaveStay: "Stay and keep editing",
+  formLeaveDiscard: "Discard changes and leave",
+  formSessionExpiredDiscard: "Discard changes and sign in",
+  formAccountChangedTitle: "Signed in as a different account",
+  formAccountChangedText:
+    "Another account signed in from a different tab. To protect data integrity, these changes cannot be saved under the new account. Reload the page to continue.",
+  formContextChangedTitle: "Working context changed",
+  formContextChangedText:
+    "The active working context changed in another tab. Reload the page before continuing.",
+  formReloadPage: "Reload page",
+  uploadConstraintMaxFiles: (maxFiles) => `Up to ${maxFiles} files`,
+  uploadConstraintFormats: (formats) => `Formats: ${formats}`,
+  uploadConstraintMaxEach: (maxSize) => `Up to ${maxSize} each`,
 };
+
+registerLocaleText("en", en);

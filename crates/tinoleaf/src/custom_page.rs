@@ -300,6 +300,7 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
                     if table.can_view_any(user) {
                         let spec = table.table_spec();
                         let mut table_schema = spec.schema.clone();
+                        table_schema.quick_view = false;
                         spec.gate_schema_for_user(panel, user, &mut table_schema);
                         table_schema.customizable = spec.build_customizable_spec(panel.table_preferences);
                         out.push(CustomPageBlock::Table(CustomPageTableBlock {
@@ -384,7 +385,9 @@ impl<R: Resource> PageTable<R> {
     where
         F: FnOnce(Table<R::Model>) -> Table<R::Model>,
     {
-        self.table = build(Table::new()).into_spec();
+        let mut spec = build(Table::new()).into_spec();
+        spec.strip_quick_view();
+        self.table = spec;
         self
     }
 
@@ -497,6 +500,7 @@ type SaveErasedFn<U> = Arc<
             &'a Request,
             &'a Map<String, Value>,
             &'a HashMap<String, String>,
+            InvalidInput,
         ) -> BoxFuture<'a, laravel::Result<ActionResult>>
         + Send
         + Sync,
@@ -617,18 +621,21 @@ where
         Fut: Future<Output = laravel::Result<ActionOutcome>> + Send + 'static,
     {
         let handler = Arc::new(handler);
-        self.save = Some(Arc::new(move |panel, ctx, request, body, labels| {
+        self.save = Some(Arc::new(move |panel, ctx, request, body, labels, deferred| {
             let handler = Arc::clone(&handler);
             let locale = panel.locale;
             Box::pin(async move {
-                let validated = validate_typed_input::<In>(Some(request), Some(body))
-                    .await
-                    .map_err(|err| match err.downcast_ref::<InvalidInput>() {
-                        Some(invalid) if locale != Locale::En => {
-                            translate_invalid_input(locale, labels, false, invalid).into()
-                        }
-                        _ => err,
-                    })?;
+                let validated = crate::http::records::merge_validation_result_with_deferred(
+                    validate_typed_input::<In>(Some(request), Some(body)).await,
+                    deferred,
+                    "",
+                )
+                .map_err(|err| match err.downcast_ref::<InvalidInput>() {
+                    Some(invalid) if locale != Locale::En => {
+                        translate_invalid_input(locale, labels, false, invalid).into()
+                    }
+                    _ => err,
+                })?;
                 let decoded = validated.downcast::<In>()?;
                 let mut result = handler(ctx, decoded).await?.into_result();
                 result.fill_form.clear();
@@ -667,6 +674,7 @@ pub(crate) trait ErasedPageForm<U>: Send + Sync {
         ctx: PageFormContext<U>,
         request: &'a Request,
         body: &'a Map<String, Value>,
+        deferred: InvalidInput,
     ) -> BoxFuture<'a, laravel::Result<ActionResult>>;
 }
 
@@ -716,9 +724,10 @@ impl<U: Send + Sync + 'static> ErasedPageForm<U> for CompiledPageForm<U> {
         ctx: PageFormContext<U>,
         request: &'a Request,
         body: &'a Map<String, Value>,
+        deferred: InvalidInput,
     ) -> BoxFuture<'a, laravel::Result<ActionResult>> {
         match &self.save {
-            Some(save) => save(panel, ctx, request, body, &self.labels),
+            Some(save) => save(panel, ctx, request, body, &self.labels, deferred),
             None => Box::pin(async { Err(forbidden()) }),
         }
     }

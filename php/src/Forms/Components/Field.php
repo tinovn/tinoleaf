@@ -34,6 +34,8 @@ abstract class Field
     /** @var 'full'|1|2|3|4|null */
     protected int|string|null $span = null;
 
+    protected bool $keepOnCreateAnother = false;
+
     /** @var list<mixed> */
     protected array $rules = [];
 
@@ -109,6 +111,18 @@ abstract class Field
         $this->span = 'full';
 
         return $this;
+    }
+
+    public function keepOnCreateAnother(bool $keep = true): static
+    {
+        $this->keepOnCreateAnother = $keep;
+
+        return $this;
+    }
+
+    public function shouldKeepOnCreateAnother(): bool
+    {
+        return $this->keepOnCreateAnother;
     }
 
     /** @param  array<int, mixed>|string  $rules */

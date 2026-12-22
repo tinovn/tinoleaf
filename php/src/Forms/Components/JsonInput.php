@@ -121,6 +121,7 @@ final class JsonInput extends Field
             span: $this->span,
             default: $this->default,
             rows: $this->rows,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 

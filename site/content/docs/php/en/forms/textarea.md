@@ -59,12 +59,13 @@ Sets the visible height in text rows (defaults to `4`).
 Textarea::make('description')->rows(6);
 ```
 
-### `maxLength` {#max-length}
+### `maxLength` and `characterCount` {#max-length}
 
-Caps the maximum character count and enables the live `typed / max` counter.
+Sets the maximum Unicode character count and enables the live `{count} / {max_length}` code-point counter by default. Call `->characterCount(false)` to hide the counter:
 
-```php check="Textarea,maxLength"
+```php check="Textarea,maxLength,characterCount"
 Textarea::make('description')->maxLength(500);
+Textarea::make('note')->maxLength(300)->characterCount(false);
 ```
 
 ### `default` {#default}

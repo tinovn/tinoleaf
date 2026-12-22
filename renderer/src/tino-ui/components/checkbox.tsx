@@ -1,4 +1,4 @@
-// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
+// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
 // Ô đánh dấu dùng <input type="checkbox"> thật (bàn phím, form, trình đọc màn hình chạy sẵn), vẽ lại ô 18 px.
 // checked="mixed" bật indeterminate (đọc là "chọn một phần"), dùng cho ô "chọn tất cả" của bảng.
 import { Check, Minus } from "lucide-react";

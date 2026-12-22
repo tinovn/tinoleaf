@@ -35,7 +35,8 @@ import { PanelSwitcher } from "./panel-switcher";
 import { useGlobalSearch } from "./use-global-search";
 import type { Theme, ThemeMode } from "./use-theme";
 import type { AppearanceController } from "../theme/appearance";
-import { AppearanceDrawer } from "../theme/appearance-drawer";
+import { LazyOverlay } from "../lazy/lazy-boundary";
+import { accountViewsLoader } from "../lazy/loaders";
 
 const MINI_KEY = "tinoleaf.sidebar-mini";
 const DEFAULT_ICON: DuoIconName = "doc";
@@ -150,18 +151,21 @@ export function PanelShell({
     page: schema.data,
   });
 
-  const signOut = async () => {
-    try {
-      await api.logout();
-    } catch (err) {
-      if (!isApiError(err, "unauthenticated")) {
-        toast({ tone: "bad", title: t.signOutFailed, duration: 0 });
-        return;
+  const signOut = () => {
+    const target = loginHref(base);
+    router.requestLeave(target, async (commitLeave) => {
+      try {
+        await api.logout();
+      } catch (err) {
+        if (!isApiError(err, "unauthenticated")) {
+          toast({ tone: "bad", title: t.signOutFailed, duration: 0 });
+          return;
+        }
       }
-    }
-    // Nothing of this session may stay on screen or in the cache.
-    queryClient.clear();
-    router.navigate(loginHref(base), { replace: true });
+      // Nothing of this session may stay on screen or in the cache.
+      queryClient.clear();
+      commitLeave(() => router.navigate(target, { replace: true }));
+    });
   };
 
   // Signed in to the app but without `view_panel`: no frame, only the way out.
@@ -281,14 +285,25 @@ export function PanelShell({
     >
       {children}
       {canCustomizeAppearance && (
-        <AppearanceDrawer
+        <LazyOverlay
           open={appearanceOpen}
           onClose={() => setAppearanceOpen(false)}
-          panel={panel}
-          theme={theme}
-          mode={themeMode}
-          onModeChange={onThemeModeChange}
-          appearance={appearance}
+          kind="drawer"
+          size="md"
+          title={t.appearanceTitle}
+          sub={t.appearanceSub}
+          loader={accountViewsLoader}
+          render={({ AppearanceDrawer }) => (
+            <AppearanceDrawer
+              open={appearanceOpen}
+              onClose={() => setAppearanceOpen(false)}
+              panel={panel}
+              theme={theme}
+              mode={themeMode}
+              onModeChange={onThemeModeChange}
+              appearance={appearance}
+            />
+          )}
         />
       )}
     </AppFrame>

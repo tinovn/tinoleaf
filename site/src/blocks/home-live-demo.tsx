@@ -6,7 +6,7 @@
 import { cx, FOCUS_RING, useTinoLink } from "@tino/ui";
 import { useEffect, useState } from "react";
 import { LIVE_TYPING_CODE, type HomeContent } from "../content/home-data";
-import { DEMO_EMAIL, DEMO_GO_URL, DEMO_PASSWORD, DEMO_RUST_URL } from "../content/site-text";
+import { DEMO_EMAIL, DEMO_GO_URL, DEMO_INDUSTRIES_URL, DEMO_PASSWORD, DEMO_RUST_URL } from "../content/site-text";
 import { TOKEN_CLASS } from "../lib/code-highlight";
 import { useServerStack } from "./stack-tabs";
 
@@ -279,9 +279,18 @@ export function HomeRealPanel({ content }: { content: HomeContent }) {
 
       <div className="mt-[18px] flex flex-wrap items-center gap-x-5 gap-y-3 text-[14px]">
         <Link
-          href={DEMO_RUST_URL}
+          href={DEMO_INDUSTRIES_URL}
           className={cx(
             "inline-flex min-h-11 items-center rounded-[9px] bg-tl-btn px-4 font-semibold text-tl-btn-ink transition-opacity hover:opacity-90",
+            FOCUS_RING,
+          )}
+        >
+          {content.demoIndustriesCta}
+        </Link>
+        <Link
+          href={DEMO_RUST_URL}
+          className={cx(
+            "inline-flex min-h-11 items-center rounded-[9px] border border-tl-line2 px-4 text-tl-ink transition-colors hover:border-tl-ac hover:text-tl-ac",
             FOCUS_RING,
           )}
         >

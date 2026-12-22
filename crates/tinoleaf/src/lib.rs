@@ -20,6 +20,7 @@ mod infolist;
 mod join;
 mod label;
 mod link_url;
+mod list_kpis;
 pub mod notifications;
 mod panel;
 mod panel_check;
@@ -63,6 +64,7 @@ pub use field::{
 pub use filter::{DateRangeFilter, FilterField, SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Fieldset, Form, Section, Tab, Tabs};
 pub use infolist::{Infolist, InfolistSection};
+pub use list_kpis::{ListKpi, ListKpiValue, ListKpis};
 pub use panel::{ContextPicker, Panel};
 pub use panel_check::PanelError;
 pub use password_reset::PasswordReset;
@@ -74,9 +76,10 @@ pub use request_context::RequestContext;
 pub use resource::Resource;
 pub use saved_views::SavedViews;
 pub use schema::{
-    Appearance, Choice, ColumnSummaryValue, ContextChoices, ContextOption, Corners, LoginHero, Palette, PanelFont,
-    RepeaterItem, SCHEMA_VERSION, SavedViewItem, SavedViewState, SavedViewsCapability, SavedViewsListResponse,
-    SummaryKind, TabCountsResponse, TableCustomizableSpec, TableDensity, TablePreferencePayload, TableTabSpec,
+    Appearance, Choice, ChoiceWithDescription, ColumnSummaryValue, ContextChoices, ContextOption, Corners, LoginHero,
+    Palette, PanelFont, RepeaterItem, SCHEMA_VERSION, SavedViewItem, SavedViewState, SavedViewsCapability,
+    SavedViewsListResponse, SummaryKind, TabCountsResponse, TableCustomizableSpec, TableDensity,
+    TablePreferencePayload, TableTabSpec,
 };
 pub use table::{Table, TableTab};
 pub use widget::{
@@ -88,10 +91,10 @@ pub use widget::{
 pub mod prelude {
     pub use crate::schema::{
         ActionConfirm, ActionConfirmKind, Appearance, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant,
-        Choice, Color, ContextChoices, ContextOption, Corners, DashboardPeriodSpec, FilterFieldKind, FilterFieldSpec,
-        FilterMatch, FilterQuery, FilterRule, FilterRuleOp, Icon, Locale, LoginHero, Palette, PanelFont, PeriodPreset,
-        PeriodPresetKind, RelationCan, RelationKind, RepeaterItem, SortDirection, SummaryKind, TableDensity,
-        WidgetSpan,
+        Choice, ChoiceWithDescription, Color, ContextChoices, ContextOption, Corners, DashboardPeriodSpec,
+        FilterFieldKind, FilterFieldSpec, FilterMatch, FilterQuery, FilterRule, FilterRuleOp, Icon, Locale, LoginHero,
+        Palette, PanelFont, PeriodPreset, PeriodPresetKind, RelationCan, RelationKind, RepeaterItem, SortDirection,
+        SummaryKind, TableDensity, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
@@ -99,11 +102,11 @@ pub mod prelude {
         ContextPicker, CsvExport, CsvImport, CustomPage, DashboardPeriod, DateColumn, DateEntry, DatePicker,
         DateRangeFilter, DateTimePicker, DeleteAction, EditAction, Fieldset, FileUpload, FilterField,
         ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection, JsonEntry,
-        JsonInput, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput,
-        OptionsContext, PageForm, PageFormContext, PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio,
-        RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, SavedViews, Section,
-        Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs, TagsInput,
-        TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped,
-        ViewAction, When, WidgetContext,
+        JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
+        NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext, PageTable, Panel,
+        PasswordReset, PeriodKind, Profile, Radio, RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction,
+        RestoreAction, SavedViews, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableTab,
+        TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn,
+        TypedInput, Untyped, ViewAction, When, WidgetContext,
     };
 }

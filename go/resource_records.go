@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"io"
 	"reflect"
 	"slices"
@@ -127,9 +128,9 @@ func (c *compiledResource[M, U]) store(r *web.Request, p *Panel[U], user *U) *we
 		return web.Fail(err)
 	}
 	input := c.def.Create.newInput()
-	if err := validateInputWithRepeaters(nr, input, fields, body, func(req *web.Request, dst any) error {
+	if err := mergeDeferredValidation(validateInputWithRepeaters(nr, input, fields, body, func(req *web.Request, dst any) error {
 		return req.ValidateInto(dst)
-	}); err != nil {
+	}), prep.fields); err != nil {
 		return web.Fail(err)
 	}
 	if body == nil {
@@ -239,9 +240,9 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 				return err
 			}
 			input := c.def.Update.newInput()
-			if err := validateInputWithRepeaters(nr, input, fields, body, func(req *web.Request, dst any) error {
+			if err := mergeDeferredValidation(validateInputWithRepeaters(nr, input, fields, body, func(req *web.Request, dst any) error {
 				return req.ValidateInto(dst)
-			}); err != nil {
+			}), prep.fields); err != nil {
 				return err
 			}
 			if body == nil {
@@ -304,9 +305,9 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 		return web.Fail(err)
 	}
 	input := c.def.Update.newInput()
-	if err := validateInputWithRepeaters(nr, input, fields, body, func(req *web.Request, dst any) error {
+	if err := mergeDeferredValidation(validateInputWithRepeaters(nr, input, fields, body, func(req *web.Request, dst any) error {
 		return req.ValidateInto(dst)
-	}); err != nil {
+	}), prep.fields); err != nil {
 		return web.Fail(err)
 	}
 	if body == nil {
@@ -509,8 +510,31 @@ func (c *compiledResource[M, U]) inScope(ctx context.Context, user *U, record *M
 // preparedFields tracks exact unprefixed field paths skipped as hidden or locked during write preparation,
 // plus top-level fields hidden by visible_when (which appear as null in merged form state).
 type preparedFields struct {
-	skipped map[string]bool
-	hidden  map[string]bool
+	skipped  map[string]bool
+	hidden   map[string]bool
+	deferred validation.Errors
+}
+
+func mergeDeferredValidation(err error, prep preparedFields) error {
+	if len(prep.deferred) == 0 {
+		return err
+	}
+	if err == nil {
+		return &web.InputError{Fields: prep.deferred}
+	}
+	var inErr *web.InputError
+	if errors.As(err, &inErr) {
+		merged := slices.Clone(inErr.Fields)
+		for _, fe := range prep.deferred {
+			if !slices.ContainsFunc(merged, func(existing validation.FieldError) bool {
+				return existing.Field == fe.Field
+			}) {
+				merged = append(merged, fe)
+			}
+		}
+		return &web.InputError{Fields: merged}
+	}
+	return err
 }
 
 // writePrep is the result of prepareWrite.
@@ -597,7 +621,8 @@ func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, 
 
 func fieldsNeedPrepare(fields []compiledField) bool {
 	return slices.ContainsFunc(fields, func(f compiledField) bool {
-		return f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField || f.repeater != nil || f.vnFormat != ""
+		_, isRadio := f.node.(schema.RadioField)
+		return isRadio || f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField || f.repeater != nil || f.vnFormat != ""
 	})
 }
 
@@ -696,6 +721,42 @@ func prepareFieldMap(
 	}
 
 	var invalid validation.Errors
+	var deferred validation.Errors
+	if slices.ContainsFunc(fields, func(f compiledField) bool { _, ok := f.node.(schema.RadioField); return ok }) {
+		for _, f := range fields {
+			if _, ok := f.node.(schema.RadioField); !ok || skipped[f.name] {
+				continue
+			}
+			raw, ok := body[f.name]
+			if !ok || len(raw) == 0 || raw.Kind() == 'n' {
+				continue
+			}
+			if raw.Kind() != '"' {
+				deferred.Add(errorPrefix+f.name, textChoiceNotAllowed.in(locale))
+				if len(f.choices) > 0 {
+					body[f.name] = marshalJSONString(f.choices[0])
+				} else {
+					delete(body, f.name)
+				}
+				modified = true
+				continue
+			}
+			var s string
+			if err := json.Unmarshal(raw, &s); err != nil {
+				deferred.Add(errorPrefix+f.name, textChoiceNotAllowed.in(locale))
+				if len(f.choices) > 0 {
+					body[f.name] = marshalJSONString(f.choices[0])
+				} else {
+					delete(body, f.name)
+				}
+				modified = true
+				continue
+			}
+			if s != "" && !slices.Contains(f.choices, s) {
+				deferred.Add(errorPrefix+f.name, textChoiceNotAllowed.in(locale))
+			}
+		}
+	}
 	if slices.ContainsFunc(fields, func(f compiledField) bool { return f.vnFormat != "" }) {
 		for _, f := range fields {
 			if f.vnFormat == "" || skipped[f.name] {
@@ -771,7 +832,11 @@ func prepareFieldMap(
 				locale, f.repeater, f.required, raw, heldRaw, isUpdate, errorPrefix, f.name, skipped,
 			)
 			if len(repErrs) > 0 {
-				invalid = append(invalid, repErrs...)
+				if raw.Kind() == '[' {
+					deferred = append(deferred, repErrs...)
+				} else {
+					invalid = append(invalid, repErrs...)
+				}
 				continue
 			}
 			body[f.name] = normalized
@@ -783,7 +848,7 @@ func prepareFieldMap(
 		return false, preparedFields{}, &web.InputError{Fields: invalid}
 	}
 
-	return modified, preparedFields{skipped: skipped, hidden: hiddenTop}, nil
+	return modified, preparedFields{skipped: skipped, hidden: hiddenTop, deferred: deferred}, nil
 }
 
 func heldFieldStateValue(v reflect.Value, f compiledField) jsontext.Value {

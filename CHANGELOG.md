@@ -6,6 +6,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-22
+
+Business numbers above lists, a quick-view drawer, and safer forms (`schema/v1` `1.20`, additive).
+
+### Added
+
+- **Business numbers above a list** (`Resource::list_kpis` in Rust, `Resource.ListKPIs` in Go, `Resource::listKpis` in PHP; off by default): one to six figures (number, money, percent) computed over the viewer's scoped query, not the current page. `load_batch` / `LoadBatch` / `loadBatch` answers all of them with one SQL query. A figure can open a filter tab of the table. Up to two `ChartWidget`s sit in a collapsed section that sends no request until opened. One failing figure shows an error in its own tile and is reported once on the server.
+- **Quick view** (`Table::quick_view()` in Rust, `Table.QuickView()` in Go, `Table::quickView()` in PHP; off by default): a row button or `Space` opens the record's infolist in a drawer over the list, with previous / next, the record's header actions, and `?preview=<key>` in the address. The browser Back button closes it. `can_view` decides per row, and columns that are not in the infolist are never sent. Startup fails when the resource has no infolist.
+- **Forms:**
+  - Warning before unsaved input is lost: links, Back / Forward, closing the tab, sign-out, switching the working context, and uploads in progress. On by default; opt out with `Form::unsaved_warning(false)` (Go `UnsavedWarning`, PHP `unsavedWarning`).
+  - When the session ends while a form has unsaved input, the page stays. After signing in again in another tab, saving works; if a different user or working context took over, saving is locked.
+  - On long create and edit pages the save bar follows the screen while there is unsaved input. Opt out with `Form::floating_save_bar(false)` (Go `FloatingSaveBar`, PHP `floatingSaveBar`).
+  - **Save and add another** (`Resource::CREATE_ANOTHER`, Go `CreateAnother`, PHP `$createAnother`; off by default). `.keep_on_create_another()` keeps a field's value for the next record; startup rejects it on file uploads and sensitive fields.
+  - `Radio` as choice buttons: `buttons()` / `Buttons()`, up to six options with an optional icon and colour.
+  - Character counters on `TextInput` and `Textarea` with a `max_length`, and the accepted file types, size, and count under `FileUpload`. Both can be turned off per field.
+
+### Changed
+
+- **Rust and Go: `Radio` rejects values outside its options** with `422`, as PHP already did. Check code that posts other values to a `Radio` field.
+- **Renderer:** tino-ui `2.23.0`. The first load is split: charts, dialogs, drawers, and rarely used fields are separate files loaded on demand. A change of appearance or light / dark mode applies at once in other open tabs.
+
+### Project
+
+- **Browser demo of 12 industries** at [tinoleaf.tino.page/demo](https://tinoleaf.tino.page/demo) (`demo/`, not part of the packages): the real renderer on sample data, no server and no sign-in, with a switch for industry and colours.
+
+## [go/v0.3.3] - 2026-12-22
+
+The Laravel Go version, same scope as `0.3.3` (`schema/v1` `1.20`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- Same as `0.3.3`: `Resource.ListKPIs`, `Table.QuickView`, `Resource.CreateAnother` with `KeepOnCreateAnother`, `Radio.Buttons`, `Form.UnsavedWarning`, `Form.FloatingSaveBar`, `CharacterCount`, and `ConstraintsHint`.
+
+### Changed
+
+- `Radio` rejects values outside its options with `422`.
+
 ## [0.3.2] - 2026-12-22
 
 Conflict warnings, Vietnamese business data, and richer charts (`schema/v1` `1.19`, additive). Every feature is opt-in: panels that do not call the new methods keep the exact `0.3.1` JSON.

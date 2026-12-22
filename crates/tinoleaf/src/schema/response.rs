@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::action::CustomAction;
 use super::common::{Choice, is_false};
 
 /// What the current user may do with one record.
@@ -117,6 +118,12 @@ pub struct InfolistRecord {
     /// Opaque record version token emitted when optimistic concurrency checking is enabled (`schema/v1` 1.19).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// Record display title resolved when `quick_view` is enabled (`schema/v1` 1.20).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Authorized record-level header actions emitted when `quick_view` is enabled (`schema/v1` 1.20); omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<CustomAction>,
 }
 
 /// Response of `POST` (201) and `PATCH` (200) on `_records`.

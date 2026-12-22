@@ -21,6 +21,7 @@ import {
   FOCUS_RING,
   SearchBox,
   SelectInput,
+  Skeleton,
   setFilter,
   setQuery,
   useFloating,
@@ -41,7 +42,8 @@ import {
   toFilterQuery,
   type DateRangePresetKey,
 } from "./advanced-filter-query-utils";
-import { SentenceFilterBuilder } from "./sentence-filter-builder";
+import { LazySection } from "../../lazy/lazy-boundary";
+import { listOverlaysLoader } from "../../lazy/loaders";
 import { useImeSafeSearch } from "./use-ime-safe-search";
 import { defaultFilterValue, resetListFilters, setFilterRules, setTrashed, type ListState } from "./use-list-params";
 
@@ -176,7 +178,7 @@ function CollapsedFilterPanel({ selects, collapsedCount, widePopover, labels, on
         )}
 
       <Drawer open={open && !isWide} onClose={() => setOpen(false)} title={labels.filtersButton} footer={clearBtn}>
-        {fields}
+        {open && !isWide ? fields : null}
       </Drawer>
     </>
   );
@@ -370,14 +372,25 @@ export function ListFilters({
       : undefined;
 
   const sentenceBuilder = hasAdvancedFilters ? (
-    <SentenceFilterBuilder
-      key={serializeFilterQuery(state.rules) ?? "empty"}
-      resourceLabel={label}
-      locale={locale}
-      fields={advancedFields}
-      committed={state.rules}
-      hasLeadingSelects={selects.length > 0}
-      onApply={(nextRules) => setState(setFilterRules(state, nextRules))}
+    <LazySection
+      loader={listOverlaysLoader}
+      fallback={
+        <div role="status" aria-busy="true" aria-label={t.loading} className="space-y-2 pt-2">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+      }
+      render={({ SentenceFilterBuilder }) => (
+        <SentenceFilterBuilder
+          key={serializeFilterQuery(state.rules) ?? "empty"}
+          resourceLabel={label}
+          locale={locale}
+          fields={advancedFields}
+          committed={state.rules}
+          hasLeadingSelects={selects.length > 0}
+          onApply={(nextRules) => setState(setFilterRules(state, nextRules))}
+        />
+      )}
     />
   ) : undefined;
 

@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 
-use super::{ActionField, FieldBase, FormField, Untyped, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options, keep_on_create_another_option};
 use crate::schema::FieldKind;
 use crate::value::{StringListValue, serialize_string_list};
 
@@ -17,6 +17,7 @@ pub struct TagsInput<M> {
 }
 
 field_options!(TagsInput);
+keep_on_create_another_option!(TagsInput);
 
 impl<M: Model> TagsInput<M> {
     /// Takes a JSON string-list column (`Vec<String>`, `Option<Vec<String>>`, or `Json<Vec<String>>`).

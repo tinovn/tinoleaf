@@ -231,6 +231,8 @@ type InfolistRecord struct {
 	URLs    map[string]string `json:"_urls,omitempty"`
 	Can     RowCan            `json:"can"`
 	Version string            `json:"version,omitempty"`
+	Title   string            `json:"title,omitempty"`
+	Actions []CustomAction    `json:"actions,omitempty"`
 }
 
 // Saved is the response of POST (201) and PATCH (200) on _records.

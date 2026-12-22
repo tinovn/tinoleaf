@@ -331,6 +331,13 @@ final class ResourceInspector
             );
         }
 
+        if ($table->hasQuickView() && $infolist->isEmpty()) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "Resource `{$slug}` enables Table::quick_view() but declares no infolist()",
+            );
+        }
+
         self::checkColumns($panelId, "`{$slug}`", $table->getColumns(), $modelClass, $registeredModels);
         self::checkMaskedTable($panelId, "`{$slug}` table", $table);
         self::checkSummaryColumns($panelId, "`{$slug}` table", $table->getColumns(), $modelClass, $meta['hiddenColumns'], $form);
@@ -1364,6 +1371,12 @@ final class ResourceInspector
             throw PanelConfigurationException::forPanel($panelId, "{$where}: {$e->getMessage()}");
         }
 
+        /** @var Model $ownerInstance */
+        $ownerInstance = new $ownerModelClass;
+        $hiddenColumns = array_map(strval(...), $ownerInstance->getHidden());
+        $keyName = $ownerInstance->getKeyName();
+        $isUserModel = is_subclass_of($ownerModelClass, Authenticatable::class);
+
         $fields = $form->allFields();
         $seen = [];
         foreach ($fields as $field) {
@@ -1393,6 +1406,15 @@ final class ResourceInspector
             } catch (InvalidArgumentException|LogicException $e) {
                 throw PanelConfigurationException::forPanel($panelId, "{$where}: {$e->getMessage()}");
             }
+
+            self::checkFieldKeepOnCreateAnother(
+                panelId: $panelId,
+                where: $where,
+                field: $field,
+                hiddenColumns: $hiddenColumns,
+                keyName: $keyName,
+                isUserModel: $isUserModel,
+            );
 
             $rel = $field->getRelationship();
             if ($rel !== null) {
@@ -1440,6 +1462,14 @@ final class ResourceInspector
     ): void {
         $subFields = $repeater->getFields();
         foreach ($subFields as $sub) {
+            self::checkFieldKeepOnCreateAnother(
+                panelId: $panelId,
+                where: $where,
+                field: $sub,
+                hiddenColumns: [],
+                keyName: '',
+                isUserModel: false,
+            );
             if ($sub instanceof Repeater) {
                 self::checkRepeaterScopes($panelId, "{$where} repeater `{$sub->getName()}`", $sub, $allowOptionsUsing);
             }
@@ -1807,6 +1837,15 @@ final class ResourceInspector
                 } catch (InvalidArgumentException|LogicException $e) {
                     throw PanelConfigurationException::forPanel($panelId, "{$where}: {$e->getMessage()}");
                 }
+
+                self::checkFieldKeepOnCreateAnother(
+                    panelId: $panelId,
+                    where: $where,
+                    field: $dialogField,
+                    hiddenColumns: [],
+                    keyName: '',
+                    isUserModel: false,
+                );
 
                 if ($dialogField->getBelongsToMany() !== null) {
                     throw PanelConfigurationException::forPanel(
@@ -2442,6 +2481,15 @@ final class ResourceInspector
                         throw PanelConfigurationException::forPanel($panelId, "{$whereAction}: {$e->getMessage()}");
                     }
 
+                    self::checkFieldKeepOnCreateAnother(
+                        panelId: $panelId,
+                        where: $whereAction,
+                        field: $dialogField,
+                        hiddenColumns: [],
+                        keyName: '',
+                        isUserModel: false,
+                    );
+
                     if ($dialogField->getBelongsToMany() !== null) {
                         throw PanelConfigurationException::forPanel(
                             $panelId,
@@ -2816,6 +2864,15 @@ final class ResourceInspector
                 throw PanelConfigurationException::forPanel($panelId, "{$where}: {$e->getMessage()}");
             }
 
+            self::checkFieldKeepOnCreateAnother(
+                panelId: $panelId,
+                where: $where,
+                field: $field,
+                hiddenColumns: [],
+                keyName: '',
+                isUserModel: false,
+            );
+
             if ($field instanceof FileUpload) {
                 throw PanelConfigurationException::forPanel(
                     $panelId,
@@ -2869,6 +2926,32 @@ final class ResourceInspector
             throw PanelConfigurationException::forPanel(
                 $panelId,
                 "{$where} uses a relationship to `{$target}`, but the panel has no resource for `{$target}`. Add one with ->resource(..): its query() and policies decide which records the relationship may show.",
+            );
+        }
+    }
+
+    /**
+     * @param  list<string>  $hiddenColumns
+     */
+    private static function checkFieldKeepOnCreateAnother(
+        string $panelId,
+        string $where,
+        Field $field,
+        array $hiddenColumns,
+        string $keyName,
+        bool $isUserModel,
+    ): void {
+        if (! $field->shouldKeepOnCreateAnother()) {
+            return;
+        }
+
+        $name = $field->getName();
+        $isHidden = in_array($name, $hiddenColumns, true);
+        $isKey = $keyName !== '' && $name === $keyName;
+        if ($field instanceof FileUpload || self::sensitiveReason($name, $isHidden, $isKey, $isUserModel) !== null) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: Field `{$name}` cannot use keep_on_create_another().",
             );
         }
     }
