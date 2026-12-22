@@ -164,3 +164,14 @@ pub struct ChoiceWithDescription {
 pub(crate) fn is_false(flag: &bool) -> bool {
     !*flag
 }
+
+pub(crate) fn deserialize_const_true<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    let flag = bool::deserialize(deserializer)?;
+    if !flag {
+        return Err(serde::de::Error::invalid_value(
+            serde::de::Unexpected::Bool(false),
+            &"true",
+        ));
+    }
+    Ok(true)
+}

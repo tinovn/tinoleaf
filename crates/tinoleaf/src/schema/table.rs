@@ -2,19 +2,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Number, Value};
 
 use super::action::{BulkAction, CustomAction, RowAction};
-use super::common::{Breakpoint, Choice, Color, Icon, is_false};
+use super::common::{Breakpoint, Choice, Color, Icon, deserialize_const_true, is_false};
 use super::csv::{CsvExportSpec, CsvImportSpec};
-
-fn deserialize_const_true<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
-    let flag = bool::deserialize(deserializer)?;
-    if !flag {
-        return Err(serde::de::Error::invalid_value(
-            serde::de::Unexpected::Bool(false),
-            &"true",
-        ));
-    }
-    Ok(true)
-}
 
 /// Aggregate function declared on a [`ColumnKind::Number`] or [`ColumnKind::Money`] column (`schema/v1` 1.17).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -152,6 +141,13 @@ pub enum ColumnKind {
         link: Option<TextLink>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         editable: Option<EditableCellSpec>,
+        /// Server masks sensitive characters before emitting `Row` values (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        masked: bool,
     },
     Number {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -174,6 +170,13 @@ pub enum ColumnKind {
         editable: Option<EditableCellSpec>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         summaries: Vec<SummaryKind>,
+        /// Show the money amount spelled out in words below the number (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        in_words: bool,
     },
     Badge {
         options: Vec<BadgeOption>,
@@ -184,6 +187,13 @@ pub enum ColumnKind {
     Toggle,
     Date {
         format: DateFormat,
+        /// Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        lunar: bool,
     },
     Image {
         #[serde(default, skip_serializing_if = "Option::is_none")]

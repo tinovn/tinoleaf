@@ -131,19 +131,30 @@ func loadAllKindsFixture(t *testing.T) map[string]any {
 func TestAllKindsFixtureNodes(t *testing.T) {
 	fixture := loadAllKindsFixture(t)
 	tableFixture := fixture["table"].(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column (tested separately) and v1.15
-	// form-enriched editable specs (tested in inline_cell_edit_test.go); compare standalone builders here.
+	// page.all-kinds.json also carries v1.5 image column (tested separately), v1.15
+	// form-enriched editable specs (tested in inline_cell_edit_test.go), and v1.19 P12
+	// schema flags (masked, in_words, lunar) whose builders land in P12.
 	var wantColumns []any
 	for _, item := range tableFixture["columns"].([]any) {
 		m := maps.Clone(item.(map[string]any))
-		if m["type"] != "image" {
+		if m["type"] != "image" && m["masked"] == nil {
 			delete(m, "editable")
+			delete(m, "in_words")
+			delete(m, "lunar")
 			wantColumns = append(wantColumns, m)
 		}
 	}
 	wantFilters := tableFixture["filters"].([]any)
 	formFixture := fixture["form"].(map[string]any)
-	wantFields := formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any)
+	var wantFields []any
+	for _, item := range formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any) {
+		m := maps.Clone(item.(map[string]any))
+		if m["vn_format"] == nil {
+			delete(m, "in_words")
+			delete(m, "lunar")
+			wantFields = append(wantFields, m)
+		}
+	}
 
 	var item builderItem
 	ownerName := func(o *builderOwner) *string { return &o.Name }
@@ -399,13 +410,16 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	tableRaw, gotTable := marshalAndCheck(t, "Table", ct.schema)
 	wantTable := fixture["table"].(map[string]any)
 	gotTableMap := gotTable.(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column (tested separately) and v1.15
-	// form-enriched editable specs (tested in inline_cell_edit_test.go).
+	// page.all-kinds.json also carries v1.5 image column (tested separately), v1.15
+	// form-enriched editable specs (tested in inline_cell_edit_test.go), and v1.19 P12
+	// schema flags (masked, in_words, lunar) whose builders land in P12.
 	var wantBuiltColumns []any
 	for _, item := range wantTable["columns"].([]any) {
 		m := maps.Clone(item.(map[string]any))
-		if m["type"] != "image" {
+		if m["type"] != "image" && m["masked"] == nil {
 			delete(m, "editable")
+			delete(m, "in_words")
+			delete(m, "lunar")
 			wantBuiltColumns = append(wantBuiltColumns, m)
 		}
 	}
@@ -539,14 +553,16 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileForm: %v", err)
 	}
 	formRaw, gotForm := marshalAndCheck(t, "Form", cf.schema)
-	// page.all-kinds.json also carries v1.5 file_upload whose builder is tested separately.
+	// page.all-kinds.json also carries v1.5 file_upload and v1.19 P12 schema flags whose builders land in P12.
 	wantForm := fixture["form"].(map[string]any)
 	for _, secAny := range wantForm["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, fldAny := range sec["fields"].([]any) {
-			m := fldAny.(map[string]any)
-			if m["type"] != "file_upload" {
+			m := maps.Clone(fldAny.(map[string]any))
+			if m["type"] != "file_upload" && m["vn_format"] == nil {
+				delete(m, "in_words")
+				delete(m, "lunar")
 				kept = append(kept, m)
 			}
 		}

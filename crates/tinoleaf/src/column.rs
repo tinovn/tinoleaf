@@ -304,6 +304,7 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             limit: column.limit,
             link,
             editable,
+            masked: false,
         };
         let mut spec = column.base.spec(name, kind, column.relation);
         spec.url = column.url;

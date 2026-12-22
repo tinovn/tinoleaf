@@ -928,18 +928,21 @@ fn every_kind_equals_the_all_kinds_fixture() {
         )]);
     let expected = fixture("page.all-kinds");
     let got_table = to_value(&table.schema());
-    // page.all-kinds.json also carries v1.5 image column (tested in tests/uploads.rs) and v1.15
-    // form-enriched `editable` specs (tested in tests/inline_cell_edit.rs); compare the standalone
+    // page.all-kinds.json also carries v1.5 image column (tested in tests/uploads.rs), v1.15
+    // form-enriched `editable` specs (tested in tests/inline_cell_edit.rs), and v1.19 P12 schema
+    // flags (`masked`, `in_words`, `lunar`) whose builders land in P12; compare the standalone
     // built column subset here.
     let expected_built_columns: Vec<Value> = expected["table"]["columns"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|c| c["type"].as_str() != Some("image"))
+        .filter(|c| c["type"].as_str() != Some("image") && c.get("masked").is_none())
         .map(|c| {
             let mut col = c.clone();
             if let Some(obj) = col.as_object_mut() {
                 obj.remove("editable");
+                obj.remove("in_words");
+                obj.remove("lunar");
             }
             col
         })
@@ -973,12 +976,19 @@ fn every_kind_equals_the_all_kinds_fixture() {
         got_table["bulk_actions"].as_array().unwrap().iter().collect::<Vec<_>>(),
         expected_v10_bulk
     );
-    // page.all-kinds.json also carries v1.5 file_upload (tested in tests/uploads.rs);
-    // compare the form after removing file_upload here.
+    // page.all-kinds.json also carries v1.5 file_upload (tested in tests/uploads.rs) and v1.19 P12
+    // schema flags (`vn_format`, `phone_e164`, `in_words`, `lunar`) whose builders land in P12;
+    // compare the standalone built form subset here.
     let mut expected_form = expected["form"].clone();
     for section in expected_form["sections"].as_array_mut().unwrap() {
         let fields = section["fields"].as_array_mut().unwrap();
-        fields.retain(|f| f["type"].as_str() != Some("file_upload"));
+        fields.retain(|f| f["type"].as_str() != Some("file_upload") && f.get("vn_format").is_none());
+        for field in fields.iter_mut() {
+            if let Some(obj) = field.as_object_mut() {
+                obj.remove("in_words");
+                obj.remove("lunar");
+            }
+        }
     }
     assert_eq!(to_value(&form.schema()), expected_form);
 }

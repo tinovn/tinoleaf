@@ -1,0 +1,27 @@
+{
+  "message": "Bản ghi này vừa được cập nhật ở phiên khác. Vui lòng kiểm tra trước khi lưu.",
+  "current_version": "v1:8f3c1e09b2a44d719c6e5a013b8f24d9",
+  "current_data": {
+    "name": "Cà phê rang xay Đặc biệt",
+    "price": 195000,
+    "stock": 14,
+    "category_id": "3",
+    "tag_ids": [
+      "1",
+      "2"
+    ]
+  },
+  "current_labels": {
+    "category_id": "Cà phê hạt"
+  },
+  "current_multi_labels": {
+    "tag_ids": {
+      "1": "Bán chạy",
+      "2": "Mới về"
+    }
+  },
+  "changed_fields": [
+    "price",
+    "stock"
+  ]
+}

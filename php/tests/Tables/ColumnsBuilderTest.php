@@ -36,13 +36,13 @@ final class ColumnsBuilderTest extends TestCase
         $fixtureColumns = $fixture['table']['columns'];
         $wantColumns = array_values(array_map(
             static function (array $col): array {
-                unset($col['editable']);
+                unset($col['editable'], $col['in_words'], $col['lunar']);
 
                 return $col;
             },
             array_filter(
                 $fixtureColumns,
-                static fn (array $col): bool => $col['type'] !== 'image',
+                static fn (array $col): bool => $col['type'] !== 'image' && ! isset($col['masked']),
             ),
         ));
 

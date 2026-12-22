@@ -341,6 +341,8 @@ impl<M> From<TextInput<M>> for FormField<M> {
             max_length: field.max_length,
             mono: field.mono,
             suffix: field.suffix,
+            vn_format: None,
+            phone_e164: false,
         };
         FormField::new(field.base.spec(kind, None))
     }

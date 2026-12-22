@@ -50,6 +50,7 @@ impl<M> From<MoneyEntry<M>> for InfolistEntry<M> {
         let kind = EntryKind::Money {
             currency: entry.currency,
             decimals: entry.decimals,
+            in_words: false,
         };
         InfolistEntry::new(entry.base.spec(name, kind, None))
     }

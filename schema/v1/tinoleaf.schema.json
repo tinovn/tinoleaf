@@ -26,6 +26,24 @@
       "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$",
       "maxLength": 128
     },
+    "RecordVersion": {
+      "type": "string",
+      "pattern": "^v1:[0-9a-f]{32}$",
+      "minLength": 35,
+      "maxLength": 35,
+      "description": "Opaque HMAC-signed record version token used for optimistic concurrency checks (schema/v1 1.19)."
+    },
+    "VnTextFormat": {
+      "type": "string",
+      "enum": [
+        "tax_code",
+        "enterprise_tax_code",
+        "cccd",
+        "phone",
+        "phone_with_landline"
+      ],
+      "description": "Vietnamese business or personal identifier format validated and normalized on the server (schema/v1 1.19)."
+    },
     "Locale": {
       "enum": [
         "vi",
@@ -906,6 +924,10 @@
         },
         "editable": {
           "$ref": "#/$defs/EditableCellSpec"
+        },
+        "masked": {
+          "const": true,
+          "description": "Server masks sensitive characters before emitting Row values (schema/v1 1.19); omitted when false."
         }
       },
       "required": [
@@ -1006,6 +1028,10 @@
           "maxItems": 4,
           "uniqueItems": true,
           "description": "Server-computed aggregates across all filtered records for this column, plus instant browser-side selection summaries."
+        },
+        "in_words": {
+          "const": true,
+          "description": "Show the money amount spelled out in words below the number (schema/v1 1.19); omitted when false."
         }
       },
       "required": [
@@ -1135,6 +1161,10 @@
             "date",
             "datetime"
           ]
+        },
+        "lunar": {
+          "const": true,
+          "description": "Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false."
         }
       },
       "required": [
@@ -1768,6 +1798,10 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 50000
+        },
+        "can_export_unmasked": {
+          "const": true,
+          "description": "Current user may request unmasked PII values via ?unmasked=1 on CSV export (schema/v1 1.19); omitted when false or when the table has no masked columns."
         }
       },
       "required": [
@@ -2188,6 +2222,13 @@
         },
         "suffix": {
           "type": "string"
+        },
+        "vn_format": {
+          "$ref": "#/$defs/VnTextFormat"
+        },
+        "phone_e164": {
+          "const": true,
+          "description": "Normalize validated Vietnamese phone numbers to +84... E.164 format instead of local 0... format (schema/v1 1.19); omitted when false."
         }
       },
       "required": [
@@ -2501,6 +2542,10 @@
         },
         "max": {
           "type": "integer"
+        },
+        "in_words": {
+          "const": true,
+          "description": "Show live money amount in words below the input (schema/v1 1.19); omitted when false."
         }
       },
       "required": [
@@ -2554,6 +2599,10 @@
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
+        },
+        "lunar": {
+          "const": true,
+          "description": "Show Vietnamese lunar dates (UTC+7) in the calendar picker and below the input (schema/v1 1.19); omitted when false."
         }
       },
       "required": [
@@ -2606,6 +2655,10 @@
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
+        },
+        "lunar": {
+          "const": true,
+          "description": "Show Vietnamese lunar dates (UTC+7) in the calendar picker and below the input (schema/v1 1.19); omitted when false."
         }
       },
       "required": [
@@ -3464,6 +3517,10 @@
             "full"
           ],
           "description": "Take the whole row of a multi-column infolist section."
+        },
+        "in_words": {
+          "const": true,
+          "description": "Show the money amount spelled out in words below the number (schema/v1 1.19); omitted when false."
         }
       },
       "required": [
@@ -3563,6 +3620,10 @@
             "full"
           ],
           "description": "Take the whole row of a multi-column infolist section."
+        },
+        "lunar": {
+          "const": true,
+          "description": "Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false."
         }
       },
       "required": [
@@ -3710,7 +3771,8 @@
         "bar",
         "grouped_bar",
         "line",
-        "area_hero"
+        "area_hero",
+        "donut"
       ],
       "description": "Visual presentation of a ChartWidget."
     },
@@ -3865,6 +3927,14 @@
         },
         "default_range": {
           "$ref": "#/$defs/Slug"
+        },
+        "table_view": {
+          "const": true,
+          "description": "Enable the Chart | Table toggle in the widget header (schema/v1 1.19); omitted when false."
+        },
+        "csv_download": {
+          "const": true,
+          "description": "Enable the client-side CSV download button in the widget header (schema/v1 1.19); omitted when false."
         }
       },
       "required": [
@@ -3929,6 +3999,15 @@
           "type": "string",
           "minLength": 1,
           "description": "Formatted value from the previous comparison period when comparison is active."
+        },
+        "sparkline": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 60,
+          "description": "Optional trend points drawn as a compact sparkline inside the KPI tile (schema/v1 1.19)."
         }
       },
       "required": [
@@ -4133,6 +4212,10 @@
             "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
           },
           "description": "Same-origin relative URLs for row link actions the current user may follow (action slug -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars); a link action absent here is hidden on that row."
+        },
+        "_version": {
+          "$ref": "#/$defs/RecordVersion",
+          "description": "Opaque record version token emitted when optimistic concurrency checking is enabled and the row can be modified (schema/v1 1.19)."
         }
       },
       "required": [
@@ -4340,6 +4423,10 @@
         },
         "can": {
           "$ref": "#/$defs/RowCan"
+        },
+        "version": {
+          "$ref": "#/$defs/RecordVersion",
+          "description": "Opaque record version token emitted when optimistic concurrency checking is enabled on the resource (schema/v1 1.19)."
         }
       },
       "required": [
@@ -4377,6 +4464,10 @@
         },
         "can": {
           "$ref": "#/$defs/RowCan"
+        },
+        "version": {
+          "$ref": "#/$defs/RecordVersion",
+          "description": "Opaque record version token emitted when optimistic concurrency checking is enabled on the resource (schema/v1 1.19)."
         }
       },
       "required": [
@@ -4529,6 +4620,52 @@
       ],
       "additionalProperties": false
     },
+    "RecordConflictError": {
+      "type": "object",
+      "description": "Body of HTTP 409 Conflict when an optimistic concurrency check fails (schema/v1 1.19).",
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "current_version": {
+          "$ref": "#/$defs/RecordVersion"
+        },
+        "current_data": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldValue"
+          }
+        },
+        "current_labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "current_multi_labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "changed_fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "maxItems": 128
+        }
+      },
+      "required": [
+        "message",
+        "current_version"
+      ],
+      "additionalProperties": false
+    },
     "LoginRequest": {
       "type": "object",
       "description": "Body of POST {path}/_login.",
@@ -4656,6 +4793,10 @@
         },
         "data": {
           "$ref": "#/$defs/RecordInput"
+        },
+        "expected_version": {
+          "$ref": "#/$defs/RecordVersion",
+          "description": "Expected record version for single-record actions when optimistic concurrency checking is enabled (schema/v1 1.19)."
         }
       },
       "additionalProperties": false
@@ -4713,6 +4854,10 @@
         },
         "value": {
           "$ref": "#/$defs/Scalar"
+        },
+        "expected_version": {
+          "$ref": "#/$defs/RecordVersion",
+          "description": "Expected record version for inline cell updates when optimistic concurrency checking is enabled (schema/v1 1.19)."
         }
       },
       "required": [

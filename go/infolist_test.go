@@ -1,6 +1,7 @@
 package tinoleaf
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -70,14 +71,16 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileInfolist: %v", err)
 	}
 	raw, got := marshalAndCheck(t, "Infolist", compiled.schema)
-	// page.all-kinds.json also carries v1.5 image entry whose builder is tested separately.
+	// page.all-kinds.json also carries v1.5 image entry and v1.19 P12 schema flags whose builders land in P12.
 	want := fixture["infolist"].(map[string]any)
 	for _, secAny := range want["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, entAny := range sec["entries"].([]any) {
-			m := entAny.(map[string]any)
+			m := maps.Clone(entAny.(map[string]any))
 			if m["type"] != "image" {
+				delete(m, "in_words")
+				delete(m, "lunar")
 				kept = append(kept, m)
 			}
 		}

@@ -37,6 +37,9 @@ final readonly class TextField implements Field, JsonSerializable
         public ?int $max_length = null,
         public bool $mono = false,
         public ?string $suffix = null,
+        public ?VnTextFormat $vn_format = null,
+        #[ValueKind('const_true')]
+        public bool $phone_e164 = false,
     ) {
         $this->type = self::TYPE;
     }

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::common::is_false;
+use super::common::{deserialize_const_true, is_false};
 use super::table::{BadgeOption, DateFormat, TextLink};
 
 /// Read-only view layout of a record view page.
@@ -72,6 +72,13 @@ pub enum EntryKind {
         /// Minor-unit digits: the value is an integer count of 10^-decimals units. `None` = 0, as for VND.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         decimals: Option<u8>,
+        /// Show the money amount spelled out in words below the number (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        in_words: bool,
     },
     Badge {
         options: Vec<BadgeOption>,
@@ -84,6 +91,13 @@ pub enum EntryKind {
     },
     Date {
         format: DateFormat,
+        /// Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        lunar: bool,
     },
     Image {
         #[serde(default, skip_serializing_if = "is_false")]

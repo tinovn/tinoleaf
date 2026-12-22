@@ -41,6 +41,9 @@ final class JsonSchema
         if (str_starts_with($file, 'tab-counts.')) {
             return 'TabCountsResponse';
         }
+        if ($file === 'error.record-conflict.json') {
+            return 'RecordConflictError';
+        }
         $kebab = explode('.', basename($file, '.json'), 2)[0];
 
         return implode('', array_map(ucfirst(...), explode('-', $kebab)));

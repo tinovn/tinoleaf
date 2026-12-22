@@ -466,3 +466,18 @@ it("resizes area_hero AreaChart height with ResizeObserver, clamps at 104 px, di
     vi.unstubAllGlobals();
   }
 });
+
+it("renders the existing empty state for donut variant until donut rendering is implemented", async () => {
+  const donutWidget: ChartNode = {
+    type: "chart",
+    id: "orders-by-status",
+    title: "Tỷ trọng đơn theo trạng thái",
+    variant: "donut",
+    format: "number",
+    table_view: true,
+    csv_download: true,
+  };
+  renderWidget(<ChartWidget widget={donutWidget} ctx={ctx} />, () => Promise.resolve(revenueData));
+  expect(await screen.findByText(ctx.text.widgetEmpty)).toBeTruthy();
+  expect(screen.getByText(ctx.text.chartEmptyText)).toBeTruthy();
+});

@@ -23,5 +23,6 @@ final readonly class InfolistRecord implements JsonSerializable
         public RowCan $can,
         #[MapOf('string')]
         public array $_urls = [],
+        public ?string $version = null,
     ) {}
 }

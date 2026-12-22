@@ -2,8 +2,9 @@ package schema
 
 // CSVExportSpec describes the CSV export configuration for a table when the current user may export.
 type CSVExportSpec struct {
-	Filename string `json:"filename,omitempty"`
-	MaxRows  int    `json:"max_rows"`
+	Filename          string `json:"filename,omitempty"`
+	MaxRows           int    `json:"max_rows"`
+	CanExportUnmasked bool   `json:"can_export_unmasked,omitzero"`
 }
 
 // CSVImportColumn describes one column accepted by a table's CSV importer.

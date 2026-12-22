@@ -355,6 +355,22 @@ const (
 	TextInputURL TextInputType = "url"
 )
 
+// VNTextFormat selects a Vietnamese business or personal identifier format validated and normalized on the server (schema/v1 1.19).
+type VNTextFormat string
+
+const (
+	// VNTextFormatTaxCode accepts 10/13-digit enterprise tax codes and 12-digit personal IDs.
+	VNTextFormatTaxCode VNTextFormat = "tax_code"
+	// VNTextFormatEnterpriseTaxCode accepts only 10/13-digit enterprise tax codes.
+	VNTextFormatEnterpriseTaxCode VNTextFormat = "enterprise_tax_code"
+	// VNTextFormatCCCD accepts 12-digit Vietnamese citizen identity numbers.
+	VNTextFormatCCCD VNTextFormat = "cccd"
+	// VNTextFormatPhone accepts Vietnamese mobile phone numbers.
+	VNTextFormatPhone VNTextFormat = "phone"
+	// VNTextFormatPhoneWithLandline accepts Vietnamese mobile and landline phone numbers.
+	VNTextFormatPhoneWithLandline VNTextFormat = "phone_with_landline"
+)
+
 // TextField is a single-line text input field.
 type TextField struct {
 	Name         string          `json:"name"`
@@ -371,6 +387,8 @@ type TextField struct {
 	MaxLength    int             `json:"max_length,omitzero"`
 	Mono         bool            `json:"mono,omitzero"`
 	Suffix       string          `json:"suffix,omitempty"`
+	VNFormat     VNTextFormat    `json:"vn_format,omitempty"`
+	PhoneE164    bool            `json:"phone_e164,omitzero"`
 }
 
 func (TextField) isField()       {}
@@ -530,6 +548,7 @@ type MoneyField struct {
 	Decimals     *int            `json:"decimals,omitempty"`
 	Min          *int64          `json:"min,omitempty"`
 	Max          *int64          `json:"max,omitempty"`
+	InWords      bool            `json:"in_words,omitzero"`
 }
 
 func (MoneyField) isField()       {}
@@ -559,6 +578,7 @@ type DateField struct {
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
 	Default      Scalar          `json:"default,omitzero"`
+	Lunar        bool            `json:"lunar,omitzero"`
 }
 
 func (DateField) isField()       {}
@@ -588,6 +608,7 @@ type DatetimeField struct {
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
 	Default      Scalar          `json:"default,omitzero"`
+	Lunar        bool            `json:"lunar,omitzero"`
 }
 
 func (DatetimeField) isField()       {}

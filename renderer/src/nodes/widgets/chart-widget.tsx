@@ -217,7 +217,8 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   const valid = !query.isPending && !query.isError && isValidChartData(query.data);
   const data = valid ? (query.data as ChartWidgetData) : null;
   const failed = !query.isPending && !valid;
-  const hasBarChart = data !== null && !isEmptyChart(data) && widget.variant !== "area_hero" && widget.variant !== "line";
+  const hasBarChart =
+    data !== null && !isEmptyChart(data) && (widget.variant === "bar" || widget.variant === "grouped_bar");
   const hasAreaHero = data !== null && !isEmptyChart(data) && widget.variant === "area_hero";
 
   useEffect(() => {
@@ -369,7 +370,7 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
         <WidgetError error={query.error} text={ctx.text} onRetry={() => void query.refetch()} />
       </div>
     );
-  } else if (isEmptyChart(data)) {
+  } else if (isEmptyChart(data) || widget.variant === "donut") {
     body = (
       <div className="flex h-full min-h-0 flex-1 flex-col justify-center">
         <EmptyState icon="bars" title={ctx.text.widgetEmpty} text={ctx.text.chartEmptyText} />

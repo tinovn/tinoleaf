@@ -29,6 +29,20 @@ export type Slug = string;
  */
 export type FieldName = string;
 /**
+ * Opaque HMAC-signed record version token used for optimistic concurrency checks (schema/v1 1.19).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RecordVersion".
+ */
+export type RecordVersion = string;
+/**
+ * Vietnamese business or personal identifier format validated and normalized on the server (schema/v1 1.19).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "VnTextFormat".
+ */
+export type VnTextFormat = "tax_code" | "enterprise_tax_code" | "cccd" | "phone" | "phone_with_landline";
+/**
  * Language of the panel.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -382,7 +396,7 @@ export type Widget = StatsWidget | TableWidget | ChartWidget;
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "ChartVariant".
  */
-export type ChartVariant = "bar" | "grouped_bar" | "line" | "area_hero";
+export type ChartVariant = "bar" | "grouped_bar" | "line" | "area_hero" | "donut";
 /**
  * How chart values are formatted in axis labels and tooltips.
  *
@@ -916,6 +930,10 @@ export interface TextColumn {
    */
   link?: "page" | "download";
   editable?: EditableCellSpec;
+  /**
+   * Server masks sensitive characters before emitting Row values (schema/v1 1.19); omitted when false.
+   */
+  masked?: true;
 }
 /**
  * Inline cell editing specification on a table column, derived from the matching form field.
@@ -998,6 +1016,10 @@ export interface MoneyColumn {
     | [SummaryKind, SummaryKind]
     | [SummaryKind, SummaryKind, SummaryKind]
     | [SummaryKind, SummaryKind, SummaryKind, SummaryKind];
+  /**
+   * Show the money amount spelled out in words below the number (schema/v1 1.19); omitted when false.
+   */
+  in_words?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1060,6 +1082,10 @@ export interface DateColumn {
   searchable?: boolean;
   hide_below?: Breakpoint;
   format: "date" | "datetime";
+  /**
+   * Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false.
+   */
+  lunar?: true;
 }
 /**
  * Displays a thumbnail image loaded from Row.media.
@@ -1170,6 +1196,11 @@ export interface TextField {
   max_length?: number;
   mono?: boolean;
   suffix?: string;
+  vn_format?: VnTextFormat;
+  /**
+   * Normalize validated Vietnamese phone numbers to +84... E.164 format instead of local 0... format (schema/v1 1.19); omitted when false.
+   */
+  phone_e164?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1306,6 +1337,10 @@ export interface MoneyField {
   decimals?: Decimals;
   min?: number;
   max?: number;
+  /**
+   * Show live money amount in words below the input (schema/v1 1.19); omitted when false.
+   */
+  in_words?: true;
 }
 /**
  * Value YYYY-MM-DD.
@@ -1328,6 +1363,10 @@ export interface DateField {
    */
   span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
+  /**
+   * Show Vietnamese lunar dates (UTC+7) in the calendar picker and below the input (schema/v1 1.19); omitted when false.
+   */
+  lunar?: true;
 }
 /**
  * Value RFC 3339 with offset; shown in the panel time zone.
@@ -1350,6 +1389,10 @@ export interface DatetimeField {
    */
   span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
+  /**
+   * Show Vietnamese lunar dates (UTC+7) in the calendar picker and below the input (schema/v1 1.19); omitted when false.
+   */
+  lunar?: true;
 }
 /**
  * Select multiple values from static choices, remote relationship options, or server-computed options.
@@ -1643,6 +1686,10 @@ export interface EmptyStateAction {
 export interface CsvExportSpec {
   filename?: string;
   max_rows: number;
+  /**
+   * Current user may request unmasked PII values via ?unmasked=1 on CSV export (schema/v1 1.19); omitted when false or when the table has no masked columns.
+   */
+  can_export_unmasked?: true;
 }
 /**
  * CSV import configuration for a table when the current user may import and create.
@@ -1864,6 +1911,10 @@ export interface MoneyEntry {
    * Take the whole row of a multi-column infolist section.
    */
   span?: "full";
+  /**
+   * Show the money amount spelled out in words below the number (schema/v1 1.19); omitted when false.
+   */
+  in_words?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1910,6 +1961,10 @@ export interface DateEntry {
    * Take the whole row of a multi-column infolist section.
    */
   span?: "full";
+  /**
+   * Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false.
+   */
+  lunar?: true;
 }
 /**
  * Displays a read-only image or image grid on a record view page.
@@ -2011,6 +2066,14 @@ export interface ChartWidget {
     | [ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption]
     | [ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption];
   default_range?: Slug;
+  /**
+   * Enable the Chart | Table toggle in the widget header (schema/v1 1.19); omitted when false.
+   */
+  table_view?: true;
+  /**
+   * Enable the client-side CSV download button in the widget header (schema/v1 1.19); omitted when false.
+   */
+  csv_download?: true;
 }
 /**
  * One selectable time range option for a ChartWidget.
@@ -2262,6 +2325,13 @@ export interface Stat {
    * Formatted value from the previous comparison period when comparison is active.
    */
   previous_value?: string;
+  /**
+   * Optional trend points drawn as a compact sparkline inside the KPI tile (schema/v1 1.19).
+   *
+   * @minItems 2
+   * @maxItems 60
+   */
+  sparkline?: [number, number, ...number[]];
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2304,6 +2374,10 @@ export interface Row {
   _action_urls?: {
     [k: string]: string;
   };
+  /**
+   * Opaque record version token emitted when optimistic concurrency checking is enabled and the row can be modified (schema/v1 1.19).
+   */
+  _version?: string;
   [k: string]:
     | Scalar
     | Key
@@ -2469,6 +2543,10 @@ export interface Record {
     [k: string]: FileItem[];
   };
   can: RowCan;
+  /**
+   * Opaque record version token emitted when optimistic concurrency checking is enabled on the resource (schema/v1 1.19).
+   */
+  version?: string;
 }
 /**
  * Response of GET {path}/_infolist/{resource}/{key}.
@@ -2491,6 +2569,10 @@ export interface InfolistRecord {
     [k: string]: string;
   };
   can: RowCan;
+  /**
+   * Opaque record version token emitted when optimistic concurrency checking is enabled on the resource (schema/v1 1.19).
+   */
+  version?: string;
 }
 /**
  * Response of POST (201) and PATCH (200) on _records.
@@ -2579,6 +2661,31 @@ export interface ValidationError {
   };
 }
 /**
+ * Body of HTTP 409 Conflict when an optimistic concurrency check fails (schema/v1 1.19).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RecordConflictError".
+ */
+export interface RecordConflictError {
+  message: string;
+  current_version: RecordVersion;
+  current_data?: {
+    [k: string]: FieldValue;
+  };
+  current_labels?: {
+    [k: string]: string;
+  };
+  current_multi_labels?: {
+    [k: string]: {
+      [k: string]: string;
+    };
+  };
+  /**
+   * @maxItems 128
+   */
+  changed_fields?: FieldName[];
+}
+/**
  * Body of POST {path}/_login.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2654,6 +2761,10 @@ export interface ActionRequest {
   ids?: [Key, ...Key[]];
   reason?: string;
   data?: RecordInput;
+  /**
+   * Opaque HMAC-signed record version token used for optimistic concurrency checks (schema/v1 1.19).
+   */
+  expected_version?: string;
 }
 /**
  * Body of POST and PATCH on _records: form field values.
@@ -2695,6 +2806,10 @@ export interface OptionsRequest {
 export interface CellUpdateRequest {
   column: FieldName;
   value: Scalar;
+  /**
+   * Opaque HMAC-signed record version token used for optimistic concurrency checks (schema/v1 1.19).
+   */
+  expected_version?: string;
 }
 /**
  * Body of POST {path}/_relations/{resource}/{key}/{relation}/_attach.

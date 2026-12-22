@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tinoleaf\Schema;
 
 use JsonSerializable;
+use Tinoleaf\Schema\Attributes\ValueKind;
 
 /** Text table column with optional description, mono font, copy button, character limit, and link ($defs/TextColumn). */
 final readonly class TextColumn implements Column, JsonSerializable
@@ -27,6 +28,8 @@ final readonly class TextColumn implements Column, JsonSerializable
         public ?int $limit = null,
         public ?TextLink $link = null,
         public ?EditableCellSpec $editable = null,
+        #[ValueKind('const_true')]
+        public bool $masked = false,
     ) {
         $this->type = self::TYPE;
     }

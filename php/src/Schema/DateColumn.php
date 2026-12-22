@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tinoleaf\Schema;
 
 use JsonSerializable;
+use Tinoleaf\Schema\Attributes\ValueKind;
 
 /** Calendar date or timestamp table column ($defs/DateColumn). */
 final readonly class DateColumn implements Column, JsonSerializable
@@ -22,6 +23,8 @@ final readonly class DateColumn implements Column, JsonSerializable
         public bool $sortable = false,
         public bool $searchable = false,
         public ?Breakpoint $hide_below = null,
+        #[ValueKind('const_true')]
+        public bool $lunar = false,
     ) {
         $this->type = self::TYPE;
     }

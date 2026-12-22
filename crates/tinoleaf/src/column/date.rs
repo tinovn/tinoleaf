@@ -31,7 +31,10 @@ impl<M: Model> DateColumn<M> {
 impl<M> From<DateColumn<M>> for TableColumn<M> {
     fn from(column: DateColumn<M>) -> Self {
         let name = column.base.column.to_owned();
-        let kind = ColumnKind::Date { format: column.format };
+        let kind = ColumnKind::Date {
+            format: column.format,
+            lunar: false,
+        };
         TableColumn::new(column.base.spec(name, kind, None))
     }
 }

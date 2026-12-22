@@ -66,7 +66,16 @@ final class InfolistBuilderTest extends TestCase
 
         $json = Json::encode($schema);
         JsonSchema::assert('Infolist', $json);
-        JsonTreeAssert::assertSameJson($this, $this->encode($fixture['infolist']), $json, 'all-kinds infolist');
+        // Strip v1.19 P12 schema flags (in_words, lunar) whose builders land in P12.
+        $wantInfolist = $fixture['infolist'];
+        foreach ($wantInfolist['sections'] as &$section) {
+            foreach ($section['entries'] as &$entry) {
+                unset($entry['in_words'], $entry['lunar']);
+            }
+            unset($entry);
+        }
+        unset($section);
+        JsonTreeAssert::assertSameJson($this, $this->encode($wantInfolist), $json, 'all-kinds infolist');
     }
 
     public function test_compiled_infolist_matches_shop_order_view_fixture(): void

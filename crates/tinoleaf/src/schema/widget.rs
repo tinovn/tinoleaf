@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
-use super::common::{Color, Icon, is_false};
+use super::common::{Color, Icon, deserialize_const_true, is_false};
 use super::response::Row;
 use super::table::Column;
 
@@ -34,6 +34,7 @@ pub enum ChartVariant {
     GroupedBar,
     Line,
     AreaHero,
+    Donut,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +78,20 @@ pub enum WidgetKind {
         ranges: Vec<ChartRangeOption>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         default_range: Option<String>,
+        /// Enable the Chart | Table toggle in the widget header (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        table_view: bool,
+        /// Enable the client-side CSV download button in the widget header (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        csv_download: bool,
     },
 }
 
@@ -115,6 +130,9 @@ pub struct Stat {
     pub color: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous_value: Option<String>,
+    /// Optional trend points drawn as a compact sparkline inside the KPI tile (`schema/v1` 1.19).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sparkline: Vec<Number>,
 }
 
 /// Built-in dashboard period preset identifier (`schema/v1` 1.14).

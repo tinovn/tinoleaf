@@ -14,5 +14,6 @@ final readonly class CellUpdateRequest implements JsonSerializable
     public function __construct(
         public string $column,
         public string|int|float|bool|null $value,
+        public ?string $expected_version = null,
     ) {}
 }
