@@ -84,12 +84,103 @@ pub struct ContextPickerRef {
     pub endpoint: String,
 }
 
+/// Named UI colour palette key (`schema/v1` 1.18). The server sends only the key; the renderer owns the palette table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Palette {
+    Leaf,
+    Ocean,
+    Indigo,
+    Violet,
+    Lotus,
+    Amber,
+    Teal,
+    Slate,
+}
+
+/// UI sans-serif font key (`schema/v1` 1.18). Absent or [`PanelFont::Inter`] uses the default Inter font.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelFont {
+    Inter,
+    Nunito,
+    Plex,
+    Source,
+    System,
+}
+
+/// Corner radius style (`schema/v1` 1.18): [`Corners::Round`] (default) or [`Corners::Soft`] (`data-corner="soft"`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Corners {
+    Round,
+    Soft,
+}
+
+/// Per-panel appearance defaults and optional user self-customization toggle (`schema/v1` 1.18).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Appearance {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub palette: Option<Palette>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font: Option<PanelFont>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corners: Option<Corners>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub user_choice: bool,
+}
+
+impl Appearance {
+    /// Starts an empty appearance declaration; all fields are optional.
+    #[must_use]
+    pub fn make() -> Self {
+        Self::default()
+    }
+
+    /// Sets the panel's default colour palette. Cannot be combined with `brand_color` or `chrome_color`.
+    #[must_use]
+    pub fn palette(mut self, palette: Palette) -> Self {
+        self.palette = Some(palette);
+        self
+    }
+
+    /// Sets the panel's default UI font.
+    #[must_use]
+    pub fn font(mut self, font: PanelFont) -> Self {
+        self.font = Some(font);
+        self
+    }
+
+    /// Sets the panel's default corner radius style.
+    #[must_use]
+    pub fn corners(mut self, corners: Corners) -> Self {
+        self.corners = Some(corners);
+        self
+    }
+
+    /// Enables the "Giao diện" / "Appearance" drawer in the account menu so signed-in users can customize their view.
+    #[must_use]
+    pub fn user_choice(mut self) -> Self {
+        self.user_choice = true;
+        self
+    }
+
+    /// True when no option has been configured.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.palette.is_none() && self.font.is_none() && self.corners.is_none() && !self.user_choice
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PanelInfo {
     pub id: String,
     /// URL prefix of the panel, such as `/admin`.
     pub path: String,
     pub brand: Brand,
+    /// Panel appearance defaults and user customization toggle (`schema/v1` 1.18).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appearance: Option<Appearance>,
     pub locale: Locale,
     /// IANA time zone used to show dates.
     pub timezone: String,

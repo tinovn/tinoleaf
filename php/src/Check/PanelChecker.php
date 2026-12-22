@@ -84,6 +84,16 @@ final class PanelChecker
             );
         }
 
+        if (
+            $panel->getAppearance()?->getPalette() !== null
+            && ($brandColor !== '' || $chromeColor !== '')
+        ) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                'cannot combine appearance palette with brand_color or chrome_color; remove one of them.',
+            );
+        }
+
         self::checkHeroAndChrome($panel);
         self::checkOptionsAndProfile($panel);
 

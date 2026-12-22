@@ -60,8 +60,9 @@ func (p *Panel[U]) info() schema.PanelInfo {
 			LoginScene:  p.loginScene,
 			LoginHero:   p.loginHero.toSchema(),
 		},
-		Locale:   schema.Locale(p.locale),
-		Timezone: p.timezone,
+		Appearance: p.appearance.toSchema(),
+		Locale:     schema.Locale(p.locale),
+		Timezone:   p.timezone,
 
 		Area:             p.area,
 		EnvironmentLabel: p.environmentLabel,

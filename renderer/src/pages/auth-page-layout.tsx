@@ -9,6 +9,8 @@ import { LeafScene } from "../brand/leaf-scene";
 import { LoginHeroLogo, PanelLogo, sameOriginLogo } from "../brand/tinoleaf-logo";
 import { LangSwitch } from "../shell/lang-switch";
 import type { Theme } from "../shell/use-theme";
+import { panelAppearanceDefaults } from "../theme/appearance";
+import { resolvePaletteColors } from "../theme/palettes";
 
 export interface AuthPageProps {
   boot: Boot;
@@ -35,6 +37,7 @@ export function AuthPageLayout({ boot, theme, onToggleTheme, onLocale, children 
   const t = useText();
   const loginHero = boot.panel.brand.login_hero;
   const heroLogo = loginHero || boot.panel.brand.login_scene ? null : sameOriginLogo(boot.panel.brand);
+  const defaultChromeColor = resolvePaletteColors(panelAppearanceDefaults(boot.panel).palette, boot.panel.brand).chrome;
   return (
     <AuthLayout
       area={boot.panel.area === "staff" ? "nhan-vien" : "khach"}
@@ -47,7 +50,7 @@ export function AuthPageLayout({ boot, theme, onToggleTheme, onLocale, children 
             ) : heroLogo ? (
               <LoginHeroLogo src={heroLogo} name={boot.panel.brand.name} />
             ) : (
-              <LeafScene chromeColor={boot.panel.brand.chrome_color} />
+              <LeafScene chromeColor={defaultChromeColor} />
             )
           }
           label={

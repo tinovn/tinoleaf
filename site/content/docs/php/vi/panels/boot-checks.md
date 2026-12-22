@@ -24,7 +24,7 @@ php artisan tinoleaf:check
 | Phiên bản schema bộ hiển thị | Tệp `php/dist/BUILD.txt` phải khớp `Tinoleaf::SCHEMA_VERSION` (`1`) |
 | Nhiều panel | Nhiều `PanelProvider` có thể đặt cạnh nhau (ví dụ `/admin` và `/warehouse`); trùng `id`, trùng `path` hoặc `path` lồng nhau (như `/admin` và `/admin/stock`) sẽ dừng khởi động |
 | `access`, `locale` và `timezone` | `->access(...)` bắt buộc khai báo; `->locale(...)` là `Locale::Vi` hoặc `Locale::En`; `->timezone(...)` phải là múi giờ IANA hợp lệ |
-| `path`, `brandColor`, `chromeColor`, `assetPrefix`, `loginHero` và `contextPicker` | `path` có dạng `/admin` (chữ thường ASCII, số, `-`, `_`) và không nằm dưới `/vendor`; `brandColor` và `chromeColor` là `#rrggbb`; `assetPrefix` bắt đầu bằng `/`, không kết thúc bằng `/` và không chứa `//`, `\`, `?`, `#`, `"` hoặc khoảng trắng; cấm gọi đồng thời `loginHero()` và `loginScene()`; URL cùng nguồn hợp lệ (`≤ 2048` ký tự), nhãn `1..40`, tiêu đề `1..120`, mô tả `1..240` |
+| `path`, `brandColor`, `chromeColor`, `appearance`, `assetPrefix`, `loginHero` và `contextPicker` | `path` có dạng `/admin` (chữ thường ASCII, số, `-`, `_`) và không nằm dưới `/vendor`; `brandColor` và `chromeColor` là `#rrggbb`; không kết hợp `Appearance::palette(...)` với `brandColor` hoặc `chromeColor`; `assetPrefix` bắt đầu bằng `/`, không kết thúc bằng `/` và không chứa `//`, `\`, `?`, `#`, `"` hoặc khoảng trắng; cấm gọi đồng thời `loginHero()` và `loginScene()`; URL cùng nguồn hợp lệ (`≤ 2048` ký tự), nhãn `1..40`, tiêu đề `1..120`, mô tả `1..240` |
 | Hồ sơ, thông báo, khu nhân viên và tài khoản demo | `passwordMinLength` trong `8..128`; `twoFactor($issuer)` dài `1..60` ký tự và không chứa `:`; `notificationsPollSeconds` trong `30..300` kèm `databaseNotifications()`; `environmentLabel` dài `1..40` ký tự; tối đa 5 `demoLogin(...)` |
 | Policy của resource | Mỗi `Resource` phải tìm thấy lớp Policy (qua `$policy` hoặc `Gate::getPolicyFor($model)`) có đủ 5 phương thức `viewAny`, `view`, `create`, `update`, `delete` |
 | Duy nhất slug và model | Mỗi `$slug` dài `1..64` ký tự (`a-z`, `0-9`, `-`), không trùng và không trùng `profile` khi bật `profile()`; mỗi Eloquent model chỉ gắn với tối đa một resource trong cùng một panel |
@@ -40,6 +40,7 @@ php artisan tinoleaf:check
 
 :::cards
 - panels | Panel | Xem lại toàn bộ phương thức cấu hình `Panel`.
+- panels/appearance | Giao diện panel | Đặt bộ màu, phông chữ, kiểu bo góc và ngăn Giao diện cho người dùng.
 - panels/custom-pages | Trang tuỳ biến | Dựng trang `CustomPage` với kiểm quyền mặc định từ chối trên từng khối.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều `PanelProvider` cạnh nhau trong một ứng dụng Laravel.
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Tìm kiếm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL.

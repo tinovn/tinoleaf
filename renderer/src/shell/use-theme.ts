@@ -1,12 +1,15 @@
-// Light or dark: the user's choice kept in localStorage (`tinoleaf.theme`), else the system setting. tino-ui reads
-// `<html data-theme="dark">`; main.tsx applies the theme before the first paint.
+// Light, dark, or follow-system mode: the user's explicit choice is stored in localStorage (`tinoleaf.theme`);
+// "system" removes the key and reacts immediately when OS color scheme changes. tino-ui reads `<html data-theme="dark">`;
+// main.tsx applies the resolved theme before the first paint.
 import { useCallback, useEffect, useState } from "react";
 
 export type Theme = "light" | "dark";
+export type ThemeMode = "light" | "dark" | "system";
 
 const KEY = "tinoleaf.theme";
+const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-function stored(): Theme | null {
+function storedMode(): Theme | null {
   try {
     const value = window.localStorage.getItem(KEY);
     return value === "light" || value === "dark" ? value : null;
@@ -15,8 +18,20 @@ function stored(): Theme | null {
   }
 }
 
+function systemTheme(): Theme {
+  return window.matchMedia?.(DARK_QUERY).matches ? "dark" : "light";
+}
+
+export function initialThemeMode(): ThemeMode {
+  return storedMode() ?? "system";
+}
+
+export function resolveTheme(mode: ThemeMode): Theme {
+  return mode === "system" ? systemTheme() : mode;
+}
+
 export function initialTheme(): Theme {
-  return stored() ?? (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  return resolveTheme(initialThemeMode());
 }
 
 export function applyTheme(theme: Theme) {
@@ -24,12 +39,47 @@ export function applyTheme(theme: Theme) {
   else delete document.documentElement.dataset.theme;
 }
 
-export function useTheme(): { theme: Theme; toggle: () => void } {
-  const [theme, setTheme] = useState(initialTheme);
+export function useTheme(): {
+  theme: Theme;
+  mode: ThemeMode;
+  setMode: (next: ThemeMode) => void;
+  toggle: () => void;
+} {
+  const [mode, setModeState] = useState<ThemeMode>(initialThemeMode);
+  const [osTheme, setOsTheme] = useState<Theme>(systemTheme);
+
+  const theme: Theme = mode === "system" ? osTheme : mode;
+
   useEffect(() => applyTheme(theme), [theme]);
+
+  useEffect(() => {
+    const media = window.matchMedia?.(DARK_QUERY);
+    if (!media) return;
+    const sync = (event?: MediaQueryListEvent) => {
+      setOsTheme((event ? event.matches : media.matches) ? "dark" : "light");
+    };
+    sync();
+    media.addEventListener?.("change", sync);
+    return () => media.removeEventListener?.("change", sync);
+  }, []);
+
+  const setMode = useCallback((next: ThemeMode) => {
+    setModeState(next);
+    try {
+      if (next === "system") {
+        window.localStorage.removeItem(KEY);
+      } else {
+        window.localStorage.setItem(KEY, next);
+      }
+    } catch {
+      // storage blocked: the choice lasts until reload
+    }
+  }, []);
+
   const toggle = useCallback(() => {
-    setTheme((current) => {
-      const next = current === "dark" ? "light" : "dark";
+    setModeState((currentMode) => {
+      const currentTheme = currentMode === "system" ? systemTheme() : currentMode;
+      const next: Theme = currentTheme === "dark" ? "light" : "dark";
       try {
         window.localStorage.setItem(KEY, next);
       } catch {
@@ -38,5 +88,6 @@ export function useTheme(): { theme: Theme; toggle: () => void } {
       return next;
     });
   }, []);
-  return { theme, toggle };
+
+  return { theme, mode, setMode, toggle };
 }

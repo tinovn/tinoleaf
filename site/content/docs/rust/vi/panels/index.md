@@ -103,6 +103,7 @@ Khi panel đặt `.locale(Locale::Vi)` (mặc định), Tinoleaf tự dịch cá
 - Các đường đăng nhập và đăng xuất (`_login`, `_logout`) dùng bộ thông báo riêng, không đi qua lớp dịch này.
 
 :::cards
+- panels/appearance | Giao diện panel | Đặt bộ màu, phông chữ, kiểu bo góc mặc định và bật ngăn Giao diện cho người dùng tự chỉnh.
 - panels/custom-pages | Trang tuỳ biến | Ghép dải widget, bảng gắn Resource và biểu mẫu độc lập trên một trang `CustomPage<U>`.
 - panels/multiple-panels | Nhiều panel trong một ứng dụng | Đăng ký nhiều panel, phân quyền `access` theo vai trò, bộ chuyển panel và cờ `--panel`.
 - navigation/global-search | Tìm kiếm toàn panel (⌘K) | Khai báo cột tìm toàn cục trên Resource và tuỳ chỉnh chữ gợi ý trên `Topbar`.

@@ -12,7 +12,9 @@ use crate::resource::BoxFuture;
 pub(crate) use crate::resource::ErasedResource;
 use crate::resource::{Erased, Resource};
 use crate::saved_views::SavedViews;
-use crate::schema::{Brand, ContextPickerRef, DemoLogin, Icon, Locale, LoginHero, PanelArea, PanelInfo, PanelLink};
+use crate::schema::{
+    Appearance, Brand, ContextPickerRef, DemoLogin, Icon, Locale, LoginHero, PanelArea, PanelInfo, PanelLink,
+};
 use crate::two_factor::TotpSecretCipher;
 use crate::widget::{DashboardPeriod, DashboardWidget};
 
@@ -34,6 +36,7 @@ pub struct Panel<U> {
     pub(crate) path: String,
     pub(crate) asset_prefix: String,
     pub(crate) brand: Brand,
+    pub(crate) appearance: Option<Appearance>,
     pub(crate) locale: Locale,
     pub(crate) timezone: String,
     pub(crate) access: Option<fn(&U) -> bool>,
@@ -225,6 +228,7 @@ impl<U> Clone for Panel<U> {
             path: self.path.clone(),
             asset_prefix: self.asset_prefix.clone(),
             brand: self.brand.clone(),
+            appearance: self.appearance.clone(),
             locale: self.locale,
             timezone: self.timezone.clone(),
             access: self.access,
@@ -267,6 +271,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 login_scene: false,
                 login_hero: None,
             },
+            appearance: None,
             locale: Locale::Vi,
             timezone: "Asia/Ho_Chi_Minh".to_owned(),
             access: None,
@@ -352,6 +357,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn login_hero(mut self, hero: LoginHero) -> Self {
         self.brand.login_hero = Some(hero);
+        self
+    }
+
+    /// Configures the panel's default colour palette, font, corner style, and optional user customization drawer
+    /// (`schema/v1` 1.18). Setting `palette` cannot be combined with [`Panel::brand_color`] or [`Panel::chrome_color`].
+    #[must_use]
+    pub fn appearance(mut self, appearance: Appearance) -> Self {
+        self.appearance = Some(appearance);
         self
     }
 
@@ -597,6 +610,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             id: self.id.clone(),
             path: self.path.clone(),
             brand: self.brand.clone(),
+            appearance: self.appearance.as_ref().filter(|a| !a.is_empty()).cloned(),
             locale: self.locale,
             timezone: self.timezone.clone(),
             area: self.area,

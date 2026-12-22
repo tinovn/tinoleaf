@@ -88,6 +88,7 @@ Use `->cluster($slug, $label, $icon)` and `->clusterSection($label)` to tuck sec
 When the panel uses `->locale(Locale::Vi)` (default), Tinoleaf localizes default Laravel `Validator` `422` errors on `_records` and `_action` endpoints into Vietnamese and substitutes declared form/action field labels as attribute names. Setting `->locale(Locale::En)` keeps English framework messages.
 
 :::cards
+- panels/appearance | Panel appearance | Configure default colour palettes, UI fonts, corner styles, and the optional user Appearance drawer.
 - panels/custom-pages | Custom pages | Compose widget strips, resource-backed tables, and validated forms on a standalone `CustomPage`.
 - panels/multiple-panels | Multiple panels | Register multiple `PanelProvider` classes, role-based access, the panel switcher, and `--panel`.
 - navigation/global-search | Global search (⌘K) | Configure `globallySearchableColumns()` on resources and the top bar placeholder.

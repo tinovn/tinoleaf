@@ -14,6 +14,7 @@ pub fn panel() -> Panel<User> {
     Panel::make("admin")
         .path("/admin")
         .brand("Shop")
+        .appearance(Appearance::make().user_choice())
         .locale(Locale::Vi)
         .staff_area()
         .compact_topbar()

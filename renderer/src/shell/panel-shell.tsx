@@ -33,7 +33,9 @@ import { NoAccessPage } from "./no-access-page";
 import { NotificationBell } from "./notification-bell";
 import { PanelSwitcher } from "./panel-switcher";
 import { useGlobalSearch } from "./use-global-search";
-import type { Theme } from "./use-theme";
+import type { Theme, ThemeMode } from "./use-theme";
+import type { AppearanceController } from "../theme/appearance";
+import { AppearanceDrawer } from "../theme/appearance-drawer";
 
 const MINI_KEY = "tinoleaf.sidebar-mini";
 const DEFAULT_ICON: DuoIconName = "doc";
@@ -102,12 +104,27 @@ export interface PanelShellProps {
   pageId: string | null;
   pathname: string;
   theme: Theme;
+  themeMode: ThemeMode;
+  onThemeModeChange: (next: ThemeMode) => void;
   onToggleTheme: () => void;
   onLocale: (locale: Locale) => void;
+  appearance: AppearanceController;
   children: ReactNode;
 }
 
-export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme, onLocale, children }: PanelShellProps) {
+export function PanelShell({
+  boot,
+  route,
+  pageId,
+  pathname,
+  theme,
+  themeMode,
+  onThemeModeChange,
+  onToggleTheme,
+  onLocale,
+  appearance,
+  children,
+}: PanelShellProps) {
   const t = useText();
   const api = useApi();
   const router = useRouter();
@@ -123,6 +140,7 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
     placeholderData: keepPreviousData,
   });
   const [mini, setMini] = useState(readMini);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const topbarLocale = useTopbarLocale(onLocale);
   const globalSearch = useGlobalSearch({
     panelId: schema.data?.panel.id ?? boot.panel.id,
@@ -160,19 +178,39 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
   const staff = panel.area === "staff";
   const compact = Boolean(panel.compact_topbar);
   const environment = panel.environment_label;
-  const profileMenu = panel.has_profile ? (
-    <Link
-      href={pageHref(base, "profile")}
-      role="menuitem"
-      className={cx(
-        "flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium text-ink-2 hover:bg-panel-2 hover:text-ink",
-        FOCUS_RING,
-      )}
-    >
-      <DuoIcon name="lock" className="size-[18px]" />
-      {t.profileMenu}
-    </Link>
-  ) : undefined;
+  const canCustomizeAppearance = Boolean(panel.appearance?.user_choice);
+  const accountMenuItems =
+    panel.has_profile || canCustomizeAppearance ? (
+      <>
+        {panel.has_profile && (
+          <Link
+            href={pageHref(base, "profile")}
+            role="menuitem"
+            className={cx(
+              "flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium text-ink-2 hover:bg-panel-2 hover:text-ink",
+              FOCUS_RING,
+            )}
+          >
+            <DuoIcon name="lock" className="size-[18px]" />
+            {t.profileMenu}
+          </Link>
+        )}
+        {canCustomizeAppearance && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => setAppearanceOpen(true)}
+            className={cx(
+              "flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium text-ink-2 hover:bg-panel-2 hover:text-ink",
+              FOCUS_RING,
+            )}
+          >
+            <DuoIcon name="sliders" className="size-[18px]" />
+            {t.appearanceMenu}
+          </button>
+        )}
+      </>
+    ) : undefined;
   const panelSwitcher =
     panels && panels.length >= 2 ? (
       <PanelSwitcher panels={panels} currentId={panelId} />
@@ -234,7 +272,7 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
             ) : undefined
           }
           user={{ name, email: me.data?.email ?? "", initials: initialsOf(name), roles: me.data?.roles }}
-          menu={profileMenu}
+          menu={accountMenuItems}
           signOut={{ onClick: () => void signOut() }}
           theme={{ mode: theme, onToggle: onToggleTheme }}
           locale={topbarLocale}
@@ -242,6 +280,17 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
       }
     >
       {children}
+      {canCustomizeAppearance && (
+        <AppearanceDrawer
+          open={appearanceOpen}
+          onClose={() => setAppearanceOpen(false)}
+          panel={panel}
+          theme={theme}
+          mode={themeMode}
+          onModeChange={onThemeModeChange}
+          appearance={appearance}
+        />
+      )}
     </AppFrame>
   );
 }
