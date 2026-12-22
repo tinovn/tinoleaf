@@ -71,6 +71,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     corners: "soft",
     load: () => import("./khach-san/index.ts"),
   },
+  {
+    id: "phong-tap",
+    name: "Phòng tập",
+    description: "Quản lý thẻ hội viên theo hạn gói tập, danh mục gói tập, lịch lớp tập nhóm, huấn luyện viên cá nhân và phiếu thu gia hạn.",
+    icon: "bolt",
+    palette: "violet",
+    font: "inter",
+    corners: "round",
+    load: () => import("./phong-tap/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
