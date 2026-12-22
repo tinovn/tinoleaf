@@ -8,8 +8,8 @@
 //   …/shared/tools/agy-rgen.sh 'TINOLEAF_SOURCE=<commit> pnpm build:embed' crates/tinoleaf-react/dist go/dist php/dist
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
@@ -20,8 +20,8 @@ export const goDistDir = join(root, "go/dist");
 /** The PHP package's copy of distDir, byte for byte. */
 export const phpDistDir = join(root, "php/dist");
 const rendererDir = join(root, "renderer");
-/** tinoleaf.js after gzip, in bytes (plan tds-04 P6; raised from 250 000 for the 0.3 list and page features). */
-const JS_GZIP_BUDGET = 275_000;
+/** Initial static JS load (tinoleaf.js + every chunk it imports statically) after gzip, in bytes. */
+export const JS_GZIP_BUDGET = 275_000;
 
 /** Every file under `dir`, as sorted `/`-separated paths relative to it. */
 export function filesOf(dir) {
@@ -39,7 +39,219 @@ export function filesOf(dir) {
 
 export const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
-const gzipSize = (path) => gzipSync(readFileSync(path), { level: 9 }).length;
+export const gzipSize = (path) => gzipSync(readFileSync(path), { level: 9 }).length;
+
+/**
+ * Replaces comments and template text with spaces and string literals with `"__STR_N__"` tokens so ESM import
+ * scanning never matches keywords inside strings or comments while still seeing dynamic `import("...")` inside `${...}`.
+ */
+function maskModuleSource(source) {
+  const strings = [];
+  let out = "";
+  const templateDepths = [];
+  let braceDepth = 0;
+
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    const next = source[i + 1] ?? "";
+
+    if (ch === "/" && next === "/") {
+      const end = source.indexOf("\n", i + 2);
+      if (end === -1) break;
+      out += "\n";
+      i = end;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const stop = end === -1 ? source.length : end + 2;
+      out += source.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop - 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      let val = "";
+      i++;
+      while (i < source.length && source[i] !== quote) {
+        if (source[i] === "\\") {
+          val += source[i + 1] ?? "";
+          i += 2;
+        } else {
+          val += source[i];
+          i++;
+        }
+      }
+      const idx = strings.length;
+      strings.push(val);
+      out += `"__STR_${idx}__"`;
+      continue;
+    }
+    if (ch === "`") {
+      out += " ";
+      i = scanTemplateBody(source, i + 1, () => {
+        templateDepths.push(braceDepth);
+        braceDepth++;
+        out += " ";
+      }, (chunk) => {
+        out += chunk.replace(/[^\n]/g, " ");
+      });
+      continue;
+    }
+    if (ch === "{") {
+      braceDepth++;
+      out += ch;
+      continue;
+    }
+    if (ch === "}" && templateDepths.length > 0 && braceDepth - 1 === templateDepths[templateDepths.length - 1]) {
+      braceDepth--;
+      templateDepths.pop();
+      out += " ";
+      i = scanTemplateBody(source, i + 1, () => {
+        templateDepths.push(braceDepth);
+        braceDepth++;
+        out += " ";
+      }, (chunk) => {
+        out += chunk.replace(/[^\n]/g, " ");
+      });
+      continue;
+    }
+    if (ch === "}") {
+      braceDepth = Math.max(0, braceDepth - 1);
+    }
+    out += ch;
+  }
+
+  return { masked: out, strings };
+}
+
+function scanTemplateBody(source, start, onExprStart, onText) {
+  let i = start;
+  let text = "";
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === "\\") {
+      text += "  ";
+      i += 2;
+      continue;
+    }
+    if (ch === "`") {
+      onText(text);
+      return i;
+    }
+    if (ch === "$" && source[i + 1] === "{") {
+      onText(text);
+      onExprStart();
+      return i + 1;
+    }
+    text += ch;
+    i++;
+  }
+  onText(text);
+  return i;
+}
+
+/** Extracts static (`import ...`, `export ... from`) and dynamic (`import(...)`) specifiers from an ES module. */
+export function parseModuleImports(source) {
+  const { masked, strings } = maskModuleSource(source);
+  const staticSet = new Set();
+  const dynamicSet = new Set();
+
+  for (const m of masked.matchAll(/(?:^|[;\n\r{}])\s*import\s*"__STR_(\d+)__"/g)) {
+    staticSet.add(strings[Number(m[1])]);
+  }
+  for (const m of masked.matchAll(/(?:^|[;\n\r{}])\s*import(?:\s+|(?=[{*]))(?!\()[\w$*{}\s,]+from\s*"__STR_(\d+)__"/g)) {
+    staticSet.add(strings[Number(m[1])]);
+  }
+  for (const m of masked.matchAll(/(?:^|[;\n\r{}])\s*export\s*(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\s*"__STR_(\d+)__"/g)) {
+    staticSet.add(strings[Number(m[1])]);
+  }
+  for (const m of masked.matchAll(/(?<![.\w$])import\s*\(\s*"__STR_(\d+)__"\s*\)/g)) {
+    dynamicSet.add(strings[Number(m[1])]);
+  }
+
+  return {
+    staticImports: [...staticSet],
+    dynamicImports: [...dynamicSet],
+  };
+}
+
+function resolveBundleSpecifier(fromFile, specifier) {
+  if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
+    throw new Error(`${fromFile} uses non-relative import "${specifier}": bundle imports must be relative for CDN and subpath hosting`);
+  }
+  const clean = specifier.split(/[?#]/, 1)[0];
+  const resolved = posix.normalize(posix.join(dirname(fromFile).split(sep).join("/"), clean));
+  if (resolved.startsWith("../") || resolved === "..") {
+    throw new Error(`${fromFile} imports "${specifier}" outside the bundle directory`);
+  }
+  return resolved;
+}
+
+/**
+ * Verifies the built JS module graph in `outDir`:
+ * 1. `tinoleaf.js` and `tinoleaf.css` exist, and `tinoleaf.js` delegates into `chunks/`.
+ * 2. Every static and dynamic import in `tinoleaf.js` and `chunks/*.js` is relative and exists in `outDir`.
+ * 3. No chunk under `chunks/` imports `tinoleaf.js` (the HTML shell loads `tinoleaf.js?id=<hash>`, so importing
+ *    `../tinoleaf.js` without that query would evaluate the entry a second time and mount the app twice).
+ * 4. The total gzip size of `tinoleaf.js` plus every chunk reachable through static imports is within `budget`.
+ */
+export function validateBundleGraph(outDir, budget = JS_GZIP_BUDGET) {
+  for (const entry of ["tinoleaf.js", "tinoleaf.css"]) {
+    if (!existsSync(join(outDir, entry)) || !statSync(join(outDir, entry)).isFile()) {
+      throw new Error(`Missing required bundle entry: ${entry}`);
+    }
+  }
+
+  const allFiles = new Set(filesOf(outDir));
+  const jsFiles = [...allFiles].filter((f) => f === "tinoleaf.js" || (f.startsWith("chunks/") && f.endsWith(".js")));
+  const parsedByFile = new Map();
+
+  for (const file of jsFiles) {
+    const parsed = parseModuleImports(readFileSync(join(outDir, file), "utf8"));
+    const resolvedStatic = parsed.staticImports.map((spec) => resolveBundleSpecifier(file, spec));
+    const resolvedDynamic = parsed.dynamicImports.map((spec) => resolveBundleSpecifier(file, spec));
+
+    for (const target of [...resolvedStatic, ...resolvedDynamic]) {
+      if (file.startsWith("chunks/") && target === "tinoleaf.js") {
+        throw new Error(`${file} imports ../tinoleaf.js: keep modules shared with the entry in hashed chunks`);
+      }
+      if (!allFiles.has(target)) {
+        throw new Error(`${file} imports missing bundle file "${target}"`);
+      }
+    }
+
+    parsedByFile.set(file, { resolvedStatic, resolvedDynamic });
+  }
+
+  const entryStatic = parsedByFile.get("tinoleaf.js")?.resolvedStatic ?? [];
+  if (!entryStatic.some((target) => target.startsWith("chunks/"))) {
+    throw new Error("tinoleaf.js must be a thin entry that statically imports the application chunk under chunks/");
+  }
+
+  const initialSet = new Set();
+  const queue = ["tinoleaf.js"];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (initialSet.has(current)) continue;
+    initialSet.add(current);
+    const info = parsedByFile.get(current);
+    if (!info) continue;
+    for (const next of info.resolvedStatic) {
+      if (!initialSet.has(next)) queue.push(next);
+    }
+  }
+
+  const initialFiles = [...initialSet];
+  const initialGzip = initialFiles.reduce((sum, file) => sum + gzipSize(join(outDir, file)), 0);
+  if (initialGzip > budget) {
+    throw new Error(
+      `Initial JS load (${initialFiles.join(" + ")}) is ${initialGzip} bytes after gzip, over the budget of ${budget}`,
+    );
+  }
+
+  return { initialFiles, initialGzip };
+}
 
 function sourceCommit() {
   if (process.env.TINOLEAF_SOURCE) return process.env.TINOLEAF_SOURCE;
@@ -58,18 +270,7 @@ export function buildInto(outDir) {
     cwd: rendererDir,
     stdio: ["ignore", "inherit", "inherit"],
   });
-  for (const entry of ["tinoleaf.js", "tinoleaf.css"]) statSync(join(outDir, entry));
-  // The shell loads tinoleaf.js with a cache-busting query; a chunk importing "../tinoleaf.js" gets a second copy
-  // of the entry, which mounts the app again and wipes what the user typed. Chunks must not import the entry.
-  for (const f of filesOf(outDir).filter((f) => f.startsWith("chunks/") && f.endsWith(".js"))) {
-    if (/from\s*["']\.\.\/tinoleaf\.js["']|import\s*\(\s*["']\.\.\/tinoleaf\.js["']/.test(readFileSync(join(outDir, f), "utf8"))) {
-      throw new Error(`${f} imports ../tinoleaf.js: keep modules shared with the entry out of lazy chunks`);
-    }
-  }
-  const jsGzip = gzipSize(join(outDir, "tinoleaf.js"));
-  if (jsGzip > JS_GZIP_BUDGET) {
-    throw new Error(`tinoleaf.js is ${jsGzip} bytes after gzip, over the budget of ${JS_GZIP_BUDGET}`);
-  }
+  validateBundleGraph(outDir, JS_GZIP_BUDGET);
   const workspace = readFileSync(join(root, "Cargo.toml"), "utf8");
   const tinoUi = readFileSync(join(rendererDir, "src/tino-ui/index.ts"), "utf8");
   const schema = readFileSync(join(rendererDir, "src/schema.ts"), "utf8");

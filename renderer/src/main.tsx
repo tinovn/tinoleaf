@@ -12,6 +12,7 @@ import { applyTheme, initialTheme } from "./shell/use-theme";
 import { applyAppearance, isAuthRoute, readStoredAppearance, resolveAppearance } from "./theme/appearance";
 
 function mount(root: HTMLElement, boot: Boot) {
+  root.dataset.mounts = String((Number(root.dataset.mounts ?? "0") || 0) + 1);
   const base = boot.panel.path;
   const router = createRouter();
   const guard = createSessionGuard({ reload: router.reload, toLogin: () => goToLogin(router, base) });
