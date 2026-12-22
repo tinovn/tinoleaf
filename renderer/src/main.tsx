@@ -1,4 +1,5 @@
-// Entry of tinoleaf.js: reads Boot from <div id="tinoleaf" data-boot>, then mounts the panel.
+// Application bootstrap invoked from src/entry.ts: reads Boot from <div id="tinoleaf" data-boot>, applies theme and
+// appearance tokens synchronously before paint, preloads a non-default locale chunk when configured, and mounts React.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
@@ -6,6 +7,8 @@ import { createApiClient } from "./api/client";
 import { createQueryClient } from "./api/queries";
 import { createSessionGuard } from "./api/session-guard";
 import { App } from "./app";
+import { ensureLocaleLoaded, isLocaleLoaded } from "./i18n/registry";
+import { readStoredLocale } from "./i18n/use-locale";
 import { createRouter, goToLogin, parseRoute } from "./router";
 import { parseBoot, type Boot } from "./schema";
 import { applyTheme, initialTheme } from "./shell/use-theme";
@@ -36,7 +39,14 @@ if (root) {
     const stored = boot.panel.appearance?.user_choice ? readStoredAppearance(boot.panel.id) : {};
     const resolved = resolveAppearance(boot.panel, stored, isAuthRoute(route.name));
     applyAppearance(resolved, initial);
-    mount(root, boot);
+    const initialLocale = readStoredLocale() ?? boot.panel.locale;
+    if (!isLocaleLoaded(initialLocale)) {
+      void ensureLocaleLoaded(initialLocale)
+        .catch(() => undefined)
+        .finally(() => mount(root, boot));
+    } else {
+      mount(root, boot);
+    }
   } catch (error) {
     // No React tree to draw an error with: one plain line, never HTML.
     root.textContent = error instanceof Error ? error.message : String(error);

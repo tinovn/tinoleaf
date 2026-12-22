@@ -1,13 +1,13 @@
 // Vitest setup: unmount React trees between tests; jsdom has no scrolling or adoptedStyleSheets.
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeAll } from "vitest";
+import { ensureLocaleLoaded } from "./i18n/registry";
 import { loadDateTimePanels } from "./tino-ui";
 
-// Pre-warm the lazy calendar chunk once per worker before per-test timers start so Vite's on-the-fly transform of
-// react-day-picker under 90+ parallel workers does not eat into the first focus/click test's 5s timeout.
+// Pre-warm lazy calendar and English dictionary once per jsdom worker before per-test timers start.
 if (typeof window !== "undefined") {
   beforeAll(async () => {
-    await loadDateTimePanels();
+    await Promise.all([loadDateTimePanels(), ensureLocaleLoaded("en")]);
   });
 }
 afterEach(cleanup);
