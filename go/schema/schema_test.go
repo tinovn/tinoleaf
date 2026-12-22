@@ -2756,6 +2756,7 @@ func TestZeroValues(t *testing.T) {
 			def  string
 		}{
 			{"boot.shop-compact.json", "Boot"},
+			{"boot.shop-appearance.json", "Boot"},
 			{"context-choices.json", "ContextChoices"},
 		} {
 			raw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", tc.name))

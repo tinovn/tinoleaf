@@ -2891,6 +2891,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
                 login_scene: false,
                 login_hero: None,
             },
+            appearance: None,
             locale: Locale::Vi,
             timezone: "Asia/Ho_Chi_Minh".to_owned(),
             area: None,
@@ -3583,6 +3584,44 @@ fn v1_15_table_customizable_and_preferences_round_trip_and_reject_invalid_shapes
             "TablePreferencePayload",
             json!({"column_order": ["code"], "hidden_columns": [], "density": "default", "extra": true}),
             "additionalProperties on payload",
+        ),
+    ] {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+}
+
+#[test]
+fn v1_18_appearance_round_trip_and_rejects_invalid_shapes() {
+    let root = root_schema();
+
+    let boot = read_json(&schema_dir().join("fixtures/boot.shop-appearance.json"));
+    assert_eq!(
+        boot["panel"]["appearance"],
+        json!({"palette": "ocean", "font": "nunito", "corners": "soft", "user_choice": true})
+    );
+    assert!(errors(&validator(&root, "Boot"), &boot).is_empty());
+    round_trip::<Boot>("boot.shop-appearance", &boot);
+
+    let all_kinds = read_json(&schema_dir().join("fixtures/page.all-kinds.json"));
+    assert_eq!(all_kinds["panel"]["appearance"]["palette"], json!("ocean"));
+    assert_eq!(all_kinds["panel"]["appearance"]["user_choice"], json!(true));
+
+    for (def, body, why) in [
+        ("Appearance", json!({"palette": "crimson"}), "unknown palette"),
+        ("Appearance", json!({"font": "lexend"}), "unknown font"),
+        ("Appearance", json!({"corners": "sharp"}), "unknown corners"),
+        (
+            "Appearance",
+            json!({"user_choice": false}),
+            "user_choice false instead of const true",
+        ),
+        (
+            "Appearance",
+            json!({"extra": true}),
+            "additionalProperties on Appearance",
         ),
     ] {
         assert!(

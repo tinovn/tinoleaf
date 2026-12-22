@@ -35,14 +35,59 @@ type ContextPickerRef struct {
 	Endpoint string `json:"endpoint"`
 }
 
+// Palette is a named UI colour palette key (schema/v1 1.18). The server sends only the key; the renderer owns the palette table.
+type Palette string
+
+// Built-in UI colour palette keys.
+const (
+	PaletteLeaf   Palette = "leaf"
+	PaletteOcean  Palette = "ocean"
+	PaletteIndigo Palette = "indigo"
+	PaletteViolet Palette = "violet"
+	PaletteLotus  Palette = "lotus"
+	PaletteAmber  Palette = "amber"
+	PaletteTeal   Palette = "teal"
+	PaletteSlate  Palette = "slate"
+)
+
+// PanelFont is a UI sans-serif font key (schema/v1 1.18). Absent or PanelFontInter uses the default Inter font.
+type PanelFont string
+
+// Built-in UI sans-serif font keys.
+const (
+	PanelFontInter  PanelFont = "inter"
+	PanelFontNunito PanelFont = "nunito"
+	PanelFontPlex   PanelFont = "plex"
+	PanelFontSource PanelFont = "source"
+	PanelFontSystem PanelFont = "system"
+)
+
+// Corners is the corner radius style (schema/v1 1.18): round (default) or soft (data-corner="soft").
+type Corners string
+
+// Built-in corner radius styles.
+const (
+	CornersRound Corners = "round"
+	CornersSoft  Corners = "soft"
+)
+
+// Appearance configures a panel's default palette, font, corner style, and optional user customization drawer (schema/v1 1.18).
+type Appearance struct {
+	Palette    Palette   `json:"palette,omitempty"`
+	Font       PanelFont `json:"font,omitempty"`
+	Corners    Corners   `json:"corners,omitempty"`
+	UserChoice bool      `json:"user_choice,omitzero"`
+}
+
 // PanelInfo describes a panel's routing prefix, branding, language, and time zone.
 type PanelInfo struct {
-	ID       string    `json:"id"`
-	Path     string    `json:"path"`
-	Brand    Brand     `json:"brand"`
-	Locale   Locale    `json:"locale"`
-	Timezone string    `json:"timezone"`
-	Area     PanelArea `json:"area,omitempty"`
+	ID         string      `json:"id"`
+	Path       string      `json:"path"`
+	Brand      Brand       `json:"brand"`
+	Appearance *Appearance `json:"appearance,omitempty"`
+	Locale     Locale      `json:"locale"`
+	Timezone   string      `json:"timezone"`
+	Area       PanelArea   `json:"area,omitempty"`
 	// EnvironmentLabel is a chip on the top bar naming the environment, such as "Sản xuất".
 	EnvironmentLabel string `json:"environment_label,omitempty"`
 	// HasProfile: the account menu links to the profile page.

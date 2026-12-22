@@ -21,21 +21,23 @@ const (
 // Panel is an admin panel for users of type U, served under its path. Build it with NewPanel and install it
 // with New(panel) in laravel.Options.Packages.
 type Panel[U auth.Authenticatable] struct {
-	id           string
-	path         string
-	assetPrefix  string
-	brand        string
-	logoURL      string
-	brandColor   string
-	chromeColor  string
-	loginScene   bool
-	loginHero    *LoginHero
-	loginHeroSet bool
-	locale       Locale
-	timezone     string
-	access       auth.Ability[U]
-	loginGuard   func(user *U) bool
-	nav          []navEntry[U]
+	id            string
+	path          string
+	assetPrefix   string
+	brand         string
+	logoURL       string
+	brandColor    string
+	chromeColor   string
+	loginScene    bool
+	loginHero     *LoginHero
+	loginHeroSet  bool
+	appearance    *Appearance
+	appearanceSet bool
+	locale        Locale
+	timezone      string
+	access        auth.Ability[U]
+	loginGuard    func(user *U) bool
+	nav           []navEntry[U]
 
 	// runtime is the panel's resources as Register compiled them.
 	runtime []resourceRuntime[U]
@@ -154,6 +156,14 @@ func (p *Panel[U]) LoginScene() *Panel[U] { p.loginScene = true; return p }
 func (p *Panel[U]) LoginHero(hero *LoginHero) *Panel[U] {
 	p.loginHero = hero
 	p.loginHeroSet = true
+	return p
+}
+
+// Appearance configures the panel's default colour palette, font, corner style, and optional user
+// customization drawer (schema/v1 1.18). Setting Palette cannot be combined with BrandColor or ChromeColor.
+func (p *Panel[U]) Appearance(appearance *Appearance) *Panel[U] {
+	p.appearance = appearance
+	p.appearanceSet = true
 	return p
 }
 
@@ -400,5 +410,81 @@ func (c *ContextPicker) toSchema() *schema.ContextPickerRef {
 	return &schema.ContextPickerRef{
 		Label:    c.label,
 		Endpoint: c.endpoint,
+	}
+}
+
+// Palette names a built-in UI colour palette (schema/v1 1.18).
+type Palette = schema.Palette
+
+// Built-in UI colour palettes for Appearance.Palette.
+const (
+	PaletteLeaf   = schema.PaletteLeaf
+	PaletteOcean  = schema.PaletteOcean
+	PaletteIndigo = schema.PaletteIndigo
+	PaletteViolet = schema.PaletteViolet
+	PaletteLotus  = schema.PaletteLotus
+	PaletteAmber  = schema.PaletteAmber
+	PaletteTeal   = schema.PaletteTeal
+	PaletteSlate  = schema.PaletteSlate
+)
+
+// PanelFont names a UI sans-serif font (schema/v1 1.18).
+type PanelFont = schema.PanelFont
+
+// Built-in UI sans-serif fonts for Appearance.Font.
+const (
+	FontInter  = schema.PanelFontInter
+	FontNunito = schema.PanelFontNunito
+	FontPlex   = schema.PanelFontPlex
+	FontSource = schema.PanelFontSource
+	FontSystem = schema.PanelFontSystem
+)
+
+// Corners names a corner radius style (schema/v1 1.18).
+type Corners = schema.Corners
+
+// Built-in corner radius styles for Appearance.Corners.
+const (
+	CornersRound = schema.CornersRound
+	CornersSoft  = schema.CornersSoft
+)
+
+// Appearance configures a panel's default palette, font, corner style, and optional user customization drawer.
+// Build it with NewAppearance and attach it with Panel.Appearance.
+type Appearance struct {
+	palette    Palette
+	font       PanelFont
+	corners    Corners
+	userChoice bool
+}
+
+// NewAppearance returns an empty Appearance builder; all fields are optional.
+func NewAppearance() *Appearance { return &Appearance{} }
+
+// Palette sets the panel's default colour palette. Cannot be combined with BrandColor or ChromeColor.
+func (a *Appearance) Palette(p Palette) *Appearance { a.palette = p; return a }
+
+// Font sets the panel's default UI font.
+func (a *Appearance) Font(f PanelFont) *Appearance { a.font = f; return a }
+
+// Corners sets the panel's default corner radius style.
+func (a *Appearance) Corners(c Corners) *Appearance { a.corners = c; return a }
+
+// UserChoice enables the "Giao diện" / "Appearance" drawer in the account menu.
+func (a *Appearance) UserChoice() *Appearance { a.userChoice = true; return a }
+
+func (a *Appearance) isEmpty() bool {
+	return a == nil || (a.palette == "" && a.font == "" && a.corners == "" && !a.userChoice)
+}
+
+func (a *Appearance) toSchema() *schema.Appearance {
+	if a.isEmpty() {
+		return nil
+	}
+	return &schema.Appearance{
+		Palette:    a.palette,
+		Font:       a.font,
+		Corners:    a.corners,
+		UserChoice: a.userChoice,
 	}
 }

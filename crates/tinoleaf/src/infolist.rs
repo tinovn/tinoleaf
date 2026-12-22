@@ -438,6 +438,7 @@ mod tests {
                     login_scene: false,
                     login_hero: None,
                 },
+                appearance: None,
                 locale: Locale::Vi,
                 timezone: "Asia/Ho_Chi_Minh".into(),
                 area: None,

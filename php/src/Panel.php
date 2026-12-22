@@ -51,6 +51,8 @@ final class Panel
 
     private bool $loginHeroSet = false;
 
+    private ?Appearance $appearance = null;
+
     private Locale $locale = Locale::Vi;
 
     private string $timezone = 'Asia/Ho_Chi_Minh';
@@ -218,6 +220,18 @@ final class Panel
         $this->loginHeroSet = true;
 
         return $this;
+    }
+
+    public function appearance(?Appearance $appearance): self
+    {
+        $this->appearance = $appearance;
+
+        return $this;
+    }
+
+    public function getAppearance(): ?Appearance
+    {
+        return $this->appearance;
     }
 
     public function locale(Locale $locale): self
@@ -833,6 +847,7 @@ final class Panel
             has_profile: $this->profile !== null,
             compact_topbar: $this->compactTopbar,
             context_picker: $this->contextPicker?->toSchema(),
+            appearance: $this->appearance?->toSchema(),
         );
     }
 
