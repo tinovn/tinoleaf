@@ -67,17 +67,100 @@ test.describe.serial("Shortcuts bar: preset tabs, async badge counts, and saved 
       await expect(cancelledTab).toBeVisible();
       await expect(bigOrdersTab).toBeVisible();
 
-      // Verify "Lối tắt" and "Ngày đặt" share the same horizontal toolbar row at 1440px.
+      // Verify "Lối tắt" and "Ngày đặt" share the same horizontal toolbar row at 1440px when unfiltered,
+      // and no tab is clipped inside the tablist.
       const shortcutsBox = await shortcuts.boundingBox();
-      const datePresetBox = await page.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" }).boundingBox();
+      const datePreset = page.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" });
+      const datePresetBox = await datePreset.boundingBox();
       expect(shortcutsBox).not.toBeNull();
       expect(datePresetBox).not.toBeNull();
       const shortcutsMidY = shortcutsBox!.y + shortcutsBox!.height / 2;
       const dateMidY = datePresetBox!.y + datePresetBox!.height / 2;
       expect(Math.abs(shortcutsMidY - dateMidY)).toBeLessThan(24);
+      const unfilteredPresetWidth = datePresetBox!.width;
+
+      const expectNoClippedTabs = async (contextLabel: string) => {
+        const metrics = await shortcuts.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const tabs = Array.from(el.querySelectorAll<HTMLElement>('[role="tab"]')).map((tab) => {
+            const tr = tab.getBoundingClientRect();
+            return {
+              text: (tab.textContent ?? "").trim(),
+              left: tr.left,
+              right: tr.right,
+            };
+          });
+          return {
+            clientWidth: el.clientWidth,
+            scrollWidth: el.scrollWidth,
+            left: rect.left,
+            right: rect.right,
+            tabs,
+          };
+        });
+        expect(metrics.scrollWidth, `${contextLabel}: tablist scrollWidth <= clientWidth`).toBeLessThanOrEqual(
+          metrics.clientWidth + 1,
+        );
+        for (const tab of metrics.tabs) {
+          expect(tab.left, `${contextLabel}: tab "${tab.text}" left unclipped`).toBeGreaterThanOrEqual(
+            metrics.left - 1,
+          );
+          expect(tab.right, `${contextLabel}: tab "${tab.text}" right unclipped`).toBeLessThanOrEqual(
+            metrics.right + 1,
+          );
+        }
+      };
+
+      await expectNoClippedTabs("1440px chưa lọc");
 
       await expectNoSideScroll(page, "dải lối tắt đơn hàng 1440px sáng");
       await expectNoViolations(page, "dải lối tắt đơn hàng 1440px sáng");
+
+      // Check 1440px filtered + 7-day range + "+ Lưu lối tắt": date range drops cleanly onto its own
+      // right-aligned row below the shortcuts bar, zero tabs are clipped, and "7 ngày" shrinks to fit content.
+      const sevenDaysRes = page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return url.pathname === "/admin/_rows/orders" && Boolean(url.searchParams.get("filter[placed_at]"));
+      });
+      await datePreset.selectOption("7d");
+      await sevenDaysRes;
+      await expect(page.getByRole("button", { name: "+ Lưu lối tắt" })).toBeVisible();
+      await expectNoClippedTabs("1440px đang lọc + 7 ngày");
+
+      const dateGroup = page.getByRole("group", { name: "Ngày đặt" });
+      const customizeBtn = page.getByRole("button", { name: "Tuỳ chỉnh bảng" });
+      const [filteredShortcutsBox, filteredPresetBox, dateGroupBox, customizeBox] = await Promise.all([
+        shortcuts.boundingBox(),
+        datePreset.boundingBox(),
+        dateGroup.boundingBox(),
+        customizeBtn.boundingBox(),
+      ]);
+      expect(filteredShortcutsBox).not.toBeNull();
+      expect(filteredPresetBox).not.toBeNull();
+      expect(dateGroupBox).not.toBeNull();
+      expect(customizeBox).not.toBeNull();
+      // "7 ngày" preset control fits its text snugly (narrower than "Ngày đặt: tất cả").
+      expect(filteredPresetBox!.width).toBeLessThan(unfilteredPresetWidth - 20);
+      // Date range row sits cleanly below the shortcuts bar and flush right with "Tuỳ chỉnh bảng".
+      expect(dateGroupBox!.y).toBeGreaterThanOrEqual(filteredShortcutsBox!.y + filteredShortcutsBox!.height - 1);
+      expect(
+        Math.abs(dateGroupBox!.x + dateGroupBox!.width - (customizeBox!.x + customizeBox!.width)),
+      ).toBeLessThanOrEqual(2);
+      await expectNoSideScroll(page, "dải lối tắt đơn hàng 1440px đang lọc 7 ngày");
+
+      // Check 1280px (sidebar open) in both filtered and unfiltered states: never clips any tab.
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expectNoClippedTabs("1280px đang lọc + 7 ngày");
+      await expectNoSideScroll(page, "dải lối tắt đơn hàng 1280px đang lọc");
+      const clearDateRes = page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return url.pathname === "/admin/_rows/orders" && !url.searchParams.has("filter[placed_at]");
+      });
+      await datePreset.selectOption("");
+      await clearDateRes;
+      await expectNoClippedTabs("1280px chưa lọc");
+      await expectNoSideScroll(page, "dải lối tắt đơn hàng 1280px chưa lọc");
+      await page.setViewportSize({ width: 1440, height: 900 });
 
       // 1. Click "Chờ xử lý" -> filtered row total matches the badge count on the tab.
       const pendingBadgeCount = parseTabBadgeCount((await pendingTab.textContent()) ?? "");
@@ -185,12 +268,19 @@ test.describe.serial("Shortcuts bar: preset tabs, async badge counts, and saved 
         page.getByRole("tablist", { name: "Lối tắt" }).getByRole("tab", { name: shortcutName }),
       ).toHaveCount(0);
 
-      // 6. Verify 390px dark theme layout & WCAG 2.2 AA on Orders and Products shortcuts bars.
+      // 6. Verify 390px dark theme layout, visible right scroll cue, & WCAG 2.2 AA on Orders and Products shortcuts bars.
       await page.setViewportSize({ width: 390, height: 844 });
       await page.evaluate(() => window.localStorage.setItem("tinoleaf.theme", "dark"));
       await page.reload();
-      await expect(page.getByRole("tablist", { name: "Lối tắt" })).toBeVisible();
+      const mobileShortcuts = page.getByRole("tablist", { name: "Lối tắt" });
+      await expect(mobileShortcuts).toBeVisible();
       await expect(page.getByRole("tab", { name: /^Chờ xử lý\s+\d/ })).toBeVisible();
+      const mobileOverflow = await mobileShortcuts.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+      expect(mobileOverflow.scrollWidth).toBeGreaterThan(mobileOverflow.clientWidth);
+      await expect(mobileShortcuts.locator('..').locator('[data-scroll-fade="right"]')).toHaveCSS("opacity", "1");
       await expectNoSideScroll(page, "dải lối tắt đơn hàng 390px tối");
       await expectNoViolations(page, "dải lối tắt đơn hàng 390px tối");
 
