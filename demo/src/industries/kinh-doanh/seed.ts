@@ -93,8 +93,20 @@ export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
               ? 20
               : 0;
 
-    // Evenly distribute `last_contact_at` across -92..0 (~1 lead/day, max 1-2 on today so no final-day spike).
-    const contactOffset = isTrashed ? -40 - (i - 92) * 8 : -Math.floor((i * 91) / 92);
+    // Distribute `last_contact_at` across -91..0 so 6-bucket 30d chart shows a natural wave [3, 6, 3, 8, 4, 7] = 31 leads (only 1 on day 0).
+    const CYCLE_OFFSETS = [
+      0, 1, 1, 2, 3, 3, 4,
+      5, 5, 6, 8,
+      10, 10, 11, 12, 12, 13, 13, 14,
+      15, 17, 19,
+      20, 21, 21, 22, 23, 24,
+      25, 27, 29,
+    ] as const;
+    const cycleBlock = Math.floor(i / CYCLE_OFFSETS.length);
+    const cycleDay = CYCLE_OFFSETS[i % CYCLE_OFFSETS.length]!;
+    const contactOffset = isTrashed
+      ? -40 - (i - 92) * 8
+      : Math.max(-91, -(cycleBlock * 30 + cycleDay));
     const createdOffset = contactOffset - 12 - (i % 14);
 
     leads.push({

@@ -44,7 +44,7 @@ export default defineIndustry({
   name: "Kinh doanh và hợp đồng",
   shortName: "Kinh doanh",
   description:
-    "Theo dõi phễu khách hàng doanh nghiệp, lập báo giá nhiều hạng mục, quản lý hiệu lực hợp đồng và thu hồi công nợ theo đợt.",
+    "Theo dõi khách tiềm năng, lập báo giá nhiều hạng mục, quản lý hợp đồng và thu công nợ.",
   icon: "coins",
   appearance: {
     palette: "indigo",
@@ -314,7 +314,7 @@ export default defineIndustry({
         },
         compute: ({ db, period }) => {
           const leads = db.records("khach-tiem-nang");
-          const buckets = buildSubBuckets(period, period.days <= 14 ? Math.max(2, period.days) : 10);
+          const buckets = buildSubBuckets(period, Math.min(6, Math.max(2, period.days)));
           const labels = buckets.map((b) => b.label);
           const values = buckets.map((b) =>
             b.from === "__none__"

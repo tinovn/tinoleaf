@@ -49,7 +49,7 @@ export default defineIndustry({
   name: "Phòng khám đa khoa",
   shortName: "Phòng khám",
   description:
-    "Quản lý lịch hẹn theo khung giờ, hồ sơ bệnh nhân, bác sĩ chuyên khoa, danh mục dịch vụ và cấp phát đơn thuốc.",
+    "Quản lý lịch hẹn theo giờ, hồ sơ bệnh nhân, bác sĩ, danh mục dịch vụ và đơn thuốc.",
   icon: "activity",
   appearance: {
     palette: "teal",
@@ -353,7 +353,7 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "pk-chart-specialty",
-          title: "Lượt hẹn theo chuyên khoa",
+          title: "Lịch hẹn theo khoa",
           subtitle: "Phân bổ nhu cầu khám trong kỳ đang chọn",
           span: "side",
           variant: "donut",

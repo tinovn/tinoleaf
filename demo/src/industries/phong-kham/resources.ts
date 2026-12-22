@@ -165,7 +165,7 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
       default_sort: { column: "scheduled_at", direction: "desc" },
       customizable: {
         locked_columns: ["code", "patient.name"],
-        default_hidden_columns: ["is_first_visit"],
+        default_hidden_columns: ["service.name", "is_first_visit"],
         default_density: "default",
       },
       csv_export: { filename: "lich-hen-phong-kham.csv", max_rows: 5000 },

@@ -205,7 +205,7 @@ export function DemoCustomizer({
                         aria-current={active ? "true" : undefined}
                         onClick={() => handlePickIndustry(item.id)}
                         className={cx(
-                          "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-tile px-2.5 py-2 text-left ring-inset transition-shadow sm:gap-2.5 sm:px-3",
+                          "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-tile px-2.5 py-1.5 text-left ring-inset transition-shadow sm:gap-2.5 sm:px-3 desk:min-h-10",
                           FOCUS_RING,
                           active
                             ? "bg-brand-50 font-semibold text-ink ring-[1.5px] ring-brand-ink"

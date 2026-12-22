@@ -85,8 +85,22 @@ test("initial load of one industry stays under 330 KB gzip and does not download
 
   const loadedAssets = loadedUrls.filter((u) => u.includes("/demo/assets/"));
   expect(loadedAssets.length).toBeGreaterThan(0);
-  // Opening `phong-kham` must not download `kinh-doanh` chunk.
-  expect(loadedAssets.some((u) => u.includes("kinh-doanh"))).toBe(false);
+  // Opening `phong-kham` must not download any of the other 11 industry chunks.
+  for (const otherId of [
+    "kinh-doanh",
+    "dao-tao",
+    "nha-hang",
+    "khach-san",
+    "phong-tap",
+    "ban-hang",
+    "kho-hang",
+    "van-chuyen",
+    "nhan-su",
+    "cho-thue-nha",
+    "gara",
+  ]) {
+    expect(loadedAssets.some((u) => u.includes(otherId)), `unexpected chunk ${otherId}`).toBe(false);
+  }
   expect(totalGzipBytes).toBeLessThan(330 * 1024);
 
   await expectNoCspViolations(page);
@@ -106,6 +120,27 @@ test("selects industry from /demo, switches colour & industry via sticky drawer,
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 
   await runAxe(page);
+
+  // Verify `/demo` cards at 1440 px: zero truncated mini-sidebar labels and every description fits <= 2 lines
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const truncatedMiniLabels = await page.evaluate(() => {
+    const els = document.querySelectorAll<HTMLElement>("[data-mini-brand], [data-mini-nav], [data-mini-stat]");
+    return Array.from(els)
+      .filter((el) => el.scrollWidth > el.clientWidth + 1)
+      .map((el) => `${el.textContent ?? ""} (${el.scrollWidth}>${el.clientWidth})`);
+  });
+  expect(truncatedMiniLabels, "Mini sidebar brand/nav labels truncated on /demo").toEqual([]);
+
+  const tallDescriptions = await page.evaluate(() => {
+    const els = document.querySelectorAll<HTMLElement>("[data-card-desc]");
+    return Array.from(els)
+      .filter((el) => {
+        const lh = Number.parseFloat(window.getComputedStyle(el).lineHeight) || 22.75;
+        return el.getBoundingClientRect().height > lh * 2.35;
+      })
+      .map((el) => `${el.textContent ?? ""} (h=${Math.round(el.getBoundingClientRect().height)})`);
+  });
+  expect(tallDescriptions, "Card descriptions exceed 2 lines at 1440 px").toEqual([]);
 
   // Pick Phòng khám đa khoa from /demo (whole card is clickable, no customizer button on /demo)
   await expect(page.getByRole("button", { name: "Đổi ngành, đổi màu" })).toHaveCount(0);
@@ -137,11 +172,11 @@ test("selects industry from /demo, switches colour & industry via sticky drawer,
 
   const drawer = page.getByRole("dialog", { name: "Đổi ngành, đổi màu" });
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole("heading", { name: "Ngành" })).toBeVisible();
-  await expect(drawer.getByRole("heading", { name: "Sáng, tối, theo máy" })).toBeVisible();
-  await expect(drawer.getByRole("heading", { name: "Bộ màu" })).toBeVisible();
-  await expect(drawer.getByRole("heading", { name: "Màu và chữ" })).toHaveCount(0);
-  await expect(drawer.getByRole("heading", { name: "Đặt lại" })).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Ngành", exact: true })).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Sáng, tối, theo máy", exact: true })).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Bộ màu", exact: true })).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Màu và chữ", exact: true })).toHaveCount(0);
+  await expect(drawer.getByRole("heading", { name: "Đặt lại", exact: true })).toBeVisible();
 
   // Switch palette to Hồng sen (lotus), font to Source Sans 3, and mode to Tối (dark)
   await drawer.getByRole("radio", { name: "Hồng sen" }).click();
@@ -265,6 +300,91 @@ test("390 px mobile viewport has zero horizontal overflow and icon-only >= 44 px
   expect(box).not.toBeNull();
   expect(box!.width).toBeGreaterThanOrEqual(44);
   expect(box!.height).toBeGreaterThanOrEqual(44);
+
+  await expectNoCspViolations(page);
+  expect(guards).toEqual([]);
+});
+
+const ALL_TWELVE_INDUSTRIES: ReadonlyArray<readonly [string, string]> = [
+  ["phong-kham", "lich-hen"],
+  ["kinh-doanh", "khach-tiem-nang"],
+  ["dao-tao", "lop-hoc"],
+  ["nha-hang", "dat-ban"],
+  ["khach-san", "dat-phong"],
+  ["phong-tap", "hoi-vien"],
+  ["ban-hang", "don-hang"],
+  ["kho-hang", "hang-hoa"],
+  ["van-chuyen", "van-don"],
+  ["nhan-su", "nhan-vien"],
+  ["cho-thue-nha", "hop-dong-thue"],
+  ["gara", "phieu-sua-chua"],
+];
+
+test("walks all 12 industries: overview, primary list, quick-view, zero console errors, and zero overflow at 1440 & 390", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const guards = attachRuntimeGuards(page);
+  await installCspViolationRecorder(page);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/demo");
+  await expect(page.getByText(/Mười hai ngành với dữ liệu mẫu/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+
+  for (const [industryId, primarySlug] of ALL_TWELVE_INDUSTRIES) {
+    // 1. 1440 px Overview + topbar account button bounds check
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/demo/${industryId}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `1440 overview overflow on ${industryId}`,
+    ).toBeLessThanOrEqual(1440);
+
+    const accountBtn = page.getByRole("button", { name: /^Tài khoản/ });
+    await expect(accountBtn).toBeVisible();
+    const accountBox = await accountBtn.boundingBox();
+    expect(accountBox).not.toBeNull();
+    expect(
+      accountBox!.x + accountBox!.width,
+      `1440 topbar overflow on ${industryId}`,
+    ).toBeLessThanOrEqual(1440);
+
+    // 2. 1440 px Primary list + Quick-view drawer
+    await page.goto(`/demo/${industryId}/${primarySlug}`);
+    await expect(page.locator("tbody tr").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `1440 list overflow on ${industryId}/${primarySlug}`,
+    ).toBeLessThanOrEqual(1440);
+
+    const qvBtn = page.getByRole("button", { name: /^Xem nhanh:/ }).first();
+    await expect(qvBtn).toBeVisible();
+    await qvBtn.click();
+    const qvDialog = page.getByRole("dialog");
+    await expect(qvDialog).toBeVisible();
+    await expect(qvDialog.getByText("Mở trang chi tiết")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(qvDialog).toBeHidden();
+
+    // 3. 390 px Mobile overflow check on Overview and Primary list
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `390 list overflow on ${industryId}/${primarySlug}`,
+    ).toBeLessThanOrEqual(390);
+
+    await page.goto(`/demo/${industryId}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `390 overview overflow on ${industryId}`,
+    ).toBeLessThanOrEqual(390);
+  }
 
   await expectNoCspViolations(page);
   expect(guards).toEqual([]);

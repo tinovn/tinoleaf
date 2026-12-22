@@ -189,7 +189,14 @@ const DEFAULT_INDUSTRY_PREVIEWS: Readonly<Record<string, DemoIndustryCardPreview
   },
 };
 
-const BAR_HEIGHT_CLASS: readonly string[] = ["h-2", "h-2.5", "h-3.5", "h-4", "h-5", "h-6"];
+const BAR_HEIGHT_CLASS: readonly string[] = ["h-1.5", "h-2.5", "h-3", "h-4", "h-5", "h-6"];
+
+function barHeightClass(value: number, maxVal: number): string {
+  const safeMax = maxVal > 0 ? maxVal : 1;
+  const ratio = Math.max(0, Math.min(1, value / safeMax));
+  const idx = Math.min(BAR_HEIGHT_CLASS.length - 1, Math.round(ratio * (BAR_HEIGHT_CLASS.length - 1)));
+  return BAR_HEIGHT_CLASS[idx]!;
+}
 
 function resolvePreview(item: DemoIndustryCatalogEntry): DemoIndustryCardPreview {
   return (
@@ -287,7 +294,8 @@ function IndustryCardLink({ item }: { readonly item: DemoIndustryCatalogEntry })
   const preview = resolvePreview(item);
   const shortBrand = item.shortName ?? DEFAULT_SHORT_NAMES[item.id] ?? item.name;
   const navItems = preview.nav ?? ["Tổng quan", "Danh sách", "Hồ sơ", "Báo cáo"];
-  const bars = preview.bars ?? [2, 4, 3, 5, 4, 3, 5];
+  const bars = (preview.bars && preview.bars.length > 0 ? preview.bars : [45, 70, 55, 85, 65, 92]).slice(0, 8);
+  const maxBar = Math.max(...bars, 1);
 
   return (
     <Link
@@ -303,21 +311,22 @@ function IndustryCardLink({ item }: { readonly item: DemoIndustryCatalogEntry })
       {/* Miniature CSS admin frame in this industry's palette, font, and corner tokens */}
       <div
         aria-hidden="true"
-        className="mb-4 flex overflow-hidden rounded-tile bg-(--card-chrome-bg) ring-1 ring-line"
+        className="mb-4 flex overflow-hidden rounded-tile border border-line"
       >
         {/* Mini Sidebar */}
-        <div className="flex w-[92px] shrink-0 flex-col gap-1 border-r border-(--card-chrome-div) bg-(--card-chrome-bg) p-2">
-          <div className="mb-1 flex items-center gap-1.5">
-            <span className="size-3 shrink-0 rounded-[4px] bg-(--card-brand-fill)" />
-            <span className="min-w-0 truncate text-[10px] font-bold text-(--card-chrome-ink)">
+        <div className="flex w-[106px] shrink-0 flex-col gap-1 border-r border-(--card-chrome-div) bg-(--card-chrome-bg) p-2">
+          <div className="mb-1 flex items-center gap-1">
+            <span className="size-2.5 shrink-0 rounded-[3px] bg-(--card-brand-fill)" />
+            <span data-mini-brand className="min-w-0 truncate text-[9.5px] leading-tight font-bold text-(--card-chrome-ink)">
               {shortBrand}
             </span>
           </div>
           {navItems.slice(0, 4).map((navLabel, idx) => (
             <div
               key={navLabel}
+              data-mini-nav
               className={cx(
-                "truncate rounded-[5px] px-1.5 py-0.5 text-[9.5px] leading-tight",
+                "truncate rounded-[5px] px-1.5 py-0.5 text-[9px] leading-tight",
                 idx === 0
                   ? "bg-(--card-chrome-cur) font-semibold text-(--card-chrome-cur-fg)"
                   : "font-medium text-(--card-chrome-muted)",
@@ -328,36 +337,35 @@ function IndustryCardLink({ item }: { readonly item: DemoIndustryCatalogEntry })
           ))}
         </div>
 
-        {/* Mini Topbar + Canvas */}
-        <div className="flex min-w-0 flex-1 flex-col bg-(--card-chrome-bg)">
+        {/* Mini Topbar + Canvas (top half chrome behind rounded-tl-xl, bottom half canvas so bottom-right corner never bleeds dark chrome) */}
+        <div className="flex min-w-0 flex-1 flex-col bg-linear-to-b from-(--card-chrome-bg) from-50% to-canvas to-50%">
           <div className="flex h-6 items-center justify-between gap-2 px-2.5">
             <span className="h-3 w-20 rounded-full bg-(--card-chrome-ctl)" />
             <span className="size-3.5 rounded-full bg-(--card-brand-fill)" />
           </div>
-          <div className="flex flex-1 flex-col gap-1.5 rounded-tl-xl bg-canvas p-2">
+          <div className="flex flex-1 flex-col gap-1.5 rounded-tl-xl rounded-br-tile bg-canvas p-2">
             {/* 3 KPI tiles with real domain labels & values */}
             <div className="grid grid-cols-3 gap-1.5">
               {preview.stats.map((st) => (
                 <div key={st.label} className="min-w-0 rounded-[7px] bg-panel px-1.5 py-1 shadow-ctl">
-                  <span className="block truncate text-[8.5px] leading-tight text-ink-3">{st.label}</span>
-                  <span className="mt-0.5 block truncate text-[11px] leading-tight font-bold text-ink tabular-nums">
+                  <span data-mini-stat className="block truncate text-[8.5px] leading-tight text-ink-3">{st.label}</span>
+                  <span data-mini-stat className="mt-0.5 block truncate text-[10.5px] leading-tight font-bold text-ink tabular-nums">
                     {st.value}
                   </span>
                 </div>
               ))}
             </div>
-            {/* Mini 7-bar chart */}
+            {/* Mini proportional bar chart */}
             <div className="rounded-[7px] bg-panel px-2 py-1.5 shadow-ctl">
-              <div className="grid h-6 grid-cols-7 items-end gap-1">
-                {bars.slice(0, 7).map((level, idx) => {
-                  const clamped = Math.max(0, Math.min(BAR_HEIGHT_CLASS.length - 1, level));
-                  const isLast = idx === Math.min(6, bars.length - 1);
+              <div className="flex h-6 items-end gap-1">
+                {bars.map((level, idx) => {
+                  const isLast = idx === bars.length - 1;
                   return (
                     <span
                       key={idx}
                       className={cx(
-                        "block rounded-t-[3px]",
-                        BAR_HEIGHT_CLASS[clamped],
+                        "block flex-1 rounded-t-[3px]",
+                        barHeightClass(level, maxBar),
                         isLast ? "bg-(--card-brand)" : "bg-(--card-brand-soft)",
                       )}
                     />
@@ -379,7 +387,7 @@ function IndustryCardLink({ item }: { readonly item: DemoIndustryCatalogEntry })
             {item.name}
           </h2>
         </div>
-        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-2">{item.description}</p>
+        <p data-card-desc className="mt-2 text-sm leading-relaxed text-ink-2">{item.description}</p>
 
         <span className="mt-auto inline-flex items-center gap-1.5 pt-3.5 text-sm font-semibold text-(--card-brand-ink)">
           <span>Mở</span>
@@ -438,11 +446,11 @@ export function DemoHubPage({ industries, router }: DemoHubPageProps) {
         </header>
 
         <main className="mx-auto max-w-[1360px] px-6 py-8 max-sm:px-4 max-sm:py-6">
-          <section className="mb-7 max-w-3xl">
+          <section className="mb-7 max-w-4xl">
             <h1 className="text-[28px] leading-tight font-[750] tracking-[-0.025em] text-ink max-sm:text-[22px]">
               Chọn ngành để trải nghiệm trang quản trị Tinoleaf
             </h1>
-            <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
+            <p className="mt-2 text-[15px] leading-relaxed text-balance text-ink-2">
               {`${countWord} ngành với dữ liệu mẫu, chạy ngay trong trình duyệt. Cứ thêm, sửa, xoá thoải mái; tải lại trang là về dữ liệu ban đầu.`}
             </p>
           </section>

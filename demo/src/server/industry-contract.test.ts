@@ -9,6 +9,7 @@
 //    409 optimistic concurrency conflicts, live dashboard recalculation, CSV import/export, uploads, and AbortSignal.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { formatMoneyCompact, formatNumber, formatPercent } from "@renderer/format";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 import { DEMO_INDUSTRIES } from "../industries/catalog";
@@ -170,6 +171,52 @@ describe("every registered demo industry (JSON Schema v1.20 + data integrity)", 
         const defName =
           w.type === "stats" ? "StatsData" : w.type === "chart" ? "ChartWidgetData" : "TableWidgetData";
         assertSchema(defName, wRes.body, `${industry.id} widget ${w.schema.id}`);
+      }
+
+      // 5b. Catalog `preview.stats` on `/demo` must match live default-period (30d) dashboard KPI values.
+      expect(entry.preview?.stats, `${industry.id}: catalog entry must declare 3 preview.stats`).toHaveLength(3);
+      const overviewStatsWidget = industry.dashboard.widgets.find((w) => w.type === "stats");
+      expect(overviewStatsWidget, `${industry.id}: dashboard must declare a stats widget`).toBeDefined();
+      const defaultPeriod = industry.dashboard.period?.default_period ?? "30d";
+      const liveStatsRes = await getJson(
+        `_widgets/${encodeURIComponent(overviewStatsWidget!.schema.id)}?period=${encodeURIComponent(defaultPeriod)}`,
+      );
+      expect(liveStatsRes.status).toBe(200);
+      const liveStatsBody = liveStatsRes.body as {
+        stats: ReadonlyArray<{
+          label: string;
+          value: number;
+          format?: "number" | "money" | "percent";
+          currency?: string;
+          decimals?: number;
+        }>;
+      };
+      const normWs = (s: string) => s.replace(/\s+/g, " ").trim();
+      const liveFormattedSet = new Set<string>();
+      const liveNumberStrings: string[] = [];
+      for (const st of liveStatsBody.stats) {
+        if (st.format === "money") {
+          liveFormattedSet.add(normWs(formatMoneyCompact(st.value, st.currency ?? "VND", "vi", st.decimals ?? 0)));
+        } else if (st.format === "percent") {
+          liveFormattedSet.add(normWs(formatPercent(st.value, "vi", st.decimals ?? 1)));
+        } else {
+          const numStr = normWs(formatNumber(st.value, "vi", st.decimals));
+          liveFormattedSet.add(numStr);
+          liveNumberStrings.push(numStr);
+        }
+      }
+      for (const cardStat of entry.preview!.stats) {
+        const cardVal = normWs(cardStat.value);
+        const matchesExact = liveFormattedSet.has(cardVal);
+        const matchesCountWithUnit = liveNumberStrings.some((num) => {
+          if (!cardVal.startsWith(`${num} `)) return false;
+          const unit = cardVal.slice(num.length + 1).trim();
+          return /^[\p{L}]+$/u.test(unit);
+        });
+        expect(
+          matchesExact || matchesCountWithUnit,
+          `${industry.id}: preview.stats "${cardStat.label}: ${cardStat.value}" mismatches live ${defaultPeriod} dashboard KPIs (${[...liveFormattedSet].join(" | ")})`,
+        ).toBe(true);
       }
 
       // Profile & sessions
