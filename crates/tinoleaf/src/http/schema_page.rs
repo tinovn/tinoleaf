@@ -173,6 +173,10 @@ pub(crate) async fn show<U: Authenticatable>(
                 delete: false,
             };
             let cluster_slug = panel.cluster_for_resource(slug).map(|cluster| cluster.slug.as_str());
+            let mut form = resource.form().schema;
+            if resource.create_another() {
+                form.create_another = true;
+            }
             (
                 PageMeta {
                     kind: PageKind::Create,
@@ -183,7 +187,7 @@ pub(crate) async fn show<U: Authenticatable>(
                     trashed: false,
                 },
                 None,
-                Some(resource.form().schema),
+                Some(form),
                 Vec::new(),
                 cluster_slug,
             )

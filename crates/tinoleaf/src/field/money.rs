@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{ActionField, FieldBase, FormField, Untyped, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options, keep_on_create_another_option};
 use crate::schema::FieldKind;
 use crate::value::IntegerValue;
 
@@ -21,6 +21,7 @@ pub struct MoneyInput<M> {
 }
 
 field_options!(MoneyInput);
+keep_on_create_another_option!(MoneyInput);
 
 impl<M: Model> MoneyInput<M> {
     /// Takes an integer column: VND in dong, other currencies in their smallest unit.

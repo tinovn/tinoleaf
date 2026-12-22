@@ -320,7 +320,15 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 ));
             }
             let form = resource.form();
-            check_form(slug, resource.user_type(), true, &form).or_else(fail)?;
+            check_form(
+                slug,
+                resource.user_type(),
+                Some(resource.key_column()),
+                resource.model().0 == resource.user_type().0,
+                true,
+                &form,
+            )
+            .or_else(fail)?;
             let infolist = resource.infolist();
             for column in &table.columns {
                 if matches!(column.schema.kind, ColumnKind::Image { .. }) {
@@ -495,6 +503,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
 fn check_form(
     slug: &str,
     resource_user: (std::any::TypeId, &'static str),
+    primary_key: Option<&str>,
+    is_user_model: bool,
     allow_options_using: bool,
     form: &FormSpec,
 ) -> Result<(), String> {
@@ -544,7 +554,15 @@ fn check_form(
         if !seen_fields.insert(name) {
             return Err(format!("{where_form}: duplicate field `{name}`."));
         }
-        check_field(&where_form, resource_user, allow_options_using, field, 0)?;
+        check_field(
+            &where_form,
+            resource_user,
+            primary_key,
+            is_user_model,
+            allow_options_using,
+            field,
+            0,
+        )?;
     }
     check_field_conditions(&where_form, &form.fields, &[])?;
     check_depends_on(&where_form, &form.fields)?;
@@ -650,14 +668,26 @@ fn check_image_source(slug: &str, what: &str, name: &str, form: &FormSpec) -> Re
     ))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn check_field(
     where_form: &str,
     resource_user: (std::any::TypeId, &'static str),
+    primary_key: Option<&str>,
+    is_user_model: bool,
     allow_options_using: bool,
     field: &FieldSpec,
     repeater_depth: u8,
 ) -> Result<(), String> {
     let name = &field.schema.name;
+    if field.schema.keep_on_create_another
+        && (field.upload.is_some()
+            || matches!(field.schema.kind, FieldKind::FileUpload { .. })
+            || sensitive_fields::reason(name, false, primary_key.is_some_and(|pk| pk == name), is_user_model).is_some())
+    {
+        return Err(format!(
+            "{where_form}: Field `{name}` cannot use keep_on_create_another()."
+        ));
+    }
     if let Some(FieldSpan::Columns(cols)) = field.schema.span
         && !(1..=4).contains(&cols)
     {
@@ -759,7 +789,22 @@ fn check_field(
             }
             check_item_bounds(where_form, name, *min_items, *max_items)?;
         }
-        FieldKind::Radio { options, .. } => {
+        FieldKind::Radio {
+            options,
+            cards,
+            buttons,
+        } => {
+            if *cards && *buttons {
+                return Err(format!(
+                    "{where_form}: Radio `{name}` cannot enable both cards() and buttons()."
+                ));
+            }
+            if *buttons && (options.is_empty() || options.len() > 6) {
+                return Err(format!(
+                    "{where_form}: Radio `{name}` with buttons() supports 1 to 6 options (got {}); use Select or standard Radio for larger lists.",
+                    options.len()
+                ));
+            }
             if options.is_empty() {
                 return Err(format!("{where_form}: radio `{name}` needs at least one option."));
             }
@@ -975,7 +1020,7 @@ fn check_repeater(
                 "{scope}: sub-field `{sub_name}` column_span({span_cols}) exceeds repeater columns({grid_cols})."
             ));
         }
-        check_field(&scope, resource_user, allow_options_using, sub, depth)?;
+        check_field(&scope, resource_user, None, false, allow_options_using, sub, depth)?;
     }
 
     if let Some(item_label) = &rep.item_label {
@@ -2280,7 +2325,14 @@ fn check_relation_managers(
         }
         check_reorder(&format!("`{where_rel}` table"), resource_user, &rel.table)?;
         if let Some(form) = &rel.form {
-            check_form(&where_rel, resource_user, false, form)?;
+            check_form(
+                &where_rel,
+                resource_user,
+                None,
+                rel.child_model.0 == resource_user.0,
+                false,
+                form,
+            )?;
             if let Some(field) = form.fields.iter().find(|field| field.upload.is_some()) {
                 return Err(format!(
                     "{where_rel}: field `{}` is a `FileUpload`, which a relation manager form does not take; edit \
@@ -2408,7 +2460,7 @@ fn check_actions(
             if !field_names.insert(field_name) {
                 return Err(format!("{where_label}: duplicate dialog field `{field_name}`."));
             }
-            check_field(&where_label, resource_user, true, field, 0)?;
+            check_field(&where_label, resource_user, None, false, true, field, 0)?;
             if let Some(relation) = &field.relation {
                 check_relation(&format!("{slug} action `{name}`"), relation, models)?;
             }
@@ -2879,7 +2931,7 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                             "`{where_block}` has no field; add at least one section with fields."
                         ));
                     }
-                    check_form(&where_block, user_type, true, form)?;
+                    check_form(&where_block, user_type, None, false, true, form)?;
                     for field in &form.fields {
                         if let Some(why) = sensitive_fields::reason(&field.schema.name, false, false, false)
                             && matches!(why, sensitive_fields::Reason::Credential)

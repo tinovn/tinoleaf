@@ -74,9 +74,10 @@ pub use request_context::RequestContext;
 pub use resource::Resource;
 pub use saved_views::SavedViews;
 pub use schema::{
-    Appearance, Choice, ColumnSummaryValue, ContextChoices, ContextOption, Corners, LoginHero, Palette, PanelFont,
-    RepeaterItem, SCHEMA_VERSION, SavedViewItem, SavedViewState, SavedViewsCapability, SavedViewsListResponse,
-    SummaryKind, TabCountsResponse, TableCustomizableSpec, TableDensity, TablePreferencePayload, TableTabSpec,
+    Appearance, Choice, ChoiceWithDescription, ColumnSummaryValue, ContextChoices, ContextOption, Corners, LoginHero,
+    Palette, PanelFont, RepeaterItem, SCHEMA_VERSION, SavedViewItem, SavedViewState, SavedViewsCapability,
+    SavedViewsListResponse, SummaryKind, TabCountsResponse, TableCustomizableSpec, TableDensity,
+    TablePreferencePayload, TableTabSpec,
 };
 pub use table::{Table, TableTab};
 pub use widget::{
@@ -88,10 +89,10 @@ pub use widget::{
 pub mod prelude {
     pub use crate::schema::{
         ActionConfirm, ActionConfirmKind, Appearance, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant,
-        Choice, Color, ContextChoices, ContextOption, Corners, DashboardPeriodSpec, FilterFieldKind, FilterFieldSpec,
-        FilterMatch, FilterQuery, FilterRule, FilterRuleOp, Icon, Locale, LoginHero, Palette, PanelFont, PeriodPreset,
-        PeriodPresetKind, RelationCan, RelationKind, RepeaterItem, SortDirection, SummaryKind, TableDensity,
-        WidgetSpan,
+        Choice, ChoiceWithDescription, Color, ContextChoices, ContextOption, Corners, DashboardPeriodSpec,
+        FilterFieldKind, FilterFieldSpec, FilterMatch, FilterQuery, FilterRule, FilterRuleOp, Icon, Locale, LoginHero,
+        Palette, PanelFont, PeriodPreset, PeriodPresetKind, RelationCan, RelationKind, RepeaterItem, SortDirection,
+        SummaryKind, TableDensity, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
