@@ -19,6 +19,8 @@ final class MoneyColumn extends Column
     /** @var list<SummaryKind> */
     private array $summaries = [];
 
+    private bool $inWords = false;
+
     public static function make(string $column): self
     {
         return new self($column);
@@ -102,6 +104,19 @@ final class MoneyColumn extends Column
         return $this->summaries;
     }
 
+    /** Renders the Vietnamese (or English) amount in words under the formatted figure (`schema/v1` 1.19). */
+    public function inWords(bool $inWords = true): self
+    {
+        $this->inWords = $inWords;
+
+        return $this;
+    }
+
+    public function isInWords(): bool
+    {
+        return $this->inWords;
+    }
+
     public function toSchema(): SchemaMoneyColumn
     {
         return new SchemaMoneyColumn(
@@ -116,6 +131,7 @@ final class MoneyColumn extends Column
                 ? new EditableCellSpec(kind: EditableCellKind::Money)
                 : null),
             summaries: $this->summaries,
+            in_words: $this->inWords,
         );
     }
 }

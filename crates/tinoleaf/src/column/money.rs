@@ -15,6 +15,7 @@ pub struct MoneyColumn<M> {
     decimals: Option<u8>,
     editable: bool,
     summaries: Vec<SummaryKind>,
+    in_words: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -29,6 +30,7 @@ impl<M: Model> MoneyColumn<M> {
             decimals: None,
             editable: false,
             summaries: Vec::new(),
+            in_words: false,
             model: PhantomData,
         }
     }
@@ -94,6 +96,13 @@ impl<M: Model> MoneyColumn<M> {
     pub fn max(self) -> Self {
         self.summarize(SummaryKind::Max)
     }
+
+    /// Displays the amount written out in words underneath the formatted number (or as a tooltip in compact density).
+    #[must_use]
+    pub fn in_words(mut self) -> Self {
+        self.in_words = true;
+        self
+    }
 }
 
 impl<M> From<MoneyColumn<M>> for TableColumn<M> {
@@ -113,7 +122,7 @@ impl<M> From<MoneyColumn<M>> for TableColumn<M> {
             decimals: column.decimals,
             editable,
             summaries: column.summaries,
-            in_words: false,
+            in_words: column.in_words,
         };
         let mut spec = column.base.spec(name, kind, None);
         spec.editable = column.editable;

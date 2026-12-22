@@ -597,7 +597,7 @@ func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, 
 
 func fieldsNeedPrepare(fields []compiledField) bool {
 	return slices.ContainsFunc(fields, func(f compiledField) bool {
-		return f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField || f.repeater != nil
+		return f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField || f.repeater != nil || f.vnFormat != ""
 	})
 }
 
@@ -696,6 +696,38 @@ func prepareFieldMap(
 	}
 
 	var invalid validation.Errors
+	if slices.ContainsFunc(fields, func(f compiledField) bool { return f.vnFormat != "" }) {
+		for _, f := range fields {
+			if f.vnFormat == "" || skipped[f.name] {
+				continue
+			}
+			raw, ok := body[f.name]
+			if !ok || len(raw) == 0 || raw.Kind() == 'n' {
+				continue
+			}
+			if raw.Kind() != '"' {
+				invalid.Add(errorPrefix+f.name, textRepeaterExpectedString.in(locale))
+				continue
+			}
+			var s string
+			if err := json.Unmarshal(raw, &s); err != nil {
+				invalid.Add(errorPrefix+f.name, textRepeaterExpectedString.in(locale))
+				continue
+			}
+			if strings.TrimSpace(s) == "" {
+				body[f.name] = jsontext.Value("null")
+				modified = true
+				continue
+			}
+			norm, err := normalizeVNText(f.vnFormat, f.phoneE164, s)
+			if err != nil {
+				invalid.Add(errorPrefix+f.name, vnErrorMessage(locale, f.vnFormat, f.label))
+				continue
+			}
+			body[f.name] = marshalJSONString(norm)
+			modified = true
+		}
+	}
 	if slices.ContainsFunc(fields, func(f compiledField) bool { return f.jsonField }) {
 		for _, f := range fields {
 			if !f.jsonField || skipped[f.name] {

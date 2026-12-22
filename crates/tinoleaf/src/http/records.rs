@@ -387,6 +387,42 @@ fn prepare_field_map(
             }
             continue;
         }
+        if let FieldKind::Text {
+            vn_format: Some(fmt),
+            phone_e164,
+            ..
+        } = &field.schema.kind
+            && !hidden_or_locked[idx]
+            && let Some(submitted) = body.get(name).cloned()
+        {
+            match submitted {
+                Value::Null => {}
+                Value::String(raw) => {
+                    if raw.trim().is_empty() {
+                        body.insert(name.clone(), Value::Null);
+                        replaced.insert(name.clone(), Value::Null);
+                    } else {
+                        match crate::vn_rules::normalize_vn_text(*fmt, *phone_e164, &raw) {
+                            Ok(normalized) => {
+                                let val = Value::String(normalized);
+                                body.insert(name.clone(), val.clone());
+                                replaced.insert(name.clone(), val);
+                            }
+                            Err(_) => {
+                                errors.add(
+                                    name.clone(),
+                                    crate::vn_rules::vn_error_message(locale, *fmt, &field.schema.label),
+                                );
+                            }
+                        }
+                    }
+                }
+                _ => {
+                    errors.add(name.clone(), crate::i18n::repeater::expect_string(locale));
+                }
+            }
+            continue;
+        }
         if let FieldKind::Repeater(rep) = &field.schema.kind {
             if hidden_or_locked[idx] {
                 continue;

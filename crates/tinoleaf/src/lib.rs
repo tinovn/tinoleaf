@@ -39,6 +39,7 @@ pub mod two_factor;
 mod upload_security;
 mod validation_text;
 pub mod value;
+pub mod vn_rules;
 mod widget;
 
 pub use action::{

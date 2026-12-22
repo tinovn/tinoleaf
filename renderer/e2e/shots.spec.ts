@@ -251,3 +251,56 @@ test("charts v1.19 donut, sparklines, table view, and palettes", async ({ browse
     }
   }
 });
+
+test("vietnam localization screens (1920, 1440, 390 light and dark)", async ({ browser }) => {
+  const vnModes = [
+    { name: "1920-sang", width: 1920, height: 1080, scale: 1, theme: "light" },
+    { name: "1920-toi", width: 1920, height: 1080, scale: 1, theme: "dark" },
+    { name: "1440-sang", width: 1440, height: 900, scale: 1, theme: "light" },
+    { name: "1440-toi", width: 1440, height: 900, scale: 1, theme: "dark" },
+    { name: "390-sang", width: 390, height: 844, scale: 2, theme: "light" },
+    { name: "390-toi", width: 390, height: 844, scale: 2, theme: "dark" },
+  ] as const;
+
+  for (const m of vnModes) {
+    const context = await browser.newContext({
+      viewport: { width: m.width, height: m.height },
+      deviceScaleFactor: m.scale,
+      locale: "vi-VN",
+      timezoneId: "Asia/Ho_Chi_Minh",
+    });
+    await context.addInitScript((t) => window.localStorage.setItem("tinoleaf.theme", t), m.theme);
+    const page = await context.newPage();
+    await page.goto("/admin/login");
+    await signIn(page, ADMIN);
+
+    // 1. Customers table with masked phone & ID card + unmasked CSV export dropdown open
+    await page.goto("/admin/customers");
+    await expect(page.getByRole("table", { name: "Danh sách khách hàng" })).toBeVisible();
+    await page.getByRole("button", { name: "Xuất CSV", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Xuất CSV (dữ liệu gốc)" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await shoot(page, `khach-hang-vn-${m.name}`);
+
+    // 2. Order View page with Vietnamese money in words & UTC+7 lunar date
+    const orderRows = await page.request.get("/admin/_rows/orders?q=10482", {
+      headers: { Accept: "application/json" },
+    });
+    const orderKey = String(((await orderRows.json()) as { data: { _key: string | number }[] }).data[0]?._key);
+    await page.goto(`/admin/orders/${orderKey}`);
+    await expect(page.getByText("Năm trăm mười lăm nghìn đồng")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await shoot(page, `xem-don-hang-am-lich-${m.name}`);
+
+    // 3. Order Edit page with MoneyInput words + DateTimePicker lunar calendar popup open
+    await page.goto(`/admin/orders/${orderKey}/edit`);
+    const placedInput = page.getByRole("textbox", { name: "Đặt lúc" });
+    await expect(placedInput).toBeVisible();
+    await placedInput.locator("xpath=..").locator('button[aria-haspopup="dialog"]').click();
+    await expect(page.locator('[data-day-sub="true"]').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await shoot(page, `lich-am-picker-${m.name}`);
+
+    await context.close();
+  }
+});

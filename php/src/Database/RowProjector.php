@@ -34,6 +34,7 @@ use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Schema\ToggleColumn as SchemaToggleColumn;
 use Tinoleaf\Support\UrlRule;
 use Tinoleaf\Support\Values;
+use Tinoleaf\Support\VnRules;
 use Tinoleaf\Tables\Columns\Column;
 use Tinoleaf\Tables\Columns\DateColumn;
 use Tinoleaf\Tables\Columns\ImageColumn;
@@ -67,6 +68,7 @@ final class RowProjector
         ?array $columns = null,
         bool $includeEditable = false,
         bool $emitVersionOnUpdate = false,
+        bool $applyMask = true,
     ): array {
         $recordList = [];
         foreach ($records as $record) {
@@ -143,6 +145,29 @@ final class RowProjector
             $urlsList[$i] = [];
         }
 
+        /** @var array<string, TextColumn> $maskBySource */
+        $maskBySource = [];
+        /** @var array<int, list<string>> $maskedRowRaws */
+        $maskedRowRaws = [];
+        if ($applyMask) {
+            foreach ($resolvedColumns as $col) {
+                if ($col instanceof TextColumn && $col->getRelationship() === null && $col->isMasked()) {
+                    $maskBySource[$col->column()] = $col;
+                }
+            }
+            if ($maskBySource !== []) {
+                foreach ($recordList as $i => $record) {
+                    $maskedRowRaws[$i] = [];
+                    foreach ($maskBySource as $srcCol => $_) {
+                        $sc = Values::scalar($record->getAttribute($srcCol));
+                        if (is_string($sc) && $sc !== '') {
+                            $maskedRowRaws[$i][] = $sc;
+                        }
+                    }
+                }
+            }
+        }
+
         foreach ($resolvedColumns as $column) {
             $isImage = $column instanceof ImageColumn || $column instanceof SchemaImageColumn;
             if ($isImage) {
@@ -209,30 +234,60 @@ final class RowProjector
                 if ($relSpec !== null) {
                     $fkScalar = Values::scalar($record->getAttribute($sourceCol));
                     $lookupKey = $fkScalar !== null ? (string) $fkScalar : '';
-                    $valuesList[$i][$colName] = ($fkScalar !== null && array_key_exists($lookupKey, $titles))
+                    $cellVal = ($fkScalar !== null && array_key_exists($lookupKey, $titles))
                         ? $titles[$lookupKey]
                         : null;
                 } else {
-                    $valuesList[$i][$colName] = self::formatCellScalar($column, $record, $sourceCol);
+                    $cellVal = self::formatCellScalar($column, $record, $sourceCol);
                 }
 
+                $rawMaskedCell = null;
+                if ($applyMask && $column instanceof TextColumn && $column->isMasked() && is_string($cellVal) && $cellVal !== '') {
+                    $rawMaskedCell = $cellVal;
+                    $cellVal = $column->applyMask($cellVal);
+                }
+                $valuesList[$i][$colName] = $cellVal;
+
                 if ($descCol !== null && $descCol !== '') {
-                    $valuesList[$i][$descCol] = Values::scalar($record->getAttribute($descCol));
+                    $descVal = Values::scalar($record->getAttribute($descCol));
+                    if ($applyMask && isset($maskBySource[$descCol]) && is_string($descVal) && $descVal !== '') {
+                        $descVal = $maskBySource[$descCol]->applyMask($descVal);
+                    }
+                    $valuesList[$i][$descCol] = $descVal;
                 }
 
                 if ($column instanceof TextColumn && $column->getUrlResolver() !== null) {
                     $rawUrl = $column->resolveUrl($record);
                     if ($rawUrl !== null && $rawUrl !== '') {
-                        if (UrlRule::isSafeRelative($rawUrl)) {
-                            $urlsList[$i][$colName] = $rawUrl;
-                        } elseif (! $warnedColumnUrl) {
-                            $warnedColumnUrl = true;
-                            Log::warning('tinoleaf: ignored unsafe column URL', [
-                                'panel' => $panel->getId(),
-                                'resource' => $slug,
-                                'column' => $colName,
-                                'url' => $rawUrl,
-                            ]);
+                        $leaks = false;
+                        if ($applyMask) {
+                            if ($rawMaskedCell !== null && VnRules::maskedUrlLeaksRaw($rawUrl, $rawMaskedCell)) {
+                                $leaks = true;
+                            } else {
+                                foreach ($maskedRowRaws[$i] ?? [] as $rowRaw) {
+                                    if (VnRules::maskedUrlLeaksRaw($rawUrl, $rowRaw)) {
+                                        $leaks = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        if (! $leaks) {
+                            if (UrlRule::isSafeRelative($rawUrl)) {
+                                $urlsList[$i][$colName] = $rawUrl;
+                            } elseif (! $warnedColumnUrl) {
+                                $warnedColumnUrl = true;
+                                $context = [
+                                    'panel' => $panel->getId(),
+                                    'resource' => $slug,
+                                    'column' => $colName,
+                                ];
+                                if (! $column->isMasked()) {
+                                    $context['url'] = $rawUrl;
+                                }
+                                Log::warning('tinoleaf: ignored unsafe column URL', $context);
+                            }
                         }
                     }
                 }

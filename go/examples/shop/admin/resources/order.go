@@ -341,7 +341,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 								Hint("Để trống nếu là khách vãng lai."),
 						).
 						Field(statusSelect.Required()).
-						Field(tinoleaf.NewDateTimePicker(&o.PlacedAt).Label("Đặt lúc").Required()).
+						Field(tinoleaf.NewDateTimePicker(&o.PlacedAt).Label("Đặt lúc").Lunar().Required()).
 						Field(tinoleaf.NewTextarea(&o.Note).Label("Ghi chú").Rows(3)),
 				).
 				Section(
@@ -351,6 +351,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 						Field(
 							tinoleaf.NewMoneyInput(&o.Total).
 								Label("Tổng").
+								InWords().
 								Required().
 								DisabledWhen(tinoleaf.WhenIn(&o.Status, "cancel", "refund")),
 						),
@@ -371,7 +372,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 								Placeholder("Khách vãng lai"),
 						).
 						Entry(orderStatusEntry(o)).
-						Entry(tinoleaf.NewDateEntry(&o.PlacedAt).Label("Đặt lúc")).
+						Entry(tinoleaf.NewDateEntry(&o.PlacedAt).Label("Đặt lúc").Lunar()).
 						Entry(
 							tinoleaf.NewTextEntry(&o.Note).
 								Label("Ghi chú").
@@ -383,7 +384,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 					tinoleaf.NewInfolistSection("Giá trị đơn").
 						Aside().
 						Entry(tinoleaf.NewNumberEntry(&o.ItemsCount).Label("Số món").Suffix("món")).
-						Entry(tinoleaf.NewMoneyEntry(&o.Total).Label("Tổng cộng")),
+						Entry(tinoleaf.NewMoneyEntry(&o.Total).Label("Tổng cộng").InWords()),
 				)
 		},
 		// docs:end

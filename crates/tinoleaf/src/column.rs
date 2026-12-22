@@ -23,6 +23,7 @@ use laravel::model::{Column, Model};
 use crate::label::{default_label, relation_key};
 use crate::link_url::ErasedUrlResolver;
 use crate::schema::{self, Breakpoint, Choice, ColumnKind, EditableCellKind, EditableCellSpec, TextLink};
+use crate::vn_rules::MaskMode;
 
 /// A `belongs_to` link used to show or choose a related record: the server reads `title` of the record
 /// of model `model` whose key is in `foreign_key`, through that model's resource (its `query(user)` and
@@ -73,6 +74,8 @@ pub(crate) struct ColumnSpec {
     pub(crate) editable: bool,
     /// Optional subset of choices declared via `BadgeColumn::editable_options`.
     pub(crate) editable_options: Option<Vec<Choice>>,
+    /// Optional server-side PII masking rule (`TextColumn::mask*`).
+    pub(crate) mask: Option<MaskMode>,
 }
 
 /// A column of a table of model `M`, as [`Table::column`](crate::Table::column) takes it. Every column
@@ -130,6 +133,7 @@ impl ColumnBase {
             url: None,
             editable: false,
             editable_options: None,
+            mask: None,
         }
     }
 }
@@ -175,6 +179,7 @@ pub struct TextColumn<M> {
     url: Option<ErasedUrlResolver>,
     download: bool,
     editable: bool,
+    mask: Option<MaskMode>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -192,6 +197,7 @@ impl<M: Model> TextColumn<M> {
             url: None,
             download: false,
             editable: false,
+            mask: None,
             model: PhantomData,
         }
     }
@@ -275,6 +281,29 @@ impl<M: Model> TextColumn<M> {
         self.editable = true;
         self
     }
+
+    /// Masks cell values on the server before returning `_rows`, table widgets, custom page tables,
+    /// relation tables, global search, and default CSV exports, keeping `keep_start` leading and
+    /// `keep_end` trailing characters.
+    #[must_use]
+    pub fn mask(mut self, keep_start: usize, keep_end: usize) -> Self {
+        self.mask = Some(MaskMode::Custom { keep_start, keep_end });
+        self
+    }
+
+    /// Masks 12-digit Vietnamese citizen IDs on the server (`********1234`), keeping only the last 4 characters.
+    #[must_use]
+    pub fn mask_vn_id(mut self) -> Self {
+        self.mask = Some(MaskMode::VnId);
+        self
+    }
+
+    /// Masks Vietnamese phone numbers on the server (`090***4567` or `+8490***4567`).
+    #[must_use]
+    pub fn mask_vn_phone(mut self) -> Self {
+        self.mask = Some(MaskMode::VnPhone);
+        self
+    }
 }
 
 impl<M> From<TextColumn<M>> for TableColumn<M> {
@@ -304,11 +333,12 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             limit: column.limit,
             link,
             editable,
-            masked: false,
+            masked: column.mask.is_some(),
         };
         let mut spec = column.base.spec(name, kind, column.relation);
         spec.url = column.url;
         spec.editable = column.editable;
+        spec.mask = column.mask;
         TableColumn::new(spec)
     }
 }

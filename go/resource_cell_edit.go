@@ -211,7 +211,7 @@ func (c *compiledResource[M, U]) updateCell(r *web.Request, p *Panel[U], user *U
 			return cellSingleFieldError(colName, textCellFieldLocked.in(locale))
 		}
 
-		normalized, err := validateCellScalar(locale, colName, field.label, editableSpec, rawValue)
+		normalized, err := validateCellScalar(locale, colName, field.label, field.vnFormat, field.phoneE164, editableSpec, rawValue)
 		if err != nil {
 			return err
 		}
@@ -264,6 +264,8 @@ func validateCellScalar(
 	locale Locale,
 	colName string,
 	label string,
+	vnFormat schema.VNTextFormat,
+	phoneE164 bool,
 	spec *schema.EditableCellSpec,
 	raw jsontext.Value,
 ) (jsontext.Value, error) {
@@ -287,10 +289,18 @@ func validateCellScalar(
 				}
 				return jsontext.Value("null"), nil
 			}
-			if spec.MaxLength > 0 && utf8.RuneCountInString(trimmed) > spec.MaxLength {
+			effective := trimmed
+			if vnFormat != "" {
+				norm, err := normalizeVNText(vnFormat, phoneE164, trimmed)
+				if err != nil {
+					return nil, cellSingleFieldError(colName, vnErrorMessage(locale, vnFormat, label))
+				}
+				effective = norm
+			}
+			if spec.MaxLength > 0 && utf8.RuneCountInString(effective) > spec.MaxLength {
 				return nil, cellSingleFieldError(colName, repeaterMaxLength(locale, spec.MaxLength))
 			}
-			b, err := json.Marshal(trimmed)
+			b, err := json.Marshal(effective)
 			if err != nil {
 				return nil, err
 			}

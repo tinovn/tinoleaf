@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tinoleaf\Admin\Resources;
 
 use App\Models\Customer;
+use App\Models\User;
 use App\Policies\CustomerPolicy;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,6 +75,18 @@ final class CustomerResource extends Resource
                     ->searchable()
                     ->sortable(),
             )
+            ->column(
+                TextColumn::make('phone')
+                    ->label('Điện thoại')
+                    ->mono()
+                    ->maskVnPhone(),
+            )
+            ->column(
+                TextColumn::make('id_card')
+                    ->label('Số căn cước')
+                    ->mono()
+                    ->maskVnId(),
+            )
             ->column($tierColumn)
             ->filter($tierFilter->chips())
             ->defaultSort('name', SortDirection::Asc)
@@ -84,7 +97,8 @@ final class CustomerResource extends Resource
             ->exportCsv(
                 CsvExport::make()
                     ->filename('khach-hang.csv')
-                    ->canExport([CustomerPolicy::class, 'viewAny']),
+                    ->canExport([CustomerPolicy::class, 'viewAny'])
+                    ->canExportUnmasked(static fn (User $user): bool => $user->is_admin),
             );
     }
 
@@ -95,7 +109,9 @@ final class CustomerResource extends Resource
         return $form
             ->field(TextInput::make('name')->label('Tên')->required())
             ->field(TextInput::make('email')->label('Email')->email()->required())
-            ->field(TextInput::make('phone')->label('Điện thoại')->tel())
+            ->field(TextInput::make('phone')->label('Điện thoại')->vnPhone())
+            ->field(TextInput::make('tax_code')->label('Mã số thuế')->mono()->vnTaxCode())
+            ->field(TextInput::make('id_card')->label('Số căn cước')->mono()->vnIdCard())
             ->field(
                 Radio::make('tier')
                     ->label('Hạng khách hàng')
@@ -122,6 +138,7 @@ final class CustomerResource extends Resource
                     ->entry(TextEntry::make('name')->label('Tên'))
                     ->entry(TextEntry::make('email')->label('Email')->copyable())
                     ->entry(TextEntry::make('phone')->label('Điện thoại')->mono()->placeholder('Chưa có'))
+                    ->entry(TextEntry::make('tax_code')->label('Mã số thuế')->mono()->placeholder('Chưa có'))
                     ->entry($tierEntry),
             )
             ->section(
@@ -168,6 +185,8 @@ final class CustomerResource extends Resource
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'max:255', 'email', $emailUnique],
             'phone' => ['nullable', 'string', 'max:255'],
+            'tax_code' => ['nullable', 'string', 'max:255'],
+            'id_card' => ['nullable', 'string', 'max:255'],
             'tier' => ['required', 'string', Rule::in(['vip', 'new', 'regular'])],
         ];
     }

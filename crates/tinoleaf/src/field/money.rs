@@ -16,6 +16,7 @@ pub struct MoneyInput<M> {
     decimals: Option<u8>,
     min: Option<i64>,
     max: Option<i64>,
+    in_words: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -30,6 +31,7 @@ impl<M: Model> MoneyInput<M> {
             decimals: None,
             min: Some(0),
             max: None,
+            in_words: false,
             model: PhantomData,
         }
     }
@@ -44,6 +46,7 @@ impl MoneyInput<Untyped> {
             decimals: None,
             min: Some(0),
             max: None,
+            in_words: false,
             model: PhantomData,
         }
     }
@@ -85,6 +88,13 @@ impl<M> MoneyInput<M> {
         self.base.default = Some(Value::from(value));
         self
     }
+
+    /// Displays the live amount written out in words underneath the input as the user types.
+    #[must_use]
+    pub fn in_words(mut self) -> Self {
+        self.in_words = true;
+        self
+    }
 }
 
 impl<M> From<MoneyInput<M>> for FormField<M> {
@@ -94,7 +104,7 @@ impl<M> From<MoneyInput<M>> for FormField<M> {
             decimals: field.decimals,
             min: field.min,
             max: field.max,
-            in_words: false,
+            in_words: field.in_words,
         };
         FormField::new(field.base.spec(kind, None))
     }

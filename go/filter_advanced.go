@@ -180,8 +180,14 @@ func compileAdvancedFilters(t *Table, r resolver, cols []compiledColumn, filters
 
 	var out []compiledAdvancedFilter
 	if t.autoAdvancedFilters {
+		maskedVNID := map[string]bool{}
 		for _, col := range cols {
-			if isBlockedAdvancedColumn(col.source.Name) {
+			if col.mask.kind == maskVNID {
+				maskedVNID[col.source.Name] = true
+			}
+		}
+		for _, col := range cols {
+			if isBlockedAdvancedColumn(col.source.Name) || maskedVNID[col.source.Name] {
 				continue
 			}
 			if slices.ContainsFunc(out, func(item compiledAdvancedFilter) bool { return item.source.Name == col.source.Name }) {
@@ -192,7 +198,7 @@ func compileAdvancedFilters(t *Table, r resolver, cols []compiledColumn, filters
 			}
 		}
 		for _, flt := range filters {
-			if isBlockedAdvancedColumn(flt.source.Name) {
+			if isBlockedAdvancedColumn(flt.source.Name) || maskedVNID[flt.source.Name] {
 				continue
 			}
 			if slices.ContainsFunc(out, func(item compiledAdvancedFilter) bool { return item.source.Name == flt.source.Name }) {

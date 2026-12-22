@@ -48,10 +48,10 @@ final class InfolistBuilderTest extends TestCase
                             ->download(),
                     )
                     ->entry(NumberEntry::make('weight')->decimals(2)->suffix('kg'))
-                    ->entry(MoneyEntry::make('amount')->currency('USD')->decimals(2))
+                    ->entry(MoneyEntry::make('amount')->currency('USD')->decimals(2)->inWords())
                     ->entry(BadgeEntry::make('state')->option('on', 'On', Color::Success))
                     ->entry(BooleanEntry::make('enabled')->trueLabel('Yes')->falseLabel('No'))
-                    ->entry(DateEntry::make('due_on')->label('Due')->date()->columnSpanFull())
+                    ->entry(DateEntry::make('due_on')->label('Due')->date()->columnSpanFull()->lunar())
                     ->entry(ImageEntry::make('photo')->multiple()->columnSpanFull())
                     ->entry(JsonEntry::make('metadata')->columnSpanFull()->placeholder('Empty')),
             )
@@ -66,16 +66,7 @@ final class InfolistBuilderTest extends TestCase
 
         $json = Json::encode($schema);
         JsonSchema::assert('Infolist', $json);
-        // Strip v1.19 P12 schema flags (in_words, lunar) whose builders land in P12.
-        $wantInfolist = $fixture['infolist'];
-        foreach ($wantInfolist['sections'] as &$section) {
-            foreach ($section['entries'] as &$entry) {
-                unset($entry['in_words'], $entry['lunar']);
-            }
-            unset($entry);
-        }
-        unset($section);
-        JsonTreeAssert::assertSameJson($this, $this->encode($wantInfolist), $json, 'all-kinds infolist');
+        JsonTreeAssert::assertSameJson($this, $this->encode($fixture['infolist']), $json, 'all-kinds infolist');
     }
 
     public function test_compiled_infolist_matches_shop_order_view_fixture(): void

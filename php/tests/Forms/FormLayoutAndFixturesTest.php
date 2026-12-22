@@ -315,22 +315,6 @@ final class FormLayoutAndFixturesTest extends TestCase
     public function test_all_fifteen_field_types_and_layout_match_all_kinds_fixture(): void
     {
         $wantForm = $this->fixtureForm('page.all-kinds.json');
-        // Strip v1.19 P12 schema flags (vn_format, in_words, lunar) whose builders land in P12.
-        foreach ($wantForm['sections'] as &$section) {
-            if (! is_array($section['fields'] ?? null)) {
-                continue;
-            }
-            $kept = [];
-            foreach ($section['fields'] as $field) {
-                if (isset($field['vn_format'])) {
-                    continue;
-                }
-                unset($field['in_words'], $field['lunar']);
-                $kept[] = $field;
-            }
-            $section['fields'] = $kept;
-        }
-        unset($section);
         $noop = static fn (OptionsContext $ctx): array => [];
 
         $sectionsForm = Form::make()
@@ -338,15 +322,16 @@ final class FormLayoutAndFixturesTest extends TestCase
                 Section::make('All fields')
                     ->description('One of each.')
                     ->field(TextInput::make('title')->required()->disabled()->hint('Hint')->placeholder('Placeholder')->columnSpanFull()->default('x')->email()->maxLength(10)->mono()->suffix('@'))
+                    ->field(TextInput::make('phone')->vnPhone()->vnPhoneE164())
                     ->field(Textarea::make('notes')->disabledWhen(Condition::eq('enabled', false))->visibleWhen(Condition::eq('state', 'on'))->maxLength(500)->rows(3))
                     ->field(Select::make('state')->option('on', 'On')->default('on'))
                     ->field(Select::make('owner_id')->relationship('owner', 'name')->searchable())
                     ->field(Select::make('sub_state')->label('Sub-state')->searchable()->optionsUsing($noop)->dependsOn('state'))
                     ->field(Toggle::make('enabled')->default(false))
                     ->field(NumberInput::make('weight')->min(0)->max(99.5)->step(0.5)->suffix('kg'))
-                    ->field(MoneyInput::make('amount')->currency('USD')->decimals(2)->min(0)->max(100000))
-                    ->field(DatePicker::make('due_on')->label('Due')->disabledWhen(Condition::notIn('state', ['on'])))
-                    ->field(DateTimePicker::make('starts_at')->label('Starts')->disabledWhen(Condition::blank('notes')))
+                    ->field(MoneyInput::make('amount')->currency('USD')->decimals(2)->min(0)->max(100000)->inWords())
+                    ->field(DatePicker::make('due_on')->label('Due')->disabledWhen(Condition::notIn('state', ['on']))->lunar())
+                    ->field(DateTimePicker::make('starts_at')->label('Starts')->disabledWhen(Condition::blank('notes'))->lunar())
                     ->field(JsonInput::make('metadata')->disabledWhen(Condition::eq('weight', 0))->hint('Valid JSON text.')->placeholder("{\n  \"key\": \"value\"\n}")->columnSpanFull()->default('{}')->rows(10)),
             )
             ->section(

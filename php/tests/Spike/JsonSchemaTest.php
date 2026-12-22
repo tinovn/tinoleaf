@@ -15,6 +15,9 @@ final class JsonSchemaTest extends TestCase
     {
         $files = glob(JsonSchema::schemaDirectory().'/fixtures/*.json') ?: [];
         foreach ($files as $file) {
+            if (basename($file) === 'vn-validation-vectors.json') {
+                continue;
+            }
             yield basename($file) => [$file];
         }
     }

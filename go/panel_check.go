@@ -308,6 +308,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 		if err := checkColumnLimits(m.slug, m.table.columns); err != nil {
 			return fail("%v", err)
 		}
+		if err := checkMaskedTable(fmt.Sprintf("`%s` table", m.slug), m.table); err != nil {
+			return fail("%v", err)
+		}
 		if err := checkColumnURLs(m.slug, m.table.columns, m.model.Type); err != nil {
 			return fail("%v", err)
 		}
@@ -365,6 +368,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 			}
 		}
 		if err := checkGlobalSearchColumns(m.slug, m.globalSearchColumnNames()); err != nil {
+			return fail("%v", err)
+		}
+		if err := checkGlobalSearchVNID(m); err != nil {
 			return fail("%v", err)
 		}
 		if err := checkResourceActions(m, models); err != nil {
@@ -689,6 +695,9 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 					return fmt.Errorf("%s: %v", where, err)
 				}
 			}
+			if err := checkFieldVNFormat(where, f); err != nil {
+				return err
+			}
 		}
 		if err := checkScopeConditions(where, action.fields, nil); err != nil {
 			return err
@@ -776,6 +785,9 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			return fmt.Errorf("`%s` table: PerPage(%d) must be 10, 25, 50 or 100.", whereRel, t)
 		}
 		if err := checkColumnLimits(whereRel, rel.table.columns); err != nil {
+			return err
+		}
+		if err := checkMaskedTable(fmt.Sprintf("`%s` table", whereRel), rel.table); err != nil {
 			return err
 		}
 		if err := checkColumnURLs(whereRel, rel.table.columns, rel.childModel); err != nil {
@@ -1070,6 +1082,9 @@ func checkForm(slug string, cf *compiledForm, userType reflect.Type, allowOption
 				return fmt.Errorf("`%s` form: %v", slug, err)
 			}
 		}
+		if err := checkFieldVNFormat(fmt.Sprintf("`%s` form", slug), f); err != nil {
+			return err
+		}
 		if f.repeater != nil {
 			if err := checkRepeater(fmt.Sprintf("`%s` form", slug), f, 1, userType, allowOptionsUsing); err != nil {
 				return err
@@ -1164,6 +1179,9 @@ func checkRepeater(where string, f compiledField, depth int, userType reflect.Ty
 				return fmt.Errorf("%s: %v", rWhere, err)
 			}
 		}
+		if err := checkFieldVNFormat(rWhere, *sf); err != nil {
+			return err
+		}
 		subByName[sf.name] = sf
 		if sf.repeater != nil {
 			if err := checkRepeater(rWhere, *sf, depth+1, userType, allowOptionsUsing); err != nil {
@@ -1245,6 +1263,76 @@ func checkColumnLimits(where string, cols []compiledColumn) error {
 	for _, c := range cols {
 		if c.hasLimit && (c.limit < 1 || c.limit > 500) {
 			return fmt.Errorf("`%s` table: column `%s` Limit(%d) must be between 1 and 500.", where, c.name, c.limit)
+		}
+	}
+	return nil
+}
+
+func checkFieldVNFormat(where string, f compiledField) error {
+	if f.phoneE164 && f.vnFormat != schema.VNTextFormatPhone && f.vnFormat != schema.VNTextFormatPhoneWithLandline {
+		return fmt.Errorf("%s: text field `%s` uses .VNPhoneE164() without .VNPhone() or .VNPhoneWithLandline(); add .VNPhone() or remove .VNPhoneE164().", where, f.name)
+	}
+	return nil
+}
+
+func checkMaskedColumns(whereTable string, cols []compiledColumn) error {
+	for _, c := range cols {
+		if !c.mask.enabled() {
+			continue
+		}
+		if c.copyable {
+			return fmt.Errorf("%s: masked text column `%s` cannot use .Copyable(); remove .Copyable().", whereTable, c.name)
+		}
+		if c.editable {
+			return fmt.Errorf("%s: masked text column `%s` cannot use .Editable(); edit sensitive values on the resource form.", whereTable, c.name)
+		}
+		if c.mask.kind == maskVNID {
+			if c.searchable {
+				return fmt.Errorf("%s: .MaskVNID() column `%s` cannot use .Searchable() because searching leaks personal ID digits.", whereTable, c.name)
+			}
+			if c.sortable {
+				return fmt.Errorf("%s: .MaskVNID() column `%s` cannot use .Sortable() because sorting leaks personal ID prefixes.", whereTable, c.name)
+			}
+		}
+	}
+	return nil
+}
+
+func checkMaskedTable(whereTable string, tbl *compiledTable) error {
+	if err := checkMaskedColumns(whereTable, tbl.columns); err != nil {
+		return err
+	}
+	for _, c := range tbl.columns {
+		if c.mask.kind != maskVNID {
+			continue
+		}
+		if (tbl.sort != nil && tbl.sort.Name == c.source.Name) || (tbl.schema.DefaultSort != nil && tbl.schema.DefaultSort.Column == c.name) {
+			return fmt.Errorf("%s: DefaultSort cannot target .MaskVNID() column `%s`.", whereTable, c.name)
+		}
+		for _, flt := range tbl.filters {
+			if flt.source.Name == c.source.Name || flt.name == c.name {
+				return fmt.Errorf("%s: filter `%s` cannot target .MaskVNID() column `%s`.", whereTable, flt.name, c.name)
+			}
+		}
+		for _, adv := range tbl.advancedFilters {
+			if adv.source.Name == c.source.Name || adv.schema.Name == c.name {
+				return fmt.Errorf("%s: advanced filter `%s` cannot target .MaskVNID() column `%s`.", whereTable, adv.schema.Name, c.name)
+			}
+		}
+	}
+	return nil
+}
+
+func checkGlobalSearchVNID(m *resourceMeta) error {
+	for _, colName := range m.globalSearchColumnNames() {
+		isMaskedID := slices.ContainsFunc(m.table.columns, func(c compiledColumn) bool {
+			return c.source.Name == colName && c.mask.kind == maskVNID
+		})
+		isCCCDField := m.form != nil && slices.ContainsFunc(m.form.fields, func(f compiledField) bool {
+			return f.name == colName && f.vnFormat == schema.VNTextFormatCCCD
+		})
+		if isMaskedID || isCCCDField {
+			return fmt.Errorf("`%s` global search: personal ID column `%s` (`MaskVNID` / `VNIDCard`) cannot be indexed in global search. Remove it from GlobalSearchColumns.", m.slug, colName)
 		}
 	}
 	return nil
@@ -2016,6 +2104,9 @@ func checkCustomPageHeaderAction(pageSlug string, action *compiledAction, userTy
 				return fmt.Errorf("%s: %v", where, err)
 			}
 		}
+		if err := checkFieldVNFormat(where, f); err != nil {
+			return err
+		}
 	}
 	if err := checkScopeConditions(where, action.fields, nil); err != nil {
 		return err
@@ -2096,6 +2187,9 @@ func (b *PageTable[M, U]) compilePageTable(pageSlug string, resources []resource
 		}
 	}
 	if err := checkColumnLimits(where, compiled.columns); err != nil {
+		return nil, err
+	}
+	if err := checkMaskedTable(where, compiled); err != nil {
 		return nil, err
 	}
 	if err := checkColumnURLs(where, compiled.columns, runtime.m.model.Type); err != nil {

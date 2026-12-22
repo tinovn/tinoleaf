@@ -85,10 +85,12 @@ pub(crate) async fn show<U: Authenticatable>(
                 table.customizable = spec.build_customizable_spec(panel.table_preferences);
                 table.saved_views = spec.build_saved_views_capability(&panel, &user);
                 table.header_actions = resource.list_header_actions(&user);
-                table.csv_export = spec
-                    .csv_export
-                    .filter(|export| export.can_export(&user))
-                    .map(|export| export.spec().clone());
+                let has_masked_column = spec.columns.iter().any(|col| col.mask.is_some());
+                table.csv_export = spec.csv_export.filter(|export| export.can_export(&user)).map(|export| {
+                    let mut csv_spec = export.spec().clone();
+                    csv_spec.can_export_unmasked = has_masked_column && export.can_export_unmasked(&user);
+                    csv_spec
+                });
                 table.csv_import = spec
                     .csv_import
                     .filter(|import| import.can_import(&user) && resource.can_create(&user))

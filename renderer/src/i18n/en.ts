@@ -538,4 +538,7 @@ export const en: Text = {
   chartColShare: "Share",
   chartOtherSlice: "Other",
   chartTotalLabel: "Total",
+  // Vietnam localization & sensitive data masking (1.19)
+  csvExportMaskedOption: "Export CSV (masked sensitive data)",
+  csvExportUnmaskedOption: "Export CSV (original unmasked data)",
 };

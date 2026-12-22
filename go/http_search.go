@@ -81,10 +81,17 @@ func (c *compiledResource[M, U]) globalSearch(r *web.Request, path string, user 
 	if err != nil {
 		return nil, err
 	}
+	var maskedCols []compiledColumn
+	for _, col := range c.m.table.columns {
+		if col.relation == nil && col.mask.enabled() {
+			maskedCols = append(maskedCols, col)
+		}
+	}
 	hits := make([]schema.GlobalSearchHit, len(records))
 	for i := range records {
 		record := &records[i]
-		key := keyText(reflect.ValueOf(record).Elem().FieldByIndex(c.m.model.Key.Index))
+		elem := reflect.ValueOf(record).Elem()
+		key := keyText(elem.FieldByIndex(c.m.model.Key.Index))
 		viewable, err := allowed(r, user, c.def.CanView(record))
 		if err != nil {
 			return nil, err
@@ -104,18 +111,37 @@ func (c *compiledResource[M, U]) globalSearch(r *web.Request, path string, user 
 		default:
 			href = fmt.Sprintf("%s/%s?q=%s", path, c.m.slug, strings.ReplaceAll(url.QueryEscape(q), "+", "%20"))
 		}
-		hit := schema.GlobalSearchHit{
+		hitTitle := c.title(record)
+		hitSubtitle := ""
+		if c.def.GlobalSearchSubtitle != nil {
+			hitSubtitle = c.def.GlobalSearchSubtitle(record)
+		}
+		for _, mc := range maskedCols {
+			sc := cell(elem.FieldByIndex(mc.source.Index))
+			if sc.IsNull() {
+				continue
+			}
+			raw := scalarText(sc)
+			if raw == "" {
+				continue
+			}
+			masked := mc.mask.apply(raw)
+			if strings.Contains(hitTitle, raw) {
+				hitTitle = strings.ReplaceAll(hitTitle, raw, masked)
+			}
+			if hitSubtitle != "" && strings.Contains(hitSubtitle, raw) {
+				hitSubtitle = strings.ReplaceAll(hitSubtitle, raw, masked)
+			}
+		}
+		hits[i] = schema.GlobalSearchHit{
 			Resource:      c.m.slug,
 			ResourceLabel: c.m.pluralLabel,
 			Icon:          c.m.icon,
 			Key:           key,
-			Title:         c.title(record),
+			Title:         hitTitle,
+			Subtitle:      hitSubtitle,
 			Href:          href,
 		}
-		if c.def.GlobalSearchSubtitle != nil {
-			hit.Subtitle = c.def.GlobalSearchSubtitle(record)
-		}
-		hits[i] = hit
 	}
 	return hits, nil
 }

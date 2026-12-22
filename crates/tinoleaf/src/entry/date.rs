@@ -12,6 +12,7 @@ use crate::value::TemporalValue;
 pub struct DateEntry<M> {
     base: EntryBase,
     format: DateFormat,
+    lunar: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -23,8 +24,16 @@ impl<M: Model> DateEntry<M> {
         Self {
             base: EntryBase::new(column.name()),
             format: T::FORMAT,
+            lunar: false,
             model: PhantomData,
         }
+    }
+
+    /// Appends the corresponding Vietnamese lunar date (`UTC+7`) beneath the Gregorian date.
+    #[must_use]
+    pub fn lunar(mut self) -> Self {
+        self.lunar = true;
+        self
     }
 }
 
@@ -33,7 +42,7 @@ impl<M> From<DateEntry<M>> for InfolistEntry<M> {
         let name = entry.base.column.to_owned();
         let kind = EntryKind::Date {
             format: entry.format,
-            lunar: false,
+            lunar: entry.lunar,
         };
         InfolistEntry::new(entry.base.spec(name, kind, None))
     }

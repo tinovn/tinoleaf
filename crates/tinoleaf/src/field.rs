@@ -45,7 +45,7 @@ use serde_json::Value;
 use crate::column::Relation;
 use crate::join::Join;
 use crate::label::default_label;
-use crate::schema::{self, FieldCondition, FieldKind, FieldSpan, TextInputType};
+use crate::schema::{self, FieldCondition, FieldKind, FieldSpan, TextInputType, VnTextFormat};
 use crate::value::{JsonStorage, TextValue};
 
 /// Marker model type for fields that are not bound to a model column, such as fields inside a custom action dialog.
@@ -252,6 +252,8 @@ pub struct TextInput<M> {
     max_length: Option<u32>,
     mono: bool,
     suffix: Option<String>,
+    vn_format: Option<VnTextFormat>,
+    phone_e164: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -265,6 +267,8 @@ impl<M: Model> TextInput<M> {
             max_length: None,
             mono: false,
             suffix: None,
+            vn_format: None,
+            phone_e164: false,
             model: PhantomData,
         }
     }
@@ -279,6 +283,8 @@ impl TextInput<Untyped> {
             max_length: None,
             mono: false,
             suffix: None,
+            vn_format: None,
+            phone_e164: false,
             model: PhantomData,
         }
     }
@@ -332,6 +338,51 @@ impl<M> TextInput<M> {
         self.base.default = Some(Value::String(value.into()));
         self
     }
+
+    /// Validates and normalizes a Vietnamese tax identification number (10-digit enterprise, 13-digit branch,
+    /// or 12-digit personal citizen ID under Circular 86/2024/TT-BTC) on the server before saving.
+    #[must_use]
+    pub fn vn_tax_code(mut self) -> Self {
+        self.vn_format = Some(VnTextFormat::TaxCode);
+        self
+    }
+
+    /// Validates and normalizes an enterprise-only Vietnamese tax identification number (10-digit or
+    /// 13-digit `NNNNNNNNNN-MMM`, rejecting 12-digit personal IDs).
+    #[must_use]
+    pub fn vn_enterprise_tax_code(mut self) -> Self {
+        self.vn_format = Some(VnTextFormat::EnterpriseTaxCode);
+        self
+    }
+
+    /// Validates and normalizes a 12-digit Vietnamese citizen ID (`Căn cước` / `CCCD`) on the server.
+    #[must_use]
+    pub fn vn_id_card(mut self) -> Self {
+        self.vn_format = Some(VnTextFormat::Cccd);
+        self
+    }
+
+    /// Validates and normalizes a Vietnamese mobile phone number (`03/05/07/08/09`, 10 local digits).
+    #[must_use]
+    pub fn vn_phone(mut self) -> Self {
+        self.vn_format = Some(VnTextFormat::Phone);
+        self
+    }
+
+    /// Validates and normalizes a Vietnamese mobile or fixed landline (`02...`, 11 local digits) phone number.
+    #[must_use]
+    pub fn vn_phone_with_landline(mut self) -> Self {
+        self.vn_format = Some(VnTextFormat::PhoneWithLandline);
+        self
+    }
+
+    /// Stores validated Vietnamese phone numbers in E.164 format (`+84901234567`) instead of local `0901234567`.
+    /// Requires `.vn_phone()` or `.vn_phone_with_landline()` (enforced by `Panel::check`).
+    #[must_use]
+    pub fn vn_phone_e164(mut self) -> Self {
+        self.phone_e164 = true;
+        self
+    }
 }
 
 impl<M> From<TextInput<M>> for FormField<M> {
@@ -341,8 +392,8 @@ impl<M> From<TextInput<M>> for FormField<M> {
             max_length: field.max_length,
             mono: field.mono,
             suffix: field.suffix,
-            vn_format: None,
-            phone_e164: false,
+            vn_format: field.vn_format,
+            phone_e164: field.phone_e164,
         };
         FormField::new(field.base.spec(kind, None))
     }

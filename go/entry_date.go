@@ -11,6 +11,7 @@ import (
 type DateEntry struct {
 	entryBase
 	format schema.DateFormat
+	lunar  bool
 }
 
 // NewDateEntry returns a date entry for a date.Date, *date.Date, time.Time or *time.Time model field pointer.
@@ -31,6 +32,7 @@ func NewDateEntry[T TemporalValue](field *T) *DateEntry {
 			Label:  e.resolvedLabel(n.Label),
 			Format: e.format,
 			Span:   e.span,
+			Lunar:  e.lunar,
 		}
 	}
 	return e
@@ -45,5 +47,11 @@ func (e *DateEntry) Label(label string) *DateEntry {
 // ColumnSpanFull stretches the entry across the entire row of a multi-column infolist section.
 func (e *DateEntry) ColumnSpanFull() *DateEntry {
 	e.setColumnSpanFull()
+	return e
+}
+
+// Lunar appends the corresponding Vietnamese lunar date (UTC+7) beneath the Gregorian date.
+func (e *DateEntry) Lunar() *DateEntry {
+	e.lunar = true
 	return e
 }

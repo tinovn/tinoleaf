@@ -168,7 +168,7 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 	}
 	var files []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && e.Name() != "vn-validation-vectors.json" {
 			files = append(files, e.Name())
 		}
 	}

@@ -331,11 +331,19 @@ final class AdminCrudTest extends TestCase
         $created = $this->actingAs($admin)->postJson('/admin/_records/customers', [
             'name' => 'Lê Minh Anh',
             'email' => 'le.minh.anh@example.vn',
-            'phone' => '0901 *** 234',
+            'phone' => '+84 90 123 4567',
+            'tax_code' => '0100109106',
+            'id_card' => '079 201 001234',
             'tier' => 'vip',
         ])->assertStatus(201);
         $this->assertSchema('Saved', $created);
         $savedKey = (string) $created->json('key');
+
+        $maskedRows = $this->actingAs($admin)->getJson('/admin/_rows/customers?q='.urlencode('Lê Minh Anh'))->assertOk();
+        $this->assertStringContainsString('090***4567', (string) $maskedRows->getContent());
+        $this->assertStringContainsString('********1234', (string) $maskedRows->getContent());
+        $this->assertStringNotContainsString('0901234567', (string) $maskedRows->getContent());
+        $this->assertStringNotContainsString('079201001234', (string) $maskedRows->getContent());
 
         $path = "/admin/_records/customers/{$savedKey}";
         $recRes = $this->actingAs($admin)->getJson($path)->assertOk();
@@ -348,7 +356,9 @@ final class AdminCrudTest extends TestCase
         $this->assertSame('new', $reloaded->tier);
         $this->assertSame('Lê Minh Anh', $reloaded->name);
         $this->assertSame('le.minh.anh@example.vn', $reloaded->email);
-        $this->assertSame('0901 *** 234', $reloaded->phone);
+        $this->assertSame('0901234567', $reloaded->phone);
+        $this->assertSame('0100109106', $reloaded->tax_code);
+        $this->assertSame('079201001234', $reloaded->id_card);
 
         $ownEmail = $this->actingAs($admin)
             ->patchJson($path, ['email' => 'le.minh.anh@example.vn'])

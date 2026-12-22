@@ -63,6 +63,28 @@ final class CustomerSeeder extends Seeder
     ];
 
     /**
+     * @var list<string>
+     */
+    private const array MOBILE_PREFIXES = ['090', '091', '093', '097', '098', '038', '070', '088'];
+
+    /**
+     * @var list<string>
+     */
+    private const array TAX_CODES = [
+        '0100109106',
+        '0101248141',
+        '0300588569',
+        '0301448733',
+        '0400101556',
+        '1800155847',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    private const array ID_PROVINCES = ['079', '001', '048', '092', '031', '075'];
+
+    /**
      * @var array<string, string>
      */
     private const array VIETNAMESE_MAP = [
@@ -113,7 +135,23 @@ final class CustomerSeeder extends Seeder
                 $email = sprintf('%s.%d@example.vn', implode('.', $folded), $i);
             }
 
-            $phone = sprintf('09%02d *** %03d', ($i * 7) % 100, ($i * 37) % 1000);
+            $phone = sprintf(
+                '%s%07d',
+                self::MOBILE_PREFIXES[$i % count(self::MOBILE_PREFIXES)],
+                1_234_500 + $i * 7919,
+            );
+            $taxCode = ($i % 3 === 0)
+                ? self::TAX_CODES[intdiv($i, 3) % count(self::TAX_CODES)]
+                : null;
+            $idCard = ($i % 5 !== 4)
+                ? sprintf(
+                    '%s%d%02d%06d',
+                    self::ID_PROVINCES[$i % count(self::ID_PROVINCES)],
+                    2 + ($i % 2),
+                    85 + ($i % 15),
+                    100_234 + $i * 137,
+                )
+                : null;
             $tier = match ($i % 10) {
                 0, 1 => 'vip',
                 2 => 'new',
@@ -125,13 +163,19 @@ final class CustomerSeeder extends Seeder
                 'name' => $name,
                 'email' => $email,
                 'phone' => $phone,
+                'tax_code' => $taxCode,
+                'id_card' => $idCard,
                 'tier' => $tier,
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
             ];
         }
 
-        Customer::query()->upsert($rows, ['email'], ['name', 'phone', 'tier', 'created_at', 'updated_at']);
+        Customer::query()->upsert(
+            $rows,
+            ['email'],
+            ['name', 'phone', 'tax_code', 'id_card', 'tier', 'created_at', 'updated_at'],
+        );
     }
 
     private static function foldAscii(string $name): string

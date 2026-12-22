@@ -30,12 +30,13 @@ use crate::i18n::{Text, csv as message};
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{
-    ColumnKind, CsvImportFailed, CsvImportResult, CsvImportRowError, CsvImportSpec, Locale, Notification,
+    ColumnKind, CsvImportFailed, CsvImportResult, CsvImportRowError, CsvImportSpec, FieldKind, Locale, Notification,
     NotificationStatus,
 };
 use crate::search::qualified;
 use crate::table::Table;
 use crate::validation_text::translate_invalid_input;
+use crate::vn_rules::{invalid_unmasked_message, normalize_vn_text, vn_error_message};
 
 const CONTENT_TYPE: &str = "text/csv; charset=utf-8";
 /// The UTF-8 byte order mark: Excel on Windows reads a file without it in the system code page.
@@ -66,6 +67,29 @@ pub(crate) struct ExportIds {
     pub ids: Option<Vec<String>>,
 }
 
+#[laravel::query]
+pub(crate) struct ExportUnmasked {
+    pub unmasked: Option<Value>,
+}
+
+fn classify_unmasked_param(raw: Option<&Value>) -> Result<bool, ()> {
+    match raw {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(Value::Number(n)) => match n.as_i64() {
+            Some(0) => Ok(false),
+            Some(1) => Ok(true),
+            _ => Err(()),
+        },
+        Some(Value::String(s)) => match s.trim() {
+            "" | "0" | "false" => Ok(false),
+            "1" | "true" => Ok(true),
+            _ => Err(()),
+        },
+        Some(Value::Array(_) | Value::Object(_)) => Err(()),
+    }
+}
+
 pub(crate) async fn export<U: Authenticatable>(
     auth: Auth<U>,
     panel: Arc<Panel<U>>,
@@ -79,14 +103,25 @@ pub(crate) async fn export<U: Authenticatable>(
     if !resource.can_view_any(&user) || !export.can_export(&user) {
         return Err(forbidden());
     }
+    let ExportUnmasked { unmasked: raw_unmasked } = request.query().await?;
+    let parsed_unmasked = classify_unmasked_param(raw_unmasked.as_ref());
+    // 403 must always beat 429 and 422 when an unauthorized user supplies a non-false `unmasked` parameter.
+    if parsed_unmasked != Ok(false) && !export.can_export_unmasked(&user) {
+        return Err(forbidden());
+    }
     take_attempt(&panel, &user).await?;
+    let Ok(want_unmasked) = parsed_unmasked else {
+        invalid!(unmasked => invalid_unmasked_message(panel.locale));
+    };
     let query: RowsQuery = request.query().await?;
     let ExportIds { ids } = request.query().await?;
     if ids.as_ref().is_some_and(|ids| !(1..=MAX_IDS).contains(&ids.len())) {
         invalid!(ids => Text::IdsCount.get(panel.locale));
     }
     let spec = export.spec();
-    let csv = resource.export_csv(&panel, &user, query, ids, spec.max_rows).await?;
+    let csv = resource
+        .export_csv(&panel, &user, query, ids, spec.max_rows, want_unmasked)
+        .await?;
     let filename = spec.filename.clone().unwrap_or_else(|| format!("{slug}.csv"));
     Ok(Download::new(filename, csv).content_type(CONTENT_TYPE).into_response())
 }
@@ -170,6 +205,7 @@ pub(crate) async fn export_rows<R: Resource>(
     query: RowsQuery,
     ids: Option<Vec<String>>,
     max_rows: u32,
+    unmasked: bool,
 ) -> laravel::Result<Vec<u8>> {
     let table = R::table(Table::new()).into_spec();
     let mut builder = R::query(user);
@@ -200,7 +236,7 @@ pub(crate) async fn export_rows<R: Resource>(
     while written < max_rows {
         let take = EXPORT_BATCH.min(max_rows - written);
         let models = builder.clone().offset(written).limit(take).get().await?;
-        for row in rows::project::<R>(panel, user, &table.columns, &models).await? {
+        for row in rows::project_with_mask::<R>(panel, user, &table.columns, &models, !unmasked).await? {
             write_record(
                 &mut csv,
                 table
@@ -296,8 +332,42 @@ async fn import_row<R: Resource>(
     user: Arc<R::User>,
     fields: &[crate::field::FieldSpec],
     request: &mut Request,
-    row: Map<String, Value>,
+    mut row: Map<String, Value>,
 ) -> laravel::Result<Option<InvalidInput>> {
+    let mut vn_errors = InvalidInput::new();
+    for field in fields {
+        if field.schema.disabled {
+            continue;
+        }
+        let FieldKind::Text {
+            vn_format: Some(fmt),
+            phone_e164,
+            ..
+        } = &field.schema.kind
+        else {
+            continue;
+        };
+        let Some(Value::String(raw)) = row.get(&field.schema.name) else {
+            continue;
+        };
+        if raw.trim().is_empty() {
+            continue;
+        }
+        match normalize_vn_text(*fmt, *phone_e164, raw) {
+            Ok(normalized) => {
+                row.insert(field.schema.name.clone(), Value::String(normalized));
+            }
+            Err(_) => {
+                vn_errors.add(
+                    field.schema.name.clone(),
+                    vn_error_message(panel.locale, *fmt, &field.schema.label),
+                );
+            }
+        }
+    }
+    if !vn_errors.errors().is_empty() {
+        return Ok(Some(vn_errors));
+    }
     let input = row.clone();
     request.transform_input(move |current| {
         current.clear();

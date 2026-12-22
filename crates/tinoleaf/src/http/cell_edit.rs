@@ -23,7 +23,7 @@ use crate::form::{Form, FormSpec};
 use crate::i18n::{self, Text};
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{EditableCellKind, EditableCellSpec, Locale, Saved};
+use crate::schema::{EditableCellKind, EditableCellSpec, FieldKind, Locale, Saved};
 use crate::table::Table;
 use crate::validation_text::validation_message;
 
@@ -178,7 +178,14 @@ pub(crate) async fn update_cell<R: Resource>(
             return Err(invalid_single(col_name, Text::CellFieldLocked.get(locale)));
         }
 
-        let normalized = validate_cell_scalar(locale, col_name, &field.schema.label, editable_spec, raw_val)?;
+        let normalized = validate_cell_scalar(
+            locale,
+            col_name,
+            &field.schema.label,
+            editable_spec,
+            &field.schema.kind,
+            raw_val,
+        )?;
 
         let col_key = col_name.to_owned();
         let val_for_input = normalized;
@@ -233,6 +240,7 @@ fn validate_cell_scalar(
     col_name: &str,
     label: &str,
     spec: &EditableCellSpec,
+    field_kind: &FieldKind,
     raw: &Value,
 ) -> laravel::Result<Value> {
     match spec.kind {
@@ -251,12 +259,23 @@ fn validate_cell_scalar(
                     }
                     return Ok(Value::Null);
                 }
+                let effective = if let FieldKind::Text {
+                    vn_format: Some(fmt),
+                    phone_e164,
+                    ..
+                } = field_kind
+                {
+                    crate::vn_rules::normalize_vn_text(*fmt, *phone_e164, trimmed)
+                        .map_err(|_| invalid_single(col_name, crate::vn_rules::vn_error_message(locale, *fmt, label)))?
+                } else {
+                    trimmed.to_owned()
+                };
                 if let Some(max_len) = spec.max_length
-                    && trimmed.chars().count() > max_len as usize
+                    && effective.chars().count() > max_len as usize
                 {
                     return Err(invalid_single(col_name, i18n::repeater::max_length(locale, max_len)));
                 }
-                Ok(Value::String(trimmed.to_owned()))
+                Ok(Value::String(effective))
             }
             _ => Err(invalid_single(col_name, i18n::repeater::expect_string(locale))),
         },
