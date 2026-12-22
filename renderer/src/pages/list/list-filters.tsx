@@ -10,7 +10,7 @@
 // because `SentenceFilterBuilder` already exposes "Xoá điều kiện" + "Áp dụng" and the active strip has "Xoá lọc".
 import { useQueries } from "@tanstack/react-query";
 import { ListFilter, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   Button,
@@ -51,6 +51,86 @@ const subWide = (cb: () => void) => {
   return () => mq?.removeEventListener("change", cb);
 };
 const isWideNow = () => window.matchMedia?.("(min-width: 768px)").matches ?? window.innerWidth >= 768;
+
+const SECONDARY_ROW_GAP_PX = 16;
+const STACK_HYSTERESIS_PX = 8;
+
+export interface SecondaryRowLayoutInput {
+  /** Available width of the secondary toolbar row (px). */
+  containerWidth: number;
+  /** Natural unclipped width required by the leading strip (tabs + trailing action, or filter chips) (px). */
+  leadingRequiredWidth: number;
+  /** Natural single-row width required by the date-range filter cluster (px). */
+  dateRangeWidth: number;
+  /** Horizontal gap between leading strip and date-range cluster when sharing one row (px). */
+  gap?: number;
+  /** Hysteresis buffer (px) when already stacked to prevent flip-flopping near the threshold. */
+  hysteresis?: number;
+  /** Whether the secondary row is currently stacked onto two rows. */
+  currentlyStacked?: boolean;
+}
+
+/**
+ * Decides whether the date-range filter cluster must drop to its own right-aligned row below the
+ * leading shortcuts/chips strip at `md`+ so no tab or chip is ever half-clipped to make room for it.
+ */
+export function shouldStackDateRange({
+  containerWidth,
+  leadingRequiredWidth,
+  dateRangeWidth,
+  gap = SECONDARY_ROW_GAP_PX,
+  hysteresis = STACK_HYSTERESIS_PX,
+  currentlyStacked = false,
+}: SecondaryRowLayoutInput): boolean {
+  if (containerWidth <= 0 || leadingRequiredWidth <= 0 || dateRangeWidth <= 0) {
+    return false;
+  }
+  const needed = leadingRequiredWidth + gap + dateRangeWidth;
+  return currentlyStacked ? needed > containerWidth - hysteresis : needed > containerWidth;
+}
+
+function measureLeadingRequiredWidth(leadingEl: HTMLElement): number {
+  const tablist = leadingEl.querySelector<HTMLElement>('[role="tablist"]');
+  if (tablist) {
+    const tabs = tablist.querySelectorAll<HTMLElement>('[role="tab"]');
+    const first = tabs[0];
+    const last = tabs[tabs.length - 1];
+    const tabsWidth =
+      first && last ? Math.ceil(last.getBoundingClientRect().right - first.getBoundingClientRect().left) : 0;
+    const trackParent = tablist.parentElement;
+    const pageTabsRoot =
+      trackParent && trackParent.parentElement && trackParent.parentElement !== leadingEl
+        ? trackParent.parentElement
+        : null;
+    const trailingEl = pageTabsRoot ? (trackParent?.nextElementSibling as HTMLElement | null) : null;
+    const trailingWidth = trailingEl ? Math.ceil(trailingEl.getBoundingClientRect().width) : 0;
+    if (trailingWidth > 0 && pageTabsRoot) {
+      const outerGap = Number.parseFloat(getComputedStyle(pageTabsRoot).columnGap || "0") || 8;
+      return tabsWidth > 0 ? tabsWidth + outerGap + trailingWidth : trailingWidth;
+    }
+    return tabsWidth;
+  }
+  const chipGroup = leadingEl.querySelector<HTMLElement>('[role="group"]');
+  if (chipGroup) {
+    const chips = chipGroup.querySelectorAll<HTMLElement>("button");
+    const first = chips[0];
+    const last = chips[chips.length - 1];
+    return first && last ? Math.ceil(last.getBoundingClientRect().right - first.getBoundingClientRect().left) : 0;
+  }
+  return Math.ceil(leadingEl.getBoundingClientRect().width);
+}
+
+function measureInlineClusterWidth(clusterEl: HTMLElement): number {
+  const children = Array.from(clusterEl.children) as HTMLElement[];
+  if (children.length === 0) return 0;
+  const gap = Number.parseFloat(getComputedStyle(clusterEl).columnGap || "0") || 0;
+  let total = 0;
+  for (const child of children) {
+    total += child.getBoundingClientRect().width;
+  }
+  total += Math.max(0, children.length - 1) * gap;
+  return Math.ceil(total);
+}
 
 interface CollapsedFilterPanelProps {
   selects: FilterBarSelect[];
@@ -324,26 +404,36 @@ export function ListFilters({
             { value: "month", label: t.filterPresetThisMonth },
             ...(activePreset === "custom" ? [{ value: "custom", label: t.filterPresetCustom(f.label), disabled: true }] : []),
           ];
+          const activePresetLabel =
+            presetOptions.find((o) => o.value === activePreset)?.label ?? presetOptions[0]!.label;
 
           return (
             <div key={f.name} className="flex flex-col gap-2 md:flex-row md:items-center">
               <span className="text-xs font-medium text-ink-3 md:text-[13px] md:whitespace-nowrap">{f.label}</span>
               {f.presets && (
-                <SelectInput
-                  variant="filter"
-                  aria-label={t.filterDatePresetLabel(f.label)}
-                  value={activePreset}
-                  options={presetOptions}
-                  onChange={(e) => {
-                    const nextVal = e.target.value;
-                    if (!nextVal) set(f.name)("");
-                    else if (nextVal !== "custom") {
-                      const r = resolveDateRangePreset(nextVal as DateRangePresetKey, timezone, f.min_date, f.max_date);
-                      set(f.name)(encodeDateRangeFilterValue(r.from, r.to));
-                    }
-                  }}
-                  className="md:w-auto md:min-w-36 md:max-w-60 max-md:w-full"
-                />
+                <div className="relative max-md:w-full md:inline-grid md:max-w-60">
+                  <span
+                    aria-hidden="true"
+                    className="invisible inline-flex h-[38px] items-center pr-11 pl-4 text-sm font-medium whitespace-nowrap select-none max-md:hidden"
+                  >
+                    {activePresetLabel}
+                  </span>
+                  <SelectInput
+                    variant="filter"
+                    aria-label={t.filterDatePresetLabel(f.label)}
+                    value={activePreset}
+                    options={presetOptions}
+                    onChange={(e) => {
+                      const nextVal = e.target.value;
+                      if (!nextVal) set(f.name)("");
+                      else if (nextVal !== "custom") {
+                        const r = resolveDateRangePreset(nextVal as DateRangePresetKey, timezone, f.min_date, f.max_date);
+                        set(f.name)(encodeDateRangeFilterValue(r.from, r.to));
+                      }
+                    }}
+                    className="max-md:w-full md:absolute md:inset-0"
+                  />
+                </div>
               )}
               <DateRangeInput
                 variant="filter"
@@ -382,6 +472,67 @@ export function ListFilters({
     hasAdvancedFilters ||
     dateRangeFilters.length > 0;
   const clearAllFilters = () => setState(resetListFilters(state, table));
+
+  const isWide = useSyncExternalStore(subWide, isWideNow);
+  const hasSecondaryPair = Boolean((shortcuts || chipFilter) && dateRangeControls);
+  const secondaryRowRef = useRef<HTMLDivElement>(null);
+  const leadingRef = useRef<HTMLDivElement>(null);
+  const dateRangeRef = useRef<HTMLDivElement>(null);
+  const [dateRangeStacked, setDateRangeStacked] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!isWide || !hasSecondaryPair) return;
+    const rowEl = secondaryRowRef.current;
+    const leadingEl = leadingRef.current;
+    const dateEl = dateRangeRef.current;
+    if (!rowEl || !leadingEl || !dateEl) return;
+
+    const recompute = () => {
+      const containerWidth = Math.floor(rowEl.getBoundingClientRect().width);
+      const leadingRequiredWidth = measureLeadingRequiredWidth(leadingEl);
+      const dateRangeWidth = measureInlineClusterWidth(dateEl);
+      setDateRangeStacked((prev) =>
+        shouldStackDateRange({
+          containerWidth,
+          leadingRequiredWidth,
+          dateRangeWidth,
+          currentlyStacked: prev,
+        }),
+      );
+    };
+
+    recompute();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(recompute);
+    ro?.observe(rowEl);
+    ro?.observe(leadingEl);
+    ro?.observe(dateEl);
+
+    const mo =
+      typeof MutationObserver === "undefined"
+        ? null
+        : new MutationObserver(recompute);
+    mo?.observe(leadingEl, { childList: true, subtree: true, characterData: true });
+    mo?.observe(dateEl, { childList: true, subtree: true, characterData: true });
+
+    let active = true;
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    const onFontsDone = () => {
+      if (active) recompute();
+    };
+    if (fonts && fonts.status !== "loaded") {
+      void fonts.ready.then(onFontsDone);
+    }
+    fonts?.addEventListener?.("loadingdone", onFontsDone);
+
+    return () => {
+      active = false;
+      ro?.disconnect();
+      mo?.disconnect();
+      fonts?.removeEventListener?.("loadingdone", onFontsDone);
+    };
+  }, [isWide, hasSecondaryPair, state]);
+
+  const stackDateRange = isWide && hasSecondaryPair && dateRangeStacked;
 
   if (controls === 0 && !trailing && !shortcuts) return null;
 
@@ -433,22 +584,39 @@ export function ListFilters({
       )}
 
       {(shortcuts || chipFilter || dateRangeControls) && (
-        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:gap-4">
+        <div
+          ref={secondaryRowRef}
+          data-date-range-stacked={stackDateRange ? "true" : undefined}
+          className={cx(
+            "flex flex-col gap-2.5",
+            !stackDateRange && "md:flex-row md:items-center md:justify-between md:gap-4",
+          )}
+        >
           {shortcuts ? (
-            <div className="min-w-0 max-md:w-full md:flex-1">{shortcuts}</div>
+            <div ref={leadingRef} className={cx("min-w-0 max-md:w-full", stackDateRange ? "w-full" : "md:flex-1")}>
+              {shortcuts}
+            </div>
           ) : (
             chipFilter && (
-              <FilterChips
-                value={state.filters[chipFilter.name] ?? ""}
-                options={[["", t.filterAll], ...choicesOf(chipFilter).map((c): [string, string] => [c.value, c.label])]}
-                onChange={set(chipFilter.name)}
-                label={chipFilter.label}
-                className="min-w-0 max-md:w-full md:flex-1"
-              />
+              <div ref={leadingRef} className={cx("min-w-0 max-md:w-full", stackDateRange ? "w-full" : "md:flex-1")}>
+                <FilterChips
+                  value={state.filters[chipFilter.name] ?? ""}
+                  options={[["", t.filterAll], ...choicesOf(chipFilter).map((c): [string, string] => [c.value, c.label])]}
+                  onChange={set(chipFilter.name)}
+                  label={chipFilter.label}
+                  className="min-w-0 w-full"
+                />
+              </div>
             )
           )}
           {dateRangeControls && (
-            <div className="flex flex-col gap-2.5 md:ml-auto md:shrink-0 md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-2">
+            <div
+              ref={dateRangeRef}
+              className={cx(
+                "flex flex-col gap-2.5 md:ml-auto md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-2",
+                stackDateRange ? "md:w-fit" : "md:shrink-0",
+              )}
+            >
               {dateRangeControls}
             </div>
           )}
