@@ -5,9 +5,6 @@ import { useMemo } from "react";
 import { labelsEn, TinoUIProvider, ToastProvider, type SearchParamsAdapter } from "./tino-ui";
 import type { ApiClient } from "./api/client";
 import { ApiContext } from "./api/queries";
-import { useBrandColor } from "./brand/brand-tokens";
-import { useChromeColor } from "./brand/chrome-tokens";
-import { useHeroColor } from "./brand/hero-tokens";
 import { TextProvider } from "./i18n";
 import { useLocaleChoice } from "./i18n/use-locale";
 import { ForgotPasswordPage } from "./pages/forgot-password-page";
@@ -16,6 +13,7 @@ import { ResetPasswordPage } from "./pages/reset-password-page";
 import { SchemaPage } from "./pages/schema-page";
 import { PanelShell } from "./shell/panel-shell";
 import { useTheme } from "./shell/use-theme";
+import { isAuthRoute, useAppearance } from "./theme/appearance";
 import { pageIdOf, parseRoute, RouterContext, useLocation, type Router } from "./router";
 import { createRouterLink } from "./router-link";
 import type { Boot } from "./schema";
@@ -43,10 +41,8 @@ export function App({ boot, router, api, queryClient }: AppProps) {
     [location, router],
   );
   const pageId = pageIdOf(route);
-  const { theme, toggle } = useTheme();
-  useBrandColor(boot.panel.brand.color, theme);
-  useChromeColor(boot.panel.brand.chrome_color, theme);
-  useHeroColor(boot.panel.brand.color, boot.panel.brand.chrome_color, theme);
+  const { theme, mode, setMode, toggle } = useTheme();
+  const appearance = useAppearance(boot.panel, theme, isAuthRoute(route.name));
   const [locale, setLocale] = useLocaleChoice(boot.panel.locale);
   const frame = { boot, theme, onToggleTheme: toggle, onLocale: setLocale };
 
@@ -75,8 +71,11 @@ export function App({ boot, router, api, queryClient }: AppProps) {
                     pageId={pageId}
                     pathname={location.pathname}
                     theme={theme}
+                    themeMode={mode}
+                    onThemeModeChange={setMode}
                     onToggleTheme={toggle}
                     onLocale={setLocale}
+                    appearance={appearance}
                   >
                     {pageId === null ? <NotFoundState /> : <SchemaPage key={pageId} pageId={pageId} />}
                   </PanelShell>

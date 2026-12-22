@@ -921,6 +921,32 @@ describe("schema/v1 fixtures", () => {
     ).toBe(false);
   });
 
+  it("validates v1.18 Palette, PanelFont, Corners, and Appearance", () => {
+    const validatePalette = ajv.getSchema("tinoleaf#/$defs/Palette")!;
+    const validateFont = ajv.getSchema("tinoleaf#/$defs/PanelFont")!;
+    const validateCorners = ajv.getSchema("tinoleaf#/$defs/Corners")!;
+    const validateAppearance = ajv.getSchema("tinoleaf#/$defs/Appearance")!;
+
+    for (const p of ["leaf", "ocean", "indigo", "violet", "lotus", "amber", "teal", "slate"]) {
+      expect(validatePalette(p)).toBe(true);
+    }
+    expect(validatePalette("red")).toBe(false);
+
+    for (const f of ["inter", "nunito", "plex", "source", "system"]) {
+      expect(validateFont(f)).toBe(true);
+    }
+    expect(validateFont("lexend")).toBe(false);
+
+    for (const c of ["round", "soft"]) {
+      expect(validateCorners(c)).toBe(true);
+    }
+    expect(validateCorners("sharp")).toBe(false);
+
+    expect(validateAppearance({ palette: "ocean", font: "nunito", corners: "soft", user_choice: true })).toBe(true);
+    expect(validateAppearance({ user_choice: false })).toBe(false);
+    expect(validateAppearance({ palette: "ocean", extra: true })).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
