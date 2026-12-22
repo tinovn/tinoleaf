@@ -72,6 +72,11 @@ const (
 	textCellRequestInvalid
 	textCellColumnNotEditable
 	textCellFieldLocked
+	textUnknownTab
+	textSavedViewBodyTooLarge
+	textSavedViewInvalidPayload
+	textSavedViewNameRequired
+	textSavedViewLimitReached
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -253,6 +258,26 @@ var texts = map[text][2]string{ // {vi, en}
 	textCellFieldLocked: {
 		"Trường này đang bị khoá trên bản ghi hiện tại.",
 		"This field is locked on the current record.",
+	},
+	textUnknownTab: {
+		"Tab lọc không tồn tại trên bảng này.",
+		"This filter tab is not declared on the table.",
+	},
+	textSavedViewBodyTooLarge: {
+		"Nội dung lối tắt tối đa 16 KB.",
+		"The shortcut payload may be at most 16 KB.",
+	},
+	textSavedViewInvalidPayload: {
+		"Dữ liệu lối tắt không hợp lệ.",
+		"The shortcut payload is not valid.",
+	},
+	textSavedViewNameRequired: {
+		"Nhập tên lối tắt (1 đến 60 ký tự).",
+		"Enter a shortcut name (1 to 60 characters).",
+	},
+	textSavedViewLimitReached: {
+		"Đã đạt giới hạn tối đa 50 lối tắt cho bảng này.",
+		"Reached the maximum of 50 shortcuts for this table.",
 	},
 }
 

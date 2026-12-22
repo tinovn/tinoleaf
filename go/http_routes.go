@@ -82,6 +82,11 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 						data.Get("/_table-preferences/{table_key}", p.tablePreferencesShow).Name(name + "table-preferences.show")
 						data.Put("/_table-preferences/{table_key}", p.tablePreferencesUpdate).Name(name + "table-preferences.update")
 						data.Delete("/_table-preferences/{table_key}", p.tablePreferencesDestroy).Name(name + "table-preferences.destroy")
+						data.Get("/_tab-counts/{resource}", p.tabCountsOf).Name(name + "tab-counts")
+						data.Get("/_views/{resource}", p.savedViewsIndex).Name(name + "views.index")
+						data.Post("/_views/{resource}", p.savedViewsStore).Name(name + "views.store")
+						data.Patch("/_views/{resource}/{id}", p.savedViewsUpdate).Name(name + "views.update")
+						data.Delete("/_views/{resource}/{id}", p.savedViewsDestroy).Name(name + "views.destroy")
 						pages := "/_pages/{page}"
 						data.Get(pages+"/_tables/{block}", p.customPageTableRows).Name(name + "pages.tables")
 						data.Get(pages+"/_forms/{block}", p.customPageFormShow).Name(name + "pages.forms.show")

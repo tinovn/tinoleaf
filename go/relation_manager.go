@@ -408,6 +408,7 @@ func resolveRelationTable[C any, U auth.Authenticatable](
 	}
 	if override == nil {
 		compiled.stripEditableColumns()
+		compiled.stripShortcuts()
 	}
 	return compiled, nil
 }

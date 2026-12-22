@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
@@ -387,5 +388,72 @@ func TestAdvancedFiltersAndDateRangeMatrixAcrossDatabases(t *testing.T) {
 	rulesAny := `{"match":"any","rules":[{"field":"status","op":"eq","value":"new"},{"field":"status","op":"eq","value":"paid"}]}`
 	if got := advRowCodes(t, f.staff, "rules="+url.QueryEscape(rulesAny)); !slices.Equal(got, []string{"M-ORD-1", "M-ORD-2"}) {
 		t.Fatalf("FilterQuery match=any scope isolation across DBs: got %v", got)
+	}
+}
+
+func TestSavedViewsAndTabCountsMatrixAcrossDatabases(t *testing.T) {
+	f := newSavedViewsFixture(t, true)
+	ctx := f.c.Context()
+	now := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+
+	seed := []struct {
+		code, branch, status string
+		total                int64
+		deleted              bool
+	}{
+		{"SV-HCM-BIG", "HCM", "new", 600_000, false},
+		{"SV-HCM-SMALL", "HCM", "paid", 120_000, false},
+		{"SV-HCM-DEL", "HCM", "new", 900_000, true},
+		{"SV-HN-BIG", "HN", "new", 750_000, false},
+	}
+	for _, s := range seed {
+		tot := s.total
+		var delAt *time.Time
+		if s.deleted {
+			delAt = &now
+		}
+		rec := AdvOrder{Code: s.code, Branch: s.branch, Status: s.status, Total: &tot, PlacedAt: now, DeletedAt: delAt}
+		if err := model.Create(ctx, &rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// _tab-counts across SQLite / PG 18 / MySQL 8.4 respects branch scope and excludes soft-deleted rows.
+	hcmCounts := decodeTabCounts(t, f.staffA.Get("/admin/_tab-counts/orders").AssertOK())
+	if hcmCounts.Counts["all"] != 2 || hcmCounts.Counts["pending"] != 1 {
+		t.Fatalf("unexpected HCM counts across DBs: %+v", hcmCounts.Counts)
+	}
+
+	// Admin creates a team-shared shortcut; HCM staff creates a personal shortcut; ordering is shared-first;
+	// HCM staff applying the team-shared shortcut ONLY sees HCM rows matching total >= 500_000.
+	f.staffA.PostJSON("/admin/_views/orders", map[string]any{
+		"name":      "Cá nhân HCM",
+		"is_shared": false,
+		"state":     map[string]any{"tab": "pending"},
+	}).AssertStatus(201)
+
+	f.admin.PostJSON("/admin/_views/orders", map[string]any{
+		"name":      "Đơn lớn nhóm",
+		"is_shared": true,
+		"state": map[string]any{
+			"tab": "all",
+			"rules": map[string]any{
+				"match": "all",
+				"rules": []map[string]any{{"field": "total", "op": "gte", "value": 500_000}},
+			},
+		},
+	}).AssertStatus(201)
+
+	list := decodeSavedViewsList(t, f.staffA.Get("/admin/_views/orders").AssertOK()).Items
+	if len(list) != 2 || !list[0].IsShared || list[0].CanManage || list[1].IsShared || !list[1].CanManage {
+		t.Fatalf("unexpected saved views ordering across DBs: %+v", list)
+	}
+	rulesBytes, err := json.Marshal(list[0].State.Rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied := svOrderCodes(t, f.staffA, "?tab=all&rules="+url.QueryEscape(string(rulesBytes)))
+	if !slices.Equal(applied, []string{"SV-HCM-BIG"}) {
+		t.Fatalf("team shortcut leaked out-of-scope row across DBs: got %v", applied)
 	}
 }

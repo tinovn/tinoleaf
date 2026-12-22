@@ -37,6 +37,22 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 		Table: func(p *models.Product) *tinoleaf.Table {
 			return tinoleaf.NewTable().
 				Customizable().
+				SavedViews().
+				Tab(tinoleaf.NewAllTableTab[models.Product, models.User]("Tất cả")).
+				Tab(
+					tinoleaf.NewTableTab[models.Product, models.User]("active", "Đang bán").
+						Query(func(q *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+							return q.Where("products.is_visible", "=", true)
+						}),
+				).
+				Tab(
+					tinoleaf.NewTableTab[models.Product, models.User]("low-stock", "Sắp hết hàng").
+						Query(func(q *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+							return q.Where("products.stock", "<=", 5)
+						}).
+						Badge().
+						BadgeColor(schema.ColorDanger),
+				).
 				Column(tinoleaf.NewImageColumn(&p.ImagePath).Label("Ảnh")).
 				Column(
 					tinoleaf.NewTextColumn(&p.Name).

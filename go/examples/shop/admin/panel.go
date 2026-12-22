@@ -32,6 +32,10 @@ func Panel() *tinoleaf.Panel[models.User] {
 		UserRoles(func(u *models.User) string { return resources.RoleLabel(u.Role) }).
 		DatabaseNotifications().
 		TablePreferences().
+		SavedViews(
+			tinoleaf.NewSavedViews[models.User]().
+				CanShare(policies.IsAdmin),
+		).
 		GlobalSearchPlaceholder("Tìm đơn hàng, sản phẩm, khách hàng").
 		Access(policies.ViewPanel).
 		LoginGuard(policies.LoginGuard).
