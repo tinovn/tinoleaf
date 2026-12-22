@@ -150,10 +150,11 @@ const PAIR_CODE = {
   },
 } as const;
 
+// Long enough to reach the sixth column (`is_visible`) in every edition.
 export const LIVE_TYPING_CODE = {
-  rust: PAIR_CODE.table.rust.lines,
-  go: PAIR_CODE.table.go.lines,
-  php: PAIR_CODE.table.php.lines,
+  rust: buildSample(snippet("product-table"), 64, "rust").lines,
+  go: buildSample(goSnippet("product-table"), 64, "go").lines,
+  php: buildSample(phpSnippet("product-table"), 64, "php").lines,
 } as const;
 
 const COL_MATCHERS = [

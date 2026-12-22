@@ -608,7 +608,7 @@ test("component library opens live component showcase where typing and independe
 
   await page.goto("/vi/docs/rust/0.x/components");
   await expect(page.locator("h1")).toHaveText("Thư viện component");
-  await expect(page.locator("[data-gallery-card]")).toHaveCount(47);
+  await expect(page.locator("[data-gallery-card]")).toHaveCount(52);
   await expect(page.locator('[data-gallery-card="relation-manager"]')).toBeVisible();
   await expect(page.locator('[data-gallery-card="custom-page"]')).toBeVisible();
   await expect(page.locator('[data-gallery-card="action-export-csv"]')).toBeVisible();
