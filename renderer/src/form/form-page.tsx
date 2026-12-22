@@ -4,7 +4,7 @@
 // tab with an error, mark each invalid tab with a red count pill, and focus the first invalid field.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Trash2, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from "react";
 import {
   Banner,
   Breadcrumbs,
@@ -17,6 +17,7 @@ import {
   cx,
   pageTabPanelProps,
   useTinoLink,
+  useToast,
 } from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
@@ -50,7 +51,9 @@ import { RelationManagersSection } from "../relations/relation-section";
 import { LazyOverlay } from "../lazy/lazy-boundary";
 import { formExtrasLoader } from "../lazy/loaders";
 import { snapshotVisibleForm } from "./repeater-utils";
+import { FormUploadTrackerContext, useCreateUploadTracker } from "./upload-tracker";
 import { initialValues, useFormState, type FormBanner } from "./use-form-state";
+import { useUnsavedGuard } from "./use-unsaved-guard";
 
 type GridCols = 1 | 2 | 3 | 4;
 
@@ -237,7 +240,8 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   const api = useApi();
   const queryClient = useQueryClient();
   const notify = useNotify();
-  const { navigate } = useTinoLink();
+  const toast = useToast();
+  const { Link, navigate } = useTinoLink();
   const router = useRouter();
   const locale = useLocale();
   const { timezone, path } = page.panel;
@@ -333,6 +337,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
 
   const [initial] = useState(() => initialValues(fields, record));
   const state = useFormState(fields, initial, locale, focusField, Boolean(record), record);
+  const uploadTracker = useCreateUploadTracker();
   const [pendingFields, setPendingFields] = useState<ReadonlySet<string>>(() => new Set());
   const handlePendingChange = useCallback((name: string, pending: boolean) => {
     setPendingFields((prev) => {
@@ -343,15 +348,58 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
       return next;
     });
   }, []);
-  const hasPendingUploads = pendingFields.size > 0;
-  // Unsaved input keeps the page on a 401 (the banner then says to sign in again in another tab). It stays unsaved
-  // while a save is on its way, until the server took it.
+  const pendingUploadCount =
+    uploadTracker.pendingUploads + (pendingFields.size > 0 && uploadTracker.pendingUploads === 0 ? pendingFields.size : 0);
+  const hasPendingUploads = pendingUploadCount > 0;
+
+  const guard = useUnsavedGuard({
+    panel: page.panel,
+    dirty: state.dirty,
+    pendingUploads: pendingUploadCount,
+    noUnsavedWarning: Boolean(form.no_unsaved_warning),
+    abortAllUploads: uploadTracker.abortAllUploads,
+    onSessionRecovered: state.clearUnauthenticatedBanner,
+  });
+
+  const [createResetCount, setCreateResetCount] = useState(0);
+  const [saveMode, setSaveMode] = useState<"default" | "another">("default");
+  const submitLockRef = useRef(false);
+
+  const [footerEl, setFooterEl] = useState<HTMLDivElement | null>(null);
+  const floatingBarRef = useRef<HTMLDivElement | null>(null);
+  const [isFooterVisible, setIsFooterVisible] = useState(true);
+  const [isVirtualKeyboardOpen, setIsVirtualKeyboardOpen] = useState(() => {
+    if (typeof window === "undefined" || !window.visualViewport) return false;
+    return window.innerWidth <= 768 && window.innerHeight - window.visualViewport.height > 120;
+  });
+
   useEffect(() => {
-    if (!state.dirty && !hasPendingUploads) {
+    if (!footerEl || form.no_floating_save_bar || typeof IntersectionObserver === "undefined") {
       return;
     }
-    return api.holdPage();
-  }, [api, state.dirty, hasPendingUploads]);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) setIsFooterVisible(entry.isIntersecting);
+      },
+      { root: null, threshold: 0.1 },
+    );
+    observer.observe(footerEl);
+    return () => observer.disconnect();
+  }, [footerEl, form.no_floating_save_bar]);
+
+  useEffect(() => {
+    if (form.no_floating_save_bar || typeof window === "undefined" || !window.visualViewport) {
+      return;
+    }
+    const vv = window.visualViewport;
+    const checkViewport = () => {
+      const keyboardHeight = window.innerHeight - vv.height;
+      setIsVirtualKeyboardOpen(window.innerWidth <= 768 && keyboardHeight > 120);
+    };
+    vv.addEventListener("resize", checkViewport);
+    return () => vv.removeEventListener("resize", checkViewport);
+  }, [form.no_floating_save_bar]);
 
   const formValues = useMemo(() => snapshotVisibleForm(fields, state.values), [fields, state.values]);
 
@@ -386,24 +434,58 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   }, [notify, queryClient, record, resource.slug, t.saved]);
 
   const listHref = pageHref(path, resource.slug);
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (hasPendingUploads) return;
-    if (record) {
-      const saved = await state.submit((input) => api.update(resource.slug, record.key, input));
-      if (!saved) return;
-      notifyUpdated();
-    } else {
-      const saved = await state.submit((input) => api.create(resource.slug, input));
-      if (!saved) return;
-      notify({ status: "success", title: t.created(resource.singular_label) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource.slug) });
-      navigate(pageHref(path, `${resource.slug}/${saved.key}/edit`));
+  const showCreateAnother = !record && Boolean(form.create_another) && Boolean(page.page.can.create);
+
+  const runSubmit = async (mode: "default" | "another") => {
+    if (submitLockRef.current || hasPendingUploads || guard.isSaveBlocked) return;
+    submitLockRef.current = true;
+    setSaveMode(mode);
+    try {
+      if (!(await guard.verifySessionBeforeSave())) return;
+      if (record) {
+        const saved = await state.submit((input) => api.update(resource.slug, record.key, input));
+        if (!saved) return;
+        notifyUpdated();
+      } else {
+        const saved = await state.submit((input) => api.create(resource.slug, input));
+        if (!saved) return;
+        void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource.slug) });
+        const editHref = pageHref(path, `${resource.slug}/${saved.key}/edit`);
+        if (mode === "another") {
+          setCreateResetCount((n) => n + 1);
+          const firstField = state.resetForCreateAnother();
+          toast({
+            tone: "ok",
+            title: t.formCreatedAnother(resource.singular_label),
+            action: (
+              <Link
+                href={editHref}
+                className="text-[13px] font-semibold text-brand-ink underline underline-offset-2 hover:text-ink"
+              >
+                {t.formOpenCreatedRecord}
+              </Link>
+            ),
+          });
+          if (firstField) focusField(firstField);
+        } else {
+          notify({ status: "success", title: t.created(resource.singular_label) });
+          guard.bypassLeaveGuard();
+          navigate(editHref);
+        }
+      }
+    } finally {
+      submitLockRef.current = false;
     }
   };
 
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void runSubmit("default");
+  };
+
   const handleOverwriteConflict = async () => {
-    if (!record || hasPendingUploads) return;
+    if (!record || hasPendingUploads || guard.isSaveBlocked) return;
+    if (!(await guard.verifySessionBeforeSave())) return;
     const saved = await state.overwriteConflict((input) => api.update(resource.slug, record.key, input));
     if (saved) notifyUpdated();
   };
@@ -413,7 +495,10 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     resource: resource.slug,
     panelPath: path,
     onCompleted: (target, result) => {
-      if (redirectHref(path, result.redirect)) return;
+      if (redirectHref(path, result.redirect)) {
+        guard.bypassLeaveGuard();
+        return;
+      }
       if (record && target.kind === "row" && target.key === record.key && result.fill_form !== undefined) {
         state.applyFillForm(result.fill_form);
         return;
@@ -513,14 +598,34 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   // SaveBar closes the last card in reading order: the right column on wide screens (as in the design), the end
   // of the page once the columns stack (≤ 1100 px), so no field sits below the save button.
   const last = (hasSplit ? side : flat).at(-1)?.section;
-  const banner = state.banner ? bannerText(state.banner, t) : null;
+  const suppressDuplicateUnauthBanner =
+    guard.hasSessionBanner &&
+    state.banner?.kind === "error" &&
+    isApiError(state.banner.error, "unauthenticated");
+  const banner = state.banner && !suppressDuplicateUnauthBanner ? bannerText(state.banner, t) : null;
 
-  const saveBar = (
-    <SaveBar note={hasPendingUploads ? t.uploadWaitingSave : state.dirty ? t.formUnsaved : undefined}>
+  const effectiveFooterVisible =
+    !footerEl || form.no_floating_save_bar || typeof IntersectionObserver === "undefined"
+      ? true
+      : isFooterVisible;
+  const effectiveKeyboardOpen = form.no_floating_save_bar ? false : isVirtualKeyboardOpen;
+  const saveDisabled = state.submitting || hasPendingUploads || guard.isSaveBlocked;
+  const showFloatingSaveBar =
+    !form.no_floating_save_bar &&
+    (state.dirty || hasPendingUploads) &&
+    !effectiveFooterVisible &&
+    !effectiveKeyboardOpen &&
+    !guard.isSaveBlocked;
+
+  const renderSaveBar = (variant: "footer" | "floating") => (
+    <SaveBar
+      variant={variant}
+      note={hasPendingUploads ? t.uploadWaitingSave : state.dirty ? t.formUnsaved : undefined}
+    >
       {state.canUndo && (
         <Button
           kind="secondary"
-          disabled={state.submitting || hasPendingUploads}
+          disabled={saveDisabled}
           icon={<Undo2 aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
           onClick={state.undo}
         >
@@ -528,18 +633,29 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
         </Button>
       )}
       {record ? (
-        <Button kind="secondary" disabled={!state.dirty || state.submitting || hasPendingUploads} onClick={state.reset}>
+        <Button kind="secondary" disabled={!state.dirty || saveDisabled} onClick={state.reset}>
           {t.formCancel}
         </Button>
       ) : (
-        <Button kind="secondary" onClick={() => navigate(listHref)}>
+        <Button kind="secondary" disabled={state.submitting} onClick={() => navigate(listHref)}>
           {t.formCancel}
+        </Button>
+      )}
+      {showCreateAnother && (
+        <Button
+          kind="secondary"
+          disabled={saveDisabled}
+          title={hasPendingUploads ? t.uploadWaitingSave : undefined}
+          onClick={() => void runSubmit("another")}
+        >
+          {t.formSaveAndCreateAnother}
         </Button>
       )}
       <Button
         type="submit"
-        disabled={state.submitting || hasPendingUploads}
+        disabled={saveDisabled}
         title={hasPendingUploads ? t.uploadWaitingSave : undefined}
+        aria-busy={(saveMode === "default" && state.submitting) || undefined}
         icon={<Check aria-hidden="true" className="size-[18px]" strokeWidth={2.2} />}
       >
         {record ? t.formSave : t.formCreate(resource.singular_label)}
@@ -547,11 +663,29 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     </SaveBar>
   );
 
+  const footerSaveBar = <div ref={setFooterEl}>{renderSaveBar("footer")}</div>;
+
+  const handleFormFocusCapture = (e: FocusEvent<HTMLFormElement>) => {
+    if (!showFloatingSaveBar || !floatingBarRef.current) return;
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    if (floatingBarRef.current.contains(target)) return;
+    const barRect = floatingBarRef.current.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    if (barRect.height > 0 && targetRect.bottom > barRect.top - 12) {
+      window.scrollBy({ top: targetRect.bottom - barRect.top + 24 });
+    }
+  };
+
   const renderField = (field: Field | UnknownNode, key: string, gridCols: GridCols) => {
     if (isKnownField(field) && !state.isVisible(field.name)) return null;
+    const fieldInstanceKey =
+      isKnownField(field) && field.type === "file_upload" && createResetCount > 0
+        ? `${key}:${createResetCount}`
+        : key;
     const node = isKnownField(field) ? (
       <FieldNode
-        key={key}
+        key={fieldInstanceKey}
         field={field}
         value={state.values[field.name] ?? null}
         onChange={(value) => state.setValue(field.name, value)}
@@ -633,7 +767,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
       >
         <div className="flex h-full flex-col">
           <div className={bodyPad}>{bodyContent}</div>
-          {section === last && saveBar}
+          {section === last && footerSaveBar}
         </div>
       </Card>
     );
@@ -641,7 +775,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
 
   const sectionsLayout =
     indexedVisible.length === 0 ? (
-      <Card flush>{saveBar}</Card>
+      <Card flush>{footerSaveBar}</Card>
     ) : formHasAside ? (
       <div className={hasSplit ? "grid grid-cols-(--cols-split) items-stretch gap-5" : "min-w-0"}>
         {main.length > 0 && (
@@ -678,7 +812,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   const tabsPrefix = `${formId}-tabs`;
 
   return (
-    <>
+    <FormUploadTrackerContext.Provider value={uploadTracker}>
       <FormHeader page={page} actions={headerActions} />
       <TrashedBanner page={page} canRestore={record?.can.restore} onRestored={onActionCompleted} />
       {hasTabs && (
@@ -690,7 +824,17 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
           tabs={tabItems}
         />
       )}
-      <form noValidate aria-label={page.page.title} onSubmit={(e) => void onSubmit(e)} className="space-y-4">
+      <form
+        noValidate
+        aria-label={page.page.title}
+        onSubmit={onSubmit}
+        onFocusCapture={handleFormFocusCapture}
+        className={cx(
+          "space-y-4",
+          showFloatingSaveBar && "[&_button]:scroll-mb-28 [&_input]:scroll-mb-28 [&_select]:scroll-mb-28 [&_textarea]:scroll-mb-28",
+        )}
+      >
+        {guard.sessionBanner}
         {state.conflict && !state.conflictDialogOpen && (
           <Banner
             tone="warn"
@@ -729,6 +873,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
         ) : (
           sectionsLayout
         )}
+        {showFloatingSaveBar && <div ref={floatingBarRef}>{renderSaveBar("floating")}</div>}
       </form>
       {record && <RelationManagersSection page={page} />}
       <ConfirmDelete
@@ -737,8 +882,12 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
         locale={locale}
         target={deleting}
         onClose={() => setDeleting(null)}
-        onDeleted={() => router.navigate(listHref, { replace: true })}
+        onDeleted={() => {
+          guard.bypassLeaveGuard();
+          router.navigate(listHref, { replace: true });
+        }}
       />
+      {guard.leaveDialog}
       <ActionDialog
         resource={resource.slug}
         panelPath={path}
@@ -775,6 +924,6 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
           />
         )}
       />
-    </>
+    </FormUploadTrackerContext.Provider>
   );
 }

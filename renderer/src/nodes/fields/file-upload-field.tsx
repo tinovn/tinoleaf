@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent }
 import { Button, DuoIcon, IconButton, StatusBadge, cx, FOCUS_RING } from "../../tino-ui";
 import { isApiError } from "../../api/errors";
 import { useApi } from "../../api/queries";
+import { useFormUploadTracker } from "../../form/upload-tracker";
 import { formatNumber } from "../../format";
 import { retryAfterText } from "../../i18n";
 import { isSafeSameOriginUrl } from "../../router";
@@ -15,6 +16,67 @@ import { controlProps, type FieldProps } from "./field-props";
 import { FieldShell } from "./field-shell";
 
 const RASTER_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+const MIME_LABELS: Readonly<Record<string, readonly string[]>> = {
+  "image/*": ["JPG", "PNG", "WebP", "GIF"],
+  "image/jpeg": ["JPG"],
+  "image/jpg": ["JPG"],
+  ".jpg": ["JPG"],
+  ".jpeg": ["JPG"],
+  "image/png": ["PNG"],
+  ".png": ["PNG"],
+  "image/webp": ["WebP"],
+  ".webp": ["WebP"],
+  "image/gif": ["GIF"],
+  ".gif": ["GIF"],
+  "image/avif": ["AVIF"],
+  ".avif": ["AVIF"],
+  "application/pdf": ["PDF"],
+  ".pdf": ["PDF"],
+  "application/zip": ["ZIP"],
+  "application/x-zip-compressed": ["ZIP"],
+  ".zip": ["ZIP"],
+  "text/csv": ["CSV"],
+  ".csv": ["CSV"],
+  "text/plain": ["TXT"],
+  ".txt": ["TXT"],
+  "application/json": ["JSON"],
+  ".json": ["JSON"],
+  "application/msword": ["DOC"],
+  ".doc": ["DOC"],
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ["DOCX"],
+  ".docx": ["DOCX"],
+  "application/vnd.ms-excel": ["XLS"],
+  ".xls": ["XLS"],
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ["XLSX"],
+  ".xlsx": ["XLSX"],
+  "application/vnd.ms-powerpoint": ["PPT"],
+  ".ppt": ["PPT"],
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": ["PPTX"],
+  ".pptx": ["PPTX"],
+};
+
+export function formatAcceptLabels(accept: readonly string[]): string {
+  const seen = new Set<string>();
+  const labels: string[] = [];
+  const push = (label: string) => {
+    if (!seen.has(label)) {
+      seen.add(label);
+      labels.push(label);
+    }
+  };
+  for (const raw of accept) {
+    const token = raw.trim().toLowerCase();
+    if (!token || token === "*/*") continue;
+    const mapped = MIME_LABELS[token];
+    if (mapped) {
+      for (const lbl of mapped) push(lbl);
+    } else if (token.startsWith(".") && token.length > 1) {
+      push(token.slice(1).toUpperCase());
+    }
+  }
+  return labels.join(", ");
+}
 
 interface UploadTask {
   id: string;
@@ -52,6 +114,7 @@ function formatFileBytes(bytes: number, locale: Locale): string {
 
 export function FileUploadField({ field, value, onChange, onBlur, error, ids, ctx }: FieldProps<FileUploadFieldNode>) {
   const api = useApi();
+  const uploadTracker = useFormUploadTracker();
   const inputRef = useRef<HTMLInputElement>(null);
   const seqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -192,11 +255,28 @@ export function FileUploadField({ field, value, onChange, onBlur, error, ids, ct
     setTasks(nextQueuedTasks);
 
     for (const { file, task } of queued) {
-      if (!mountedRef.current) break;
-      const signal = abortRef.current?.signal;
+      if (!mountedRef.current || abortRef.current?.signal.aborted) break;
+      const taskController = new AbortController();
+      const parentSignal = abortRef.current?.signal;
+      const abortTask = () => taskController.abort();
+      parentSignal?.addEventListener("abort", abortTask, { once: true });
+      const endTrackedUpload = uploadTracker?.beginUpload(taskController);
       try {
-        const uploaded = await api.uploadFile(ctx.resource, field.name, file, { record: ctx.recordKey }, signal);
-        if (!mountedRef.current) break;
+        const uploaded = await api.uploadFile(
+          ctx.resource,
+          field.name,
+          file,
+          { record: ctx.recordKey },
+          taskController.signal,
+        );
+        if (!mountedRef.current || taskController.signal.aborted) {
+          setTasks((prev) => {
+            const next = prev.filter((item) => item.id !== task.id);
+            tasksRef.current = next;
+            return next;
+          });
+          break;
+        }
         setTasks((prev) => {
           const next = prev.filter((item) => item.id !== task.id);
           tasksRef.current = next;
@@ -216,7 +296,16 @@ export function FileUploadField({ field, value, onChange, onBlur, error, ids, ct
           onChange(uploaded.value);
         }
       } catch (err) {
-        if (!mountedRef.current || signal?.aborted) break;
+        if (!mountedRef.current || taskController.signal.aborted) {
+          if (mountedRef.current) {
+            setTasks((prev) => {
+              const next = prev.filter((item) => item.id !== task.id);
+              tasksRef.current = next;
+              return next;
+            });
+          }
+          break;
+        }
         const message = mapUploadError(err);
         if (message === null) {
           setTasks((prev) => {
@@ -232,6 +321,9 @@ export function FileUploadField({ field, value, onChange, onBlur, error, ids, ct
           return next;
         });
         setLocalError(message);
+      } finally {
+        parentSignal?.removeEventListener("abort", abortTask);
+        endTrackedUpload?.();
       }
     }
   };
@@ -304,9 +396,20 @@ export function FileUploadField({ field, value, onChange, onBlur, error, ids, ct
     : isMultiple
       ? ctx.text.uploadDropFilesHint
       : ctx.text.uploadDropFileHint;
-  const limitSummary = isMultiple
-    ? ctx.text.uploadLimitMultiple(formatNumber(maxFiles, ctx.locale), maxSizeText)
-    : ctx.text.uploadLimitSingle(maxSizeText);
+  const acceptSummary = useMemo(() => formatAcceptLabels(field.accept), [field.accept]);
+  const limitSummary = useMemo(() => {
+    if (field.no_constraints_hint) return null;
+    if (isMultiple) {
+      const parts = [ctx.text.uploadConstraintMaxFiles(formatNumber(maxFiles, ctx.locale))];
+      if (acceptSummary) parts.push(ctx.text.uploadConstraintFormats(acceptSummary));
+      parts.push(ctx.text.uploadConstraintMaxEach(maxSizeText));
+      return parts.join(" · ");
+    }
+    const parts: string[] = [];
+    if (acceptSummary) parts.push(ctx.text.uploadConstraintFormats(acceptSummary));
+    parts.push(ctx.text.uploadLimitSingle(maxSizeText));
+    return parts.join(" · ");
+  }, [acceptSummary, ctx.locale, ctx.text, field.no_constraints_hint, isMultiple, maxFiles, maxSizeText]);
 
   return (
     <FieldShell field={field} ids={ids} error={displayedError}>
@@ -349,7 +452,7 @@ export function FileUploadField({ field, value, onChange, onBlur, error, ids, ct
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-ink">{dropHint}</p>
-                  <p className="text-xs text-ink-3 tabular-nums">{limitSummary}</p>
+                  {limitSummary !== null && <p className="text-xs text-ink-3 tabular-nums">{limitSummary}</p>}
                 </div>
               </div>
               <Button kind="secondary" size="sm" onClick={() => inputRef.current?.click()}>

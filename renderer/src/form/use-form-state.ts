@@ -22,7 +22,9 @@ import { resolveFieldStates } from "./field-condition";
 import { mapErrors } from "./map-errors";
 import {
   asRepeaterItems,
+  canonicalFieldValue,
   clearDependentFields,
+  cloneRepeaterItemForCreateAnother,
   collectActiveFieldPaths,
   collectRepeaterClientErrors,
   deepCloneFieldValue,
@@ -32,12 +34,14 @@ import {
   getItemUid,
   isArrayField,
   isPlainObject,
+  isSensitiveFieldName,
   isValidValueForField,
   normalizeFieldValue,
+  sameFieldValue,
   serializeRepeaterItems,
 } from "./repeater-utils";
 
-export { equalFieldValue };
+export { canonicalFieldValue, equalFieldValue, sameFieldValue };
 
 export type Values = Record<string, FieldValue>;
 
@@ -73,8 +77,7 @@ export function payloadOf(fields: readonly Field[], values: Values, loaded?: Val
     if (f.type === "repeater") {
       const serialized = serializeRepeaterItems(f, asRepeaterItems(values[f.name]));
       if (loaded) {
-        const loadedSerialized = serializeRepeaterItems(f, asRepeaterItems(loaded[f.name]));
-        if (equalFieldValue(serialized, loadedSerialized)) continue;
+        if (sameFieldValue(f, values[f.name], loaded[f.name])) continue;
         input[f.name] = serialized;
       } else if (serialized.length > 0) {
         input[f.name] = serialized;
@@ -83,7 +86,7 @@ export function payloadOf(fields: readonly Field[], values: Values, loaded?: Val
     }
     const empty: FieldValue = isArrayField(f) ? [] : null;
     const value = values[f.name] ?? empty;
-    if (loaded && equalFieldValue(value, loaded[f.name] ?? empty)) continue;
+    if (loaded && sameFieldValue(f, value, loaded[f.name] ?? empty)) continue;
     if (Array.isArray(value)) {
       if (!loaded && value.length === 0) continue;
       input[f.name] = deepCloneFieldValue(value);
@@ -195,6 +198,10 @@ export interface FormState {
   applyFillForm: (fillForm: Record<string, FieldValue>) => boolean;
   undo: () => void;
   reset: () => void;
+  /** Resets non-kept fields after 'Save and create another', updates baseline so dirty=false, returns first focusable field. */
+  resetForCreateAnother: () => string | undefined;
+  /** Clears an `unauthenticated` submit error banner once the session is restored in another tab. */
+  clearUnauthenticatedBanner: () => void;
   /** Checks, sends and handles the answer; resolves to the server's result, or undefined when not saved. */
   submit: <T>(send: (input: RecordInput) => Promise<T>) => Promise<T | undefined>;
 }
@@ -490,15 +497,8 @@ export function useFormState(
 
     const userDirty = new Set<string>();
     for (const f of fields) {
-      if (f.type === "repeater") {
-        const cur = serializeRepeaterItems(f, asRepeaterItems(values[f.name]));
-        const base = serializeRepeaterItems(f, asRepeaterItems(baseline[f.name]));
-        if (!equalFieldValue(cur, base)) userDirty.add(f.name);
-      } else {
-        const empty: FieldValue = isArrayField(f) ? [] : null;
-        if (!equalFieldValue(values[f.name] ?? empty, baseline[f.name] ?? empty)) {
-          userDirty.add(f.name);
-        }
+      if (!sameFieldValue(f, values[f.name], baseline[f.name])) {
+        userDirty.add(f.name);
       }
     }
 
@@ -569,13 +569,7 @@ export function useFormState(
     undoSnapshot !== null ||
     fields.some((f) => {
       if (!visibleFields.has(f.name) || disabledFields.has(f.name)) return false;
-      if (f.type === "repeater") {
-        const current = serializeRepeaterItems(f, asRepeaterItems(values[f.name]));
-        const loaded = serializeRepeaterItems(f, asRepeaterItems(baseline[f.name]));
-        return !equalFieldValue(current, loaded);
-      }
-      const empty: FieldValue = isArrayField(f) ? [] : null;
-      return !equalFieldValue(values[f.name] ?? empty, baseline[f.name] ?? empty);
+      return !sameFieldValue(f, values[f.name], baseline[f.name]);
     });
 
   const reset = useCallback(() => {
@@ -590,6 +584,44 @@ export function useFormState(
     setConflict(null);
     setConflictDialogOpen(false);
   }, [baseline]);
+
+  const resetForCreateAnother = useCallback((): string | undefined => {
+    const prev = valuesRef.current;
+    const draft: Values = {};
+    for (const f of fields) {
+      const canKeep =
+        f.type !== "file_upload" &&
+        f.keep_on_create_another === true &&
+        !isSensitiveFieldName(f.name);
+      if (!canKeep) {
+        draft[f.name] = defaultFieldValue(f);
+      } else if (f.type === "repeater") {
+        draft[f.name] = asRepeaterItems(prev[f.name]).map((item) => cloneRepeaterItemForCreateAnother(f, item));
+      } else {
+        draft[f.name] = deepCloneFieldValue(prev[f.name] ?? defaultFieldValue(f));
+      }
+    }
+    const { values: nextValues } = clearDependentFields(fields, prev, draft);
+    valuesRef.current = nextValues;
+    undoRef.current = null;
+    setValues(nextValues);
+    setBaseline(cloneValues(nextValues, true));
+    setUndoSnapshot(null);
+    setServerErrors({});
+    setShown(new Set());
+    setBanner(null);
+    setConflict(null);
+    setConflictDialogOpen(false);
+    const { visible: nextVis, disabled: nextDis } = resolveFieldStates(fields, nextValues);
+    const first = fields.find((f) => nextVis.has(f.name) && !nextDis.has(f.name));
+    return first?.name;
+  }, [fields]);
+
+  const clearUnauthenticatedBanner = useCallback(() => {
+    setBanner((prev) =>
+      prev?.kind === "error" && isApiError(prev.error, "unauthenticated") ? null : prev,
+    );
+  }, []);
 
   return {
     values,
@@ -618,6 +650,8 @@ export function useFormState(
     applyFillForm,
     undo,
     reset,
+    resetForCreateAnother,
+    clearUnauthenticatedBanner,
     submit,
   };
 }

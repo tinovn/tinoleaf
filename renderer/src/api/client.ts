@@ -47,7 +47,7 @@ import type {
 import { SCHEMA_VERSION } from "../schema";
 import { isSafeLinkUrl, normalizeBase, segment } from "../router";
 import { ApiError, parseRetryAfter } from "./errors";
-import type { SessionGuard } from "./session-guard";
+import type { SessionGuard, SessionHoldHooks } from "./session-guard";
 import { readXsrfToken } from "./xsrf";
 
 export interface RowsParams {
@@ -697,7 +697,7 @@ export function createApiClient(options: ApiClientOptions) {
       request<void>("POST", "_profile/sessions/revoke-others", { body: { current_password: currentPassword } }),
 
     /** Keep the page on a 401 while it has unsaved input (see session-guard.ts). Returns the release. */
-    holdPage: () => guard.hold(),
+    holdPage: (hooks?: SessionHoldHooks) => guard.hold(hooks),
 
     async logout(): Promise<void> {
       await request<void>("POST", "_logout", { guest: true });

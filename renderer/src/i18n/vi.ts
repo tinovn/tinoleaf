@@ -558,6 +558,26 @@ export const vi = {
     "Ứng dụng có thể vừa được cập nhật hoặc kết nối mạng bị gián đoạn. Thử lại hoặc tải lại trang.",
   chunkRetry: "Thử lại",
   chunkReloadPage: "Tải lại trang",
+  // Nâng cấp biểu mẫu (1.20)
+  formSaveAndCreateAnother: "Lưu và tạo tiếp",
+  formCreatedAnother: (singular: string) => `Đã tạo ${singular}. Bạn có thể nhập tiếp bản ghi mới.`,
+  formOpenCreatedRecord: "Mở bản ghi vừa tạo",
+  formLeaveTitle: "Rời trang khi chưa lưu?",
+  formLeaveText: "Các thay đổi bạn vừa nhập chưa được lưu và sẽ bị mất nếu rời trang.",
+  formLeaveUploadText: "Tệp đang tải lên dở sẽ bị huỷ và các thay đổi chưa lưu sẽ bị mất nếu rời trang.",
+  formLeaveStay: "Ở lại tiếp tục sửa",
+  formLeaveDiscard: "Bỏ thay đổi và rời trang",
+  formSessionExpiredDiscard: "Bỏ thay đổi và đăng nhập lại",
+  formAccountChangedTitle: "Phiên đăng nhập đã chuyển sang tài khoản khác",
+  formAccountChangedText:
+    "Bạn vừa đăng nhập bằng tài khoản khác ở tab mới. Để bảo vệ dữ liệu, không thể lưu biểu mẫu này dưới tên tài khoản mới. Hãy tải lại trang.",
+  formContextChangedTitle: "Ngữ cảnh làm việc đã thay đổi",
+  formContextChangedText:
+    "Phiên đăng nhập mới đang ở ngữ cảnh làm việc khác lúc mở biểu mẫu. Hãy tải lại trang trước khi tiếp tục.",
+  formReloadPage: "Tải lại trang",
+  uploadConstraintMaxFiles: (maxFiles: string) => `Tối đa ${maxFiles} tệp`,
+  uploadConstraintFormats: (formats: string) => `Định dạng: ${formats}`,
+  uploadConstraintMaxEach: (maxSize: string) => `Tối đa ${maxSize} mỗi tệp`,
 };
 
 export type Text = typeof vi;

@@ -66,11 +66,11 @@ export function pageIdOf(route: Route): string | null {
   }
 }
 
-/** URL of a page id (NavItem.page, ActionResult.redirect). */
 /** One URL path segment; "." and ".." are encoded too, or the browser would resolve them away. */
 export const segment = (value: string) =>
   value === "." || value === ".." ? value.replace(/\./g, "%2E") : encodeURIComponent(value);
 
+/** URL of a page id (NavItem.page, ActionResult.redirect). */
 export function pageHref(rawBase: string, pageId: string): string {
   const base = normalizeBase(rawBase);
   if (pageId === "") return base || "/";
@@ -130,12 +130,23 @@ export function loginHref(rawBase: string, next?: string | null): string {
   return target ? `${login}?next=${encodeURIComponent(target)}` : login;
 }
 
+export type NavigationKind = "push" | "replace" | "pop";
+
+export interface NavigationBlocker {
+  /** Return `true` to block the transition to `nextUrl`; invoke `confirm` later to discard changes and proceed. */
+  shouldBlock: (nextUrl: string, kind: NavigationKind, confirm: () => void, cancel: () => void) => boolean;
+  /** Invoked across all mounted blockers right before a confirmed discard navigation executes. */
+  onConfirmLeave?: () => void;
+}
+
 export interface Router {
   /** pathname + search of the current URL. */
   current(): string;
   subscribe(onChange: () => void): () => void;
   navigate(href: string, options?: { replace?: boolean }): void;
-  /** Full page load (used when the signed-in user changed). */
+  /** Registers an unsaved-changes leave blocker; multiple form blocks on one page can register simultaneously. */
+  registerBlocker(blocker: NavigationBlocker): () => void;
+  /** Full page load (used when the signed-in user or working context changed). */
   reload(): void;
 }
 
@@ -143,17 +154,214 @@ const URL_EVENT = "tinoleaf:navigate";
 // tino-ui writes the query string itself when no adapter is given; listen to it too.
 const TINO_UI_URL_EVENT = "tino-ui:urlchange";
 
+function readHistoryIndex(state: unknown): number {
+  if (typeof state !== "object" || state === null || Array.isArray(state)) return 0;
+  const idx = (state as { __tlIdx?: unknown }).__tlIdx;
+  return typeof idx === "number" && Number.isInteger(idx) ? idx : 0;
+}
+
+function stateForIndex(state: unknown, idx: number): Record<string, unknown> | null {
+  if (typeof state === "object" && state !== null && !Array.isArray(state)) {
+    const rest = { ...(state as Record<string, unknown>) };
+    delete rest.__tlIdx;
+    if (idx === 0 && Object.keys(rest).length === 0) return null;
+    return { ...rest, __tlIdx: idx };
+  }
+  return idx === 0 ? null : { __tlIdx: idx };
+}
+
 export function createRouter(win: Window = window): Router {
-  return {
-    current: () => `${win.location.pathname}${win.location.search}`,
+  const readUrl = () => `${win.location.pathname}${win.location.search}`;
+
+  let activeIdx = readHistoryIndex(win.history.state);
+  let activeUrl = readUrl();
+
+  const listeners = new Set<() => void>();
+  const blockers = new Set<NavigationBlocker>();
+  let listening = false;
+  let bypassing = false;
+  let restoringInFlight = false;
+  let restoreTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingPopTarget: { idx: number; url: string } | null = null;
+  let allowingPop = false;
+
+  const notify = () => {
+    for (const fn of [...listeners]) fn();
+  };
+
+  const clearRestoreTimer = () => {
+    if (restoreTimer !== null) {
+      clearTimeout(restoreTimer);
+      restoreTimer = null;
+    }
+  };
+
+  const runConfirmLeaveHooks = () => {
+    for (const b of [...blockers]) {
+      b.onConfirmLeave?.();
+    }
+  };
+
+  const scheduleHistoryRestore = (poppedIdx: number) => {
+    if (restoringInFlight) return;
+    restoringInFlight = true;
+    const delta = activeIdx - poppedIdx;
+    if (delta !== 0) {
+      win.history.go(delta);
+    } else {
+      restoringInFlight = false;
+    }
+    clearRestoreTimer();
+    // Safety net when a browser coalesces back-to-back popstate / history.go transitions.
+    restoreTimer = setTimeout(() => {
+      restoreTimer = null;
+      if (!restoringInFlight) return;
+      restoringInFlight = false;
+      if (allowingPop || pendingPopTarget === null) return;
+      const curIdx = readHistoryIndex(win.history.state);
+      const curUrl = readUrl();
+      if (curIdx !== activeIdx) {
+        scheduleHistoryRestore(curIdx);
+      } else if (curUrl !== activeUrl) {
+        win.history.pushState(stateForIndex(null, activeIdx), "", activeUrl);
+      }
+    }, 40);
+  };
+
+  const checkBlockers = (nextUrl: string, kind: NavigationKind, onConfirm: () => void, onCancel: () => void): boolean => {
+    if (bypassing || blockers.size === 0) return false;
+    for (const b of [...blockers]) {
+      if (b.shouldBlock(nextUrl, kind, onConfirm, onCancel)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const onPopState = () => {
+    const poppedIdx = readHistoryIndex(win.history.state);
+    const poppedUrl = readUrl();
+
+    if (allowingPop) {
+      allowingPop = false;
+      restoringInFlight = false;
+      clearRestoreTimer();
+      pendingPopTarget = null;
+      activeIdx = poppedIdx;
+      activeUrl = poppedUrl;
+      notify();
+      return;
+    }
+
+    // Arrived back at the guarded history slot after `history.go(delta)`.
+    if (poppedIdx === activeIdx && poppedUrl === activeUrl) {
+      restoringInFlight = false;
+      clearRestoreTimer();
+      return;
+    }
+
+    // Another Back/Forward press occurred while a restore or leave dialog is already active.
+    if (pendingPopTarget !== null) {
+      restoringInFlight = false;
+      clearRestoreTimer();
+      pendingPopTarget = { idx: poppedIdx, url: poppedUrl };
+      scheduleHistoryRestore(poppedIdx);
+      return;
+    }
+
+    const cancelPop = () => {
+      pendingPopTarget = null;
+    };
+
+    const confirmPop = () => {
+      const target = pendingPopTarget ?? { idx: poppedIdx, url: poppedUrl };
+      pendingPopTarget = null;
+      restoringInFlight = false;
+      clearRestoreTimer();
+      runConfirmLeaveHooks();
+      const curIdx = readHistoryIndex(win.history.state);
+      const delta = target.idx - curIdx;
+      if (delta === 0) {
+        if (readUrl() !== target.url) {
+          bypassing = true;
+          try {
+            router.navigate(target.url, { replace: true });
+          } finally {
+            bypassing = false;
+          }
+        } else {
+          activeIdx = target.idx;
+          activeUrl = readUrl();
+          notify();
+        }
+      } else {
+        allowingPop = true;
+        win.history.go(delta);
+      }
+    };
+
+    if (checkBlockers(poppedUrl, "pop", confirmPop, cancelPop)) {
+      pendingPopTarget = { idx: poppedIdx, url: poppedUrl };
+      scheduleHistoryRestore(poppedIdx);
+      return;
+    }
+
+    activeIdx = poppedIdx;
+    activeUrl = poppedUrl;
+    notify();
+  };
+
+  const onUrlEvent = () => {
+    activeUrl = readUrl();
+    activeIdx = readHistoryIndex(win.history.state);
+    notify();
+  };
+
+  const onTinoUiUrlEvent = () => {
+    activeUrl = readUrl();
+    notify();
+  };
+
+  const syncWindowListeners = () => {
+    const needed = listeners.size > 0 || blockers.size > 0;
+    if (needed && !listening) {
+      listening = true;
+      activeUrl = readUrl();
+      activeIdx = readHistoryIndex(win.history.state);
+      win.addEventListener("popstate", onPopState);
+      win.addEventListener(URL_EVENT, onUrlEvent);
+      win.addEventListener(TINO_UI_URL_EVENT, onTinoUiUrlEvent);
+    } else if (!needed && listening) {
+      listening = false;
+      clearRestoreTimer();
+      restoringInFlight = false;
+      pendingPopTarget = null;
+      allowingPop = false;
+      win.removeEventListener("popstate", onPopState);
+      win.removeEventListener(URL_EVENT, onUrlEvent);
+      win.removeEventListener(TINO_UI_URL_EVENT, onTinoUiUrlEvent);
+    }
+  };
+
+  const router: Router = {
+    current: () => (listening ? activeUrl : readUrl()),
     subscribe(onChange) {
-      win.addEventListener("popstate", onChange);
-      win.addEventListener(URL_EVENT, onChange);
-      win.addEventListener(TINO_UI_URL_EVENT, onChange);
+      listeners.add(onChange);
+      syncWindowListeners();
       return () => {
-        win.removeEventListener("popstate", onChange);
-        win.removeEventListener(URL_EVENT, onChange);
-        win.removeEventListener(TINO_UI_URL_EVENT, onChange);
+        listeners.delete(onChange);
+        syncWindowListeners();
+      };
+    },
+    registerBlocker(blocker) {
+      blockers.add(blocker);
+      syncWindowListeners();
+      return () => {
+        blockers.delete(blocker);
+        if (blockers.size === 0) {
+          pendingPopTarget = null;
+        }
+        syncWindowListeners();
       };
     },
     navigate(href, options) {
@@ -162,15 +370,45 @@ export function createRouter(win: Window = window): Router {
         win.location.assign(url.href);
         return;
       }
-      const target = `${url.pathname}${url.search}${url.hash}`;
-      const samePage = url.pathname === win.location.pathname;
-      if (options?.replace) win.history.replaceState(null, "", target);
-      else win.history.pushState(null, "", target);
-      win.dispatchEvent(new Event(URL_EVENT));
+      const nextPathSearch = `${url.pathname}${url.search}`;
+      const target = `${nextPathSearch}${url.hash}`;
+      const currentPathSearch = listening ? activeUrl : readUrl();
+      const kind: NavigationKind = options?.replace ? "replace" : "push";
+
+      if (nextPathSearch !== currentPathSearch) {
+        const confirmNav = () => {
+          pendingPopTarget = null;
+          runConfirmLeaveHooks();
+          bypassing = true;
+          try {
+            router.navigate(href, options);
+          } finally {
+            bypassing = false;
+          }
+        };
+        if (checkBlockers(nextPathSearch, kind, confirmNav, () => {})) {
+          return;
+        }
+      }
+
+      const prevPathname = new URL(currentPathSearch, ORIGIN).pathname;
+      const samePage = url.pathname === prevPathname;
+      if (options?.replace) {
+        win.history.replaceState(stateForIndex(win.history.state, activeIdx), "", target);
+      } else {
+        activeIdx += 1;
+        win.history.pushState(stateForIndex(null, activeIdx), "", target);
+      }
+      activeUrl = nextPathSearch;
+      if (listening) {
+        win.dispatchEvent(new Event(URL_EVENT));
+      }
       if (!samePage && !options?.replace) win.scrollTo(0, 0);
     },
     reload: () => win.location.reload(),
   };
+
+  return router;
 }
 
 /** 401 anywhere: open the login page and remember the current page for `next` (nothing when already there). */

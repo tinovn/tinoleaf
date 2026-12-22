@@ -525,3 +525,173 @@ describe("form layout", () => {
     expect(screen.getByRole("textbox", { name: "Giá bán, đơn vị đồng" }).closest(".lg\\:col-span-2")).toBeTruthy();
   });
 });
+
+describe("create_another & floating SaveBar (v1.20)", () => {
+  const createAnotherSchema: Route = (req) => {
+    if (req.url.pathname !== "/admin/_schema" || req.url.searchParams.get("page") !== "products/create") return;
+    const page = fixture("page.shop-products-create") as Record<string, unknown>;
+    page.form = {
+      create_another: true,
+      sections: [
+        {
+          title: "Thông tin",
+          fields: [
+            { type: "text", name: "name", label: "Tên sản phẩm", required: true, max_length: 120 },
+            {
+              type: "select",
+              name: "category_id",
+              label: "Danh mục",
+              keep_on_create_another: true,
+              options: [
+                { value: "1", label: "Bánh kem" },
+                { value: "2", label: "Bánh mì" },
+              ],
+            },
+            { type: "text", name: "sku", label: "Mã sản phẩm", mono: true },
+          ],
+        },
+      ],
+    };
+    return json(page);
+  };
+
+  it("prevents duplicate POST on rapid double-click of Save and create another, keeps marked fields, shows accessible link toast, focuses first input, and resets dirty=false", async () => {
+    const user = userEvent.setup();
+    let createCalls = 0;
+    let resolvePost!: (res: Response) => void;
+    const postRoute: Route = (req) => {
+      if (req.method === "POST" && req.url.pathname === "/admin/_records/products") {
+        createCalls += 1;
+        return new Promise<Response>((r) => {
+          resolvePost = r;
+        }) as unknown as Response;
+      }
+      return undefined;
+    };
+    void postRoute;
+
+    // Test rapid synchronous double-click + full create-another reset cycle:
+    let nextId = 50;
+    const syncPost: Route = (req) => {
+      if (req.method === "POST" && req.url.pathname === "/admin/_records/products") {
+        createCalls += 1;
+        return json({ key: String(++nextId) }, 201);
+      }
+      return undefined;
+    };
+
+    const { router, sent } = renderPanel("/admin/products/create", [createAnotherSchema, syncPost]);
+    const nameInput = await screen.findByRole("textbox", { name: "Tên sản phẩm" });
+    const categorySelect = screen.getByLabelText("Danh mục") as HTMLSelectElement;
+    const skuInput = screen.getByRole("textbox", { name: "Mã sản phẩm" });
+
+    await user.type(nameInput, "Bánh su kem");
+    await user.selectOptions(categorySelect, "2");
+    await user.type(skuInput, "SK-01");
+
+    const anotherBtn = screen.getByRole("button", { name: "Lưu và tạo tiếp" });
+    // Two synchronous clicks in the same tick must only send 1 POST!
+    act(() => {
+      anotherBtn.click();
+      anotherBtn.click();
+    });
+
+    await waitFor(() => expect(sent("POST", "_records/products")).toHaveLength(1));
+    expect(createCalls).toBe(1);
+    expect(router.current()).toBe("/admin/products/create");
+
+    // `category_id` was retained, `name` and `sku` were cleared, focus returned to first field (`name`).
+    await waitFor(() => expect(nameInput).toHaveProperty("value", ""));
+    expect(skuInput).toHaveProperty("value", "");
+    expect(categorySelect.value).toBe("2");
+    expect(document.activeElement).toBe(nameInput);
+
+    // Accessible status toast with link to open the newly created record (#51).
+    const statusRegion = await screen.findByText(/Đã tạo sản phẩm\. Bạn có thể nhập tiếp bản ghi mới\./);
+    expect(statusRegion.closest('[aria-live="polite"]')).toBeTruthy();
+    const openLink = screen.getByRole("link", { name: "Mở bản ghi vừa tạo" });
+    expect(openLink.getAttribute("href")).toBe("/admin/products/51/edit");
+
+    // `dirty` is false immediately after Save and create another -> clicking Cancel leaves with NO warning dialog!
+    await user.click(screen.getByRole("button", { name: "Huỷ" }));
+    await waitFor(() => expect(router.current()).toBe("/admin/products"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    void resolvePost;
+  });
+
+  it("preserves all typed data when Save and create another receives 422", async () => {
+    const user = userEvent.setup();
+    const invalidPost: Route = (req) =>
+      req.method === "POST" && req.url.pathname === "/admin/_records/products"
+        ? json({ message: "Invalid", errors: { sku: ["Mã đã tồn tại."] } }, 422)
+        : undefined;
+
+    renderPanel("/admin/products/create", [createAnotherSchema, invalidPost]);
+    const nameInput = await screen.findByRole("textbox", { name: "Tên sản phẩm" });
+    const skuInput = screen.getByRole("textbox", { name: "Mã sản phẩm" });
+    await user.type(nameInput, "Bánh kem socola");
+    await user.type(skuInput, "DUP-01");
+
+    await user.click(screen.getByRole("button", { name: "Lưu và tạo tiếp" }));
+    expect(await screen.findByText("Mã đã tồn tại.")).toBeTruthy();
+    expect(nameInput).toHaveProperty("value", "Bánh kem socola");
+    expect(skuInput).toHaveProperty("value", "DUP-01");
+  });
+
+  it("shows floating SaveBar only when dirty and footer SaveBar is scrolled out of view, and never when no_floating_save_bar is true", async () => {
+    const user = userEvent.setup();
+    let observerCb: ((entries: Array<{ isIntersecting: boolean }>) => void) | null = null;
+    const OriginalIO = globalThis.IntersectionObserver;
+    class MockIO {
+      constructor(cb: IntersectionObserverCallback) {
+        observerCb = cb as unknown as (entries: Array<{ isIntersecting: boolean }>) => void;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+      root = null;
+      rootMargin = "";
+      thresholds = [0.1];
+    }
+    globalThis.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver;
+
+    try {
+      const { container, unmount } = renderPanel("/admin/products/create", [createAnotherSchema]);
+      const nameInput = await screen.findByRole("textbox", { name: "Tên sản phẩm" });
+
+      // Clean + footer hidden -> no floating bar.
+      act(() => observerCb?.([{ isIntersecting: false }]));
+      expect(container.querySelector('[data-save-bar="floating"]')).toBeNull();
+
+      // Dirty + footer hidden -> floating bar appears!
+      await user.type(nameInput, "Bánh tiramisu");
+      expect(container.querySelector('[data-save-bar="floating"]')).toBeTruthy();
+
+      // Dirty + footer enters view -> floating bar disappears (never both visible at once).
+      act(() => observerCb?.([{ isIntersecting: true }]));
+      expect(container.querySelector('[data-save-bar="floating"]')).toBeNull();
+      unmount();
+
+      // Opt-out `no_floating_save_bar: true` -> never renders floating bar.
+      const noFloatSchema: Route = (req) => {
+        if (req.url.pathname !== "/admin/_schema" || req.url.searchParams.get("page") !== "products/create") return;
+        const page = fixture("page.shop-products-create") as Record<string, unknown>;
+        page.form = {
+          no_floating_save_bar: true,
+          sections: [{ title: "Thông tin", fields: [{ type: "text", name: "name", label: "Tên sản phẩm" }] }],
+        };
+        return json(page);
+      };
+      const optOut = renderPanel("/admin/products/create", [noFloatSchema]);
+      const nameOpt = await screen.findByRole("textbox", { name: "Tên sản phẩm" });
+      act(() => observerCb?.([{ isIntersecting: false }]));
+      await user.type(nameOpt, "Bánh flan");
+      expect(optOut.container.querySelector('[data-save-bar="floating"]')).toBeNull();
+    } finally {
+      globalThis.IntersectionObserver = OriginalIO;
+    }
+  });
+});

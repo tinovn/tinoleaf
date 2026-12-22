@@ -28,15 +28,34 @@ it("sends the typed text, and null once it is cleared", async () => {
   expect(onChange).toHaveBeenLastCalledWith(null);
 });
 
-it("counts characters against max_length, which is also the browser limit", () => {
-  renderField(TextareaField, { field: { ...field, max_length: 100 }, value: "Bánh" });
-  expect(screen.getByText("4 / 100")).toBeTruthy();
-  expect(control().maxLength).toBe(100);
+it("counts Unicode code points against max_length, highlights over-limit text, and does not hard-truncate paste", () => {
+  const { update } = renderField(TextareaField, {
+    field: { ...field, max_length: 6 },
+    value: "Bánh \u{1F382}",
+  });
+  // "Bánh " (5 code points) + 1 non-BMP code point = 6 code points (UTF-16 length would be 7).
+  const counter = screen.getByText("6 / 6");
+  expect(counter.getAttribute("aria-live")).toBe("polite");
+  expect(counter.className).toContain("text-ink-3");
+  expect(control().getAttribute("maxlength")).toBeNull();
+
+  update({ value: "Bánh kem" });
+  const over = screen.getByText("8 / 6");
+  expect(over.className).toContain("text-bad");
+  expect(over.className).toContain("font-medium");
+  expect(control().getAttribute("aria-invalid")).toBe("true");
 });
 
-it("has no counter without max_length", () => {
-  renderField(TextareaField, { field, value: "Bánh" });
+it("hides the counter when no_character_count is true or max_length is omitted", () => {
+  const { unmount } = renderField(TextareaField, { field, value: "Bánh" });
   expect(screen.queryByText(/\/ /)).toBeNull();
+  unmount();
+
+  renderField(TextareaField, {
+    field: { ...field, max_length: 100, no_character_count: true },
+    value: "Bánh",
+  });
+  expect(screen.queryByText(/\/ 100/)).toBeNull();
 });
 
 it("shows the error and points the control at it and at the hint", () => {
