@@ -189,25 +189,24 @@ test("creates, edits, exports CSV, deletes a record, and reloads cleanly on sub-
   await page.goto("/demo/phong-kham/dich-vu");
   await expect(page.getByRole("heading", { name: "Dịch vụ" })).toBeVisible();
 
-  await page.getByRole("link", { name: /Thêm|Tạo/ }).first().click();
+  await page.getByRole("button", { name: "Tạo dịch vụ" }).click();
   await expect(page).toHaveURL(/\/demo\/phong-kham\/dich-vu\/create$/);
 
   await page.getByLabel("Mã dịch vụ").fill("DV-888");
   await page.getByLabel("Tên dịch vụ").fill("Khám kiểm tra hô hấp chuyên sâu");
-  await page.locator('button[type="submit"]').first().click();
+  await page.getByRole("button", { name: "Tạo dịch vụ" }).click();
 
-  await expect(page).toHaveURL(/\/demo\/phong-kham\/dich-vu$/);
-  await expect(page.getByText("Khám kiểm tra hô hấp chuyên sâu")).toBeVisible();
+  // After create, FormPage navigates directly to `/dich-vu/<key>/edit`
+  await expect(page).toHaveURL(/\/demo\/phong-kham\/dich-vu\/\d+\/edit$/);
+  await expect(page.getByRole("heading", { name: "Khám kiểm tra hô hấp chuyên sâu" })).toBeVisible();
 
-  // Edit the newly created service
-  const createdRow = page.locator("tr", { hasText: "DV-888" });
-  await createdRow.getByRole("button", { name: /Thao tác|Mở menu/ }).click();
-  await page.getByRole("menuitem", { name: /Sửa|Chỉnh sửa/ }).click();
-  await expect(page).toHaveURL(/\/edit$/);
-
+  // Edit the newly created service right on its edit form
   await page.getByLabel("Tên dịch vụ").fill("Khám hô hấp chuyên sâu đã cập nhật");
-  await page.locator('button[type="submit"]').first().click();
+  await page.getByRole("button", { name: "Lưu" }).click();
+  await expect(page.getByText("Đã lưu thay đổi")).toBeVisible();
 
+  // Return to Dịch vụ list via SPA link (preserves in-memory store) and verify updated record row
+  await page.getByRole("link", { name: "Dịch vụ" }).first().click();
   await expect(page).toHaveURL(/\/demo\/phong-kham\/dich-vu$/);
   await expect(page.getByText("Khám hô hấp chuyên sâu đã cập nhật")).toBeVisible();
 
