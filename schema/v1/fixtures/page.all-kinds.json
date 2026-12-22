@@ -15,6 +15,12 @@
         "text": "Theo dõi đơn hàng, tồn kho và đội ngũ trên cùng một giao diện."
       }
     },
+    "appearance": {
+      "palette": "ocean",
+      "font": "nunito",
+      "corners": "soft",
+      "user_choice": true
+    },
     "locale": "en",
     "timezone": "UTC",
     "compact_topbar": true,
