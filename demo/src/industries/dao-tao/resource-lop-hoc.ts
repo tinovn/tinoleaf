@@ -97,7 +97,7 @@ export const lopHocResource: DemoResourceSpec = {
     quick_view: true,
     soft_deletes: true,
     per_page: 25,
-    default_sort: { column: "start_date", direction: "desc" },
+    default_sort: { column: "code", direction: "asc" },
     customizable: {
       locked_columns: ["code", "name"],
       default_density: "default",
