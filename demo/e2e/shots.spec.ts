@@ -46,7 +46,7 @@ for (const mode of MODES) {
     // 2. Tổng quan (phong-kham)
     await page.goto("/demo/phong-kham");
     await expect(page.getByRole("heading", { name: "Tổng quan phòng khám" })).toBeVisible();
-    await expect(page.getByText("Ca hẹn ưu tiên trong ngày")).toBeVisible();
+    await expect(page.getByText("Lịch hẹn cần tiếp đón hôm nay")).toBeVisible();
     await shoot(page, `tong-quan-${mode.name}`);
 
     // 3. Ngăn đổi ngành và màu
@@ -64,7 +64,7 @@ for (const mode of MODES) {
 
     // 5. Trang xem (Lịch hẹn #1)
     await page.goto("/demo/phong-kham/lich-hen/1");
-    await expect(page.getByText("Thông tin ca khám")).toBeVisible();
+    await expect(page.getByText("Thông tin buổi khám")).toBeVisible();
     await shoot(page, `trang-xem-${mode.name}`);
 
     // 6. Biểu mẫu (Lịch hẹn #1 edit)
@@ -84,7 +84,7 @@ for (const mode of MODES) {
 
       await page.goto("/demo/kinh-doanh");
       await expect(page.getByRole("heading", { name: "Tổng quan kinh doanh và công nợ" })).toBeVisible();
-      await expect(page.getByText("Hợp đồng sắp đến hạn thanh toán")).toBeVisible();
+      await expect(page.getByText("Công nợ quá hạn cần đôn đốc thu hồi")).toBeVisible();
       await shoot(page, `kinh-doanh-tong-quan-${mode.name}`);
 
       await page.goto("/demo/kinh-doanh/hop-dong");
