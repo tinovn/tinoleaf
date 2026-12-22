@@ -1,0 +1,2 @@
+Bản dùng thử không lưu tệp tải lên của bạn.
+Tên tệp, dung lượng và loại tệp chỉ được giữ tạm trong bộ nhớ trình duyệt và sẽ đặt lại khi tải lại trang.

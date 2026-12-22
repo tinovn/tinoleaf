@@ -1,0 +1,52 @@
+// Central catalog of demo industries. Each entry loads its industry declaration on demand as a separate JS chunk.
+// Industry workers A, B, and C only need to append their entries to `DEMO_INDUSTRIES` in table order.
+import type { Corners, Icon, Palette, PanelFont, Slug } from "@renderer/schema";
+import type { DemoIndustryDefinition } from "./types";
+
+export interface DemoIndustryCatalogEntry {
+  readonly id: Slug;
+  readonly name: string;
+  readonly description: string;
+  readonly icon: Icon;
+  readonly palette: Palette;
+  readonly font: PanelFont;
+  readonly corners?: Corners;
+  readonly load: () => Promise<{ readonly default: DemoIndustryDefinition }>;
+}
+
+/** All 12 planned demo panel IDs so global appearance overrides persist across every industry immediately. */
+export const PLANNED_DEMO_PANEL_IDS: readonly Slug[] = [
+  "phong-kham",
+  "kinh-doanh",
+  "dao-tao",
+  "nha-hang",
+  "khach-san",
+  "phong-tap",
+  "ban-hang",
+  "kho-hang",
+  "van-chuyen",
+  "nhan-su",
+  "cho-thue-nha",
+  "gara",
+] as const;
+
+export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
+  {
+    id: "phong-kham",
+    name: "Phòng khám đa khoa",
+    description: "Quản lý lịch hẹn theo khung giờ, hồ sơ bệnh nhân, bác sĩ chuyên khoa, danh mục dịch vụ và cấp phát đơn thuốc.",
+    icon: "activity",
+    palette: "teal",
+    font: "nunito",
+    corners: "round",
+    load: () => import("./phong-kham/index.ts"),
+  },
+];
+
+export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
+  new Set([...PLANNED_DEMO_PANEL_IDS, ...DEMO_INDUSTRIES.map((item) => item.id)]),
+);
+
+export function findCatalogIndustry(id: string): DemoIndustryCatalogEntry | undefined {
+  return DEMO_INDUSTRIES.find((item) => item.id === id);
+}

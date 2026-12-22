@@ -1,0 +1,29 @@
+// Strict TypeScript setup matching renderer/tsconfig.json so renderer/src and tino-ui type-check cleanly.
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@tino/ui": ["../renderer/src/tino-ui/index.ts"],
+      "@renderer/*": ["../renderer/src/*"],
+      "@schema/*": ["../schema/v1/*"]
+    }
+  },
+  "include": ["src", "scripts", "e2e", "vite.config.ts", "../schema/v1/types.gen.ts"]
+}
