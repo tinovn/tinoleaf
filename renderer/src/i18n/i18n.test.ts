@@ -132,6 +132,8 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   summaryFilteredLead: [["128", "đơn hàng"]],
   summarySelectedLead: [["2"]],
   conflictCellChanged: [["410.000 đ"]],
+  quickViewRowLabel: [["Lan Nguyễn"]],
+  quickViewPosition: [[1, 25]],
   formCreatedAnother: [["sản phẩm"]],
   uploadConstraintMaxFiles: [["5"]],
   uploadConstraintFormats: [["JPG, PNG, WebP"]],

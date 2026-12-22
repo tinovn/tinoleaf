@@ -17,6 +17,7 @@ import type {
   ForgotPasswordRequest,
   GlobalSearchResponse,
   InfolistRecord,
+  ListKpisData,
   LoginChallengeResponse,
   LoginRequest,
   Me,
@@ -568,6 +569,9 @@ export function createApiClient(options: ApiClientOptions) {
 
     tabCounts: (resource: string, signal?: AbortSignal) =>
       request<TabCountsResponse>("GET", `_tab-counts/${segment(resource)}`, { signal }),
+
+    listKpis: (resource: string, signal?: AbortSignal) =>
+      request<ListKpisData>("GET", `_list-kpis/${segment(resource)}`, { signal }),
 
     listSavedViews: (resource: string, signal?: AbortSignal) =>
       request<SavedViewsListResponse>("GET", `_views/${segment(resource)}`, { signal }),

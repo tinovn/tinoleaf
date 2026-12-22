@@ -24,14 +24,16 @@ use crate::http::support::{fields_and_key, forbidden};
 use crate::http::{actions, cell_edit, csv, options, records, rows, saved_views, search, trash, uploads};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::link_url::checked_optional_url;
+use crate::list_kpis::ListKpis;
 use crate::panel::Panel;
 use crate::relation_manager::{RelationCheckInfo, RelationManager};
 use crate::schema::{
-    ActionResult, Choice, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord, Locale, Record,
-    RelationCan, RelationKind, RelationManager as RelationManagerSchema, ResourceMeta, RowCan, Saved, SavedViewState,
-    TabCountsResponse,
+    ActionResult, Choice, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord, ListKpisData,
+    ListKpisSpec, Locale, Record, RelationCan, RelationKind, RelationManager as RelationManagerSchema, ResourceMeta,
+    RowCan, Saved, SavedViewState, TabCountsResponse, Table as SchemaTable,
 };
 use crate::table::{Table, TableSpec};
+use crate::widget::DashboardWidget;
 
 /// A model the panel lists, creates, edits and deletes.
 ///
@@ -140,6 +142,12 @@ pub trait Resource: Send + Sync + 'static {
     fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
         Vec::new()
     }
+
+    /// Fixed business KPI strip and optional collapsed detail charts shown above the list table (`schema/v1` 1.20).
+    /// Must query through `Self::query(ctx.user)` so tenant/branch scoping is always enforced. Default: `None`.
+    fn list_kpis() -> Option<ListKpis<Self::User>> {
+        None
+    }
 }
 
 /// Everything `_schema` needs for a record's view or edit page, computed from the loaded parent record.
@@ -182,6 +190,11 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn list_header_actions(&self, user: &U) -> Vec<CustomAction>;
     fn can_view_any(&self, user: &U) -> bool;
     fn can_create(&self, user: &U) -> bool;
+    fn has_list_kpis(&self) -> bool;
+    fn check_list_kpis(&self, table: &TableSpec, widget_ids: &mut HashSet<String>) -> Result<(), String>;
+    fn list_kpis_spec(&self, user: &U, table: &SchemaTable) -> Option<ListKpisSpec>;
+    fn find_list_kpi_chart(&self, id: &str) -> Option<DashboardWidget<U>>;
+    fn list_kpis_data<'a>(&'a self, panel: &'a Panel<U>, user: Arc<U>) -> BoxFuture<'a, laravel::Result<ListKpisData>>;
     fn navigation_badge<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<Option<u64>>>;
     fn tab_counts<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<TabCountsResponse>>;
     fn validate_saved_view_state(
@@ -348,6 +361,33 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
 
 pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
+/// Resolves the authorized record-level header actions of `R` for `(user, model)` with link URLs validated.
+/// Shared by `ViewPage` (`GET /_schema?page={slug}/{key}`) and quick-view `InfolistRecord` (`GET /_infolist/{slug}/{key}`).
+pub(crate) fn resolve_header_actions<R: Resource>(user: &R::User, model: &R::Model) -> Vec<CustomAction> {
+    let header_actions = R::header_actions();
+    let mut warned_action_urls: HashSet<&str> = HashSet::new();
+    let mut actions = Vec::new();
+    for action in &header_actions {
+        if !action.0.can_run(user, model) {
+            continue;
+        }
+        let mut schema = action.schema().clone();
+        if action.0.is_link() {
+            let Some(url) = checked_optional_url(
+                action.0.resolve_url(model),
+                "action",
+                action.name(),
+                &mut warned_action_urls,
+            ) else {
+                continue;
+            };
+            schema.url = Some(url);
+        }
+        actions.push(schema);
+    }
+    actions
+}
+
 pub(crate) struct Erased<R>(PhantomData<fn() -> R>);
 
 impl<R> Erased<R> {
@@ -472,6 +512,36 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         R::can_create(user)
     }
 
+    fn has_list_kpis(&self) -> bool {
+        R::list_kpis().is_some()
+    }
+
+    fn check_list_kpis(&self, table: &TableSpec, widget_ids: &mut HashSet<String>) -> Result<(), String> {
+        match R::list_kpis() {
+            Some(kpis) => kpis.check(R::SLUG, table, widget_ids),
+            None => Ok(()),
+        }
+    }
+
+    fn list_kpis_spec(&self, user: &R::User, table: &SchemaTable) -> Option<ListKpisSpec> {
+        R::list_kpis().map(|kpis| kpis.schema_for_user(user, table))
+    }
+
+    fn find_list_kpi_chart(&self, id: &str) -> Option<DashboardWidget<R::User>> {
+        R::list_kpis().and_then(|kpis| kpis.find_chart(id))
+    }
+
+    fn list_kpis_data<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: Arc<R::User>,
+    ) -> BoxFuture<'a, laravel::Result<ListKpisData>> {
+        Box::pin(async move {
+            let kpis = R::list_kpis().ok_or_else(crate::http::support::not_found)?;
+            Ok(kpis.load_data(panel, R::SLUG, user).await)
+        })
+    }
+
     fn navigation_badge<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, laravel::Result<Option<u64>>> {
         Box::pin(R::navigation_badge(user))
     }
@@ -522,27 +592,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
                 return Err(forbidden());
             }
             let title = records::title::<R>(&model)?;
-            let header_actions = R::header_actions();
-            let mut warned_action_urls: HashSet<&str> = HashSet::new();
-            let mut actions = Vec::new();
-            for action in &header_actions {
-                if !action.0.can_run(user, &model) {
-                    continue;
-                }
-                let mut schema = action.schema().clone();
-                if action.0.is_link() {
-                    let Some(url) = checked_optional_url(
-                        action.0.resolve_url(&model),
-                        "action",
-                        action.name(),
-                        &mut warned_action_urls,
-                    ) else {
-                        continue;
-                    };
-                    schema.url = Some(url);
-                }
-                actions.push(schema);
-            }
+            let actions = resolve_header_actions::<R>(user, &model);
             let relations = R::relations()
                 .into_iter()
                 .filter(|relation| (on_view || !relation.hidden_on_edit()) && relation.0.child_can_view_any(user))

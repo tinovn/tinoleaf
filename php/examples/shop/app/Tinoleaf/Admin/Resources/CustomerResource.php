@@ -11,6 +11,9 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
+use Tinoleaf\Actions\Action;
+use Tinoleaf\Actions\ActionContext;
+use Tinoleaf\Actions\ActionOutcome;
 use Tinoleaf\Forms\Components\Radio;
 use Tinoleaf\Forms\Components\TextInput;
 use Tinoleaf\Forms\Form;
@@ -90,6 +93,7 @@ final class CustomerResource extends Resource
             ->column($tierColumn)
             ->filter($tierFilter->chips())
             ->defaultSort('name', SortDirection::Asc)
+            ->quickView()
             ->viewAction()
             ->editAction()
             ->deleteAction()
@@ -157,6 +161,31 @@ final class CustomerResource extends Resource
     {
         /** @var Customer $record */
         return $record->email;
+    }
+
+    public static function headerActions(): array
+    {
+        return [
+            self::upgradeVipAction(),
+        ];
+    }
+
+    public static function upgradeVipAction(): Action
+    {
+        return Action::make('upgrade-vip', 'Nâng hạng Thân thiết')
+            ->icon(Icon::Crown)
+            ->color(Color::Success)
+            ->confirm('Nâng hạng khách hàng?', 'Khách sẽ chuyển sang hạng Thân thiết.')
+            ->canRun(static function (User $user, Customer $customer): bool {
+                $policy = new CustomerPolicy;
+
+                return $policy->update($user, $customer) && $customer->tier !== 'vip';
+            })
+            ->handle(static function (ActionContext $ctx, Customer $customer): ActionOutcome {
+                $customer->forceFill(['tier' => 'vip'])->save();
+
+                return ActionOutcome::success('Đã nâng hạng Thân thiết.');
+            });
     }
 
     // docs:start customer-orders-view-only

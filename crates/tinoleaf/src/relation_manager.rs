@@ -465,7 +465,7 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
     }
 
     fn resolved_table(&self) -> TableSpec {
-        match &self.table {
+        let mut table = match &self.table {
             Some(custom) => custom.clone(),
             None => {
                 let mut inherited = R::table(Table::new()).into_spec();
@@ -473,7 +473,9 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
                 inherited.strip_shortcuts();
                 inherited
             }
-        }
+        };
+        table.strip_quick_view();
+        table
     }
 }
 
@@ -741,6 +743,7 @@ impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
         table.reorder = None;
         table.before_reorder = None;
         table.schema.reorderable = false;
+        table.strip_quick_view();
         table
     }
 }

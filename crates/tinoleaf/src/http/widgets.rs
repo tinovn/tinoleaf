@@ -38,12 +38,14 @@ pub(crate) async fn show<U: Authenticatable>(
 ) -> laravel::Result<Response> {
     let user = current_user(&auth).await?;
     let (widget, page_allowed) = if let Some(widget) = panel.widgets.iter().find(|widget| widget.0.id() == id) {
-        (widget, true)
+        (widget.clone(), true)
     } else if let Some((page, widget)) = panel
         .custom_pages()
         .find_map(|page| page.find_widget(&id).map(|widget| (page, widget)))
     {
-        (widget, page.allows(&user))
+        (widget.clone(), page.allows(&user))
+    } else if let Some((widget, allowed)) = panel.find_list_kpi_chart(&id, &user) {
+        (widget, allowed)
     } else {
         return Err(not_found());
     };

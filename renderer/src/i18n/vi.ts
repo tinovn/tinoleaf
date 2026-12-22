@@ -558,6 +558,19 @@ export const vi = {
     "Ứng dụng có thể vừa được cập nhật hoặc kết nối mạng bị gián đoạn. Thử lại hoặc tải lại trang.",
   chunkRetry: "Thử lại",
   chunkReloadPage: "Tải lại trang",
+  // Dải số liệu đầu danh sách (1.20)
+  listKpisLabel: "Chỉ số vận hành",
+  listKpisTileError: "Không tải được",
+  listKpisToggleCharts: "Xem biểu đồ chi tiết",
+  // Ngăn kéo xem nhanh trên danh sách (1.20)
+  quickViewButton: "Xem nhanh",
+  quickViewRowLabel: (name: string) => `Xem nhanh: ${name}`,
+  quickViewPrev: "Bản ghi trước",
+  quickViewNext: "Bản ghi tiếp theo",
+  quickViewOpenDetail: "Mở trang chi tiết",
+  quickViewPosition: (index: number, total: number) => `${index} / ${total}`,
+  quickViewClose: "Đóng",
+  quickViewLoading: "Đang tải chi tiết bản ghi",
   // Nâng cấp biểu mẫu (1.20)
   formSaveAndCreateAnother: "Lưu và tạo tiếp",
   formCreatedAnother: (singular: string) => `Đã tạo ${singular}. Bạn có thể nhập tiếp bản ghi mới.`,

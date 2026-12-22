@@ -548,6 +548,19 @@ export const en: Text = {
     "The application may have been updated or the network connection was interrupted. Try again or reload the page.",
   chunkRetry: "Try again",
   chunkReloadPage: "Reload page",
+  // List header KPI strip (1.20)
+  listKpisLabel: "Operational metrics",
+  listKpisTileError: "Unavailable",
+  listKpisToggleCharts: "View detailed charts",
+  // Quick-view drawer on list page (1.20)
+  quickViewButton: "Quick view",
+  quickViewRowLabel: (name) => `Quick view: ${name}`,
+  quickViewPrev: "Previous record",
+  quickViewNext: "Next record",
+  quickViewOpenDetail: "Open detail page",
+  quickViewPosition: (index, total) => `${index} / ${total}`,
+  quickViewClose: "Close",
+  quickViewLoading: "Loading record details",
   // Form upgrades (1.20)
   formSaveAndCreateAnother: "Save and create another",
   formCreatedAnother: (singular) =>
