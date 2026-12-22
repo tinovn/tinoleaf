@@ -301,6 +301,7 @@ impl<U: Send + Sync + 'static> Stat<U> {
             icon: self.icon,
             color: self.color,
             previous_value,
+            sparkline: Vec::new(),
         })
     }
 }

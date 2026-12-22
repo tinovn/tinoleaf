@@ -139,6 +139,7 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
         multi_labels,
         files,
         can,
+        version: None,
     })
 }
 

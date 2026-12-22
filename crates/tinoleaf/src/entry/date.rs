@@ -31,7 +31,10 @@ impl<M: Model> DateEntry<M> {
 impl<M> From<DateEntry<M>> for InfolistEntry<M> {
     fn from(entry: DateEntry<M>) -> Self {
         let name = entry.base.column.to_owned();
-        let kind = EntryKind::Date { format: entry.format };
+        let kind = EntryKind::Date {
+            format: entry.format,
+            lunar: false,
+        };
         InfolistEntry::new(entry.base.spec(name, kind, None))
     }
 }

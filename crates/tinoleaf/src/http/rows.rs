@@ -566,6 +566,7 @@ async fn project_inner<R: Resource>(
                 media,
                 urls,
                 action_urls,
+                version: None,
                 values,
             }
         })

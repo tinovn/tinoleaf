@@ -113,6 +113,7 @@ impl<M> From<MoneyColumn<M>> for TableColumn<M> {
             decimals: column.decimals,
             editable,
             summaries: column.summaries,
+            in_words: false,
         };
         let mut spec = column.base.spec(name, kind, None);
         spec.editable = column.editable;

@@ -347,7 +347,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
             temporal_format: None,
             select_matcher: None,
         }),
-        ColumnKind::Date { format } => {
+        ColumnKind::Date { format, .. } => {
             let label = match matching_filter {
                 Some(f) if matches!(f.schema.kind, FilterKind::DateRange { .. }) => f.schema.label.clone(),
                 _ => col.schema.label.clone(),

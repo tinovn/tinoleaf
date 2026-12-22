@@ -41,6 +41,9 @@ pub struct Row {
     /// Same-origin relative URLs for row link actions the current user may follow (action slug → safe relative URL).
     #[serde(rename = "_action_urls", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub action_urls: BTreeMap<String, String>,
+    /// Opaque record version token emitted when optimistic concurrency checking is enabled (`schema/v1` 1.19).
+    #[serde(rename = "_version", default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
     /// Column name → string, number, boolean, or null when the stored value is null.
     #[serde(flatten)]
     pub values: Map<String, Value>,
@@ -96,6 +99,9 @@ pub struct Record {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub files: BTreeMap<String, Vec<FileItem>>,
     pub can: RowCan,
+    /// Opaque record version token emitted when optimistic concurrency checking is enabled (`schema/v1` 1.19).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 /// Response of `GET {path}/_infolist/{resource}/{key}`.
@@ -108,6 +114,9 @@ pub struct InfolistRecord {
     #[serde(rename = "_urls", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub urls: BTreeMap<String, String>,
     pub can: RowCan,
+    /// Opaque record version token emitted when optimistic concurrency checking is enabled (`schema/v1` 1.19).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 /// Response of `POST` (201) and `PATCH` (200) on `_records`.
@@ -175,6 +184,22 @@ pub struct ValidationError {
     pub errors: BTreeMap<String, Vec<String>>,
 }
 
+/// Body of HTTP `409 Conflict` when an optimistic concurrency check fails (`schema/v1` 1.19).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecordConflictError {
+    pub message: String,
+    pub current_version: String,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub current_data: Map<String, Value>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub current_labels: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub current_multi_labels: BTreeMap<String, BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changed_fields: Vec<String>,
+}
+
 /// Body of `POST {path}/_login`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoginRequest {
@@ -223,6 +248,8 @@ pub struct ActionRequest {
     pub reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<RecordInput>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_version: Option<String>,
 }
 
 /// Body of `POST {path}/_options/{resource}/{field_path}` for server-computed select options.
@@ -249,14 +276,19 @@ pub type RecordInput = Map<String, Value>;
 pub struct CellUpdateRequest {
     pub column: String,
     pub value: Value,
+    pub expected_version: Option<String>,
 }
 
 impl Serialize for CellUpdateRequest {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap;
-        let mut map = serializer.serialize_map(Some(2))?;
+        let len = if self.expected_version.is_some() { 3 } else { 2 };
+        let mut map = serializer.serialize_map(Some(len))?;
         map.serialize_entry("column", &self.column)?;
         map.serialize_entry("value", &self.value)?;
+        if let Some(expected_version) = &self.expected_version {
+            map.serialize_entry("expected_version", expected_version)?;
+        }
         map.end()
     }
 }
@@ -265,8 +297,11 @@ impl<'de> Deserialize<'de> for CellUpdateRequest {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let obj = Map::<String, Value>::deserialize(deserializer)?;
         for key in obj.keys() {
-            if key != "column" && key != "value" {
-                return Err(serde::de::Error::unknown_field(key, &["column", "value"]));
+            if key != "column" && key != "value" && key != "expected_version" {
+                return Err(serde::de::Error::unknown_field(
+                    key,
+                    &["column", "value", "expected_version"],
+                ));
             }
         }
         let Some(raw_col) = obj.get("column") else {
@@ -283,9 +318,15 @@ impl<'de> Deserialize<'de> for CellUpdateRequest {
                 "`value` must be a JSON scalar (string, number, boolean, or null)",
             ));
         }
+        let expected_version = match obj.get("expected_version") {
+            None => None,
+            Some(Value::String(s)) => Some(s.clone()),
+            Some(_) => return Err(serde::de::Error::custom("`expected_version` must be a string")),
+        };
         Ok(Self {
             column: column.to_owned(),
             value,
+            expected_version,
         })
     }
 }

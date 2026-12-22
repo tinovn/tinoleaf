@@ -51,7 +51,7 @@ pub(super) fn validate_sub_field(
                 Ok(())
             });
         }
-        FieldKind::Date => {
+        FieldKind::Date { .. } => {
             validate_string_sub(locale, sub_path, name, required, submitted, out, errors, |s| {
                 let bytes = s.as_bytes();
                 let valid = bytes.len() == 10 && bytes[4] == b'-' && bytes[7] == b'-' && s.parse::<Date>().is_ok();
@@ -61,7 +61,7 @@ pub(super) fn validate_sub_field(
                 Ok(())
             });
         }
-        FieldKind::Datetime => {
+        FieldKind::Datetime { .. } => {
             validate_string_sub(locale, sub_path, name, required, submitted, out, errors, |s| {
                 if s.parse::<Timestamp>().is_err() {
                     return Err(i18n::repeater::expect_datetime(locale).to_owned());

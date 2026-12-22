@@ -147,6 +147,7 @@ pub(crate) async fn show_form<U: Authenticatable>(
         multi_labels,
         files: BTreeMap::new(),
         can,
+        version: None,
     }))
 }
 

@@ -94,6 +94,7 @@ impl<M> From<MoneyInput<M>> for FormField<M> {
             decimals: field.decimals,
             min: field.min,
             max: field.max,
+            in_words: false,
         };
         FormField::new(field.base.spec(kind, None))
     }

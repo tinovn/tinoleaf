@@ -37,7 +37,7 @@ impl DatePicker<Untyped> {
 
 impl<M> From<DatePicker<M>> for FormField<M> {
     fn from(field: DatePicker<M>) -> Self {
-        FormField::new(field.base.spec(FieldKind::Date, None))
+        FormField::new(field.base.spec(FieldKind::Date { lunar: false }, None))
     }
 }
 
@@ -79,7 +79,7 @@ impl DateTimePicker<Untyped> {
 
 impl<M> From<DateTimePicker<M>> for FormField<M> {
     fn from(field: DateTimePicker<M>) -> Self {
-        FormField::new(field.base.spec(FieldKind::Datetime, None))
+        FormField::new(field.base.spec(FieldKind::Datetime { lunar: false }, None))
     }
 }
 

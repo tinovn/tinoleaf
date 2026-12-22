@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::common::is_false;
+use super::common::{deserialize_const_true, is_false};
 use super::response::Notification;
 
 /// CSV export configuration for a table when the current user may export.
@@ -11,6 +11,13 @@ pub struct CsvExportSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filename: Option<String>,
     pub max_rows: u32,
+    /// Current user may request unmasked PII values via `?unmasked=1` (`schema/v1` 1.19); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub can_export_unmasked: bool,
 }
 
 /// One column accepted by a table's CSV importer.

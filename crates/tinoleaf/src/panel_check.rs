@@ -1699,8 +1699,8 @@ fn field_kind_name(kind: &FieldKind) -> &'static str {
         FieldKind::Toggle => "toggle",
         FieldKind::Number { .. } => "number",
         FieldKind::Money { .. } => "money",
-        FieldKind::Date => "date",
-        FieldKind::Datetime => "datetime",
+        FieldKind::Date { .. } => "date",
+        FieldKind::Datetime { .. } => "datetime",
         FieldKind::MultiSelect { .. } => "multi_select",
         FieldKind::CheckboxList { .. } => "checkbox_list",
         FieldKind::Radio { .. } => "radio",
@@ -1730,8 +1730,8 @@ fn single_value_target_type(kind: &FieldKind) -> Option<ExpectedConditionType> {
         | FieldKind::Textarea { .. }
         | FieldKind::Select { .. }
         | FieldKind::Radio { .. }
-        | FieldKind::Date
-        | FieldKind::Datetime => Some(ExpectedConditionType::String),
+        | FieldKind::Date { .. }
+        | FieldKind::Datetime { .. } => Some(ExpectedConditionType::String),
         FieldKind::MultiSelect { .. }
         | FieldKind::CheckboxList { .. }
         | FieldKind::Tags { .. }

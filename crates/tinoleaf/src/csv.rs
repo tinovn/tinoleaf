@@ -101,6 +101,7 @@ impl<U> CsvExport<U> {
         CsvExportSpec {
             filename: self.filename.clone(),
             max_rows: self.max_rows,
+            can_export_unmasked: false,
         }
     }
 }
@@ -318,6 +319,7 @@ mod tests {
             CsvExportSpec {
                 filename: Some("don-hang.csv".into()),
                 max_rows: 5_000,
+                can_export_unmasked: false,
             }
         );
 

@@ -297,6 +297,8 @@ impl<U: Send + Sync + 'static> ChartWidget<U> {
             every: self.every,
             ranges: self.ranges.clone(),
             default_range: self.default_range.clone(),
+            table_view: false,
+            csv_download: false,
         })
     }
 

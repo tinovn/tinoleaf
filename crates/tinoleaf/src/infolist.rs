@@ -332,7 +332,13 @@ pub(crate) async fn project_record<R: Resource>(
             urls.insert(entry.schema.name.clone(), url);
         }
     }
-    Ok(InfolistRecord { key, data, urls, can })
+    Ok(InfolistRecord {
+        key,
+        data,
+        urls,
+        can,
+        version: None,
+    })
 }
 
 #[cfg(test)]

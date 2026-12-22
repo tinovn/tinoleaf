@@ -24,7 +24,7 @@ pub use common::{Breakpoint, Choice, ChoiceWithDescription, Color, Icon, Locale}
 pub use csv::{CsvExportSpec, CsvImportColumn, CsvImportFailed, CsvImportResult, CsvImportRowError, CsvImportSpec};
 pub use form::{
     ConditionOp, ConditionValue, Field, FieldCondition, FieldKind, FieldSpan, Fieldset, Form, FormTab, RepeaterField,
-    RepeaterItem, Section, SectionItem, TextInputType,
+    RepeaterItem, Section, SectionItem, TextInputType, VnTextFormat,
 };
 pub use infolist::{Entry, EntryKind, EntrySpan, Infolist, InfolistSection};
 pub use notification::{
@@ -44,8 +44,8 @@ pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, Rela
 pub use response::{
     ActionRequest, ActionResult, BulkActionRequest, CellUpdateRequest, ContextChoices, ContextOption, ErrorBody,
     FileItem, ForgotPasswordRequest, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus, Options,
-    OptionsRequest, Record, RecordInput, ReorderRequest, ResetPasswordRequest, Row, RowCan, Rows, Saved,
-    ValidationError,
+    OptionsRequest, Record, RecordConflictError, RecordInput, ReorderRequest, ResetPasswordRequest, Row, RowCan, Rows,
+    Saved, ValidationError,
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
