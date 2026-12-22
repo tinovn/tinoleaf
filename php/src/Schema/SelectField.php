@@ -43,6 +43,8 @@ final readonly class SelectField implements Field, JsonSerializable
         public bool $options_from_server = false,
         #[ListOf('string')]
         public array $depends_on = [],
+        #[ValueKind('const_true')]
+        public bool $keep_on_create_another = false,
     ) {
         $this->type = self::TYPE;
     }

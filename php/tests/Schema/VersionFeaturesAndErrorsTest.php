@@ -15,6 +15,7 @@ use Tinoleaf\Schema\CellUpdateRequest;
 use Tinoleaf\Schema\ChartVariant;
 use Tinoleaf\Schema\ChartWidget;
 use Tinoleaf\Schema\Choice;
+use Tinoleaf\Schema\ChoiceWithDescription;
 use Tinoleaf\Schema\ClusterNav;
 use Tinoleaf\Schema\ClusterSection;
 use Tinoleaf\Schema\Color;
@@ -35,13 +36,19 @@ use Tinoleaf\Schema\Field;
 use Tinoleaf\Schema\FieldCondition;
 use Tinoleaf\Schema\Fieldset;
 use Tinoleaf\Schema\FileItem;
+use Tinoleaf\Schema\FileUploadField;
 use Tinoleaf\Schema\Filter;
 use Tinoleaf\Schema\FilterQuery;
 use Tinoleaf\Schema\FilterRule;
 use Tinoleaf\Schema\FilterRuleOp;
+use Tinoleaf\Schema\Form;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\InfolistRecord;
 use Tinoleaf\Schema\Json;
+use Tinoleaf\Schema\ListKpiItemData;
+use Tinoleaf\Schema\ListKpisData;
+use Tinoleaf\Schema\ListKpiSpec;
+use Tinoleaf\Schema\ListKpisSpec;
 use Tinoleaf\Schema\LoginHero;
 use Tinoleaf\Schema\Me;
 use Tinoleaf\Schema\NavItem;
@@ -49,6 +56,7 @@ use Tinoleaf\Schema\Notification;
 use Tinoleaf\Schema\NotificationStatus;
 use Tinoleaf\Schema\Options;
 use Tinoleaf\Schema\OptionsRequest;
+use Tinoleaf\Schema\RadioField;
 use Tinoleaf\Schema\Record;
 use Tinoleaf\Schema\RecordConflictError;
 use Tinoleaf\Schema\RecordInput;
@@ -60,6 +68,7 @@ use Tinoleaf\Schema\RowAction;
 use Tinoleaf\Schema\RowCan;
 use Tinoleaf\Schema\Saved;
 use Tinoleaf\Schema\SchemaException;
+use Tinoleaf\Schema\Section;
 use Tinoleaf\Schema\SectionItem;
 use Tinoleaf\Schema\SelectFilter;
 use Tinoleaf\Schema\Stat;
@@ -339,5 +348,121 @@ final class VersionFeaturesAndErrorsTest extends TestCase
             JsonSchema::assert($def, $raw);
             JsonTreeAssert::assertSameJson($this, $raw, Json::encode(Json::decode($def, $raw)), $def);
         }
+    }
+
+    public function test_v1_20_contract_types_round_trip_and_reject_invalid_payloads(): void
+    {
+        $samples = [
+            ['Form', new Form(
+                sections: [
+                    new Section(
+                        fields: [
+                            new RadioField(
+                                name: 'display_mode',
+                                label: 'Kiểu hiển thị',
+                                options: [
+                                    new ChoiceWithDescription(
+                                        value: 'featured',
+                                        label: 'Nổi bật',
+                                        description: 'Ưu tiên đầu danh sách',
+                                        icon: Icon::Crown,
+                                        color: Color::Warning,
+                                    ),
+                                ],
+                                buttons: true,
+                                keep_on_create_another: true,
+                            ),
+                            new FileUploadField(
+                                name: 'photos',
+                                label: 'Ảnh',
+                                max_kb: 5120,
+                                accept: ['image/jpeg', 'image/png'],
+                                no_constraints_hint: true,
+                            ),
+                        ],
+                        title: 'Sản phẩm',
+                    ),
+                ],
+                columns: 2,
+                create_another: true,
+                no_unsaved_warning: true,
+                no_floating_save_bar: true,
+            )],
+            ['ListKpisSpec', new ListKpisSpec(
+                items: [
+                    new ListKpiSpec(
+                        id: 'pending',
+                        label: 'Chờ xử lý',
+                        format: StatFormat::Number,
+                        icon: Icon::Clock,
+                        color: Color::Warning,
+                        filter_tab: 'pending',
+                    ),
+                    new ListKpiSpec(
+                        id: 'cancel-rate',
+                        label: 'Tỷ lệ huỷ',
+                        format: StatFormat::Percent,
+                        decimals: 1,
+                    ),
+                ],
+                charts: [
+                    new ChartWidget(
+                        id: 'orders-trend',
+                        title: 'Xu hướng',
+                        variant: ChartVariant::Line,
+                    ),
+                ],
+                charts_label: 'Xem biểu đồ chi tiết',
+            )],
+            ['ListKpisData', new ListKpisData(
+                items: [
+                    new ListKpiItemData(id: 'pending', value: 0, note: 'Hôm nay: +3'),
+                    new ListKpiItemData(id: 'cancel-rate', error: true),
+                ],
+            )],
+            ['Table', new Table(
+                columns: [new TextColumn(name: 'name', label: 'Tên')],
+                quick_view: true,
+            )],
+            ['InfolistRecord', new InfolistRecord(
+                key: '1',
+                data: ['name' => 'Lan Nguyễn'],
+                can: new RowCan(update: true, delete: false, view: true),
+                title: 'Lan Nguyễn',
+                actions: [
+                    new CustomAction(
+                        name: 'upgrade-vip',
+                        label: 'Nâng hạng',
+                        icon: Icon::Crown,
+                        color: Color::Success,
+                    ),
+                ],
+            )],
+        ];
+
+        foreach ($samples as [$def, $instance]) {
+            $raw = Json::encode($instance);
+            JsonSchema::assert($def, $raw);
+            JsonTreeAssert::assertSameJson($this, $raw, Json::encode(Json::decode($def, $raw)), $def);
+        }
+
+        // Invalid v1.20 payloads rejected by JSON Schema.
+        $invalid = [
+            ['Form', '{"sections":[{"fields":[{"type":"text","name":"a","label":"A"}]}],"create_another":false}'],
+            ['RadioField', '{"type":"radio","name":"r","label":"R","options":[{"value":"a","label":"A"}],"buttons":false}'],
+            ['FileUploadField', '{"type":"file_upload","name":"f","label":"F","max_kb":1024,"accept":["image/png"],"keep_on_create_another":true}'],
+            ['Table', '{"columns":[{"type":"text","name":"a","label":"A"}],"quick_view":false}'],
+            ['ListKpiItemData', '{"id":"pending"}'],
+            ['ListKpiItemData', '{"id":"pending","value":1,"error":true}'],
+            ['ListKpiItemData', '{"id":"pending","note":"x","error":true}'],
+            ['ListKpisData', '{"items":[]}'],
+        ];
+        foreach ($invalid as [$def, $json]) {
+            $this->assertNotSame([], JsonSchema::check($def, $json), "Expected \$defs/{$def} to reject {$json}");
+        }
+
+        // Const-true rejection in PHP decoder.
+        $this->expectException(SchemaException::class);
+        Json::decode(Form::class, '{"sections":[{"fields":[{"type":"text","name":"a","label":"A"}]}],"create_another":false}');
     }
 }

@@ -35,6 +35,10 @@ final readonly class TextareaField implements Field, JsonSerializable
         public mixed $default = null,
         public ?int $max_length = null,
         public ?int $rows = null,
+        #[ValueKind('const_true')]
+        public bool $no_character_count = false,
+        #[ValueKind('const_true')]
+        public bool $keep_on_create_another = false,
     ) {
         $this->type = self::TYPE;
     }

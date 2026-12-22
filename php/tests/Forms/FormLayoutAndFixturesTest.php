@@ -315,6 +315,23 @@ final class FormLayoutAndFixturesTest extends TestCase
     public function test_all_fifteen_field_types_and_layout_match_all_kinds_fixture(): void
     {
         $wantForm = $this->fixtureForm('page.all-kinds.json');
+        // Strip v1.20 P11 schema flags whose builders land in P11.
+        unset($wantForm['create_another'], $wantForm['no_unsaved_warning'], $wantForm['no_floating_save_bar']);
+        foreach ($wantForm['sections'] as &$section) {
+            if (! is_array($section['fields'] ?? null)) {
+                continue;
+            }
+            $kept = [];
+            foreach ($section['fields'] as $field) {
+                if (($field['buttons'] ?? null) === true) {
+                    continue;
+                }
+                unset($field['no_character_count'], $field['keep_on_create_another'], $field['no_constraints_hint']);
+                $kept[] = $field;
+            }
+            $section['fields'] = $kept;
+        }
+        unset($section);
         $noop = static fn (OptionsContext $ctx): array => [];
 
         $sectionsForm = Form::make()

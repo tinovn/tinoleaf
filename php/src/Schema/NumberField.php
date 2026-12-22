@@ -37,6 +37,8 @@ final readonly class NumberField implements Field, JsonSerializable
         public int|float|null $max = null,
         public int|float|null $step = null,
         public ?string $suffix = null,
+        #[ValueKind('const_true')]
+        public bool $keep_on_create_another = false,
     ) {
         $this->type = self::TYPE;
     }

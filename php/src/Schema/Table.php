@@ -49,5 +49,7 @@ final readonly class Table implements JsonSerializable
         public array $tabs = [],
         public ?string $default_tab = null,
         public ?SavedViewsCapability $saved_views = null,
+        #[ValueKind('const_true')]
+        public bool $quick_view = false,
     ) {}
 }
