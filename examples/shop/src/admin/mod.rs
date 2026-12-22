@@ -58,6 +58,7 @@ pub fn panel() -> Panel<User> {
         // docs:end
         .widget(dashboard::numbers())
         .widget(dashboard::revenue_chart())
+        .widget(dashboard::orders_by_status())
         .widget(dashboard::latest_orders())
         .widget(dashboard::pending_orders())
 }

@@ -66,6 +66,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 		// docs:end
 		Widget(Numbers(orders, customers, products)).
 		Widget(RevenueChart(orders)).
+		Widget(OrdersByStatus(orders)).
 		Widget(LatestOrders(orders)).
 		Widget(PendingOrders(orders))
 }

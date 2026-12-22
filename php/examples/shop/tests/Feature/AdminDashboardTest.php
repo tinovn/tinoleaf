@@ -65,16 +65,20 @@ final class AdminDashboardTest extends TestCase
         $this->assertSame('+100,0%', $stats['Doanh thu']['badge']['label']);
         $this->assertSame('success', $stats['Doanh thu']['badge']['color']);
         $this->assertSame('350.000 đ', $stats['Doanh thu']['previous_value']);
+        $this->assertCount(30, $stats['Doanh thu']['sparkline']);
+        $this->assertEquals(700_000, array_sum($stats['Doanh thu']['sparkline']));
 
         $this->assertEquals(3, $stats['Đơn hàng']['value']);
         $this->assertSame('+50,0%', $stats['Đơn hàng']['badge']['label']);
         $this->assertSame('1 chờ xử lý', $stats['Đơn hàng']['description']);
         $this->assertSame('2', $stats['Đơn hàng']['previous_value']);
+        $this->assertArrayNotHasKey('sparkline', $stats['Đơn hàng']);
 
         $this->assertEquals(350_000, $stats['Giá trị đơn trung bình']['value']);
         $this->assertSame('0,0%', $stats['Giá trị đơn trung bình']['badge']['label']);
         $this->assertSame('neutral', $stats['Giá trị đơn trung bình']['badge']['color']);
         $this->assertSame('350.000 đ', $stats['Giá trị đơn trung bình']['previous_value']);
+        $this->assertEquals([200_000, 500_000], $stats['Giá trị đơn trung bình']['sparkline']);
 
         $this->assertEquals(2, $stats['Sắp hết hàng']['value']);
         $this->assertSame('Cần nhập', $stats['Sắp hết hàng']['badge']['label']);
@@ -85,6 +89,21 @@ final class AdminDashboardTest extends TestCase
         $this->assertEquals(0, $seven->json('stats.0.value'));
         $this->assertArrayNotHasKey('previous_value', (array) $seven->json('stats.0'));
         $this->assertArrayNotHasKey('badge', (array) $seven->json('stats.0'));
+
+        $today = $this->actingAs($boss)->getJson('/admin/_widgets/so-lieu?period=today&compare=0')->assertOk();
+        $this->assertSchema('StatsData', $today);
+        $this->assertArrayNotHasKey('sparkline', (array) $today->json('stats.0'));
+        $this->assertArrayNotHasKey('sparkline', (array) $today->json('stats.1'));
+        $this->assertArrayNotHasKey('sparkline', (array) $today->json('stats.2'));
+
+        $quarter = $this->actingAs($boss)->getJson('/admin/_widgets/so-lieu?period=quarter&compare=0')->assertOk();
+        $this->assertSchema('StatsData', $quarter);
+        $quarterSpark = $quarter->json('stats.0.sparkline');
+        $this->assertIsArray($quarterSpark);
+        $this->assertGreaterThanOrEqual(2, count($quarterSpark));
+        $this->assertLessThanOrEqual(60, count($quarterSpark));
+        $this->assertArrayNotHasKey('sparkline', (array) $quarter->json('stats.1'));
+        $this->assertEquals([900_000, 350_000, 200_000, 500_000], $quarter->json('stats.2.sparkline'));
 
         $this->actingAs($boss)->getJson('/admin/_widgets/so-lieu?period=999d')->assertStatus(422);
     }
@@ -188,20 +207,34 @@ final class AdminDashboardTest extends TestCase
         $this->assertSame('15/12', $data14d->labels[13]);
         $this->assertSame('1.600.000 đ', $data14d->summary);
 
+        $donut7d = $this->actingAs($boss)->getJson('/admin/_widgets/orders-by-status?period=7d')->assertOk();
+        $this->assertSchema('ChartWidgetData', $donut7d);
+        $this->assertSame(['Đã thanh toán', 'Đang giao', 'Chờ xử lý', 'Đã huỷ', 'Hoàn tiền'], $donut7d->json('labels'));
+        $this->assertEquals([3, 1, 1, 1, 1], $donut7d->json('series.0.values'));
+        $this->assertSame('7', $donut7d->json('summary'));
+
         $res = $this->actingAs($boss)->getJson('/admin/_schema?page=')->assertOk();
         $this->assertSchema('Page', $res);
         $widgets = $res->json('widgets');
-        $this->assertCount(4, $widgets);
+        $this->assertCount(5, $widgets);
         $this->assertSame('so-lieu', $widgets[0]['id']);
         $this->assertSame('full', $widgets[0]['span']);
         $this->assertSame('revenue-chart', $widgets[1]['id']);
         $this->assertSame('chart', $widgets[1]['type']);
-        $this->assertSame('full', $widgets[1]['span']);
+        $this->assertSame('main', $widgets[1]['span']);
+        $this->assertTrue($widgets[1]['table_view']);
+        $this->assertTrue($widgets[1]['csv_download']);
         $this->assertArrayNotHasKey('ranges', $widgets[1]);
         $this->assertArrayNotHasKey('default_range', $widgets[1]);
-        $this->assertSame('don-moi', $widgets[2]['id']);
-        $this->assertSame('full', $widgets[2]['span']);
-        $this->assertSame('don-cho-xac-nhan', $widgets[3]['id']);
+        $this->assertSame('orders-by-status', $widgets[2]['id']);
+        $this->assertSame('chart', $widgets[2]['type']);
+        $this->assertSame('donut', $widgets[2]['variant']);
+        $this->assertSame('side', $widgets[2]['span']);
+        $this->assertTrue($widgets[2]['table_view']);
+        $this->assertTrue($widgets[2]['csv_download']);
+        $this->assertSame('don-moi', $widgets[3]['id']);
         $this->assertSame('full', $widgets[3]['span']);
+        $this->assertSame('don-cho-xac-nhan', $widgets[4]['id']);
+        $this->assertSame('full', $widgets[4]['span']);
     }
 }

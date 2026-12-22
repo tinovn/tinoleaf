@@ -389,7 +389,10 @@ final class RecordConflict
                 continue;
             }
 
-            $out[$col] = $rawVal;
+            // Binary columns (`BINARY(16)` UUIDs, blobs) are not valid UTF-8 and cannot be JSON-encoded as is.
+            $out[$col] = is_string($rawVal) && ! mb_check_encoding($rawVal, 'UTF-8')
+                ? ['base64' => base64_encode($rawVal)]
+                : $rawVal;
         }
 
         return $out;

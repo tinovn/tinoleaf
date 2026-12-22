@@ -74,12 +74,12 @@ Stat::money('Doanh thu', static fn (WidgetContext $ctx): StatValue => StatValue:
     ->description('So với tháng trước');
 ```
 
-### `StatValue::of`, `trend`, `badge`, `description` {#stat-value}
+### `StatValue::of`, `trend`, `badge`, `description`, `sparkline` {#stat-value}
 
-`StatValue::of` nhận số hữu hạn (`NAN` hoặc `INF` khiến riêng widget đó trả `500`). `->trend(float)` gắn chip phần trăm tăng/giảm (`+12,1%` xanh, âm đỏ, `0,0%` trung tính; `NAN`/`INF` tự bỏ chip); `->badge($label, Color)` ưu tiên cao hơn `->trend(..)`; `->description(..)` ghi đè chú thích của `Stat`.
+`StatValue::of` nhận số hữu hạn (`NAN` hoặc `INF` khiến riêng widget đó trả `500`). `->trend(float)` gắn chip phần trăm tăng/giảm (`+12,1%` xanh, âm đỏ, `0,0%` trung tính; `NAN`/`INF` tự bỏ chip); `->badge($label, Color)` ưu tiên cao hơn `->trend(..)`; `->description(..)` ghi đè chú thích của `Stat`; `->sparkline($points)` gắn `2..60` điểm xu hướng hữu hạn vẽ thành đường nhỏ ngay trong thẻ KPI (`< 2` điểm tự lược bỏ, `> 60` điểm hoặc `NAN`/`INF` trả lỗi `500` cô lập).
 
-```php check="StatValue,of,trend,badge,description,Color"
-$growing = StatValue::of(128400000)->trend(12.1);
+```php check="StatValue,of,trend,badge,description,sparkline,Color"
+$growing = StatValue::of(128400000)->trend(12.1)->sparkline([12500000, 18400000, 15200000, 22100000]);
 $alert = StatValue::of(3)->badge('Cần nhập', Color::Warning)->description('Mặt hàng dưới định mức');
 ```
 

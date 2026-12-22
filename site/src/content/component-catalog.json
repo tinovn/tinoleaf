@@ -547,7 +547,7 @@
       "goName": "NewStatsWidget",
       "phpName": "StatsWidget",
       "title": { "vi": "Widget thẻ số liệu", "en": "Stats widget" },
-      "summary": { "vi": "Lưới thẻ KPI số, tiền tệ rút gọn và phần trăm kèm chip xu hướng.", "en": "KPI card grid formatting numbers, compact money, percentages, and trend chips." }
+      "summary": { "vi": "Lưới thẻ KPI số, tiền tệ rút gọn và phần trăm kèm chip xu hướng và đường sparkline nhỏ.", "en": "KPI card grid formatting numbers, compact money, percentages, trend chips, and inline sparklines." }
     },
     {
       "id": "widget-table",
@@ -569,7 +569,7 @@
       "goName": "NewChartWidget",
       "phpName": "ChartWidget",
       "title": { "vi": "Widget biểu đồ", "en": "Chart widget" },
-      "summary": { "vi": "Biểu đồ cột chồng, cột nhóm, đường và vùng hero vẽ trên tino-ui, hỗ trợ đổi khoảng thời gian độc lập.", "en": "Stacked bar, grouped bar, line, and hero area charts on tino-ui with independent range switching." }
+      "summary": { "vi": "Biểu đồ cột chồng, cột nhóm, đường, vùng hero và vòng tròn Donut vẽ trên tino-ui, hỗ trợ chế độ Bảng số và tải CSV.", "en": "Stacked bar, grouped bar, line, hero area, and donut charts on tino-ui with optional Table view and client-side CSV download." }
     },
     {
       "id": "relation-manager",

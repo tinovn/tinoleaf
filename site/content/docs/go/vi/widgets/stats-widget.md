@@ -79,12 +79,12 @@ tinoleaf.StatMoney("Doanh thu", func(ctx tinoleaf.WidgetContext[models.User]) (t
 }).Icon(schema.IconCoins).Color(schema.ColorSuccess).Description("So với tháng trước")
 ```
 
-### `tinoleaf.Value`, `Trend`, `Badge`, `Description` {#stat-value}
+### `tinoleaf.Value`, `Trend`, `Badge`, `Description`, `Sparkline` {#stat-value}
 
-`tinoleaf.Value` nhận số hữu hạn (`NaN` hoặc `Inf` khiến riêng widget đó trả `500`). `.Trend(float64)` gắn chip phần trăm tăng/giảm (`+12,1%` xanh, âm đỏ, `0,0%` trung tính; `NaN`/`Inf` tự bỏ chip); `.Badge(label, schema.Color)` ưu tiên cao hơn `.Trend(..)`; `.Description(..)` ghi đè chú thích của `Stat`.
+`tinoleaf.Value` nhận số hữu hạn (`NaN` hoặc `Inf` khiến riêng widget đó trả `500`). `.Trend(float64)` gắn chip phần trăm tăng/giảm (`+12,1%` xanh, âm đỏ, `0,0%` trung tính; `NaN`/`Inf` tự bỏ chip); `.Badge(label, schema.Color)` ưu tiên cao hơn `.Trend(..)`; `.Description(..)` ghi đè chú thích của `Stat`; `.Sparkline(points)` gắn `2..=60` điểm xu hướng hữu hạn vẽ thành đường nhỏ ngay trong thẻ KPI (`< 2` điểm tự lược bỏ, `> 60` điểm hoặc `NaN`/`Inf` trả lỗi `500` cô lập).
 
-```go check="Value,Trend,Badge,Description,ColorWarning"
-growing := tinoleaf.Value(128400000).Trend(12.1)
+```go check="Value,Trend,Badge,Description,Sparkline,ColorWarning"
+growing := tinoleaf.Value(128400000).Trend(12.1).Sparkline([]float64{12500000, 18400000, 15200000, 22100000})
 alert := tinoleaf.Value(3).Badge("Cần nhập", schema.ColorWarning).Description("Mặt hàng dưới định mức")
 ```
 

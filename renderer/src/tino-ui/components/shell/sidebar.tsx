@@ -1,4 +1,4 @@
-// tino-ui 2.22.0 (44093aa). Không sửa tay: chạy sync
+// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
 // Thanh bên 264 (thu gọn 84 từ 1025 px: icon trên, chữ 10.5 dưới; ≤1024 px là ngăn kéo).
 // Không chứa logo hay tên tool cố định: app truyền `brand` (cấu hình 4 tool ở brand/products.ts).
 // Không hiện thanh cuộn: menu dài thì có nút "Xem thêm / Lên đầu" ở đáy.

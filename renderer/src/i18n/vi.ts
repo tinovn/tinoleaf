@@ -535,11 +535,20 @@ export const vi = {
   conflictOutOfScope: "Ngoài phạm vi xem",
   conflictReloadServer: "Tải bản mới trên máy chủ",
   conflictOverwriteMine: "Ghi đè thay đổi của tôi",
-  conflictBackToForm: "Quay lại xem",
+  conflictBackToForm: "Quay lại biểu mẫu",
   conflictReviewAction: "Xem đối chiếu",
   conflictCellChanged: (val: string) => `Giá trị trên máy chủ vừa đổi thành ${val}. Bấm Lưu lần nữa để ghi đè.`,
   conflictActionReloaded:
     "Bản ghi vừa thay đổi ở phiên khác. Dữ liệu đã được làm mới — bấm xác nhận lại nếu bạn vẫn muốn thực hiện.",
+  // Biểu đồ tròn, bảng số và tải CSV (1.19)
+  chartViewModeLabel: "Chế độ hiển thị biểu đồ",
+  chartViewChart: "Biểu đồ",
+  chartViewTable: "Bảng số",
+  chartDownloadCsv: "Tải CSV",
+  chartColCategory: "Mục",
+  chartColShare: "Tỷ trọng",
+  chartOtherSlice: "Khác",
+  chartTotalLabel: "Tổng cộng",
 };
 
 export type Text = typeof vi;

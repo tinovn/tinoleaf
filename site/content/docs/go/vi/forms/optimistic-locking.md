@@ -43,7 +43,7 @@ Khi `ConflictCheck` bật, máy chủ phát mã phiên bản dạng `v1:<32 ký 
 
 ## Cách giao diện xử lý xung đột {#giao-dien-xu-ly}
 
-- **Trang Sửa và hộp thoại `RelationManager`:** giữ nguyên toàn bộ chữ người dùng vừa gõ và mở hộp thoại đối chiếu 3 cột (*Trường*, *Giá trị của bạn*, *Giá trị trên máy chủ*) với huy hiệu phân biệt trường cả hai bên cùng sửa và trường chỉ đổi trên máy chủ. Người dùng có thể **Quay lại xem**, **Tải bản mới trên máy chủ** hoặc **Ghi đè thay đổi của tôi** (chỉ gửi các trường người dùng thực sự sửa kèm `current_version` mới, giữ nguyên các trường đồng nghiệp sửa ở chỗ khác).
+- **Trang Sửa và hộp thoại `RelationManager`:** giữ nguyên toàn bộ chữ người dùng vừa gõ và mở hộp thoại đối chiếu 3 cột (*Trường*, *Giá trị của bạn*, *Giá trị trên máy chủ*) với huy hiệu phân biệt trường cả hai bên cùng sửa và trường chỉ đổi trên máy chủ. Người dùng có thể **Quay lại biểu mẫu**, **Tải bản mới trên máy chủ** hoặc **Ghi đè thay đổi của tôi** (chỉ gửi các trường người dùng thực sự sửa kèm `current_version` mới, giữ nguyên các trường đồng nghiệp sửa ở chỗ khác).
 - **Sửa nhanh trong ô (`InlineEditPopover`) và `ActionDialog`:** giữ mở khung nhập tại chỗ kèm giá trị mới vừa đổi trên máy chủ; bấm **Lưu** / xác nhận lần nữa sẽ cập nhật trên mốc `current_version` mới, hoặc bấm **Huỷ** để làm mới bảng.
 
 :::cards

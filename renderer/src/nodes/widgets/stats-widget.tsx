@@ -2,7 +2,7 @@
 // loads, fails and empties on its own so the other widgets keep working (http-contract.md §6). `WidgetError` and
 // `leavingPage` are shared with the table widget.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Card, cx, EmptyState, ErrorState, Kpi, KpiGrid, Skeleton, type Hue, type Tone } from "../../tino-ui";
+import { Card, cx, EmptyState, ErrorState, Kpi, KpiGrid, Skeleton, Sparkline, type Hue, type Tone } from "../../tino-ui";
 import { isApiError } from "../../api/errors";
 import { queryKeys, useApi } from "../../api/queries";
 import { formatMoneyCompact, formatNumber, formatPercent } from "../../format";
@@ -15,6 +15,20 @@ const LOADING_CARDS = 4;
 
 const HUE: Record<Color, Hue> = { success: "green", warning: "amber", danger: "red", info: "blue", neutral: "slate" };
 const TONE: Record<Color, Tone> = { success: "ok", warning: "warn", danger: "bad", info: "info", neutral: "off" };
+const SPARKLINE_COLOR: Record<Color, string> = {
+  success: "stroke-hue-green",
+  info: "stroke-hue-blue",
+  warning: "stroke-warn-bar",
+  danger: "stroke-bad-dot",
+  neutral: "stroke-brand",
+};
+
+function statSparkline(stat: Stat) {
+  const points = stat.sparkline;
+  if (!Array.isArray(points) || points.length < 2) return undefined;
+  if (!points.every((v) => typeof v === "number" && Number.isFinite(v))) return undefined;
+  return <Sparkline values={points} color={SPARKLINE_COLOR[stat.color ?? "neutral"]} />;
+}
 
 /** Signed out or signed in as someone else: the app is leaving the page, so the widget draws nothing. */
 export const leavingPage = (error: unknown): boolean =>
@@ -146,6 +160,7 @@ export function StatsWidget({ widget, ctx }: { widget: StatsNode; ctx: WidgetCon
             chip={stat.badge?.label}
             tone={stat.badge ? TONE[stat.badge.color] : undefined}
             note={statNote(stat, ctx.text)}
+            sparkline={statSparkline(stat)}
             className="h-full justify-start! max-sm:[&>p]:flex-col max-sm:[&>p]:gap-1.5 max-sm:[&>p>span]:mt-0 max-sm:[&>p>span]:max-w-full max-sm:[&>p>span]:flex-none max-sm:[&>p>span]:line-clamp-none"
           />
         ))}

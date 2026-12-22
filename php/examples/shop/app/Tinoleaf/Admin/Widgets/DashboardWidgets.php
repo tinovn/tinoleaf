@@ -47,16 +47,30 @@ final class DashboardWidgets
             ->stat(
                 Stat::money('Doanh thu', static function (WidgetContext $ctx): StatValue {
                     [$current, $previous] = self::activeWindows($ctx);
-                    $sum = static fn (array $period): int => (int) OrderResource::query($ctx->user)
-                        ->where('placed_at', '>=', $period[0])
-                        ->where('placed_at', '<', $period[1])
+                    /** @var Collection<int, Order> $rows */
+                    $rows = OrderResource::query($ctx->user)
+                        ->where('placed_at', '>=', $current[0])
+                        ->where('placed_at', '<', $current[1])
                         ->whereIn('status', [Order::STATUS_NEW, Order::STATUS_SHIP, Order::STATUS_PAID])
-                        ->sum('total');
+                        ->get(['placed_at', 'total']);
 
-                    $now = $sum($current);
-                    $val = StatValue::of($now);
+                    $now = 0;
+                    $points = [];
+                    foreach ($rows as $row) {
+                        $amount = (int) $row->total;
+                        $now += $amount;
+                        if ($row->placed_at !== null) {
+                            $points[] = [$row->placed_at->copy()->setTimezone($ctx->timezone)->format('Y-m-d'), $amount];
+                        }
+                    }
+
+                    $val = StatValue::of($now)->sparkline(self::bucketSparkline($current, $ctx->timezone, $points));
                     if ($previous !== null) {
-                        $before = $sum($previous);
+                        $before = (int) OrderResource::query($ctx->user)
+                            ->where('placed_at', '>=', $previous[0])
+                            ->where('placed_at', '<', $previous[1])
+                            ->whereIn('status', [Order::STATUS_NEW, Order::STATUS_SHIP, Order::STATUS_PAID])
+                            ->sum('total');
                         $val = $val->comparePrevious($now, $before);
                     }
 
@@ -90,23 +104,32 @@ final class DashboardWidgets
             ->stat(
                 Stat::money('Giá trị đơn trung bình', static function (WidgetContext $ctx): StatValue {
                     [$current, $previous] = self::activeWindows($ctx);
-                    $average = static function (array $period) use ($ctx): int {
-                        $base = OrderResource::query($ctx->user)
-                            ->where('placed_at', '>=', $period[0])
-                            ->where('placed_at', '<', $period[1])
-                            ->whereIn('status', [Order::STATUS_NEW, Order::STATUS_SHIP, Order::STATUS_PAID]);
-                        $count = (clone $base)->count();
-                        if ($count === 0) {
-                            return 0;
+                    /** @var Collection<int, Order> $rows */
+                    $rows = OrderResource::query($ctx->user)
+                        ->where('placed_at', '>=', $current[0])
+                        ->where('placed_at', '<', $current[1])
+                        ->whereIn('status', [Order::STATUS_NEW, Order::STATUS_SHIP, Order::STATUS_PAID])
+                        ->get(['placed_at', 'total']);
+
+                    $sum = 0;
+                    $points = [];
+                    foreach ($rows as $row) {
+                        $amount = (int) $row->total;
+                        $sum += $amount;
+                        if ($row->placed_at !== null) {
+                            $points[] = [$row->placed_at->copy()->setTimezone($ctx->timezone)->format('Y-m-d'), $amount];
                         }
+                    }
 
-                        return intdiv((int) $base->sum('total'), $count);
-                    };
-
-                    $now = $average($current);
-                    $val = StatValue::of($now);
+                    $now = $rows->isEmpty() ? 0 : intdiv($sum, $rows->count());
+                    $val = StatValue::of($now)->sparkline(self::bucketAverageSparkline($current, $ctx->timezone, $points));
                     if ($previous !== null) {
-                        $before = $average($previous);
+                        $prevBase = OrderResource::query($ctx->user)
+                            ->where('placed_at', '>=', $previous[0])
+                            ->where('placed_at', '<', $previous[1])
+                            ->whereIn('status', [Order::STATUS_NEW, Order::STATUS_SHIP, Order::STATUS_PAID]);
+                        $prevCount = (clone $prevBase)->count();
+                        $before = $prevCount === 0 ? 0 : intdiv((int) $prevBase->sum('total'), $prevCount);
                         $val = $val->comparePrevious($now, $before);
                     }
 
@@ -178,11 +201,13 @@ final class DashboardWidgets
         return ChartWidget::make('revenue-chart', 'Doanh thu theo ngày')
             ->subtitle('Đơn đã thanh toán theo múi giờ cửa hàng')
             ->bar()
-            ->span(WidgetSpan::Full)
+            ->span(WidgetSpan::Main)
             ->money('VND')
             ->yAxis(true)
             ->highlightLast(true)
             ->every(2)
+            ->tableView()
+            ->csvDownload()
             ->canView([OrderPolicy::class, 'viewAny'])
             ->load(static function (WidgetContext $ctx): ChartData {
                 $appTz = (string) config('app.timezone', 'UTC');
@@ -256,11 +281,131 @@ final class DashboardWidgets
             });
     }
 
+    public static function ordersByStatus(): ChartWidget
+    {
+        return ChartWidget::make('orders-by-status', 'Tỷ trọng đơn theo trạng thái')
+            ->donut()
+            ->span(WidgetSpan::Side)
+            ->number()
+            ->tableView()
+            ->csvDownload()
+            ->canView([OrderPolicy::class, 'viewAny'])
+            ->load(static function (WidgetContext $ctx): ChartData {
+                [$current] = self::activeWindows($ctx);
+                $grouped = OrderResource::query($ctx->user)
+                    ->where('placed_at', '>=', $current[0])
+                    ->where('placed_at', '<', $current[1])
+                    ->selectRaw('status, COUNT(*) as aggregate')
+                    ->groupBy('status')
+                    ->pluck('aggregate', 'status');
+
+                $statuses = [
+                    Order::STATUS_PAID => 'Đã thanh toán',
+                    Order::STATUS_SHIP => 'Đang giao',
+                    Order::STATUS_NEW => 'Chờ xử lý',
+                    Order::STATUS_CANCEL => 'Đã huỷ',
+                    Order::STATUS_REFUND => 'Hoàn tiền',
+                ];
+
+                $labels = [];
+                $counts = [];
+                $total = 0;
+                foreach ($statuses as $key => $label) {
+                    $count = (int) ($grouped[$key] ?? 0);
+                    $labels[] = $label;
+                    $counts[] = $count;
+                    $total += $count;
+                }
+
+                return ChartData::make($labels)
+                    ->summary(self::formatGrouped($total))
+                    ->series(ChartSeries::make('Số đơn', $counts));
+            });
+    }
+
     // docs:end
+
+    private static function formatGrouped(int $amount): string
+    {
+        return number_format($amount, 0, ',', '.');
+    }
 
     private static function formatVnd(int $amount): string
     {
-        return number_format($amount, 0, ',', '.').' đ';
+        return self::formatGrouped($amount).' đ';
+    }
+
+    /**
+     * @param  array{0: CarbonImmutable, 1: CarbonImmutable}  $window
+     * @param  list<array{0: string, 1: int}>  $items
+     * @return list<int>
+     */
+    private static function bucketSparkline(array $window, CarbonTimeZone $timezone, array $items): array
+    {
+        $startLocal = $window[0]->setTimezone($timezone)->startOfDay();
+        $endDate = $window[1]->setTimezone($timezone)->format('Y-m-d');
+        $indexByDate = [];
+        $cursor = $startLocal;
+        $days = 0;
+        while ($cursor->format('Y-m-d') < $endDate && $days < 732) {
+            $indexByDate[$cursor->format('Y-m-d')] = $days;
+            $days++;
+            $cursor = $cursor->addDay();
+        }
+        if ($days < 2) {
+            return [];
+        }
+        $bucketSize = max(1, intdiv($days + 59, 60));
+        $bucketCount = intdiv($days + $bucketSize - 1, $bucketSize);
+        $buckets = array_fill(0, $bucketCount, 0);
+        foreach ($items as [$dateKey, $amount]) {
+            if (isset($indexByDate[$dateKey])) {
+                $buckets[intdiv($indexByDate[$dateKey], $bucketSize)] += $amount;
+            }
+        }
+
+        return $buckets;
+    }
+
+    /**
+     * @param  array{0: CarbonImmutable, 1: CarbonImmutable}  $window
+     * @param  list<array{0: string, 1: int}>  $items
+     * @return list<int>
+     */
+    private static function bucketAverageSparkline(array $window, CarbonTimeZone $timezone, array $items): array
+    {
+        $startLocal = $window[0]->setTimezone($timezone)->startOfDay();
+        $endDate = $window[1]->setTimezone($timezone)->format('Y-m-d');
+        $indexByDate = [];
+        $cursor = $startLocal;
+        $days = 0;
+        while ($cursor->format('Y-m-d') < $endDate && $days < 732) {
+            $indexByDate[$cursor->format('Y-m-d')] = $days;
+            $days++;
+            $cursor = $cursor->addDay();
+        }
+        if ($days < 2) {
+            return [];
+        }
+        $bucketSize = max(1, intdiv($days + 59, 60));
+        $bucketCount = intdiv($days + $bucketSize - 1, $bucketSize);
+        $sums = array_fill(0, $bucketCount, 0);
+        $counts = array_fill(0, $bucketCount, 0);
+        foreach ($items as [$dateKey, $amount]) {
+            if (isset($indexByDate[$dateKey])) {
+                $bucket = intdiv($indexByDate[$dateKey], $bucketSize);
+                $sums[$bucket] += $amount;
+                $counts[$bucket]++;
+            }
+        }
+        $points = [];
+        for ($i = 0; $i < $bucketCount; $i++) {
+            if ($counts[$i] > 0) {
+                $points[] = intdiv($sums[$i], $counts[$i]);
+            }
+        }
+
+        return $points;
     }
 
     /**

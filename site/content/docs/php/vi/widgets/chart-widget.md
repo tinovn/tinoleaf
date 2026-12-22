@@ -6,7 +6,7 @@ description: Biểu đồ cột chồng, cột nhóm, đường và vùng hero v
 order: 73
 ---
 
-`ChartWidget::make($id, $title)` vẽ biểu đồ chuỗi thời gian ngay trên trang tổng quan mà không cần cài thêm thư viện biểu đồ ngoài. Bộ hiển thị ánh xạ trực tiếp bốn biến thể (`bar`, `grouped_bar`, `line`, `area_hero`) lên `BarChart`, `LineChart` và `AreaChart` của `tino-ui`, nạp dữ liệu độc lập từ `GET {path}/_widgets/{id}?range=<key>` và hỗ trợ dò điểm bằng chuột, chạm hoặc bàn phím (`Tab`, `ArrowLeft`, `ArrowRight`, `Home`, `End`).
+`ChartWidget::make($id, $title)` vẽ biểu đồ trên trang tổng quan mà không cần cài thêm thư viện biểu đồ ngoài. Bộ hiển thị ánh xạ trực tiếp năm biến thể (`bar`, `grouped_bar`, `line`, `area_hero`, `donut`) lên `BarChart`, `LineChart`, `AreaChart` và `DonutChart` của `tino-ui`, nạp dữ liệu độc lập từ `GET {path}/_widgets/{id}?range=<key>`, hỗ trợ dò điểm bằng chuột, chạm hoặc bàn phím (`Tab`, `ArrowLeft`, `ArrowRight`, `Home`, `End`) và tuỳ chọn chuyển sang bảng số hoặc tải CSV ngay trên trình duyệt.
 
 :::showcase widget-chart
 
@@ -18,13 +18,28 @@ order: 73
 
 ### `ChartWidget::make` và biến thể hiển thị {#variants}
 
-Khởi tạo widget biểu đồ với `$id` chuẩn slug (duy nhất giữa mọi widget trên panel) và tiêu đề không rỗng. Biến thể mặc định là cột chồng `->bar()`, có thể chuyển sang cột nhóm `->groupedBar()`, biểu đồ đường `->line()` hoặc vùng hero nền tối `->areaHero()`.
+Khởi tạo widget biểu đồ với `$id` chuẩn slug (duy nhất giữa mọi widget trên panel) và tiêu đề không rỗng. Biến thể mặc định là cột chồng `->bar()`, có thể chuyển sang cột nhóm `->groupedBar()`, biểu đồ đường `->line()`, vùng hero nền tối `->areaHero()` hoặc biểu đồ tròn tỷ trọng `->donut()`.
 
-```php check="ChartWidget,subtitle,bar,groupedBar,line,areaHero,span,WidgetSpan"
+```php check="ChartWidget,subtitle,bar,groupedBar,line,areaHero,donut,span,WidgetSpan"
 ChartWidget::make('revenue-chart', 'Doanh thu theo ngày')
     ->subtitle('Đơn đã thanh toán theo múi giờ cửa hàng')
     ->bar()
     ->span(WidgetSpan::Main);
+```
+
+### Biểu đồ tròn Donut, chế độ Bảng số và tải CSV (`donut`, `tableView`, `csvDownload`) {#donut-table-csv}
+
+- `->donut()` vẽ vòng tròn tỷ trọng từ đúng `1` chuỗi số không âm (tối đa `6` lát lớn nhất + tự gom phần dư vào lát `"Khác"`, chú giải luôn kèm giá trị và `%` trên bảng màu độc lập với bộ màu giao diện). Nhiều hơn `1` chuỗi hoặc có số âm sẽ trả lỗi `500` cô lập riêng widget.
+- `->tableView()` (mặc định tắt) bật thanh gạt `Biểu đồ | Bảng số` ngay đầu thẻ mà không gọi lại máy chủ (riêng `donut` có thêm cột `Tỷ trọng`).
+- `->csvDownload()` (mặc định tắt) bật nút `Tải CSV` trên trình duyệt từ dữ liệu đang hiển thị (UTF-8 BOM và tự khử công thức CSV).
+
+```php check="ChartWidget,donut,span,WidgetSpan,number,tableView,csvDownload"
+ChartWidget::make('orders-by-status', 'Tỷ trọng đơn theo trạng thái')
+    ->donut()
+    ->span(WidgetSpan::Side)
+    ->number()
+    ->tableView()
+    ->csvDownload();
 ```
 
 ### Định dạng giá trị (`number`, `money`, `percent`, `currency`) {#format}

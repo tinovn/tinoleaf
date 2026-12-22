@@ -3,7 +3,7 @@
 //  2. ConflictDialog distinguishes "Trùng trường đang sửa" (`StatusBadge tone="warn"`) vs "Đã đổi trên máy chủ"
 //     (`StatusBadge tone="info"`), and NEVER renders a server value the server did not send (displaying
 //     "Ngoài phạm vi xem" for omitted fields and out-of-scope masked `belongs_to` foreign keys).
-//  3. "Quay lại xem" keeps user edits + top warning banner; "Tải bản mới trên máy chủ" loads server data and
+//  3. "Quay lại biểu mẫu" keeps user edits + top warning banner; "Tải bản mới trên máy chủ" loads server data and
 //     clears dirty state; "Ghi đè thay đổi của tôi" syncs untouched fields and PATCHes ONLY user-dirty fields
 //     with `_expected_version = conflict.current_version`.
 //  4. InlineEditPopover handles `409` inline without losing draft, overwrites on second Save, and refreshes `_rows` on Cancel.
@@ -90,8 +90,8 @@ describe("FormPage optimistic locking & ConflictDialog", () => {
     expect(within(dialog).getByText(/420\.000/)).toBeTruthy();
     expect(within(dialog).getByText("BKD-20-SRV")).toBeTruthy();
 
-    // 1. "Quay lại xem" closes the dialog, preserves typed input, and leaves a warning banner on the form.
-    await user.click(within(dialog).getByRole("button", { name: "Quay lại xem" }));
+    // 1. "Quay lại biểu mẫu" closes the dialog, preserves typed input, and leaves a warning banner on the form.
+    await user.click(within(dialog).getByRole("button", { name: "Quay lại biểu mẫu" }));
     expect(screen.queryByRole("dialog", { name: "Phát hiện thay đổi mới trên máy chủ" })).toBeNull();
     expect((screen.getByRole("textbox", { name: "Tên sản phẩm" }) as HTMLInputElement).value).toBe(
       "Bánh kem dâu 24 cm",

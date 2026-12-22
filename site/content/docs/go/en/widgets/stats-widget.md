@@ -79,12 +79,12 @@ tinoleaf.StatMoney("Revenue", func(ctx tinoleaf.WidgetContext[models.User]) (tin
 }).Icon(schema.IconCoins).Color(schema.ColorSuccess).Description("Compared to last month")
 ```
 
-### `tinoleaf.Value`, `Trend`, `Badge`, `Description` {#stat-value}
+### `tinoleaf.Value`, `Trend`, `Badge`, `Description`, `Sparkline` {#stat-value}
 
-`tinoleaf.Value` accepts finite numbers (`NaN` or `Inf` causes that widget alone to answer `500`). `.Trend(float64)` adds a signed percent chip (`+12.1%` green, negative red, `0.0%` neutral; `NaN`/`Inf` trends omit the chip); `.Badge(label, schema.Color)` takes precedence over `.Trend(..)`; `.Description(..)` overrides `Stat.Description`.
+`tinoleaf.Value` accepts finite numbers (`NaN` or `Inf` causes that widget alone to answer `500`). `.Trend(float64)` adds a signed percent chip (`+12.1%` green, negative red, `0.0%` neutral; `NaN`/`Inf` trends omit the chip); `.Badge(label, schema.Color)` takes precedence over `.Trend(..)`; `.Description(..)` overrides `Stat.Description`; `.Sparkline(points)` attaches `2..=60` finite trend points drawn inside the KPI card (fewer than `2` points are omitted; `> 60` points or `NaN`/`Inf` fails that widget alone with `500`).
 
-```go check="Value,Trend,Badge,Description,ColorWarning"
-growing := tinoleaf.Value(128400000).Trend(12.1)
+```go check="Value,Trend,Badge,Description,Sparkline,ColorWarning"
+growing := tinoleaf.Value(128400000).Trend(12.1).Sparkline([]float64{12500000, 18400000, 15200000, 22100000})
 alert := tinoleaf.Value(3).Badge("Low stock", schema.ColorWarning).Description("Items below threshold")
 ```
 

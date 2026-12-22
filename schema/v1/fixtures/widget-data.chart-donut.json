@@ -1,0 +1,22 @@
+{
+  "labels": [
+    "Đã thanh toán",
+    "Đang giao",
+    "Chờ xử lý",
+    "Đã huỷ",
+    "Hoàn tiền"
+  ],
+  "series": [
+    {
+      "name": "Số đơn",
+      "values": [
+        64,
+        18,
+        12,
+        4,
+        2
+      ]
+    }
+  ],
+  "summary": "100"
+}

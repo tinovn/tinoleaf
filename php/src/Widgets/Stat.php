@@ -167,6 +167,8 @@ final class Stat
                 : null;
         }
 
+        $sparkline = self::validateSparkline($this->label, $value->getSparkline());
+
         return new SchemaStat(
             label: $this->label,
             value: $value->getValue(),
@@ -178,7 +180,47 @@ final class Stat
             icon: $this->icon,
             color: $this->color,
             previous_value: $previousValue,
+            sparkline: $sparkline,
         );
+    }
+
+    /**
+     * @param  list<int|float>  $raw
+     * @return list<int|float>
+     */
+    private static function validateSparkline(string $label, array $raw): array
+    {
+        if (count($raw) > StatValue::MAX_SPARKLINE_POINTS) {
+            throw new InvalidArgumentException(
+                sprintf(
+                    'the stat "%s" has %d sparkline points; maximum is %d',
+                    $label,
+                    count($raw),
+                    StatValue::MAX_SPARKLINE_POINTS,
+                ),
+            );
+        }
+
+        $points = [];
+        foreach ($raw as $index => $point) {
+            if (is_float($point)) {
+                if (! is_finite($point)) {
+                    throw new InvalidArgumentException(
+                        sprintf('the stat "%s" has a non-finite sparkline value at index %d', $label, $index),
+                    );
+                }
+                if ($point == 0.0) {
+                    $point = 0.0;
+                }
+            }
+            $points[] = $point;
+        }
+
+        if (count($points) < 2) {
+            return [];
+        }
+
+        return $points;
     }
 
     private static function formatStatValue(

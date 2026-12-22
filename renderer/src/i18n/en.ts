@@ -529,4 +529,13 @@ export const en: Text = {
   conflictCellChanged: (val) => `Server value changed to ${val}. Press Save again to overwrite.`,
   conflictActionReloaded:
     "This record changed in another session. Data has been refreshed — confirm again to proceed.",
+  // Donut chart, table view, and CSV download (1.19)
+  chartViewModeLabel: "Chart display mode",
+  chartViewChart: "Chart",
+  chartViewTable: "Table",
+  chartDownloadCsv: "Download CSV",
+  chartColCategory: "Item",
+  chartColShare: "Share",
+  chartOtherSlice: "Other",
+  chartTotalLabel: "Total",
 };

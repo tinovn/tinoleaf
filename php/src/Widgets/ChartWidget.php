@@ -43,6 +43,10 @@ final class ChartWidget extends Widget
 
     private ?string $defaultRange = null;
 
+    private bool $tableView = false;
+
+    private bool $csvDownload = false;
+
     private ?Closure $fetch = null;
 
     private function __construct(string $id, string $title)
@@ -94,6 +98,27 @@ final class ChartWidget extends Widget
     public function areaHero(): self
     {
         $this->variant = ChartVariant::AreaHero;
+
+        return $this;
+    }
+
+    public function donut(): self
+    {
+        $this->variant = ChartVariant::Donut;
+
+        return $this;
+    }
+
+    public function tableView(bool $on = true): self
+    {
+        $this->tableView = $on;
+
+        return $this;
+    }
+
+    public function csvDownload(bool $on = true): self
+    {
+        $this->csvDownload = $on;
 
         return $this;
     }
@@ -309,6 +334,8 @@ final class ChartWidget extends Widget
             every: $this->every,
             ranges: $this->getRanges(),
             default_range: ($this->defaultRange !== null && $this->defaultRange !== '') ? $this->defaultRange : null,
+            table_view: $this->tableView,
+            csv_download: $this->csvDownload,
         );
     }
 
@@ -383,6 +410,15 @@ final class ChartWidget extends Widget
                 ),
             );
         }
+        if ($this->variant === ChartVariant::Donut && count($rawSeries) > 1) {
+            throw new InvalidArgumentException(
+                sprintf(
+                    'chart widget `%s` with variant `donut` returned %d series; at most 1 is allowed',
+                    $this->id,
+                    count($rawSeries),
+                ),
+            );
+        }
 
         $labelCount = count($labels);
         $series = [];
@@ -421,6 +457,16 @@ final class ChartWidget extends Widget
                     if ($v == 0.0) {
                         $v = 0.0;
                     }
+                }
+                if ($this->variant === ChartVariant::Donut && $v < 0) {
+                    throw new InvalidArgumentException(
+                        sprintf(
+                            'chart widget `%s` with variant `donut` series "%s" has a negative value at index %d',
+                            $this->id,
+                            $entry->getName(),
+                            $i,
+                        ),
+                    );
                 }
                 $values[] = $v;
             }
