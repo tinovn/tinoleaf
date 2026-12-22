@@ -441,6 +441,19 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
             && page["table"].get("saved_views") == Some(&json!({"can_share": true})),
         "page.all-kinds.json must cover Table.tabs, Table.default_tab, and Table.saved_views (v1.16)"
     );
+    assert!(
+        page["table"]["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|col| col["type"] == "money" && col["summaries"] == json!(["sum", "avg"]))
+            && page["table"]["columns"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|col| col["type"] == "number" && col["summaries"] == json!(["sum", "min", "max"])),
+        "page.all-kinds.json must cover column summaries on money and number columns (v1.17)"
+    );
     assert_eq!(
         used,
         node_types_in_schema(&root),

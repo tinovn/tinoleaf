@@ -1,26 +1,29 @@
 //! `GET {path}/_rows/{resource}`: one page of rows (`schema/v1/http-contract.md` §4, §5). Every value the
 //! request names (sort column, filter, search) must be declared on the table; values are always bound.
 
+use std::any::TypeId;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::db::{Builder, col};
+use laravel::db::{self, Builder, FromRow, Row as DbRow, Selection, col};
 use laravel::http::{Json, Request};
 use laravel::model::Model;
+use laravel::numeric::Decimal;
 use laravel::routing::Params;
 use laravel::validation::invalid;
-use serde_json::{Map, Value};
+use serde_json::{Map, Number, Value};
 use std::sync::Arc;
 
 use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
 use super::{cell_edit, trash, uploads};
 use crate::column::{ColumnSpec, Relation};
+use crate::commands::sensitive_fields;
 use crate::form::{Form, FormSpec};
 use crate::i18n::Text;
 use crate::link_url::{checked_link_url, checked_optional_url};
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ColumnKind, Row, RowAction, RowCan, SortDirection};
+use crate::schema::{ColumnKind, ColumnSummaryValue, Row, RowAction, RowCan, SortDirection, SummaryKind};
 use crate::search::{self, MAX_QUERY_CHARS, qualified};
 use crate::table::{Table, TableSpec};
 
@@ -99,13 +102,152 @@ async fn rows_of_inner<R: Resource>(
     builder: Builder<R::Model>,
 ) -> laravel::Result<Value> {
     let builder = filtered::<R>(panel, user, &query, &table, builder)?;
+    let summary_builder = builder.clone();
     let page = builder
         .paginate(page_size(query.per_page, table.schema.per_page))
         .await?;
+    let summaries = if page.total() > 0 {
+        compute_summaries::<R>(&summary_builder, &table.columns, page.items().first()).await?
+    } else {
+        BTreeMap::new()
+    };
     let rows = project_inner::<R>(panel, user, &table.columns, editable_form, page.items()).await?;
     let mut rows = rows.into_iter();
     let page = page.map(|_| rows.next().expect("one row for each model of the page"));
-    Ok(serde_json::to_value(page)?)
+    let mut payload = serde_json::to_value(page)?;
+    if !summaries.is_empty()
+        && let Value::Object(ref mut obj) = payload
+    {
+        obj.insert("summaries".to_owned(), serde_json::to_value(summaries)?);
+    }
+    Ok(payload)
+}
+
+struct SummaryRow(Vec<Option<Number>>);
+
+impl FromRow for SummaryRow {
+    fn from_row(row: &DbRow) -> laravel::Result<Self> {
+        let mut out = Vec::with_capacity(row.len());
+        for idx in 0..row.len() {
+            out.push(decode_summary_number(row, idx)?);
+        }
+        Ok(Self(out))
+    }
+}
+
+fn f64_to_json_number(value: f64) -> Option<Number> {
+    if !value.is_finite() {
+        return None;
+    }
+    const MAX_SAFE_INT: f64 = 9_007_199_254_740_991.0;
+    if value.fract() == 0.0 && (-MAX_SAFE_INT..=MAX_SAFE_INT).contains(&value) {
+        return Some(Number::from(value as i64));
+    }
+    Number::from_f64(value)
+}
+
+fn decode_summary_number(row: &DbRow, idx: usize) -> laravel::Result<Option<Number>> {
+    if let Ok(opt) = row.try_get::<Option<i64>>(idx) {
+        return Ok(opt.map(Number::from));
+    }
+    if let Ok(opt) = row.try_get::<Option<u64>>(idx) {
+        return Ok(opt.map(Number::from));
+    }
+    if let Ok(opt) = row.try_get::<Option<Decimal>>(idx) {
+        return Ok(match opt {
+            None => None,
+            Some(dec) => {
+                let text = dec.to_string();
+                if let Ok(int_val) = text.parse::<i64>() {
+                    Some(Number::from(int_val))
+                } else {
+                    text.parse::<f64>().ok().and_then(f64_to_json_number)
+                }
+            }
+        });
+    }
+    let opt = row.try_get::<Option<f64>>(idx)?;
+    Ok(opt.and_then(f64_to_json_number))
+}
+
+/// Computes `Rows.summaries` in a single bound aggregate SQL query over `builder` (before pagination,
+/// stripped of `ORDER BY`). Only server-declared, non-sensitive numeric/money columns are aggregated.
+pub(crate) async fn compute_summaries<R: Resource>(
+    builder: &Builder<R::Model>,
+    columns: &[ColumnSpec],
+    sample_model: Option<&R::Model>,
+) -> laravel::Result<BTreeMap<String, ColumnSummaryValue>> {
+    let key_name = <R::Model as Model>::META.key.name();
+    let is_user_model = TypeId::of::<R::Model>() == TypeId::of::<R::User>();
+    let sample_fields = match sample_model {
+        Some(model) => Some(fields_and_key(model, key_name)?.0),
+        None => None,
+    };
+
+    let mut slots: Vec<(&str, SummaryKind)> = Vec::new();
+    let mut selections: Vec<Selection> = Vec::new();
+
+    for column in columns {
+        let summaries = column.schema.summaries();
+        if summaries.is_empty() {
+            continue;
+        }
+        if !matches!(column.schema.kind, ColumnKind::Number { .. } | ColumnKind::Money { .. }) {
+            continue;
+        }
+        if column.relation.is_some() || !crate::search::sql::plain_identifier(column.source) {
+            continue;
+        }
+        if column.source == key_name || column.source.ends_with("_id") {
+            continue;
+        }
+        if sensitive_fields::reason(column.source, false, column.source == key_name, is_user_model).is_some() {
+            continue;
+        }
+        if let Some(fields) = &sample_fields
+            && !fields.contains_key(column.source)
+        {
+            continue;
+        }
+        for &kind in summaries {
+            let alias = format!("s{}", slots.len());
+            let expr = col(format!("_tl_sum.{}", column.source));
+            let agg = match kind {
+                SummaryKind::Sum => expr.sum(),
+                SummaryKind::Avg => expr.avg(),
+                SummaryKind::Min => expr.min(),
+                SummaryKind::Max => expr.max(),
+            };
+            selections.push(agg.alias(alias));
+            slots.push((column.schema.name.as_str(), kind));
+        }
+    }
+
+    if selections.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+
+    let source = db::sub(builder.clone().unordered(), "_tl_sum");
+    let agg_query = Builder::<()>::new(builder.on.clone(), source).select(selections);
+    let Some(SummaryRow(values)) = agg_query.first::<SummaryRow>().await? else {
+        return Ok(BTreeMap::new());
+    };
+
+    let mut grouped: BTreeMap<String, ColumnSummaryValue> = BTreeMap::new();
+    for ((col_name, kind), val) in slots.into_iter().zip(values) {
+        let Some(num) = val else {
+            continue;
+        };
+        let entry = grouped.entry(col_name.to_owned()).or_default();
+        match kind {
+            SummaryKind::Sum => entry.sum = Some(num),
+            SummaryKind::Avg => entry.avg = Some(num),
+            SummaryKind::Min => entry.min = Some(num),
+            SummaryKind::Max => entry.max = Some(num),
+        }
+    }
+    grouped.retain(|_, v| !v.is_empty());
+    Ok(grouped)
 }
 
 enum SortTarget<'a> {

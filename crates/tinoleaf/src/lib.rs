@@ -73,9 +73,9 @@ pub use request_context::RequestContext;
 pub use resource::Resource;
 pub use saved_views::SavedViews;
 pub use schema::{
-    Choice, ContextChoices, ContextOption, LoginHero, RepeaterItem, SCHEMA_VERSION, SavedViewItem, SavedViewState,
-    SavedViewsCapability, SavedViewsListResponse, TabCountsResponse, TableCustomizableSpec, TableDensity,
-    TablePreferencePayload, TableTabSpec,
+    Choice, ColumnSummaryValue, ContextChoices, ContextOption, LoginHero, RepeaterItem, SCHEMA_VERSION, SavedViewItem,
+    SavedViewState, SavedViewsCapability, SavedViewsListResponse, SummaryKind, TabCountsResponse,
+    TableCustomizableSpec, TableDensity, TablePreferencePayload, TableTabSpec,
 };
 pub use table::{Table, TableTab};
 pub use widget::{
@@ -89,7 +89,7 @@ pub mod prelude {
         ActionConfirm, ActionConfirmKind, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant, Choice, Color,
         ContextChoices, ContextOption, DashboardPeriodSpec, FilterFieldKind, FilterFieldSpec, FilterMatch, FilterQuery,
         FilterRule, FilterRuleOp, Icon, Locale, LoginHero, PeriodPreset, PeriodPresetKind, RelationCan, RelationKind,
-        RepeaterItem, SortDirection, TableDensity, WidgetSpan,
+        RepeaterItem, SortDirection, SummaryKind, TableDensity, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,

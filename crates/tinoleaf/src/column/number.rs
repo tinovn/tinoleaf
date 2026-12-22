@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 
 use super::{ColumnBase, TableColumn, column_options};
-use crate::schema::{ColumnKind, EditableCellKind, EditableCellSpec};
+use crate::schema::{ColumnKind, EditableCellKind, EditableCellSpec, SummaryKind};
 use crate::value::NumberValue;
 
 /// A column shown as a number: `NumberColumn::make(Product::stock).suffix("cái")`.
@@ -13,6 +13,7 @@ pub struct NumberColumn<M> {
     decimals: Option<u8>,
     suffix: Option<String>,
     editable: bool,
+    summaries: Vec<SummaryKind>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -26,6 +27,7 @@ impl<M: Model> NumberColumn<M> {
             decimals: None,
             suffix: None,
             editable: false,
+            summaries: Vec::new(),
             model: PhantomData,
         }
     }
@@ -51,6 +53,40 @@ impl<M: Model> NumberColumn<M> {
         self.editable = true;
         self
     }
+
+    /// Adds one aggregate summary (`sum`, `avg`, `min`, or `max`) computed across all filtered records
+    /// on the server and instantly over selected rows in the browser (`schema/v1` 1.17).
+    #[must_use]
+    pub fn summarize(mut self, kind: SummaryKind) -> Self {
+        if !self.summaries.contains(&kind) {
+            self.summaries.push(kind);
+        }
+        self
+    }
+
+    /// Summarizes the sum across all filtered records (and selected rows).
+    #[must_use]
+    pub fn sum(self) -> Self {
+        self.summarize(SummaryKind::Sum)
+    }
+
+    /// Summarizes the arithmetic average across all filtered records (and selected rows).
+    #[must_use]
+    pub fn avg(self) -> Self {
+        self.summarize(SummaryKind::Avg)
+    }
+
+    /// Summarizes the minimum value across all filtered records (and selected rows).
+    #[must_use]
+    pub fn min(self) -> Self {
+        self.summarize(SummaryKind::Min)
+    }
+
+    /// Summarizes the maximum value across all filtered records (and selected rows).
+    #[must_use]
+    pub fn max(self) -> Self {
+        self.summarize(SummaryKind::Max)
+    }
 }
 
 impl<M> From<NumberColumn<M>> for TableColumn<M> {
@@ -69,6 +105,7 @@ impl<M> From<NumberColumn<M>> for TableColumn<M> {
             decimals: column.decimals,
             suffix: column.suffix,
             editable,
+            summaries: column.summaries,
         };
         let mut spec = column.base.spec(name, kind, None);
         spec.editable = column.editable;
