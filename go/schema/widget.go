@@ -121,6 +121,8 @@ const (
 	ChartVariantLine ChartVariant = "line"
 	// ChartVariantAreaHero renders a hero-styled single-series area chart.
 	ChartVariantAreaHero ChartVariant = "area_hero"
+	// ChartVariantDonut renders a proportional ring chart (schema/v1 1.19).
+	ChartVariantDonut ChartVariant = "donut"
 )
 
 // ChartValueFormat selects how a ChartWidget formats axis and tooltip values.
@@ -155,6 +157,8 @@ type ChartWidget struct {
 	Every         int                `json:"every,omitzero"`
 	Ranges        []ChartRangeOption `json:"ranges,omitempty"`
 	DefaultRange  string             `json:"default_range,omitempty"`
+	TableView     bool               `json:"table_view,omitzero"`
+	CSVDownload   bool               `json:"csv_download,omitzero"`
 }
 
 func (ChartWidget) isWidget() {}
@@ -201,6 +205,7 @@ type Stat struct {
 	Icon          Icon       `json:"icon,omitempty"`
 	Color         Color      `json:"color,omitempty"`
 	PreviousValue string     `json:"previous_value,omitempty"`
+	Sparkline     []float64  `json:"sparkline,omitempty"`
 }
 
 // PeriodPresetKind identifies a built-in dashboard period preset (schema/v1 1.14).

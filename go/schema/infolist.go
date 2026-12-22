@@ -146,6 +146,7 @@ type MoneyEntry struct {
 	Currency string    `json:"currency"`
 	Decimals *int      `json:"decimals,omitempty"`
 	Span     EntrySpan `json:"span,omitempty"`
+	InWords  bool      `json:"in_words,omitzero"`
 }
 
 func (MoneyEntry) isEntry() {}
@@ -213,6 +214,7 @@ type DateEntry struct {
 	Label  string     `json:"label"`
 	Format DateFormat `json:"format"`
 	Span   EntrySpan  `json:"span,omitempty"`
+	Lunar  bool       `json:"lunar,omitzero"`
 }
 
 func (DateEntry) isEntry() {}

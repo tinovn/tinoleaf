@@ -25,6 +25,7 @@ type Row struct {
 	Media      map[string]string `json:"media,omitempty"`
 	URLs       map[string]string `json:"_urls,omitempty"`
 	ActionURLs map[string]string `json:"_action_urls,omitempty"`
+	Version    string            `json:"_version,omitempty"`
 	Values     map[string]Scalar `json:",embed"`
 }
 
@@ -220,14 +221,16 @@ type Record struct {
 	MultiLabels map[string]map[string]string `json:"multi_labels,omitempty"`
 	Files       map[string][]FileItem        `json:"files,omitempty"`
 	Can         RowCan                       `json:"can"`
+	Version     string                       `json:"version,omitempty"`
 }
 
 // InfolistRecord is the response of GET {path}/_infolist/{resource}/{key}.
 type InfolistRecord struct {
-	Key  string            `json:"key"`
-	Data map[string]Scalar `json:"data"`
-	URLs map[string]string `json:"_urls,omitempty"`
-	Can  RowCan            `json:"can"`
+	Key     string            `json:"key"`
+	Data    map[string]Scalar `json:"data"`
+	URLs    map[string]string `json:"_urls,omitempty"`
+	Can     RowCan            `json:"can"`
+	Version string            `json:"version,omitempty"`
 }
 
 // Saved is the response of POST (201) and PATCH (200) on _records.
@@ -289,6 +292,16 @@ type ValidationError struct {
 	Errors  map[string][]string `json:"errors"`
 }
 
+// RecordConflictError is the JSON body returned for HTTP 409 Conflict when an optimistic concurrency check fails (schema/v1 1.19).
+type RecordConflictError struct {
+	Message            string                       `json:"message"`
+	CurrentVersion     string                       `json:"current_version"`
+	CurrentData        map[string]FieldValue        `json:"current_data,omitempty"`
+	CurrentLabels      map[string]string            `json:"current_labels,omitempty"`
+	CurrentMultiLabels map[string]map[string]string `json:"current_multi_labels,omitempty"`
+	ChangedFields      []string                     `json:"changed_fields,omitempty"`
+}
+
 // LoginRequest is the JSON request body of POST {path}/_login.
 type LoginRequest struct {
 	Email    string `json:"email"`
@@ -323,10 +336,11 @@ type ReorderRequest struct {
 
 // ActionRequest is the JSON request body of POST {path}/_action/{resource}/{action}.
 type ActionRequest struct {
-	Key    string      `json:"key,omitempty"`
-	IDs    []string    `json:"ids,omitempty"`
-	Reason string      `json:"reason,omitempty"`
-	Data   RecordInput `json:"data,omitempty"`
+	Key             string      `json:"key,omitempty"`
+	IDs             []string    `json:"ids,omitempty"`
+	Reason          string      `json:"reason,omitempty"`
+	Data            RecordInput `json:"data,omitempty"`
+	ExpectedVersion string      `json:"expected_version,omitempty"`
 }
 
 // OptionsRequest is the JSON request body of POST {path}/_options/{resource}/{field_path}.
@@ -344,8 +358,9 @@ type RecordInput map[string]FieldValue
 
 // CellUpdateRequest is the JSON request body of PATCH {path}/_records/{resource}/{key}/_cell.
 type CellUpdateRequest struct {
-	Column string `json:"column"`
-	Value  Scalar `json:"value"`
+	Column          string `json:"column"`
+	Value           Scalar `json:"value"`
+	ExpectedVersion string `json:"expected_version,omitempty"`
 }
 
 // UnmarshalJSONFrom decodes CellUpdateRequest while requiring both "column" and "value" and rejecting unknown members.
@@ -368,6 +383,9 @@ func (r *CellUpdateRequest) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 	if !present["value"] {
 		return fmt.Errorf("schema: CellUpdateRequest is missing \"value\"")
+	}
+	if nulls["expected_version"] {
+		return fmt.Errorf("schema: CellUpdateRequest \"expected_version\" must be a string")
 	}
 	if nulls["value"] {
 		a.Value = Null()
