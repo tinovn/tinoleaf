@@ -386,6 +386,11 @@ final class PanelChecker
                     whereTable: "widget `{$wid}` table",
                     columns: $widget->getColumns(),
                 );
+                ResourceInspector::checkNoSummaryColumns(
+                    panelId: $panelId,
+                    whereTable: "widget `{$wid}` table",
+                    columns: $widget->getColumns(),
+                );
             }
         }
     }

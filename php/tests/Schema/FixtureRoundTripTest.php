@@ -15,6 +15,7 @@ use Tinoleaf\Schema\Json;
 use Tinoleaf\Schema\JsonField;
 use Tinoleaf\Schema\MoneyColumn;
 use Tinoleaf\Schema\MultiSelectField;
+use Tinoleaf\Schema\NumberColumn;
 use Tinoleaf\Schema\Page;
 use Tinoleaf\Schema\RelationKind;
 use Tinoleaf\Schema\RepeaterField;
@@ -192,7 +193,8 @@ final class FixtureRoundTripTest extends TestCase
         $this->assertContains(RelationKind::BelongsToMany, $relKinds);
 
         $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof TextColumn && $c->limit !== null && $c->link !== null));
-        $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof MoneyColumn && $c->editable !== null));
+        $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof MoneyColumn && $c->editable !== null && $c->summaries !== []));
+        $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof NumberColumn && $c->summaries !== []));
         $this->assertNotEmpty($page->table->tabs);
         $this->assertSame('all', $page->table->default_tab);
         $this->assertTrue($page->table->saved_views?->can_share);

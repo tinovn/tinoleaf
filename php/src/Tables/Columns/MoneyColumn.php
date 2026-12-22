@@ -7,6 +7,7 @@ namespace Tinoleaf\Tables\Columns;
 use Tinoleaf\Schema\EditableCellKind;
 use Tinoleaf\Schema\EditableCellSpec;
 use Tinoleaf\Schema\MoneyColumn as SchemaMoneyColumn;
+use Tinoleaf\Schema\SummaryKind;
 
 /** Displays an integer minor-unit money amount (VND by default, omitting decimals when unset). */
 final class MoneyColumn extends Column
@@ -14,6 +15,9 @@ final class MoneyColumn extends Column
     private string $currency = 'VND';
 
     private ?int $decimals = null;
+
+    /** @var list<SummaryKind> */
+    private array $summaries = [];
 
     public static function make(string $column): self
     {
@@ -55,6 +59,49 @@ final class MoneyColumn extends Column
         return $this->decimals;
     }
 
+    /**
+     * Adds one aggregate summary (`sum`, `avg`, `min`, or `max`) computed across all filtered records
+     * on the server and instantly over selected rows in the browser (`schema/v1` 1.17).
+     */
+    public function summarize(SummaryKind $kind): self
+    {
+        if (! in_array($kind, $this->summaries, true)) {
+            $this->summaries[] = $kind;
+        }
+
+        return $this;
+    }
+
+    /** Summarizes the sum across all filtered records (and selected rows). */
+    public function sum(): self
+    {
+        return $this->summarize(SummaryKind::Sum);
+    }
+
+    /** Summarizes the arithmetic average across all filtered records (and selected rows). */
+    public function avg(): self
+    {
+        return $this->summarize(SummaryKind::Avg);
+    }
+
+    /** Summarizes the minimum value across all filtered records (and selected rows). */
+    public function min(): self
+    {
+        return $this->summarize(SummaryKind::Min);
+    }
+
+    /** Summarizes the maximum value across all filtered records (and selected rows). */
+    public function max(): self
+    {
+        return $this->summarize(SummaryKind::Max);
+    }
+
+    /** @return list<SummaryKind> */
+    public function getSummaries(): array
+    {
+        return $this->summaries;
+    }
+
     public function toSchema(): SchemaMoneyColumn
     {
         return new SchemaMoneyColumn(
@@ -68,6 +115,7 @@ final class MoneyColumn extends Column
             editable: $this->resolvedEditable ?? ($this->editable
                 ? new EditableCellSpec(kind: EditableCellKind::Money)
                 : null),
+            summaries: $this->summaries,
         );
     }
 }

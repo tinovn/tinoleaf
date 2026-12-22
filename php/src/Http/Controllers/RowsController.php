@@ -50,10 +50,12 @@ final class RowsController
             return $query;
         }
 
+        $summaryQuery = clone $query;
         $perPage = ListQueryBuilder::pageSize($request->query('per_page'), $table->getExplicitPerPage());
         $paginator = $query->paginate($perPage);
+        $summaries = $paginator->total() > 0 ? RowProjector::summarize($summaryQuery, $table) : [];
         $projected = RowProjector::project($panel, $user, $resourceClass, $paginator->items(), $table, includeEditable: true);
-        $rows = RowProjector::toRows($paginator, $projected);
+        $rows = RowProjector::toRows($paginator, $projected, $summaries);
 
         return new Response(
             Json::encode($rows),

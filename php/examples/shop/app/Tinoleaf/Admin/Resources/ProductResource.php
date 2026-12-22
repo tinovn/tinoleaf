@@ -130,14 +130,16 @@ final class ProductResource extends Resource
                 MoneyColumn::make('price')
                     ->label('Giá bán')
                     ->sortable()
-                    ->editable(),
+                    ->editable()
+                    ->avg(),
             )
             ->column(
                 NumberColumn::make('stock')
                     ->label('Tồn kho')
                     ->suffix('cái')
                     ->sortable()
-                    ->editable(),
+                    ->editable()
+                    ->sum(),
             )
             // docs:end
             ->column(ToggleColumn::make('is_visible')->label('Hiện'))
