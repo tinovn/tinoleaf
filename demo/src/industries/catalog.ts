@@ -128,6 +128,66 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     },
     load: () => import("./van-chuyen/index.ts"),
   },
+  {
+    id: "nhan-su",
+    name: "Nhân sự",
+    shortName: "Nhân sự",
+    description: "Quản lý hồ sơ nhân viên, cơ cấu phòng ban, chấm công, phê duyệt nghỉ phép, bảng lương thực lĩnh và tuyển dụng ứng viên.",
+    icon: "users",
+    palette: "violet",
+    font: "nunito",
+    corners: "soft",
+    preview: {
+      nav: ["Tổng quan", "Việc cần duyệt", "Nhân viên", "Bảng lương"],
+      stats: [
+        { label: "Chấm công", value: "2.199 lượt" },
+        { label: "Đúng giờ", value: "95,9%" },
+        { label: "Quỹ lương", value: "1,7 tỷ" },
+      ],
+      bars: [95, 78, 56, 44, 30],
+    },
+    load: () => import("./nhan-su/index.ts"),
+  },
+  {
+    id: "cho-thue-nha",
+    name: "Cho thuê căn hộ",
+    shortName: "Cho thuê",
+    description: "Quản lý toà nhà, quỹ căn hộ, hợp đồng thuê theo kỳ hạn, khách lưu trú và đối soát hoá đơn tiền phòng điện nước hằng tháng.",
+    icon: "key",
+    palette: "teal",
+    font: "source",
+    corners: "soft",
+    preview: {
+      nav: ["Tổng quan", "Hợp đồng đến hạn", "Căn hộ", "Hoá đơn tháng"],
+      stats: [
+        { label: "Lấp đầy", value: "80,0%" },
+        { label: "Đã thu kỳ", value: "494,2 tr" },
+        { label: "Hoá đơn", value: "40 phiếu" },
+      ],
+      bars: [68, 84, 72, 92, 64, 78],
+    },
+    load: () => import("./cho-thue-nha/index.ts"),
+  },
+  {
+    id: "gara",
+    name: "Gara ô tô",
+    shortName: "Gara",
+    description: "Điều phối phiếu sửa chữa theo cầu nâng, hồ sơ xe của khách, tồn kho phụ tùng, đội ngũ thợ kỹ thuật và lịch hẹn bảo dưỡng.",
+    icon: "gear",
+    palette: "amber",
+    font: "plex",
+    corners: "soft",
+    preview: {
+      nav: ["Tổng quan", "Xe đang sửa", "Phiếu sửa chữa", "Phụ tùng"],
+      stats: [
+        { label: "Doanh thu", value: "60,9 tr" },
+        { label: "Bàn giao", value: "25 phiếu" },
+        { label: "Tiếp nhận", value: "35 lượt" },
+      ],
+      bars: [34, 92, 36, 84],
+    },
+    load: () => import("./gara/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
