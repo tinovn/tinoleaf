@@ -89,15 +89,20 @@ async fn the_numbers_compare_this_month_with_the_last(app: Application) {
     assert_eq!(orders["badge"]["label"], "+50,0%");
     assert_eq!(orders["description"], "1 chờ xử lý");
     assert_eq!(orders["previous_value"], "2");
-    let ord_spark = orders["sparkline"].as_array().unwrap();
-    assert_eq!(ord_spark.len(), 30);
-    assert_eq!(ord_spark.iter().map(|v| v.as_i64().unwrap()).sum::<i64>(), 3);
+    assert!(orders.get("sparkline").is_none());
 
     let avg = stat("Giá trị đơn trung bình");
     assert_eq!(avg["value"], 350_000);
     assert_eq!(avg["badge"]["label"], "0,0%");
     assert_eq!(avg["badge"]["color"], "neutral");
     assert_eq!(avg["previous_value"], "350.000 đ");
+    let avg_spark: Vec<i64> = avg["sparkline"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_i64().unwrap())
+        .collect();
+    assert_eq!(avg_spark, [200_000, 500_000]);
 
     let low = stat("Sắp hết hàng");
     assert_eq!(low["value"], 2);
@@ -117,7 +122,7 @@ async fn the_numbers_compare_this_month_with_the_last(app: Application) {
     assert!(seven_rev.get("previous_value").is_none());
     assert!(seven_rev.get("badge").is_none());
 
-    // Today (1 day) omits sparkline (< 2 points); year (> 60 days) downsamples to <= 60 points.
+    // Today (1 day) omits sparkline (< 2 points); quarter (> 60 days) downsamples to <= 60 points.
     let today = app
         .get("/admin/_widgets/so-lieu?period=today&compare=0")
         .header("accept", "application/json")
@@ -126,6 +131,8 @@ async fn the_numbers_compare_this_month_with_the_last(app: Application) {
     today.assert_status(200);
     assert_schema("StatsData", &today);
     assert!(today.json()["stats"][0].get("sparkline").is_none());
+    assert!(today.json()["stats"][1].get("sparkline").is_none());
+    assert!(today.json()["stats"][2].get("sparkline").is_none());
 
     let quarter = app
         .get("/admin/_widgets/so-lieu?period=quarter&compare=0")
@@ -136,6 +143,14 @@ async fn the_numbers_compare_this_month_with_the_last(app: Application) {
     assert_schema("StatsData", &quarter);
     let quarter_spark = quarter.json()["stats"][0]["sparkline"].as_array().unwrap().clone();
     assert!((2..=60).contains(&quarter_spark.len()));
+    assert!(quarter.json()["stats"][1].get("sparkline").is_none());
+    let quarter_avg_spark: Vec<i64> = quarter.json()["stats"][2]["sparkline"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_i64().unwrap())
+        .collect();
+    assert_eq!(quarter_avg_spark, [900_000, 350_000, 200_000, 500_000]);
 
     // Invalid period returns 422.
     let bad = app
