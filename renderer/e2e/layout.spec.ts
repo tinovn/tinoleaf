@@ -1,24 +1,31 @@
-// Layout rules checked on the real page: full-width content and equal-height form columns at 1920, the revenue chart
-// and the latest orders each a whole row without horizontal table scroll at 1440 (as the design system's Shop
-// overview), and single-column forms / readable filters at 390.
+// Layout rules checked on the real page: full-width content and equal-height form columns at 1920, the revenue and
+// status charts sharing one full row above the latest orders, without horizontal table scroll, at 1440, and single-column forms / readable filters at 390.
 import { expect, test, type Locator } from "@playwright/test";
 import { expectNoViolations } from "./fixtures/axe";
 import { ADMIN_STATE } from "./fixtures/login";
 
 test.use({ storageState: ADMIN_STATE });
 
-test("at 1440 the revenue chart and the latest orders each fill the grid width without horizontal scroll", async ({ page }) => {
+test("at 1440 the two charts share a full row above the latest orders, without horizontal scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/admin");
   const latest = page.getByRole("region", { name: "Đơn mới nhất" });
   const chart = page.getByRole("region", { name: "Doanh thu theo ngày" });
   await expect(latest.getByRole("table")).toBeVisible();
+  const ring = page.getByRole("region", { name: "Tỷ trọng đơn theo trạng thái" });
   await expect(chart).toBeVisible();
+  await expect(ring).toBeVisible();
   const grid = await latest.locator("..").boundingBox();
   const table = await latest.boundingBox();
   const main = await chart.boundingBox();
+  const side = await ring.boundingBox();
   expect(table?.width).toBeCloseTo(grid?.width ?? 0, 0);
-  expect(main?.width).toBeCloseTo(grid?.width ?? 0, 0);
+  // Side by side from edge to edge of the grid, same top and same height.
+  expect(main?.x).toBeCloseTo(grid?.x ?? -1, 0);
+  expect((side?.x ?? 0) + (side?.width ?? 0)).toBeCloseTo((grid?.x ?? 0) + (grid?.width ?? 0), 0);
+  expect(side?.x ?? 0).toBeGreaterThan((main?.x ?? 0) + (main?.width ?? 0));
+  expect(side?.y).toBeCloseTo(main?.y ?? -1, 0);
+  expect(side?.height).toBeCloseTo(main?.height ?? -1, 0);
   expect(table?.y ?? 0).toBeGreaterThan((main?.y ?? 0) + (main?.height ?? 0) - 1);
   // Any scroll box inside the widget counts, not only the widget itself.
   const overflow = await latest.evaluate((el) =>
