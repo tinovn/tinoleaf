@@ -46,6 +46,8 @@ for (const mode of MODES) {
     await page.goto("/admin/shift-ops");
     await shoot(page, `trang-tuy-bien-${mode.name}`);
     await page.goto("/admin/orders");
+    await expect(page.getByRole("tab", { name: /^Chờ xử lý\s+\d/ })).toBeVisible();
+    await shoot(page, `loi-tat-don-hang-${mode.name}`);
     await expect(page.getByRole("button", { name: "Tuỳ chỉnh bảng" })).toBeVisible();
     await page.getByRole("button", { name: "Tuỳ chỉnh bảng" }).click();
     await expect(page.getByRole("dialog", { name: "Tuỳ chỉnh bảng" })).toBeVisible();
@@ -60,11 +62,18 @@ for (const mode of MODES) {
       }),
     );
     await page.goto(`/admin/orders?rules=${sampleRules}`);
+    await expect(page.getByRole("tab", { name: /^Chờ xử lý\s+\d/ })).toBeVisible();
     await page.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" }).selectOption("7d");
     await shoot(page, `loc-don-hang-${mode.name}`);
     await page.getByRole("button", { name: "Bộ lọc 2" }).click();
     await expect(page.getByRole("dialog", { name: "Bộ lọc" })).toBeVisible();
     await shoot(page, `loc-nang-cao-${mode.name}`);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "+ Lưu lối tắt" }).click();
+    const saveDialog = page.getByRole("dialog", { name: "Lưu lối tắt" });
+    await expect(saveDialog).toBeVisible();
+    await saveDialog.getByLabel("Tên lối tắt").fill("Đơn chờ trên 200k");
+    await shoot(page, `luu-loi-tat-${mode.name}`);
     await context.close();
   });
 }

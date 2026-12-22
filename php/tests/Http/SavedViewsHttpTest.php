@@ -345,6 +345,7 @@ final class SavedViewsHttpTest extends TestCase
         $bItems = (array) $bListRes->json('items');
         $this->assertCount(1, $bItems);
         $this->assertFalse($bItems[0]['can_manage']);
+        $this->assertArrayNotHasKey('value_to', (array) $bItems[0]['state']['rules']['rules'][0]);
         $this->actingAs($staffB)->patchJson('/admin/_views/orders/'.$sharedId, ['name' => ''])->assertStatus(403);
         $this->actingAs($staffB)->deleteJson('/admin/_views/orders/'.$sharedId)->assertStatus(403);
 

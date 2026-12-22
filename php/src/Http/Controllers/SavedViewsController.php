@@ -21,6 +21,7 @@ use Tinoleaf\Schema\FilterRule;
 use Tinoleaf\Schema\FilterRuleOp;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\Schema\Locale;
+use Tinoleaf\Schema\Omit;
 use Tinoleaf\Schema\SavedViewsListResponse;
 use Tinoleaf\Schema\SavedViewState;
 use Tinoleaf\Schema\SortDirection as SchemaSortDirection;
@@ -739,7 +740,12 @@ final class SavedViewsController
             $val = $rv['value'] ?? null;
             /** @var bool|int|float|string|null $valTo */
             $valTo = $rv['value_to'] ?? null;
-            $rules[] = new FilterRule(field: $field, op: $op, value: $val, value_to: $valTo);
+            $rules[] = new FilterRule(
+                field: $field,
+                op: $op,
+                value: $val ?? Omit::Value,
+                value_to: $valTo ?? Omit::Value,
+            );
         }
 
         return new FilterQuery(match: $match, rules: $rules);

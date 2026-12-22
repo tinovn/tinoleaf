@@ -19,6 +19,7 @@ use Tinoleaf\Schema\FilterQuery;
 use Tinoleaf\Schema\FilterRule;
 use Tinoleaf\Schema\FilterRuleOp;
 use Tinoleaf\Schema\Json;
+use Tinoleaf\Schema\Omit;
 use Tinoleaf\Schema\SavedViewItem;
 use Tinoleaf\Schema\SavedViewState;
 use Tinoleaf\Schema\SortDirection as SchemaSortDirection;
@@ -179,8 +180,8 @@ final class SavedViews
                     $kept[] = new FilterRule(
                         field: $field,
                         op: $op,
-                        value: $val,
-                        value_to: $valTo,
+                        value: $val ?? Omit::Value,
+                        value_to: $valTo ?? Omit::Value,
                     );
                     if (count($kept) >= FilterQueryEvaluator::MAX_RULES_COUNT) {
                         break;
