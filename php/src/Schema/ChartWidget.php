@@ -6,6 +6,7 @@ namespace Tinoleaf\Schema;
 
 use JsonSerializable;
 use Tinoleaf\Schema\Attributes\ListOf;
+use Tinoleaf\Schema\Attributes\ValueKind;
 
 /** Dashboard chart widget loaded from GET {path}/_widgets/{id}?range=<key> ($defs/ChartWidget). */
 final readonly class ChartWidget implements JsonSerializable, Widget
@@ -31,6 +32,10 @@ final readonly class ChartWidget implements JsonSerializable, Widget
         #[ListOf(ChartRangeOption::class)]
         public array $ranges = [],
         public ?string $default_range = null,
+        #[ValueKind('const_true')]
+        public bool $table_view = false,
+        #[ValueKind('const_true')]
+        public bool $csv_download = false,
     ) {
         $this->type = self::TYPE;
     }

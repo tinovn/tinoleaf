@@ -29,5 +29,6 @@ final readonly class Record implements JsonSerializable
         public array $multi_labels = [],
         #[MapOf(FileItem::class, list: true)]
         public array $files = [],
+        public ?string $version = null,
     ) {}
 }

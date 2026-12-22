@@ -33,6 +33,8 @@ final readonly class DatetimeField implements Field, JsonSerializable
         public int|string|null $span = null,
         #[ValueKind('default_value')]
         public mixed $default = null,
+        #[ValueKind('const_true')]
+        public bool $lunar = false,
     ) {
         $this->type = self::TYPE;
     }

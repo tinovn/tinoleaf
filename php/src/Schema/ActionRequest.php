@@ -19,5 +19,6 @@ final readonly class ActionRequest implements JsonSerializable
         public array $ids = [],
         public ?string $reason = null,
         public ?RecordInput $data = null,
+        public ?string $expected_version = null,
     ) {}
 }

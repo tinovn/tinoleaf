@@ -11,4 +11,5 @@ enum ChartVariant: string
     case GroupedBar = 'grouped_bar';
     case Line = 'line';
     case AreaHero = 'area_hero';
+    case Donut = 'donut';
 }
