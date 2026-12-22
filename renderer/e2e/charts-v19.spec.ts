@@ -26,13 +26,44 @@ test("renders KPI sparklines and DonutChart side-by-side with keyboard navigatio
   await expect(donutCard.locator('[data-donut-center="true"]')).toContainText("Tổng cộng");
   await expect(donutCard.locator('[data-donut-pct="true"]')).toHaveCount(5);
 
-  // Side-by-side layout on 1440px (revenue-chart main + orders-by-status side).
-  const revBox = await revenueCard.boundingBox();
-  const donutBox = await donutCard.boundingBox();
-  expect(revBox).not.toBeNull();
-  expect(donutBox).not.toBeNull();
-  expect(Math.abs(revBox!.y - donutBox!.y)).toBeLessThanOrEqual(2);
-  expect(donutBox!.x).toBeGreaterThan(revBox!.x);
+  // Side-by-side layout on 1440px (revenue-chart main + orders-by-status side) and stretched bar chart fills card.
+  const revenueFigure = revenueCard.locator("figure").first();
+  const revenuePlot = revenueCard.getByRole("group", { name: "Doanh thu theo ngày" });
+  await expect(revenuePlot).toBeVisible();
+
+  let initialCardHeight = 0;
+  await expect
+    .poll(async () => {
+      const revBox = await revenueCard.boundingBox();
+      const donutBox = await donutCard.boundingBox();
+      const figBox = await revenueFigure.boundingBox();
+      const plotBox = await revenuePlot.boundingBox();
+      if (!revBox || !donutBox || !figBox || !plotBox) return "not laid out";
+      const sameRow = Math.abs(revBox.y - donutBox.y) <= 2 && donutBox.x > revBox.x;
+      const bottomGap = revBox.y + revBox.height - (figBox.y + figBox.height);
+      const fillsCard = plotBox.height > 180 && bottomGap >= 0 && bottomGap < 40;
+      initialCardHeight = revBox.height;
+      return sameRow && fillsCard ? "filled" : JSON.stringify({ revBox, donutBox, figBox, plotBox, bottomGap });
+    })
+    .toBe("filled");
+
+  // Switching Bảng số -> Biểu đồ returns the bar chart card to its original height without a resize loop.
+  await revenueCard.getByRole("tab", { name: "Bảng số" }).click();
+  await expect(revenueCard.getByRole("table", { name: "Doanh thu theo ngày" })).toBeVisible();
+  await revenueCard.getByRole("tab", { name: "Biểu đồ" }).click();
+  await expect(revenuePlot).toBeVisible();
+  await expect
+    .poll(async () => {
+      const revBox = await revenueCard.boundingBox();
+      const figBox = await revenueFigure.boundingBox();
+      if (!revBox || !figBox) return "not laid out";
+      const bottomGap = revBox.y + revBox.height - (figBox.y + figBox.height);
+      const heightRestored = Math.abs(revBox.height - initialCardHeight) <= 2;
+      return heightRestored && bottomGap >= 0 && bottomGap < 40
+        ? "restored"
+        : JSON.stringify({ initialCardHeight, revHeight: revBox.height, bottomGap });
+    })
+    .toBe("restored");
 
   // Keyboard navigation updates the center status readout.
   await donutRing.focus();
@@ -92,8 +123,10 @@ test("switches to Bảng số without refetching, stays in table across period/c
   );
   await periodTabs.getByRole("tab", { name: "7 ngày" }).click();
   await donut7dResp;
-  const stats7dJson = (await (await stats7dResp).json()) as { stats: Array<{ sparkline?: number[] }> };
+  const stats7dJson = (await (await stats7dResp).json()) as { stats: Array<{ label: string; sparkline?: number[] }> };
   expect(stats7dJson.stats[0]?.sparkline).toHaveLength(7);
+  expect(stats7dJson.stats[1]?.sparkline).toBeUndefined();
+  expect(stats7dJson.stats[2]?.sparkline?.length).toBeGreaterThanOrEqual(2);
   await expect(donutTable).toBeVisible();
 
   // Toggle "So với kỳ trước" while still in "Bảng số" -> keeps working smoothly.
@@ -170,6 +203,11 @@ test("keeps Donut slices visually distinct across ocean, lotus, and amber palett
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await donutCard.getByRole("tab", { name: "Bảng số" }).click();
-  await expect(donutCard.getByRole("table", { name: "Tỷ trọng đơn theo trạng thái" })).toBeVisible();
+  const mobileDonutTable = donutCard.getByRole("table", { name: "Tỷ trọng đơn theo trạng thái" });
+  await expect(mobileDonutTable).toBeVisible();
+  await expect(mobileDonutTable.locator("thead")).toBeHidden();
+  const firstMobileRow = mobileDonutTable.locator("tbody tr").first();
+  await expect(firstMobileRow.getByText("Số đơn", { exact: true })).toBeVisible();
+  await expect(firstMobileRow.getByText("Tỷ trọng", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

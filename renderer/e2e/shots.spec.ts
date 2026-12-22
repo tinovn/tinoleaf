@@ -212,6 +212,10 @@ test("charts v1.19 donut, sparklines, table view, and palettes", async ({ browse
     if (c.name === "1440-sang" || c.name === "1440-toi" || c.name === "390-sang") {
       await donutCard.getByRole("tab", { name: "Bảng số" }).click();
       await expect(donutCard.getByRole("table", { name: "Tỷ trọng đơn theo trạng thái" })).toBeVisible();
+      if (c.name === "390-sang") {
+        await donutCard.scrollIntoViewIfNeeded();
+        await donutCard.screenshot({ path: `${dir}/bieu-do-bang-so-tron-390-sang.png`, animations: "disabled" });
+      }
       const revenueCard = page.getByRole("region", { name: "Doanh thu theo ngày" });
       await revenueCard.getByRole("tab", { name: "Bảng số" }).click();
       await expect(revenueCard.getByRole("table", { name: "Doanh thu theo ngày" })).toBeVisible();
