@@ -32,16 +32,16 @@ const ROUTE_TEMPLATES: ReadonlyArray<{
   readonly baseFeeK: number;
   readonly hub: string;
 }> = [
-  { name: "Nội thành Quận 1 — Quận 3 — Quận 10", origin: "Kho phân loại Thủ Đức", destination: "Khu trung tâm Thành phố Hồ Chí Minh", distanceKm: 18, hours: 3, baseFeeK: 32, hub: "tram-hcm" },
-  { name: "Nội thành Quận 7 — Nhà Bè", origin: "Kho phân loại Thủ Đức", destination: "Khu Nam Thành phố Hồ Chí Minh", distanceKm: 24, hours: 4, baseFeeK: 36, hub: "tram-hcm" },
-  { name: "Liên tỉnh Thành phố Hồ Chí Minh — Bình Dương", origin: "Thành phố Hồ Chí Minh", destination: "Thành phố Thủ Dầu Một", distanceKm: 42, hours: 6, baseFeeK: 55, hub: "tram-hcm" },
-  { name: "Liên tỉnh Thành phố Hồ Chí Minh — Đồng Nai", origin: "Thành phố Hồ Chí Minh", destination: "Thành phố Biên Hoà", distanceKm: 38, hours: 6, baseFeeK: 52, hub: "tram-hcm" },
-  { name: "Nội thành Cầu Giấy — Đống Đa — Ba Đình", origin: "Kho phân loại Long Biên", destination: "Khu trung tâm Hà Nội", distanceKm: 16, hours: 3, baseFeeK: 30, hub: "tram-hn" },
-  { name: "Nội thành Hoàng Mai — Thanh Xuân", origin: "Kho phân loại Long Biên", destination: "Khu Nam Hà Nội", distanceKm: 22, hours: 4, baseFeeK: 35, hub: "tram-hn" },
-  { name: "Liên tỉnh Hà Nội — Bắc Ninh", origin: "Thành phố Hà Nội", destination: "Thành phố Bắc Ninh", distanceKm: 45, hours: 6, baseFeeK: 58, hub: "tram-hn" },
-  { name: "Liên tỉnh Hà Nội — Hải Phòng", origin: "Thành phố Hà Nội", destination: "Thành phố Hải Phòng", distanceKm: 112, hours: 10, baseFeeK: 85, hub: "tram-hn" },
-  { name: "Nội thành Hải Châu — Sơn Trà", origin: "Kho phân loại Liên Chiểu", destination: "Trung tâm Đà Nẵng", distanceKm: 19, hours: 3, baseFeeK: 30, hub: "tram-dn" },
-  { name: "Liên tỉnh Đà Nẵng — Quảng Nam", origin: "Thành phố Đà Nẵng", destination: "Thành phố Hội An", distanceKm: 34, hours: 5, baseFeeK: 48, hub: "tram-dn" },
+  { name: "Nội thành Quận 1 — Quận 3 — Quận 10", origin: "Kho phân loại Thủ Đức", destination: "Khu trung tâm Thành phố Hồ Chí Minh", distanceKm: 18, hours: 3, baseFeeK: 420, hub: "tram-hcm" },
+  { name: "Nội thành Quận 7 — Nhà Bè", origin: "Kho phân loại Thủ Đức", destination: "Khu Nam Thành phố Hồ Chí Minh", distanceKm: 24, hours: 4, baseFeeK: 480, hub: "tram-hcm" },
+  { name: "Liên tỉnh Thành phố Hồ Chí Minh — Bình Dương", origin: "Thành phố Hồ Chí Minh", destination: "Thành phố Thủ Dầu Một", distanceKm: 42, hours: 6, baseFeeK: 760, hub: "tram-hcm" },
+  { name: "Liên tỉnh Thành phố Hồ Chí Minh — Đồng Nai", origin: "Thành phố Hồ Chí Minh", destination: "Thành phố Biên Hoà", distanceKm: 38, hours: 6, baseFeeK: 720, hub: "tram-hcm" },
+  { name: "Nội thành Cầu Giấy — Đống Đa — Ba Đình", origin: "Kho phân loại Long Biên", destination: "Khu trung tâm Hà Nội", distanceKm: 16, hours: 3, baseFeeK: 400, hub: "tram-hn" },
+  { name: "Nội thành Hoàng Mai — Thanh Xuân", origin: "Kho phân loại Long Biên", destination: "Khu Nam Hà Nội", distanceKm: 22, hours: 4, baseFeeK: 460, hub: "tram-hn" },
+  { name: "Liên tỉnh Hà Nội — Bắc Ninh", origin: "Thành phố Hà Nội", destination: "Thành phố Bắc Ninh", distanceKm: 45, hours: 6, baseFeeK: 820, hub: "tram-hn" },
+  { name: "Liên tỉnh Hà Nội — Hải Phòng", origin: "Thành phố Hà Nội", destination: "Thành phố Hải Phòng", distanceKm: 112, hours: 10, baseFeeK: 1350, hub: "tram-hn" },
+  { name: "Nội thành Hải Châu — Sơn Trà", origin: "Kho phân loại Liên Chiểu", destination: "Trung tâm Đà Nẵng", distanceKm: 19, hours: 3, baseFeeK: 390, hub: "tram-dn" },
+  { name: "Liên tỉnh Đà Nẵng — Quảng Nam", origin: "Thành phố Đà Nẵng", destination: "Thành phố Hội An", distanceKm: 34, hours: 5, baseFeeK: 680, hub: "tram-dn" },
 ];
 
 const VEHICLE_SPECS: ReadonlyArray<{
@@ -61,13 +61,12 @@ const FAILURE_REASONS = [
   "Người nhận đề nghị dời lịch giao sang ngày làm việc kế tiếp.",
 ] as const;
 
-// Chronological same-day shipment slots: early delivered -> midday in-transit -> late waiting pickup.
+// Chronological same-day shipment slots: early delivered -> midday in-transit -> afternoon waiting pickup.
+// Matches normal daily cadence (~2-3 consolidated freight trips/day) so the last chart bar never spikes.
 const TODAY_SHIPMENT_SLOTS: ReadonlyArray<{ readonly hour: number; readonly minute: number; readonly status: string }> = [
   { hour: 8, minute: 15, status: "da_giao" },
-  { hour: 9, minute: 30, status: "da_giao" },
-  { hour: 11, minute: 0, status: "dang_giao" },
-  { hour: 13, minute: 45, status: "da_lay_hang" },
-  { hour: 15, minute: 30, status: "cho_lay_hang" },
+  { hour: 10, minute: 30, status: "dang_giao" },
+  { hour: 14, minute: 45, status: "cho_lay_hang" },
 ];
 
 export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
@@ -93,13 +92,13 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 2. Vehicles (`xe`, 14 records — strictly synthetic fleet codes, NO Vietnamese license plates)
-  const vehicles: DemoStoredRecord[] = Array.from({ length: 14 }, (_, idx) => {
+  // 2. Vehicles (`xe`, 8 active commercial trucks/vans — strictly synthetic fleet codes, NO Vietnamese plates)
+  const vehicles: DemoStoredRecord[] = Array.from({ length: 8 }, (_, idx) => {
     const spec = VEHICLE_SPECS[idx % VEHICLE_SPECS.length]!;
     const hub = LOGISTICS_HUBS[idx % LOGISTICS_HUBS.length]!.value;
     const lastMaint = addDays(anchorDate, -rng.int(15, 75));
     const nextMaint = addDays(lastMaint, 90);
-    const status = idx === 11 ? "bao_tri" : idx === 13 ? "du_phong" : "hoat_dong";
+    const status = idx === 6 ? "bao_tri" : idx === 7 ? "du_phong" : "hoat_dong";
     const code = demoCode("XE", idx + 1, 3);
     const fleetTag = demoCode("DOI-XE", 101 + idx, 3);
     return {
@@ -121,14 +120,14 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 3. Drivers (`tai-xe`, 18 records, avatar image)
-  const drivers: DemoStoredRecord[] = Array.from({ length: 18 }, (_, idx) => {
+  // 3. Drivers (`tai-xe`, 10 records, avatar image)
+  const drivers: DemoStoredRecord[] = Array.from({ length: 10 }, (_, idx) => {
     const person = demoPerson(rng, 800 + idx);
     const route = routes[idx % routes.length]!;
     const hub = String(route.hub);
     const hubVehicles = vehicles.filter((v) => v.hub === hub && v.status === "hoat_dong");
     const vehicle = hubVehicles[idx % hubVehicles.length] ?? vehicles[idx % vehicles.length]!;
-    const status = idx === 16 ? "tam_nghi" : idx % 3 === 0 ? "dang_chay_tuyen" : "san_sang";
+    const status = idx === 9 ? "tam_nghi" : idx % 3 === 0 ? "dang_chay_tuyen" : "san_sang";
     const code = demoCode("TX", idx + 1, 3);
     return {
       _key: String(idx + 1),
@@ -148,24 +147,24 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 4. Shipments (`van-don`, 108 active + 3 soft-deleted = 111 records spread evenly over 95 days)
-  // Current 30d (0..-29): 5 today + 35 prior = 40; Previous 30d (-30..-59): 35; Earlier 35d (-60..-94): 33.
+  // 4. Shipments (`van-don`, 115 active + 3 soft-deleted = 118 consolidated freight shipments over 95 days)
+  // Current 30d (0..-29): 3 today + 40 prior = 43; Previous 30d (-30..-59): 38 (~+13% growth); Earlier 35d: 34.
   const dayOffsets: number[] = [];
   for (let k = 0; k < TODAY_SHIPMENT_SLOTS.length; k++) dayOffsets.push(0);
-  for (let k = 0; k < 35; k++) {
-    dayOffsets.push(-Math.min(29, Math.max(1, Math.round(((k + 0.5) * 29) / 35))));
+  for (let k = 0; k < 40; k++) {
+    dayOffsets.push(-Math.min(29, Math.max(1, Math.round(((k + 0.5) * 29) / 40))));
   }
-  for (let k = 0; k < 35; k++) {
-    dayOffsets.push(-(30 + Math.min(29, Math.floor((k * 30) / 35))));
+  for (let k = 0; k < 38; k++) {
+    dayOffsets.push(-(30 + Math.min(29, Math.floor((k * 30) / 38))));
   }
-  for (let k = 0; k < 33; k++) {
-    dayOffsets.push(-(60 + Math.min(34, Math.floor((k * 35) / 33))));
+  for (let k = 0; k < 34; k++) {
+    dayOffsets.push(-(60 + Math.min(34, Math.floor((k * 35) / 34))));
   }
   dayOffsets.push(-16, -41, -63); // 3 trashed
 
   const shipments: DemoStoredRecord[] = [];
   for (let i = 0; i < dayOffsets.length; i++) {
-    const isTrashed = i >= 108;
+    const isTrashed = i >= 115;
     const dayOffset = dayOffsets[i]!;
     const todaySlot = i < TODAY_SHIPMENT_SLOTS.length ? TODAY_SHIPMENT_SLOTS[i] : undefined;
     const route = routes[i % routes.length]!;
@@ -198,10 +197,10 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
         ? workHoursIso(anchorDate, dayOffset, Math.min(17, pickupHour + 2), 45)
         : null;
 
-    const weightKg = Number((1.5 + (i % 18) * 1.25).toFixed(1));
-    const shippingFee = Number(route.base_fee) + Math.round(weightKg * 3) * 1_000;
+    const weightKg = Number((35 + (i % 16) * 18.5).toFixed(1));
+    const shippingFee = Number(route.base_fee) + Math.round(weightKg * 4.5) * 1_000;
     const hasCod = i === 0 || i % 5 !== 0; // Ensure #1 always has COD so it links to a reconciliation batch
-    const codAmount = hasCod ? vnd(350 + (i % 14) * 125) : 0;
+    const codAmount = hasCod ? vnd(2_800 + (i % 12) * 850) : 0;
     const codSettled = status === "da_giao" && codAmount > 0 && dayOffset < -3;
     const code = demoCode("VD", 5001 + i, 4);
 

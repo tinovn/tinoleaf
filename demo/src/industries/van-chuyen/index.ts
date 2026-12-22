@@ -42,8 +42,6 @@ export default defineIndustry({
   description:
     "Điều phối vận đơn theo tuyến, quản lý đội tài xế và lịch bảo trì xe, cùng quy trình đối soát tiền thu hộ minh bạch.",
   icon: "send",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "ocean",
     font: "inter",
@@ -105,7 +103,7 @@ export default defineIndustry({
         },
         {
           page: "doi-soat-thu-ho",
-          label: "Đối soát tiền thu hộ",
+          label: "Đối soát thu hộ",
           icon: "coins",
           badge: (db) => db.records("doi-soat-thu-ho").filter((r) => r.status === "cho_doi_soat").length,
         },
@@ -264,7 +262,7 @@ export default defineIndustry({
           const total = values.reduce((a, b) => a + b, 0);
           return {
             labels,
-            series: [{ name: "Số vận đơn", color: "info", values }],
+            series: [{ name: "Số vận đơn", color: "success", values }],
             summary: `${total.toLocaleString("vi-VN")} vận đơn`,
             delta: periodBadgeLabel(period),
             delta_tone: "info",

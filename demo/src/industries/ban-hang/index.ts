@@ -47,8 +47,6 @@ export default defineIndustry({
   description:
     "Theo dõi đơn hàng tại quầy và trực tuyến, tồn sản phẩm, phân hạng khách hàng thân thiết và chương trình khuyến mãi.",
   icon: "tag",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "leaf",
     font: "inter",
@@ -198,7 +196,7 @@ export default defineIndustry({
           return {
             stats: [
               {
-                label: "Doanh thu ròng trong kỳ",
+                label: "Doanh thu ròng",
                 value: curRevenue,
                 format: "money",
                 currency: "VND",
@@ -326,10 +324,32 @@ export default defineIndustry({
           const totalsByCat = new Map<string, number>();
           for (const ord of orders) {
             const items = Array.isArray(ord.items) ? (ord.items as RepeaterItem[]) : [];
+            const orderNet = Number(ord.total_amount ?? 0);
+            const rawByCat = new Map<string, number>();
+            let rawSum = 0;
             for (const it of items) {
               const catKey = String(it.category_id ?? "1");
-              const lineTotal = Number(it.quantity ?? 0) * Number(it.unit_price ?? 0);
-              totalsByCat.set(catKey, (totalsByCat.get(catKey) ?? 0) + lineTotal);
+              const lineVal = Number(it.quantity ?? 0) * Number(it.unit_price ?? 0);
+              rawByCat.set(catKey, (rawByCat.get(catKey) ?? 0) + lineVal);
+              rawSum += lineVal;
+            }
+            if (rawSum <= 0 || rawByCat.size === 0) continue;
+            // Allocate order's exact net total_amount across its categories so donut total === KPI Doanh thu ròng
+            let allocated = 0;
+            let largestCat = "";
+            let largestVal = -1;
+            const entries = Array.from(rawByCat.entries());
+            for (const [catKey, val] of entries) {
+              const share = Math.round((orderNet * val) / rawSum);
+              totalsByCat.set(catKey, (totalsByCat.get(catKey) ?? 0) + share);
+              allocated += share;
+              if (val > largestVal) {
+                largestVal = val;
+                largestCat = catKey;
+              }
+            }
+            if (largestCat && allocated !== orderNet) {
+              totalsByCat.set(largestCat, (totalsByCat.get(largestCat) ?? 0) + (orderNet - allocated));
             }
           }
 
@@ -342,7 +362,7 @@ export default defineIndustry({
               : formatVnd(grandTotal);
           return {
             labels,
-            series: [{ name: "Doanh thu nhóm hàng", values }],
+            series: [{ name: "Doanh thu ròng", values }],
             summary: compactTotal,
           };
         },

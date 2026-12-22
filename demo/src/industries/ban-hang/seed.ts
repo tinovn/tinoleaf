@@ -108,8 +108,8 @@ const CUSTOMER_TAGS = ["Mua định kỳ", "Thích đặt trực tuyến", "Ưu 
 const CHANNELS = ["tai_quay", "truc_tuyen", "dien_thoai"] as const;
 const PAYMENT_METHODS = ["tien_mat", "chuyen_khoan", "the_ngan_hang", "vi_dien_tu"] as const;
 
-// Weighted category pool so donut chart has distinct large & small slices (Đồ bếp > Gia dụng > Chăm sóc > Phụ kiện > Quà tặng > Văn phòng).
-const WEIGHTED_CAT_INDEXES = [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 4, 4, 5, 3] as const;
+// Weighted category pool so donut chart has distinct large & small slices across all 6 categories.
+const WEIGHTED_CAT_INDEXES = [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 4, 4, 5, 5, 3] as const;
 
 // Chronological same-day slots: early completed -> midday in-progress -> late waiting.
 const TODAY_ORDER_SLOTS: ReadonlyArray<{ readonly hour: number; readonly minute: number; readonly status: string; readonly channel: string }> = [

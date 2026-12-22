@@ -129,14 +129,14 @@ export function seedKhoHang({ anchorDate }: DemoSeedContext): DemoSeedData {
     const maxStock = minStock * 4 + 20;
 
     let stockQty: number;
-    if (i < 6) {
-      stockQty = 0;
-    } else if (i < 22) {
-      stockQty = rng.int(2, minStock);
-    } else if (i < 30) {
-      stockQty = maxStock + rng.int(10, 40);
+    if (i % 14 === 3) {
+      stockQty = 0; // Out of stock interleaved
+    } else if (i % 5 === 1) {
+      stockQty = rng.int(2, minStock); // Low stock interleaved
+    } else if (i % 11 === 2) {
+      stockQty = maxStock + rng.int(10, 35); // Overstock interleaved
     } else {
-      stockQty = rng.int(minStock + 6, maxStock - 4);
+      stockQty = rng.int(minStock + 8, maxStock - 4); // Healthy stock
     }
 
     const reservedQty = stockQty === 0 ? 0 : Math.min(stockQty, rng.int(0, Math.min(8, stockQty)));
@@ -195,7 +195,7 @@ export function seedKhoHang({ anchorDate }: DemoSeedContext): DemoSeedData {
       item_id: `pn-${idx + 1}-${lIdx + 1}`,
       product_id: it._key,
       product_name: String(it.name),
-      quantity: 12 + ((idx * 5 + lIdx * 3) % 24),
+      quantity: 8 + ((idx * 3 + lIdx * 2) % 14),
       unit_cost: Number(it.unit_cost),
     }));
     const recKey = String(idx + 1);
@@ -262,7 +262,7 @@ export function seedKhoHang({ anchorDate }: DemoSeedContext): DemoSeedData {
       item_id: `px-${idx + 1}-${lIdx + 1}`,
       product_id: it._key,
       product_name: String(it.name),
-      quantity: Math.min(Number(it.stock_qty), 4 + ((idx + lIdx * 2) % 10)),
+      quantity: Math.min(Number(it.stock_qty), 7 + ((idx * 3 + lIdx * 2) % 13)),
       unit_cost: Number(it.unit_cost),
     }));
     const totalQty = lines.reduce((sum, l) => sum + Number(l.quantity), 0);

@@ -98,7 +98,7 @@ export const hangHoaResource: DemoResourceSpec = {
     quick_view: true,
     soft_deletes: true,
     per_page: 25,
-    default_sort: { column: "stock_qty", direction: "asc" },
+    default_sort: { column: "code", direction: "asc" },
     customizable: {
       locked_columns: ["code", "name"],
       default_hidden_columns: ["supplier.name", "min_stock", "unit_cost"],

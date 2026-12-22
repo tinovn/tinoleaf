@@ -47,8 +47,6 @@ export default defineIndustry({
   description:
     "Kiểm soát tồn kho theo vị trí kệ, lập phiếu nhập xuất cập nhật tồn trực tiếp, kiểm kê chênh lệch và cảnh báo hàng sắp hết.",
   icon: "cube",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "slate",
     font: "plex",
@@ -220,7 +218,7 @@ export default defineIndustry({
                 sparkline: [valSpark[0]!, valSpark[1]!, ...valSpark.slice(2)],
               },
               {
-                label: "Giá trị nhập kho trong kỳ",
+                label: "Giá trị nhập kho",
                 value: curIn,
                 format: "money",
                 currency: "VND",
@@ -234,7 +232,7 @@ export default defineIndustry({
                 sparkline: [inSpark[0]!, inSpark[1]!, ...inSpark.slice(2)],
               },
               {
-                label: "Giá trị xuất kho trong kỳ",
+                label: "Giá trị xuất kho",
                 value: curOut,
                 format: "money",
                 currency: "VND",
@@ -248,7 +246,7 @@ export default defineIndustry({
                 sparkline: [outSpark[0]!, outSpark[1]!, ...outSpark.slice(2)],
               },
               {
-                label: "Phiếu xuất nhập hoàn tất",
+                label: "Phiếu đã hoàn tất",
                 value: curSlips,
                 format: "number",
                 icon: "clipboard",
@@ -304,7 +302,7 @@ export default defineIndustry({
           return {
             labels,
             series: [
-              { name: "Giá trị nhập kho", color: "info", values: inValues },
+              { name: "Giá trị nhập kho", color: "success", values: inValues },
               { name: "Giá trị xuất kho", color: "warning", values: outValues },
             ],
             summary: formatVnd(totalIn),
@@ -346,7 +344,7 @@ export default defineIndustry({
           const total = values.reduce((a, b) => a + b, 0);
           return {
             labels,
-            series: [{ name: "Giá trị tồn kho", color: "info", values }],
+            series: [{ name: "Giá trị tồn kho", color: "success", values }],
             summary: formatVnd(total),
           };
         },
@@ -362,7 +360,7 @@ export default defineIndustry({
           columns: [
             { type: "text", name: "code", label: "Mã hàng", mono: true },
             { type: "text", name: "name", label: "Tên hàng hoá", limit: 34 },
-            { type: "text", name: "supplier.name", label: "Nhà cung cấp", limit: 24 },
+            { type: "text", name: "bin_location", label: "Vị trí kệ", mono: true },
             { type: "number", name: "stock_qty", label: "Tồn kho" },
             { type: "number", name: "min_stock", label: "Mức tối thiểu" },
             { type: "badge", name: "stock_status", label: "Mức tồn", options: STOCK_STATUS_BADGES },
