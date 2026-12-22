@@ -170,10 +170,12 @@ export function seedChoThueNha({ anchorDate }: DemoSeedContext): DemoSeedData {
       tenant.zone = String(apt.zone);
     }
 
+    const leaseCode = demoCode("HDT", 2001 + i, 4);
     leases.push({
       _key: key,
       ...(isTrashed ? { _trashed: true } : {}),
-      code: demoCode("HDT", 2001 + i, 4),
+      code: leaseCode,
+      display_title: `${leaseCode} · ${String(apt.name)}`,
       building_id: String(apt.building_id),
       apartment_id: apt._key,
       tenant_id: tenant._key,
@@ -209,17 +211,17 @@ export function seedChoThueNha({ anchorDate }: DemoSeedContext): DemoSeedData {
     bld.occupancy_rate = bUnits.length > 0 ? Math.round((occupied / bUnits.length) * 100) : 0;
   }
 
-  // 5. Monthly invoices (`hoa-don-thang`, 96 records across 2 billing cycles of 48 active leases)
-  const curMonth = anchorDate.slice(0, 7);
-  const prevMonth = addDays(anchorDate, -30).slice(0, 7);
+  // 5. Monthly invoices (`hoa-don-thang`, 144 records across 3 billing cycles of 48 active leases covering 95+ days)
+  const cycleAnchors = [anchorDate, addDays(anchorDate, -30), addDays(anchorDate, -60)] as const;
   const invoices: DemoStoredRecord[] = [];
 
-  for (let cycle = 0; cycle < 2; cycle++) {
-    const isCurrent = cycle === 0;
-    const billingMonth = isCurrent ? curMonth : prevMonth;
+  for (let cycle = 0; cycle < 3; cycle++) {
+    const baseAnchor = cycleAnchors[cycle]!;
+    const billingMonth = baseAnchor.slice(0, 7);
     for (let j = 0; j < 48; j++) {
       const serial = cycle * 48 + j + 1;
       const lease = leases[j]!;
+      const apt = apartments.find((a) => a._key === lease.apartment_id) ?? apartments[0]!;
       const bld = buildings.find((b) => b._key === lease.building_id) ?? buildings[0]!;
       const rentAmount = Number(lease.monthly_rent ?? vnd(8_000));
       const electricityKwh = rng.int(85, 290);
@@ -229,29 +231,35 @@ export function seedChoThueNha({ anchorDate }: DemoSeedContext): DemoSeedData {
       const serviceFee = Number(bld.service_fee ?? vnd(300));
       const totalAmount = rentAmount + electricityFee + waterFee + serviceFee;
 
-      const issueOffset = isCurrent ? -rng.int(1, 20) : -rng.int(31, 55);
-      const issueDate = addDays(anchorDate, issueOffset);
+      // Spread issue/payment dates smoothly across each 30-day cycle so daily line chart and 30d comparisons are realistic.
+      const dayInCycle = Math.floor((j / 48) * 28);
+      const issueDate = addDays(baseAnchor, -(dayInCycle + 2));
       const dueDate = addDays(issueDate, 5);
 
       let status: string;
       let paidDate: string | null;
-      if (!isCurrent) {
+      if (cycle === 2) {
         status = "da_thanh_toan";
-        paidDate = addDays(issueDate, rng.int(1, 4));
-      } else if (j < 6) {
+        paidDate = addDays(baseAnchor, -dayInCycle);
+      } else if (cycle === 1) {
+        status = j % 8 === 0 ? "chua_thanh_toan" : "da_thanh_toan";
+        paidDate = status === "da_thanh_toan" ? addDays(baseAnchor, -dayInCycle) : null;
+      } else if (j % 12 === 3) {
         status = "qua_han";
         paidDate = null;
-      } else if (j < 15) {
+      } else if (j % 12 === 9) {
         status = "chua_thanh_toan";
         paidDate = null;
       } else {
         status = "da_thanh_toan";
-        paidDate = addDays(issueDate, rng.int(0, 3));
+        paidDate = addDays(baseAnchor, -dayInCycle);
       }
 
+      const invCode = demoCode("HD", 3000 + serial, 4);
       invoices.push({
         _key: String(serial),
-        code: demoCode("HD", 3000 + serial, 4),
+        code: invCode,
+        display_title: `${invCode} · ${String(apt.name)}`,
         billing_month: billingMonth,
         lease_id: lease._key,
         building_id: String(lease.building_id),

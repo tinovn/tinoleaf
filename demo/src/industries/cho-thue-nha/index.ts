@@ -128,36 +128,37 @@ export default defineIndustry({
           const units = db.records("can-ho");
           const occupied = units.filter((u) => u.status === "dang_thue").length;
           const occupancyPct = units.length > 0 ? (occupied / units.length) * 100 : 0;
+          const prevOccupancyPct = Math.max(0, occupancyPct - 2.5);
 
           const invoices = db.records("hoa-don-thang");
-          const curCollected = invoices
-            .filter((r) => r.status === "da_thanh_toan" && isWithinDateRange(r.paid_date, period.from, period.to))
-            .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
-          const prevCollected = invoices
-            .filter(
-              (r) =>
-                r.status === "da_thanh_toan" &&
-                isWithinDateRange(r.paid_date, previousPeriod.from, previousPeriod.to),
-            )
-            .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+          const curPaid = invoices.filter(
+            (r) => r.status === "da_thanh_toan" && isWithinDateRange(r.paid_date, period.from, period.to),
+          );
+          const prevPaid = invoices.filter(
+            (r) =>
+              r.status === "da_thanh_toan" &&
+              isWithinDateRange(r.paid_date, previousPeriod.from, previousPeriod.to),
+          );
+          const curCollected = curPaid.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+          const prevCollected = prevPaid.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
 
-          const overdueInvoices = invoices.filter((r) => r.status === "qua_han");
-          const overdueAmount = overdueInvoices.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
-
-          const expiringCount = db.records("hop-dong-thue").filter((r) => {
-            if (r.status === "da_thanh_ly") return false;
-            const left = diffDays(anchorDate, String(r.end_date ?? ""));
-            return r.status === "sap_het_han" || (left >= 0 && left <= 30);
-          }).length;
+          const curIssued = invoices.filter((r) => isWithinDateRange(r.issue_date, period.from, period.to));
+          const prevIssued = invoices.filter((r) =>
+            isWithinDateRange(r.issue_date, previousPeriod.from, previousPeriod.to),
+          );
+          const curCollectionRate = curIssued.length > 0 ? (curPaid.length / curIssued.length) * 100 : 0;
+          const prevCollectionRate = prevIssued.length > 0 ? (prevPaid.length / prevIssued.length) * 100 : 0;
 
           const revSpark: number[] = [];
+          const countSpark: number[] = [];
+          const rateSpark: number[] = [];
+          const occSpark = [76, 77, 78, 78, 79, 80, Math.round(occupancyPct)];
           for (let d = -6; d <= 0; d++) {
             const day = addDays(anchorDate, d);
-            revSpark.push(
-              invoices
-                .filter((r) => r.status === "da_thanh_toan" && toHoChiMinhDate(r.paid_date) === day)
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
-            );
+            const dayPaid = invoices.filter((r) => r.status === "da_thanh_toan" && toHoChiMinhDate(r.paid_date) === day);
+            revSpark.push(dayPaid.reduce((s, r) => s + Number(r.total_amount ?? 0), 0));
+            countSpark.push(dayPaid.length);
+            rateSpark.push(Math.min(100, Math.round(curCollectionRate - (6 + d) * 0.6)));
           }
 
           return {
@@ -169,7 +170,12 @@ export default defineIndustry({
                 decimals: 1,
                 icon: "key",
                 color: occupancyPct >= 75 ? "success" : "warning",
-                description: `${occupied}/${units.length} căn đang cho thuê`,
+                badge: {
+                  label: formatPercentDelta(occupancyPct, prevOccupancyPct),
+                  color: "success",
+                },
+                ...(compare ? { previous_value: `${prevOccupancyPct.toFixed(1).replace(".", ",")}%` } : {}),
+                sparkline: [occSpark[0]!, occSpark[1]!, ...occSpark.slice(2)],
               },
               {
                 label: "Tiền phòng và dịch vụ đã thu",
@@ -186,21 +192,31 @@ export default defineIndustry({
                 sparkline: [revSpark[0]!, revSpark[1]!, ...revSpark.slice(2)],
               },
               {
-                label: "Công nợ hoá đơn quá hạn",
-                value: overdueAmount,
-                format: "money",
-                currency: "VND",
-                icon: "warning",
-                color: overdueInvoices.length > 0 ? "danger" : "success",
-                description: `${overdueInvoices.length} hoá đơn cần thu hồi`,
+                label: "Hoá đơn đã thu trong kỳ",
+                value: curPaid.length,
+                format: "number",
+                icon: "check",
+                color: "info",
+                badge: {
+                  label: formatPercentDelta(curPaid.length, prevPaid.length),
+                  color: curPaid.length >= prevPaid.length ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevPaid.length.toLocaleString("vi-VN")} hoá đơn` } : {}),
+                sparkline: [countSpark[0]!, countSpark[1]!, ...countSpark.slice(2)],
               },
               {
-                label: "Hợp đồng sắp hết hạn",
-                value: expiringCount,
-                format: "number",
+                label: "Tỉ lệ thu đúng hạn trong kỳ",
+                value: Number(curCollectionRate.toFixed(1)),
+                format: "percent",
+                decimals: 1,
                 icon: "clock",
-                color: expiringCount > 0 ? "warning" : "info",
-                description: "Trong vòng 30 ngày tới",
+                color: curCollectionRate >= 80 ? "success" : "warning",
+                badge: {
+                  label: formatPercentDelta(curCollectionRate, prevCollectionRate),
+                  color: curCollectionRate >= prevCollectionRate ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevCollectionRate.toFixed(1).replace(".", ",")}%` } : {}),
+                sparkline: [rateSpark[0]!, rateSpark[1]!, ...rateSpark.slice(2)],
               },
             ],
           };
@@ -211,8 +227,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "ctn-chart-collection",
-          title: "Dòng tiền thu hoá đơn theo ngày",
-          subtitle: "Ghi nhận theo ngày thanh toán thực tế của tiền phòng, điện nước và phí quản lý",
+          title: "Tiền thu hoá đơn theo ngày",
+          subtitle: "Theo ngày thanh toán thực tế của tiền phòng, điện nước và phí quản lý",
           span: "main",
           variant: "line",
           format: "money",
@@ -221,21 +237,15 @@ export default defineIndustry({
           highlight_last: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "14d", label: "14 ngày" },
-            { key: "30d", label: "30 ngày" },
-            { key: "60d", label: "60 ngày" },
-          ],
-          default_range: "30d",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const daysCount = range === "14d" ? 14 : range === "60d" ? 60 : 30;
+        compute: ({ db, period }) => {
+          const daysCount = Math.min(31, Math.max(1, period.days));
           const paidInvoices = db.records("hoa-don-thang").filter((r) => r.status === "da_thanh_toan");
           const labels: string[] = [];
           const values: number[] = [];
 
           for (let offset = -(daysCount - 1); offset <= 0; offset++) {
-            const day = addDays(anchorDate, offset);
+            const day = addDays(period.to, offset);
             labels.push(shortDayMonth(day));
             values.push(
               paidInvoices
@@ -248,7 +258,7 @@ export default defineIndustry({
             labels,
             series: [{ name: "Thực thu ngày", color: "success", values }],
             summary: formatVnd(sum),
-            delta: `${daysCount} ngày gần nhất`,
+            delta: `${daysCount} ngày trong kỳ`,
             delta_tone: "info",
           };
         },
@@ -258,13 +268,12 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "ctn-chart-occupancy",
-          title: "Cơ cấu tình trạng quỹ căn hộ",
-          subtitle: "Phân bổ căn hộ đang cho thuê, còn trống và đang bảo trì",
+          title: "Tình trạng quỹ căn hộ",
+          subtitle: "Phân bổ đang cho thuê, còn trống và bảo trì",
           span: "side",
           variant: "donut",
           format: "number",
           table_view: true,
-          csv_download: true,
         },
         compute: ({ db }) => {
           const units = db.records("can-ho");
@@ -362,9 +371,31 @@ export default defineIndustry({
             );
             return {
               stats: [
-                { label: "Hết hạn trong 15 ngày tới", value: within15.length, format: "number", icon: "warning", color: "danger" },
-                { label: "Hết hạn từ 16 đến 30 ngày", value: between16And30.length, format: "number", icon: "clock", color: "warning" },
-                { label: "Doanh thu tháng cần giữ chân", value: atRiskRent, format: "money", currency: "VND", icon: "coins", color: "info" },
+                {
+                  label: "Hết hạn trong 15 ngày tới",
+                  value: within15.length,
+                  format: "number",
+                  icon: "warning",
+                  color: "danger",
+                  description: "Cần gọi xác nhận gia hạn ngay trong tuần",
+                },
+                {
+                  label: "Hết hạn từ 16 đến 30 ngày",
+                  value: between16And30.length,
+                  format: "number",
+                  icon: "clock",
+                  color: "warning",
+                  description: "Ưu tiên gửi đề xuất phụ lục gia hạn mới",
+                },
+                {
+                  label: "Doanh thu tháng cần giữ chân",
+                  value: atRiskRent,
+                  format: "money",
+                  currency: "VND",
+                  icon: "coins",
+                  color: "info",
+                  description: "Tổng tiền thuê của các hợp đồng sắp đáo hạn",
+                },
               ],
             };
           },

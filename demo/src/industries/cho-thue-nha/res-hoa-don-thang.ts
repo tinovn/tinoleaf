@@ -13,7 +13,7 @@ export const hoaDonThangResource: DemoResourceSpec = {
   label: "Hoá đơn hằng tháng",
   singularLabel: "hoá đơn hằng tháng",
   icon: "coins",
-  titleField: "code",
+  titleField: "display_title",
   subtitleField: "tenant.name",
   belongsTo: {
     "lease.code": { resource: "hop-dong-thue", foreignKey: "lease_id", titleField: "code" },
@@ -48,6 +48,7 @@ export const hoaDonThangResource: DemoResourceSpec = {
   },
   beforeSave: (data, { db }) => {
     const lease = db.find("hop-dong-thue", String(data.lease_id ?? ""));
+    const apt = db.find("can-ho", String(data.apartment_id ?? lease?.apartment_id ?? ""));
     const rent = Number(data.rent_amount ?? lease?.monthly_rent ?? 8_000_000);
     const elecKwh = Math.max(0, Number(data.electricity_kwh ?? 0));
     const waterM3 = Math.max(0, Number(data.water_m3 ?? 0));
@@ -58,6 +59,7 @@ export const hoaDonThangResource: DemoResourceSpec = {
 
     return {
       ...data,
+      display_title: `${String(data.code ?? "HD")} · ${String(apt?.name ?? "Căn hộ")}`.trim(),
       building_id: String(data.building_id ?? lease?.building_id ?? "1"),
       apartment_id: String(data.apartment_id ?? lease?.apartment_id ?? "1"),
       tenant_id: String(data.tenant_id ?? lease?.tenant_id ?? "1"),

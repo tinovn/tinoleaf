@@ -14,7 +14,7 @@ export const hopDongThueResource: DemoResourceSpec = {
   label: "Hợp đồng thuê",
   singularLabel: "hợp đồng thuê",
   icon: "doc",
-  titleField: "code",
+  titleField: "display_title",
   subtitleField: "tenant.name",
   conflictCheck: true,
   createAnother: true,
@@ -79,6 +79,7 @@ export const hopDongThueResource: DemoResourceSpec = {
     const depositAmount = rent * depositMonths;
     return {
       ...data,
+      display_title: `${String(data.code ?? "HDT")} · ${String(apt?.name ?? "Căn hộ")}`.trim(),
       building_id: String(data.building_id ?? apt?.building_id ?? "1"),
       zone: String(apt?.zone ?? data.zone ?? "khu-trung-tam"),
       monthly_rent: rent,
@@ -134,7 +135,6 @@ export const hopDongThueResource: DemoResourceSpec = {
       { type: "text", name: "apartment.name", label: "Căn hộ", searchable: true, sortable: true },
       { type: "text", name: "building.name", label: "Toà nhà", searchable: true, sortable: true, hide_below: "md" },
       { type: "text", name: "tenant.name", label: "Khách thuê", searchable: true, sortable: true },
-      { type: "date", name: "start_date", label: "Ngày bắt đầu", format: "date", sortable: true, hide_below: "lg" },
       { type: "date", name: "end_date", label: "Ngày hết hạn", format: "date", lunar: true, sortable: true },
       {
         type: "money",
@@ -143,15 +143,6 @@ export const hopDongThueResource: DemoResourceSpec = {
         currency: "VND",
         sortable: true,
         summaries: ["sum", "avg"],
-      },
-      {
-        type: "money",
-        name: "deposit_amount",
-        label: "Tiền cọc",
-        currency: "VND",
-        sortable: true,
-        summaries: ["sum"],
-        hide_below: "lg",
       },
       { type: "badge", name: "status", label: "Trạng thái", sortable: true, options: LEASE_STATUS_BADGES },
     ],
@@ -304,13 +295,16 @@ export const hopDongThueResource: DemoResourceSpec = {
       const kwh = Math.max(0, Number(data.electricity_kwh ?? 150));
       const m3 = Math.max(0, Number(data.water_m3 ?? 10));
       const bld = db.find("toa-nha", String(record.building_id ?? "1"));
+      const apt = db.find("can-ho", String(record.apartment_id ?? "1"));
       const rent = Number(record.monthly_rent ?? 8_000_000);
       const elecFee = kwh * ELECTRICITY_UNIT_PRICE;
       const waterFee = m3 * WATER_UNIT_PRICE;
       const svcFee = Number(bld?.service_fee ?? 300_000);
       const count = db.records("hoa-don-thang").length + 1;
+      const newCode = `HD-${String(3100 + count)}`;
       createRecord("hoa-don-thang", {
-        code: `HD-${String(3100 + count)}`,
+        code: newCode,
+        display_title: `${newCode} · ${String(apt?.name ?? "Căn hộ")}`,
         billing_month: db.anchorDate.slice(0, 7),
         lease_id: record._key,
         building_id: String(record.building_id),
@@ -428,7 +422,7 @@ export const hopDongThueResource: DemoResourceSpec = {
           { type: "number", name: "payment_day", label: "Ngày hạn đóng tiền hằng tháng" },
           { type: "date", name: "start_date", label: "Ngày bắt đầu", format: "date", lunar: true },
           { type: "date", name: "end_date", label: "Ngày hết hạn", format: "date", lunar: true },
-          { type: "text", name: "renewal_note", label: "Ghi chú gia hạn", span: "full", placeholder: "Chưa có ghi chú" },
+          { type: "text", name: "renewal_note", label: "Ghi chú gia hạn", span: "full" },
         ],
       },
       {
