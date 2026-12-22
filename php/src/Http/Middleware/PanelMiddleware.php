@@ -129,6 +129,11 @@ final class PanelMiddleware
         if ($status < 400 || $status === 422) {
             return;
         }
+        if ($status === 409 && self::isRecordConflictBody((string) $response->getContent())) {
+            $response->headers->set('Content-Type', 'application/json');
+
+            return;
+        }
 
         if ($status >= 500) {
             $hasUnhandledException = ($response->exception ?? null) !== null;
@@ -166,6 +171,20 @@ final class PanelMiddleware
         }
 
         return $decoded['message'] !== '' ? $decoded['message'] : null;
+    }
+
+    private static function isRecordConflictBody(string $raw): bool
+    {
+        if ($raw === '' || ! json_validate($raw)) {
+            return false;
+        }
+
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded)
+            && isset($decoded['message'], $decoded['current_version'])
+            && is_string($decoded['message'])
+            && is_string($decoded['current_version']);
     }
 
     private static function applySecurityHeaders(Response $response): void

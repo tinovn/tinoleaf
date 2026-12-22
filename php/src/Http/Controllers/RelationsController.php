@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Tinoleaf\Check\ResourceInspector;
 use Tinoleaf\Contracts\UploadStorageContract;
 use Tinoleaf\Database\ListQueryBuilder;
+use Tinoleaf\Database\RecordConflictException;
 use Tinoleaf\Database\RecordScope;
 use Tinoleaf\Database\RecordWriter;
 use Tinoleaf\Database\ReorderRunner;
@@ -94,7 +95,15 @@ final class RelationsController
         $perPage = ListQueryBuilder::pageSize($request->query('per_page'), $relTable->getExplicitPerPage());
         $paginator = $query->paginate($perPage);
         $summaries = $paginator->total() > 0 ? RowProjector::summarize($summaryQuery, $relTable) : [];
-        $projected = RowProjector::project($panel, $user, $childClass, $paginator->items(), $relTable);
+        $hasEditForm = ($rel instanceof HasManyRelation) && self::resolveRelationForm($rel) !== null;
+        $projected = RowProjector::project(
+            $panel,
+            $user,
+            $childClass,
+            $paginator->items(),
+            $relTable,
+            emitVersionOnUpdate: $hasEditForm,
+        );
         $rows = RowProjector::toRows($paginator, $projected, $summaries);
 
         return new Response(
@@ -177,27 +186,81 @@ final class RelationsController
             return self::errorResponse(404, 'Not Found');
         }
 
-        $childRecord = self::findChildOfParent($childClass, $user, $fkCol, $fkVal, $key, RecordScope::SCOPE_ANY);
-        if ($childRecord === null) {
+        if (! $childClass::conflictCheck()) {
+            $childRecord = self::findChildOfParent($childClass, $user, $fkCol, $fkVal, $key, RecordScope::SCOPE_ANY);
+            if ($childRecord === null) {
+                return self::errorResponse(404, 'Not Found');
+            }
+
+            if (! $childClass::canUpdate($user, $childRecord)) {
+                return self::errorResponse(403, 'This action is unauthorized.');
+            }
+
+            $rules = self::stripForeignKeyRules($childClass::updateRules($childRecord), $fkCol);
+
+            return RecordWriter::updateWithForm(
+                request: $request,
+                panel: $ctx['panel'],
+                user: $user,
+                resourceClass: $childClass,
+                record: $childRecord,
+                form: $relForm,
+                forcedAttributes: [$fkCol => $fkVal],
+                rulesOverride: $rules,
+            );
+        }
+
+        $childModelClass = $childClass::modelClass();
+        if ($childModelClass === '' || ! class_exists($childModelClass)) {
             return self::errorResponse(404, 'Not Found');
         }
 
-        if (! $childClass::canUpdate($user, $childRecord)) {
-            return self::errorResponse(403, 'This action is unauthorized.');
+        $conn = (new $childModelClass)->getConnectionName();
+
+        try {
+            /** @var array{response: Response, commitHooks: list<Closure(): void>} $txOut */
+            $txOut = DB::connection($conn)->transaction(
+                static function () use ($request, $ctx, $childClass, $user, $fkCol, $fkVal, $key, $relForm): array {
+                    $lockedChild = self::findChildOfParent(
+                        $childClass,
+                        $user,
+                        $fkCol,
+                        $fkVal,
+                        $key,
+                        RecordScope::SCOPE_ANY,
+                        lockForUpdate: true,
+                    );
+                    if ($lockedChild === null) {
+                        throw RecordConflictException::abort(self::errorResponse(404, 'Not Found'));
+                    }
+
+                    if (! $childClass::canUpdate($user, $lockedChild) || RecordScope::isTrashed($childClass, $lockedChild)) {
+                        throw RecordConflictException::abort(self::errorResponse(403, 'This action is unauthorized.'));
+                    }
+
+                    $rules = self::stripForeignKeyRules($childClass::updateRules($lockedChild), $fkCol);
+
+                    return RecordWriter::updateWithFormInTransaction(
+                        request: $request,
+                        panel: $ctx['panel'],
+                        user: $user,
+                        resourceClass: $childClass,
+                        record: $lockedChild,
+                        form: $relForm,
+                        forcedAttributes: [$fkCol => $fkVal],
+                        rulesOverride: $rules,
+                    );
+                },
+            );
+        } catch (RecordConflictException $e) {
+            return $e->response;
         }
 
-        $rules = self::stripForeignKeyRules($childClass::updateRules($childRecord), $fkCol);
+        foreach ($txOut['commitHooks'] as $hook) {
+            $hook();
+        }
 
-        return RecordWriter::updateWithForm(
-            request: $request,
-            panel: $ctx['panel'],
-            user: $user,
-            resourceClass: $childClass,
-            record: $childRecord,
-            form: $relForm,
-            forcedAttributes: [$fkCol => $fkVal],
-            rulesOverride: $rules,
-        );
+        return $txOut['response'];
     }
 
     /**
@@ -706,6 +769,7 @@ final class RelationsController
         int|string $fkVal,
         string $rawChildKey,
         string $scope,
+        bool $lockForUpdate = false,
     ): ?Model {
         $parsedChildKey = RecordScope::parseKey($childClass, $rawChildKey);
         if ($parsedChildKey === null) {
@@ -713,6 +777,9 @@ final class RelationsController
         }
 
         $query = RecordScope::query($childClass, $user, $scope);
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
         $childModel = $query->getModel();
 
         /** @var ?Model $record */

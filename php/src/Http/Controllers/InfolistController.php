@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 use Tinoleaf\Check\ResourceInspector;
+use Tinoleaf\Database\RecordConflict;
 use Tinoleaf\Database\RecordScope;
 use Tinoleaf\Http\Middleware\PanelAccess;
 use Tinoleaf\Infolists\Entries\BooleanEntry;
@@ -142,11 +143,16 @@ final class InfolistController
             }
         }
 
+        $version = $resourceClass::conflictCheck()
+            ? RecordConflict::computeVersion($panel->getId(), $resourceClass, $record)
+            : null;
+
         $dto = new InfolistRecord(
             key: Values::key($record->getKey()),
             data: $data,
             can: $can,
             _urls: $urls,
+            version: $version,
         );
 
         return new Response(

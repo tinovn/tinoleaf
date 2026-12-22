@@ -77,6 +77,8 @@ final class ProductResource extends Resource
 
     protected static string $pluralLabel = 'Sản phẩm';
 
+    protected static bool $conflictCheck = true;
+
     // docs:start product-access
 
     public static function query(Authenticatable $user): Builder

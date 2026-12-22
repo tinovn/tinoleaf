@@ -40,6 +40,8 @@ abstract class Resource
 
     protected static bool $hiddenInNavigation = false;
 
+    protected static bool $conflictCheck = false;
+
     /** @var class-string|null */
     protected static ?string $policy = null;
 
@@ -254,6 +256,11 @@ abstract class Resource
     public static function isHiddenInNavigation(): bool
     {
         return static::$hiddenInNavigation;
+    }
+
+    public static function conflictCheck(): bool
+    {
+        return static::$conflictCheck;
     }
 
     /** @return class-string|null */

@@ -1234,6 +1234,12 @@ final class ResourceInspector
         $seen = [];
         foreach ($fields as $field) {
             $name = $field->getName();
+            if ($name === '_expected_version') {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: field `_expected_version` is reserved for optimistic concurrency checks (`Resource::\$conflictCheck`). Rename this field.",
+                );
+            }
             if (! self::isValidFieldName($name)) {
                 throw PanelConfigurationException::forPanel(
                     $panelId,
@@ -2645,6 +2651,12 @@ final class ResourceInspector
         $seen = [];
         foreach ($fields as $field) {
             $name = $field->getName();
+            if ($name === '_expected_version') {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: field `_expected_version` is reserved for optimistic concurrency checks (`Resource::\$conflictCheck`). Rename this field.",
+                );
+            }
             if (! self::isValidFieldName($name)) {
                 throw PanelConfigurationException::forPanel(
                     $panelId,
