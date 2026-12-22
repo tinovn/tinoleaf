@@ -1,6 +1,10 @@
 package tinoleaf
 
-import "github.com/tinovn/tinoleaf/go/schema"
+import (
+	"slices"
+
+	"github.com/tinovn/tinoleaf/go/schema"
+)
 
 // MoneyColumn displays an integer minor-unit amount of money: NewMoneyColumn(&p.Price), in VND unless
 // Currency says otherwise.
@@ -31,6 +35,7 @@ func NewMoneyColumn[T IntegerValue](field *T) *MoneyColumn {
 			Currency:  c.currency,
 			Decimals:  cloneIntPtr(c.decimals),
 			Editable:  editable,
+			Summaries: slices.Clone(c.def.summaries),
 		}
 	}
 	return c
@@ -81,4 +86,33 @@ func (c *MoneyColumn) Decimals(decimals uint8) *MoneyColumn {
 func (c *MoneyColumn) Editable() *MoneyColumn {
 	c.def.editable = true
 	return c
+}
+
+// Summarize adds one aggregate summary (sum, avg, min, or max) computed across all filtered records
+// on the server and instantly over selected rows in the browser (schema/v1 1.17).
+func (c *MoneyColumn) Summarize(kind schema.SummaryKind) *MoneyColumn {
+	if !slices.Contains(c.def.summaries, kind) {
+		c.def.summaries = append(c.def.summaries, kind)
+	}
+	return c
+}
+
+// Sum summarizes the sum across all filtered records (and selected rows).
+func (c *MoneyColumn) Sum() *MoneyColumn {
+	return c.Summarize(schema.SummarySum)
+}
+
+// Avg summarizes the arithmetic average across all filtered records (and selected rows).
+func (c *MoneyColumn) Avg() *MoneyColumn {
+	return c.Summarize(schema.SummaryAvg)
+}
+
+// Min summarizes the minimum value across all filtered records (and selected rows).
+func (c *MoneyColumn) Min() *MoneyColumn {
+	return c.Summarize(schema.SummaryMin)
+}
+
+// Max summarizes the maximum value across all filtered records (and selected rows).
+func (c *MoneyColumn) Max() *MoneyColumn {
+	return c.Summarize(schema.SummaryMax)
 }

@@ -7,15 +7,18 @@ namespace Tinoleaf\Database;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use JsonException;
+use Tinoleaf\Check\PanelChecker;
 use Tinoleaf\Check\ResourceInspector;
 use Tinoleaf\Contracts\UploadStorageContract;
 use Tinoleaf\Forms\Components\FileUpload;
 use Tinoleaf\Forms\Form;
 use Tinoleaf\Panel;
 use Tinoleaf\Schema\Column as SchemaColumn;
+use Tinoleaf\Schema\ColumnSummaryValue;
 use Tinoleaf\Schema\DateColumn as SchemaDateColumn;
 use Tinoleaf\Schema\DateFormat;
 use Tinoleaf\Schema\ImageColumn as SchemaImageColumn;
@@ -26,6 +29,7 @@ use Tinoleaf\Schema\PaginatorLink;
 use Tinoleaf\Schema\Row;
 use Tinoleaf\Schema\RowCan;
 use Tinoleaf\Schema\Rows;
+use Tinoleaf\Schema\SummaryKind;
 use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Schema\ToggleColumn as SchemaToggleColumn;
 use Tinoleaf\Support\UrlRule;
@@ -250,13 +254,18 @@ final class RowProjector
     }
 
     /**
-     * Wraps a Laravel `LengthAwarePaginator` and projected `list<Row>` into a 13-key `$defs/Rows` DTO.
+     * Wraps a Laravel `LengthAwarePaginator` and projected `list<Row>` into a `$defs/Rows` DTO,
+     * attaching optional `Rows.summaries` when non-empty.
      *
      * @param  LengthAwarePaginator<int, Model>  $paginator
      * @param  list<Row>  $projectedRows
+     * @param  array<string, ColumnSummaryValue>  $summaries
      */
-    public static function toRows(LengthAwarePaginator $paginator, array $projectedRows): Rows
-    {
+    public static function toRows(
+        LengthAwarePaginator $paginator,
+        array $projectedRows,
+        array $summaries = [],
+    ): Rows {
         /** @var array<string, mixed> $arr */
         $arr = $paginator instanceof Arrayable ? $paginator->toArray() : [];
 
@@ -303,7 +312,187 @@ final class RowProjector
                 ? (is_string($arr['prev_page_url']) ? $arr['prev_page_url'] : null)
                 : Omit::Value,
             links: $links,
+            summaries: $summaries,
         );
+    }
+
+    /**
+     * Computes `Rows.summaries` in a single bound aggregate SQL query over `$query` (before pagination,
+     * stripped of `ORDER BY`). Only server-declared, non-sensitive numeric/money columns are aggregated.
+     *
+     * @param  Builder<Model>  $query
+     * @return array<string, ColumnSummaryValue>
+     */
+    public static function summarize(
+        Builder $query,
+        Table $table,
+    ): array {
+        $model = $query->getModel();
+        $modelClass = $model::class;
+        $keyName = $model->getKeyName();
+        $hiddenColumns = array_map(strval(...), $model->getHidden());
+        $isUserModel = is_subclass_of($modelClass, Authenticatable::class);
+
+        /** @var list<array{colName: string, source: string, kind: SummaryKind}> $slots */
+        $slots = [];
+        $selectCols = [$model->qualifyColumn($keyName)];
+        $seenSources = [$keyName => true];
+
+        foreach ($table->getColumns() as $column) {
+            $summaries = ResourceInspector::extractColumnSummaries($column);
+            if ($summaries === []) {
+                continue;
+            }
+            if (
+                ! ($column instanceof MoneyColumn)
+                && ! ($column instanceof NumberColumn)
+                && ! ($column instanceof SchemaMoneyColumn)
+                && ! ($column instanceof SchemaNumberColumn)
+            ) {
+                continue;
+            }
+
+            $colName = $column instanceof Column ? $column->name() : $column->name;
+            $source = $column instanceof Column ? $column->column() : $column->name;
+            $hasRelation = $column instanceof Column
+                ? ($column->getRelationship() !== null)
+                : str_contains($column->name, '.');
+
+            if ($hasRelation || ! PanelChecker::isPlainIdentifier($source)) {
+                continue;
+            }
+            if ($source === $keyName || str_ends_with($source, '_id')) {
+                continue;
+            }
+            if (in_array($source, $hiddenColumns, true)) {
+                continue;
+            }
+            if (ResourceInspector::sensitiveReason($source, false, false, $isUserModel) !== null) {
+                continue;
+            }
+            if (ResourceInspector::isKnownNonNumericModelColumn($modelClass, $source)) {
+                continue;
+            }
+
+            if (! isset($seenSources[$source])) {
+                $seenSources[$source] = true;
+                $selectCols[] = $model->qualifyColumn($source);
+            }
+            foreach ($summaries as $kind) {
+                $slots[] = [
+                    'colName' => $colName,
+                    'source' => $source,
+                    'kind' => $kind,
+                ];
+            }
+        }
+
+        if ($slots === []) {
+            return [];
+        }
+
+        $conn = $model->getConnection();
+        $grammar = $conn->getQueryGrammar();
+        $subAlias = $grammar->wrapTable('_tl_sum');
+        $exprs = [];
+
+        foreach ($slots as $i => $slot) {
+            $alias = 's'.$i;
+            $wrappedCol = $subAlias.'.'.$grammar->wrap($slot['source']);
+            $wrappedAlias = $grammar->wrap($alias);
+            $fn = match ($slot['kind']) {
+                SummaryKind::Sum => "SUM({$wrappedCol})",
+                SummaryKind::Avg => "AVG({$wrappedCol})",
+                SummaryKind::Min => "MIN({$wrappedCol})",
+                SummaryKind::Max => "MAX({$wrappedCol})",
+            };
+            $exprs[] = "{$fn} AS {$wrappedAlias}";
+        }
+
+        $innerBase = (clone $query)->reorder()->select($selectCols)->toBase();
+        /** @var ?object $aggRow */
+        $aggRow = $conn->query()
+            ->fromSub($innerBase, '_tl_sum')
+            ->selectRaw(implode(', ', $exprs))
+            ->first();
+
+        if ($aggRow === null) {
+            return [];
+        }
+
+        /** @var array<string, array{sum: int|float|null, avg: int|float|null, min: int|float|null, max: int|float|null}> $acc */
+        $acc = [];
+        foreach ($slots as $i => $slot) {
+            $alias = 's'.$i;
+            $num = self::parseSummaryNumber($aggRow->{$alias} ?? null);
+            if ($num === null) {
+                continue;
+            }
+            $colName = $slot['colName'];
+            if (! isset($acc[$colName])) {
+                $acc[$colName] = ['sum' => null, 'avg' => null, 'min' => null, 'max' => null];
+            }
+            $acc[$colName][$slot['kind']->value] = $num;
+        }
+
+        $out = [];
+        foreach ($acc as $colName => $vals) {
+            $dto = new ColumnSummaryValue(
+                sum: $vals['sum'],
+                avg: $vals['avg'],
+                min: $vals['min'],
+                max: $vals['max'],
+            );
+            if (! $dto->isEmpty()) {
+                $out[$colName] = $dto;
+            }
+        }
+
+        return $out;
+    }
+
+    private static function parseSummaryNumber(mixed $raw): int|float|null
+    {
+        if ($raw === null) {
+            return null;
+        }
+        if (is_int($raw)) {
+            return $raw;
+        }
+        if (is_float($raw)) {
+            if (! is_finite($raw)) {
+                return null;
+            }
+            if (floor($raw) === $raw && abs($raw) <= 9007199254740991.0) {
+                return (int) $raw;
+            }
+
+            return $raw + 0.0;
+        }
+        if (is_string($raw)) {
+            $trimmed = trim($raw);
+            if ($trimmed === '' || ! is_numeric($trimmed)) {
+                return null;
+            }
+            if (preg_match('/\A[+-]?\d+\z/', $trimmed) === 1) {
+                $normalized = ltrim($trimmed, '+');
+                $asInt = (int) $trimmed;
+                if ((string) $asInt === $normalized) {
+                    return $asInt;
+                }
+            }
+            $f = (float) $trimmed;
+            if (! is_finite($f)) {
+                return null;
+            }
+            if (floor($f) === $f && abs($f) <= 9007199254740991.0) {
+                return (int) $f;
+            }
+
+            return $f + 0.0;
+        }
+
+        return null;
     }
 
     private static function formatCellScalar(

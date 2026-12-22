@@ -118,6 +118,9 @@ func (w *TableWidget[M, U]) check(resources []resourceRuntime[U]) error {
 	if err := checkNoEditableColumns(where, compiled.columns); err != nil {
 		return err
 	}
+	if err := checkNoSummaryColumns(where, compiled.columns); err != nil {
+		return err
+	}
 	for _, c := range compiled.columns {
 		if c.relation == nil {
 			continue

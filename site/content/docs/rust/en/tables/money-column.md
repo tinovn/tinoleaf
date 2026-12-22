@@ -70,6 +70,21 @@ MoneyColumn::make(Product::price)
     .editable()
 ```
 
+### `sum`, `avg`, `min`, `max`, `summarize` {#summaries}
+
+Enables the Excel-style selection summary bar in the table footer (server-computed across the filtered query when unselected, switching instantly in the browser to ticked rows).
+
+```rust check="MoneyColumn,SummaryKind,make,label,sum,avg,min,max,summarize"
+MoneyColumn::make(Order::total)
+    .label("Total")
+    .sum()
+    .avg();
+
+MoneyColumn::make(Product::price)
+    .label("Price")
+    .summarize([SummaryKind::Avg, SummaryKind::Min, SummaryKind::Max]);
+```
+
 ## Testing {#testing}
 
 ```rust check="get,acting_as,assert_ok"
@@ -78,6 +93,7 @@ rows.assert_ok();
 ```
 
 :::cards
+- tables/summaries | Selection summary bar | Reconcile Sum and Average across filtered queries or ticked rows in the table footer.
 - tables/inline-editing | Inline cell editing | Controlled `Popover` price edits with inline `422` validation.
 - forms/money-input | MoneyInput | IME-safe integer currency input for forms.
 - core-concepts/localization-and-money | Localization, VND and time zones | Minor-unit integer money rules across `schema/v1`.

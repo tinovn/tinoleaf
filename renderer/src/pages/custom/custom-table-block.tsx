@@ -25,6 +25,11 @@ import { isSafeLinkUrl, pageHref } from "../../router";
 import type { CustomPageTableBlock, Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "../list/list-filters";
+import {
+  buildSummaryTableFooter,
+  hasSummaryColumns,
+  summaryTableClassName,
+} from "../list/selection-summary-bar";
 import { TableCustomizerDrawer } from "../list/table-customizer-drawer";
 import {
   defaultFilters,
@@ -40,6 +45,8 @@ export interface CustomTableBlockProps {
   pageId: string;
   block: CustomPageTableBlock;
 }
+
+const NOTHING: ReadonlySet<string> = new Set();
 
 function initialBlockState(table: Table): ListState {
   const rawPerPage = table.per_page;
@@ -105,6 +112,13 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
     () => tableColumns(prefs.visibleSchemaColumns, ctx),
     [prefs.visibleSchemaColumns, ctx],
   );
+  const hasSummaries = useMemo(
+    () => hasSummaryColumns(prefs.visibleSchemaColumns),
+    [prefs.visibleSchemaColumns],
+  );
+  const rowsKey = JSON.stringify(params);
+  const [selection, setSelection] = useState(() => ({ rowsKey, keys: new Set<string>() }));
+  const selected = selection.rowsKey === rowsKey ? selection.keys : NOTHING;
 
   const actionTypes = useMemo(
     () => new Set((block.table.actions ?? []).map((a) => a.type)),
@@ -204,6 +218,12 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
         </div>
       )}
       <DataTable
+        className={summaryTableClassName({
+          hasBulk: false,
+          hasSummaries,
+          selectedCount: selected.size,
+          embedded: true,
+        })}
         mode="server"
         embedded
         mobile="cards"
@@ -228,6 +248,25 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
           ) : undefined
         }
         empty={<EmptyState icon="doc" title={emptyTitle} text={emptyText} action={emptyAction} />}
+        selection={
+          hasSummaries
+            ? {
+                selected,
+                onChange: (keys) => setSelection({ rowsKey, keys }),
+              }
+            : undefined
+        }
+        footer={buildSummaryTableFooter({
+          columns: prefs.visibleSchemaColumns,
+          summaries: rows.data?.summaries,
+          total: rows.data?.total ?? 0,
+          rows: rows.data?.data ?? [],
+          selected,
+          noun: lowerTitle,
+          locale,
+          text: t,
+          onClearSelection: () => setSelection({ rowsKey, keys: new Set() }),
+        })}
         rowActions={hasView || hasEdit ? rowActions : undefined}
         rowActionsLabel={(row) => t.rowActions(nameOf(row))}
       />

@@ -82,14 +82,16 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 					tinoleaf.NewMoneyColumn(&p.Price).
 						Label("Giá bán").
 						Sortable().
-						Editable(),
+						Editable().
+						Avg(),
 				).
 				Column(
 					tinoleaf.NewNumberColumn(&p.Stock).
 						Label("Tồn kho").
 						Suffix("cái").
 						Sortable().
-						Editable(),
+						Editable().
+						Sum(),
 				).
 				// docs:end
 				Column(tinoleaf.NewToggleColumn(&p.IsVisible).Label("Hiện")).

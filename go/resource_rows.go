@@ -2,7 +2,10 @@ package tinoleaf
 
 import (
 	"context"
+	json "encoding/json/v2"
+	"fmt"
 	"log/slog"
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
@@ -11,10 +14,12 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"github.com/tinovn/tinoleaf/go/fold"
+	"github.com/tinovn/tinoleaf/go/internal/commands"
 	"github.com/tinovn/tinoleaf/go/schema"
 )
 
@@ -56,6 +61,13 @@ func (c *compiledResource[M, U]) rowsInInner(r *web.Request, p *Panel[U], user *
 	if err != nil {
 		return web.Fail(err)
 	}
+	var summaries map[string]schema.ColumnSummaryValue
+	if page.Total() > 0 {
+		summaries, err = c.computeSummaries(r, builder, table.columns)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
 	var editableForm *compiledForm
 	if includeEditable && c.m.updates {
 		editableForm = c.m.form
@@ -65,7 +77,201 @@ func (c *compiledResource[M, U]) rowsInInner(r *web.Request, p *Panel[U], user *
 		return web.Fail(err)
 	}
 	i := 0
-	return web.JSON(page.Map(func(M) schema.Row { i++; return projected[i-1] }))
+	mapped := page.Map(func(M) schema.Row { i++; return projected[i-1] })
+	return rowsJSONResponse(mapped, summaries)
+}
+
+func rowsJSONResponse(mapped *pagination.Paginator[schema.Row], summaries map[string]schema.ColumnSummaryValue) *web.Response {
+	if len(summaries) == 0 {
+		return web.JSON(mapped)
+	}
+	raw, err := json.Marshal(mapped)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var out schema.Rows
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return web.Fail(err)
+	}
+	out.Summaries = summaries
+	return web.JSON(out)
+}
+
+type summaryCell struct {
+	val *float64
+}
+
+func (s *summaryCell) Scan(src any) error {
+	if src == nil {
+		s.val = nil
+		return nil
+	}
+	var f float64
+	switch v := src.(type) {
+	case float64:
+		f = v
+	case float32:
+		f = float64(v)
+	case int64:
+		f = float64(v)
+	case int32:
+		f = float64(v)
+	case int:
+		f = float64(v)
+	case uint64:
+		f = float64(v)
+	case []byte:
+		parsed, err := strconv.ParseFloat(strings.TrimSpace(string(v)), 64)
+		if err != nil {
+			return fmt.Errorf("summaryCell: parse %q: %w", string(v), err)
+		}
+		f = parsed
+	case string:
+		parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		if err != nil {
+			return fmt.Errorf("summaryCell: parse %q: %w", v, err)
+		}
+		f = parsed
+	default:
+		return fmt.Errorf("summaryCell: unsupported type %T", src)
+	}
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		s.val = nil
+		return nil
+	}
+	if f == 0 {
+		f = 0 // normalize -0.0
+	}
+	s.val = &f
+	return nil
+}
+
+// computeSummaries runs a single bound aggregate SQL query over builder (before pagination, unordered)
+// for all server-declared, non-sensitive summary columns on table.
+func (c *compiledResource[M, U]) computeSummaries(ctx context.Context, builder *model.Builder[M], cols []compiledColumn) (map[string]schema.ColumnSummaryValue, error) {
+	type summarySlot struct {
+		colName string
+		source  string
+		kind    schema.SummaryKind
+	}
+	isUserModel := c.m.model.Type == c.m.userType
+	keyName := c.m.model.Key.Name
+
+	var slots []summarySlot
+	selectCols := []string{keyName}
+	seenCols := map[string]bool{keyName: true}
+
+	for _, col := range cols {
+		summaries := columnSummaries(col)
+		if len(summaries) == 0 {
+			continue
+		}
+		switch col.node.(type) {
+		case schema.NumberColumn, schema.MoneyColumn:
+		default:
+			continue
+		}
+		if col.relation != nil || !plainIdentifier(col.source.Name) {
+			continue
+		}
+		if col.source.Name == keyName || strings.HasSuffix(col.source.Name, "_id") {
+			continue
+		}
+		sf := c.m.model.Type.FieldByIndex(col.source.Index)
+		if sf.Tag.Get("json") == "-" || !isNumericModelFieldType(sf.Type) {
+			continue
+		}
+		if commands.SensitiveReason(col.source.Name, false, col.source.Name == keyName, isUserModel) != commands.ReasonNone {
+			continue
+		}
+		if !seenCols[col.source.Name] {
+			seenCols[col.source.Name] = true
+			selectCols = append(selectCols, col.source.Name)
+		}
+		for _, kind := range summaries {
+			switch kind {
+			case schema.SummarySum, schema.SummaryAvg, schema.SummaryMin, schema.SummaryMax:
+				slots = append(slots, summarySlot{colName: col.name, source: col.source.Name, kind: kind})
+			}
+		}
+	}
+
+	if len(slots) == 0 {
+		return nil, nil
+	}
+
+	dialect := db.From(ctx).Dialect()
+	exprs := make([]string, len(slots))
+	structFields := make([]reflect.StructField, len(slots))
+	summaryCellType := reflect.TypeFor[summaryCell]()
+
+	for i, slot := range slots {
+		alias := "s" + strconv.Itoa(i)
+		quotedCol := quoteColumn(dialect, "_tl_sum", slot.source)
+		quotedAlias := `"` + alias + `"`
+		if dialect == db.MySQL || dialect == db.MariaDB {
+			quotedAlias = "`" + alias + "`"
+		}
+		var fn string
+		switch slot.kind {
+		case schema.SummarySum:
+			fn = "SUM(" + quotedCol + ")"
+		case schema.SummaryAvg:
+			fn = "AVG(" + quotedCol + ")"
+		case schema.SummaryMin:
+			fn = "MIN(" + quotedCol + ")"
+		case schema.SummaryMax:
+			fn = "MAX(" + quotedCol + ")"
+		}
+		exprs[i] = fn + " AS " + quotedAlias
+		structFields[i] = reflect.StructField{
+			Name: "S" + strconv.Itoa(i),
+			Type: summaryCellType,
+			Tag:  reflect.StructTag(`db:"` + alias + `"`),
+		}
+	}
+
+	sub := builder.Reorder().Select(selectCols...)
+	aggQuery := db.TableSub(sub, "_tl_sum").SelectRaw(strings.Join(exprs, ", "))
+
+	rowStructPtr := reflect.New(reflect.StructOf(structFields))
+	if err := aggQuery.FirstInto(ctx, rowStructPtr.Interface()); err != nil {
+		if db.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+
+	rowElem := rowStructPtr.Elem()
+	out := make(map[string]schema.ColumnSummaryValue)
+	for i, slot := range slots {
+		cell := rowElem.Field(i).Interface().(summaryCell)
+		if cell.val == nil {
+			continue
+		}
+		v := *cell.val
+		cur := out[slot.colName]
+		switch slot.kind {
+		case schema.SummarySum:
+			cur.Sum = &v
+		case schema.SummaryAvg:
+			cur.Avg = &v
+		case schema.SummaryMin:
+			cur.Min = &v
+		case schema.SummaryMax:
+			cur.Max = &v
+		}
+		out[slot.colName] = cur
+	}
+	for k, v := range out {
+		if v.IsEmpty() {
+			delete(out, k)
+		}
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
 }
 
 // listQuery is Query(user) narrowed by the request's trash state, search and filters on table, in the

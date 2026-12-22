@@ -59,6 +59,7 @@ use Tinoleaf\Schema\RadioField;
 use Tinoleaf\Schema\RepeaterField;
 use Tinoleaf\Schema\RowActionType;
 use Tinoleaf\Schema\SelectField;
+use Tinoleaf\Schema\SummaryKind;
 use Tinoleaf\Schema\TagsField;
 use Tinoleaf\Schema\TextareaField;
 use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
@@ -328,6 +329,7 @@ final class ResourceInspector
         }
 
         self::checkColumns($panelId, "`{$slug}`", $table->getColumns(), $modelClass, $registeredModels);
+        self::checkSummaryColumns($panelId, "`{$slug}` table", $table->getColumns(), $modelClass, $meta['hiddenColumns'], $form);
         self::checkEditableColumns($panelId, $meta, $table, $form);
         self::checkFilters($panelId, "`{$slug}`", $table->getFilters(), $modelClass, $registeredModels);
         self::checkAdvancedFilters($panelId, "`{$slug}`", $table, $modelClass, $meta['hiddenColumns'], $registeredModels);
@@ -482,6 +484,204 @@ final class ResourceInspector
                 );
             }
         }
+    }
+
+    /**
+     * Rejects column summaries on `TableWidget` columns (`TableWidget` returns `TableWidgetData`, not paginated `Rows`).
+     *
+     * @param  list<object>  $columns
+     */
+    public static function checkNoSummaryColumns(string $panelId, string $whereTable, array $columns): void
+    {
+        foreach ($columns as $column) {
+            $summaries = self::extractColumnSummaries($column);
+            if ($summaries === []) {
+                continue;
+            }
+            $colName = $column instanceof Column
+                ? $column->name()
+                : (($column instanceof SchemaColumn && property_exists($column, 'name') && is_string($column->name)) ? $column->name : 'unknown');
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$whereTable}: column `{$colName}` declares column summaries, which are only supported on paginated tables (Resource::table, RelationManager::table, or PageTable); remove ->sum()/->avg()/->min()/->max().",
+            );
+        }
+    }
+
+    /**
+     * @return list<SummaryKind>
+     */
+    public static function extractColumnSummaries(object $column): array
+    {
+        if ($column instanceof MoneyColumn || $column instanceof NumberColumn) {
+            return $column->getSummaries();
+        }
+        if ($column instanceof SchemaMoneyColumn || $column instanceof SchemaNumberColumn) {
+            return $column->summaries;
+        }
+
+        return [];
+    }
+
+    /**
+     * Validates column summaries on paginated tables (`Resource::table`, `RelationManager::table`, `PageTable`):
+     * rejects non-numeric columns, sensitive/hidden model columns, relationship columns, primary/foreign keys,
+     * and invalid summary lists.
+     *
+     * @param  list<object>  $columns
+     * @param  class-string<Model>  $modelClass
+     * @param  list<string>  $hiddenColumns
+     */
+    public static function checkSummaryColumns(
+        string $panelId,
+        string $whereTable,
+        array $columns,
+        string $modelClass,
+        array $hiddenColumns,
+        ?Form $form = null,
+    ): void {
+        /** @var Model $modelInstance */
+        $modelInstance = new $modelClass;
+        $keyName = $modelInstance->getKeyName();
+        $isUserModel = is_subclass_of($modelClass, Authenticatable::class);
+
+        /** @var array<string, Field> $fieldsByName */
+        $fieldsByName = [];
+        if ($form !== null) {
+            foreach ($form->allFields() as $f) {
+                $fieldsByName[$f->getName()] = $f;
+            }
+        }
+
+        foreach ($columns as $column) {
+            $summaries = self::extractColumnSummaries($column);
+            if ($summaries === []) {
+                continue;
+            }
+
+            if (
+                ! ($column instanceof MoneyColumn)
+                && ! ($column instanceof NumberColumn)
+                && ! ($column instanceof SchemaMoneyColumn)
+                && ! ($column instanceof SchemaNumberColumn)
+            ) {
+                $badName = $column instanceof Column ? $column->name() : 'unknown';
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: column `{$badName}` cannot declare column summaries because it is not a numeric or money column.",
+                );
+            }
+
+            $colName = $column instanceof Column ? $column->name() : $column->name;
+            $colSource = $column instanceof Column ? $column->column() : $column->name;
+            $hasRelation = $column instanceof Column
+                ? ($column->getRelationship() !== null)
+                : str_contains($column->name, '.');
+
+            if (count($summaries) > 4) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: column `{$colName}` declares ".count($summaries).' summary operations; at most 4 (sum, avg, min, max).',
+                );
+            }
+
+            $seen = [];
+            foreach ($summaries as $kind) {
+                if (isset($seen[$kind->value])) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$whereTable}: column `{$colName}` lists duplicate summary operation `{$kind->value}`.",
+                    );
+                }
+                $seen[$kind->value] = true;
+            }
+
+            if ($hasRelation) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: relationship column `{$colName}` cannot declare column summaries.",
+                );
+            }
+
+            if (! PanelChecker::isPlainIdentifier($colSource)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: summary column `{$colSource}` must have a plain identifier name (letters, digits, `_`).",
+                );
+            }
+
+            if ($colSource === $keyName) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: primary-key column `{$colSource}` cannot declare column summaries.",
+                );
+            }
+
+            if (str_ends_with($colSource, '_id')) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: foreign-key column `{$colSource}` cannot declare column summaries.",
+                );
+            }
+
+            $isHidden = in_array($colSource, $hiddenColumns, true);
+            $why = self::sensitiveReason($colSource, $isHidden, $colSource === $keyName, $isUserModel);
+            if ($why !== null) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: column `{$colSource}` is blocked from column summaries because it is sensitive ({$why}).",
+                );
+            }
+
+            if (self::isKnownNonNumericModelColumn($modelClass, $colSource)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: column `{$colSource}` is not a numeric model attribute and cannot declare column summaries.",
+                );
+            }
+
+            $matchingField = $fieldsByName[$colName] ?? null;
+            if (
+                $matchingField !== null
+                && ! ($matchingField instanceof NumberInput)
+                && ! ($matchingField instanceof MoneyInput)
+            ) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: column `{$colName}` matches non-numeric form field `".$matchingField::class.'` and cannot declare column summaries.',
+                );
+            }
+        }
+    }
+
+    /**
+     * Reports whether `$column` on `$modelClass` is statically known to be non-numeric (timestamps,
+     * soft-delete column, or a non-numeric Eloquent cast such as string, bool, date, json, array, or enum).
+     *
+     * @param  class-string<Model>  $modelClass
+     */
+    public static function isKnownNonNumericModelColumn(string $modelClass, string $column): bool
+    {
+        /** @var Model $instance */
+        $instance = new $modelClass;
+
+        if ($column === $instance->getKeyName() && $instance->getKeyType() === 'string') {
+            return true;
+        }
+
+        if (in_array($column, [$instance->getCreatedAtColumn(), $instance->getUpdatedAtColumn(), 'deleted_at'], true)) {
+            return true;
+        }
+
+        $casts = $instance->getCasts();
+        if (! isset($casts[$column])) {
+            return false;
+        }
+
+        $rawCast = strtolower(trim(explode(':', (string) $casts[$column], 2)[0]));
+        $numericCasts = ['int', 'integer', 'real', 'float', 'double', 'decimal'];
+
+        return ! in_array($rawCast, $numericCasts, true);
     }
 
     /**
@@ -1671,8 +1871,10 @@ final class ResourceInspector
             /** @var Model $childProto */
             $childProto = new $childModelClass;
             $childHidden = array_map(strval(...), $childProto->getHidden());
+            $childForm = self::hasDeclaredForm($childResourceClass) ? $childResourceClass::form(Form::make()) : null;
             self::checkColumns($panelId, $whereRel, $relTable->getColumns(), $childModelClass, $registeredModels);
             self::checkNoEditableColumns($panelId, "{$whereRel} table", $relTable->getColumns());
+            self::checkSummaryColumns($panelId, "{$whereRel} table", $relTable->getColumns(), $childModelClass, $childHidden, $childForm);
             self::checkNoTableShortcuts($panelId, "{$whereRel} table", $relTable);
             self::checkFilters($panelId, $whereRel, $relTable->getFilters(), $childModelClass, $registeredModels);
             self::checkAdvancedFilters($panelId, $whereRel, $relTable, $childModelClass, $childHidden, $registeredModels);
@@ -2299,13 +2501,14 @@ final class ResourceInspector
             );
         }
 
+        $resourceForm = $hasForm ? $resourceClass::form(Form::make()) : null;
         self::checkColumns($panelId, $where, $table->getColumns(), $ownerModelClass, $registeredModels);
         self::checkNoEditableColumns($panelId, $where, $table->getColumns());
+        self::checkSummaryColumns($panelId, $where, $table->getColumns(), $ownerModelClass, $meta['hiddenColumns'], $resourceForm);
         self::checkFilters($panelId, $where, $table->getFilters(), $ownerModelClass, $registeredModels);
         self::checkAdvancedFilters($panelId, $where, $table, $ownerModelClass, $meta['hiddenColumns'], $registeredModels);
 
         $isUserModel = is_subclass_of($ownerModelClass, Authenticatable::class);
-        $resourceForm = $hasForm ? $resourceClass::form(Form::make()) : null;
         $uploads = [];
         if ($resourceForm !== null) {
             foreach ($resourceForm->allFields() as $f) {

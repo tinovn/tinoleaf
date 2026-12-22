@@ -129,6 +129,8 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   shortcutsUpdatedToast: [["Đơn gấp hôm nay"]],
   shortcutsDeletedToast: [["Đơn gấp hôm nay"]],
   shortcutsDeleteConfirmTitle: [["Đơn gấp hôm nay"]],
+  summaryFilteredLead: [["128", "đơn hàng"]],
+  summarySelectedLead: [["2"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

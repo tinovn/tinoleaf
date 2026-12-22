@@ -32,6 +32,10 @@ import {
   serializeFilterQuery,
   toFilterQuery,
 } from "../../../renderer/src/pages/list/advanced-filter-query-utils";
+import {
+  buildSummaryTableFooter,
+  summaryTableClassName,
+} from "../../../renderer/src/pages/list/selection-summary-bar";
 import { SentenceFilterBuilder } from "../../../renderer/src/pages/list/sentence-filter-builder";
 import { DragHandle, ReorderLiveRegion } from "../../../renderer/src/reorder/drag-handle";
 import { arrayMove, useReorderList } from "../../../renderer/src/reorder/use-reorder-list";
@@ -42,6 +46,7 @@ import orderLinkPageFixture from "../../../schema/v1/fixtures/page.shop-orders-l
 import orderShortcutsFixture from "../../../schema/v1/fixtures/page.shop-orders-shortcuts.json";
 import inlineEditPageFixture from "../../../schema/v1/fixtures/page.shop-products-inline-edit.json";
 import orderLinkRowsFixture from "../../../schema/v1/fixtures/rows.shop-orders-links.json";
+import orderSummariesRowsFixture from "../../../schema/v1/fixtures/rows.shop-orders-summaries.json";
 import inlineEditRowsFixture from "../../../schema/v1/fixtures/rows.shop-products-inline-edit.json";
 import rowsFixture from "../../../schema/v1/fixtures/rows.shop-products.json";
 import { useSiteEnv } from "../env";
@@ -624,6 +629,105 @@ function ShortcutsShowcase({ en, text }: { en: boolean; text: typeof rendererVi 
   );
 }
 
+const SUMMARIES_DEMO_ORDERS: Row[] = SHORTCUTS_DEMO_ORDERS.map((row, idx) => ({
+  ...row,
+  items_count: idx === 0 ? 5 : idx === 1 ? 3 : idx === 2 ? 2 : idx === 3 ? 1 : idx === 4 ? 4 : 2,
+}));
+
+function TableSummariesShowcase({ en, text }: { en: boolean; text: typeof rendererVi }) {
+  const locale = (en ? "en" : "vi") as "en" | "vi";
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(["10482", "10481"]));
+
+  const schemaCols = useMemo<Column[]>(
+    () => [
+      { type: "text", name: "code", label: en ? "Order" : "Mã đơn", mono: true, sortable: true },
+      { type: "text", name: "customer.name", label: en ? "Customer" : "Khách hàng" },
+      {
+        type: "badge",
+        name: "status",
+        label: en ? "Status" : "Trạng thái",
+        options: [
+          { value: "new", label: en ? "Pending" : "Chờ xử lý", color: "warning" },
+          { value: "ship", label: en ? "Shipping" : "Đang giao", color: "info" },
+          { value: "paid", label: en ? "Paid" : "Đã thanh toán", color: "success" },
+          { value: "cancel", label: en ? "Cancelled" : "Đã huỷ", color: "danger" },
+        ],
+      },
+      {
+        type: "number",
+        name: "items_count",
+        label: en ? "Items" : "Số món",
+        suffix: en ? "items" : "món",
+        sortable: true,
+        summaries: ["sum", "avg"],
+      },
+      {
+        type: "money",
+        name: "total",
+        label: en ? "Total" : "Tổng tiền",
+        currency: "VND",
+        decimals: 0,
+        sortable: true,
+        summaries: ["sum", "avg"],
+      },
+    ],
+    [en],
+  );
+
+  const cellCtx = useMemo(() => ({ locale, timezone: "Asia/Ho_Chi_Minh", text }), [locale, text]);
+  const columns = useMemo(() => tableColumns(schemaCols, cellCtx).columns, [schemaCols, cellCtx]);
+  const serverSummaries = orderSummariesRowsFixture.summaries;
+
+  return (
+    <ShowcaseFrame
+      valuePreview={
+        selected.size > 0
+          ? {
+              mode: "client-selected",
+              selectedKeys: [...selected],
+            }
+          : {
+              mode: "server-filtered",
+              total: orderSummariesRowsFixture.total,
+              summaries: serverSummaries,
+            }
+      }
+      onReset={() => setSelected(new Set(["10482", "10481"]))}
+    >
+      <DataTable
+        className={summaryTableClassName({
+          hasBulk: false,
+          hasSummaries: true,
+          selectedCount: selected.size,
+        })}
+        caption={en ? "Orders with selection summary bar" : "Đơn hàng có thanh tổng theo lựa chọn"}
+        mode="client"
+        mobile="cards"
+        columns={columns}
+        rows={SUMMARIES_DEMO_ORDERS}
+        rowKey={(r) => r._key}
+        pageSizes={[10]}
+        defaultState={{ pageSize: 10 }}
+        selection={{
+          selected,
+          onChange: setSelected,
+        }}
+        footer={buildSummaryTableFooter({
+          columns: schemaCols,
+          summaries: serverSummaries,
+          total: orderSummariesRowsFixture.total,
+          rows: SUMMARIES_DEMO_ORDERS,
+          selected,
+          noun: en ? "orders" : "đơn hàng",
+          locale,
+          text,
+          onClearSelection: () => setSelected(new Set()),
+        })}
+      />
+    </ShowcaseFrame>
+  );
+}
+
 export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
   const { lang } = useSiteEnv();
   const en = lang === "en";
@@ -754,6 +858,10 @@ export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
 
   if (kind === "table-shortcuts") {
     return <ShortcutsShowcase en={en} text={text} />;
+  }
+
+  if (kind === "table-summaries") {
+    return <TableSummariesShowcase en={en} text={text} />;
   }
 
   if (kind === "column-text") {

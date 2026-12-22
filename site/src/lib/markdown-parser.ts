@@ -45,6 +45,7 @@ const SHOWCASE_KINDS = new Set<DocShowcaseKind>([
   "table-reorderable",
   "table-inline-edit",
   "table-shortcuts",
+  "table-summaries",
   "widget-period",
 ]);
 const GALLERY_SCOPES = new Set<DocGalleryScope>([

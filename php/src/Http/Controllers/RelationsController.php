@@ -90,10 +90,12 @@ final class RelationsController
             return $query;
         }
 
+        $summaryQuery = clone $query;
         $perPage = ListQueryBuilder::pageSize($request->query('per_page'), $relTable->getExplicitPerPage());
         $paginator = $query->paginate($perPage);
+        $summaries = $paginator->total() > 0 ? RowProjector::summarize($summaryQuery, $relTable) : [];
         $projected = RowProjector::project($panel, $user, $childClass, $paginator->items(), $relTable);
-        $rows = RowProjector::toRows($paginator, $projected);
+        $rows = RowProjector::toRows($paginator, $projected, $summaries);
 
         return new Response(
             Json::encode($rows),

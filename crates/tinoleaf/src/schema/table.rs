@@ -16,6 +16,38 @@ fn deserialize_const_true<'de, D: Deserializer<'de>>(deserializer: D) -> Result<
     Ok(true)
 }
 
+/// Aggregate function declared on a [`ColumnKind::Number`] or [`ColumnKind::Money`] column (`schema/v1` 1.17).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SummaryKind {
+    Sum,
+    Avg,
+    Min,
+    Max,
+}
+
+/// Computed aggregate values across all filtered records for one numeric or money column (`schema/v1` 1.17).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ColumnSummaryValue {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sum: Option<Number>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avg: Option<Number>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<Number>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<Number>,
+}
+
+impl ColumnSummaryValue {
+    /// True when every aggregate slot is `None` (e.g. all matching rows held `NULL` in this column).
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.sum.is_none() && self.avg.is_none() && self.min.is_none() && self.max.is_none()
+    }
+}
+
 /// Inline cell editor input kind derived from the column and its matching form field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -86,6 +118,19 @@ impl Column {
             ColumnKind::Toggle | ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
         }
     }
+
+    /// Declared server-computed summary operations (`sum`, `avg`, `min`, `max`), if any.
+    #[must_use]
+    pub fn summaries(&self) -> &[SummaryKind] {
+        match &self.kind {
+            ColumnKind::Number { summaries, .. } | ColumnKind::Money { summaries, .. } => summaries,
+            ColumnKind::Text { .. }
+            | ColumnKind::Badge { .. }
+            | ColumnKind::Toggle
+            | ColumnKind::Date { .. }
+            | ColumnKind::Image { .. } => &[],
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -116,6 +161,8 @@ pub enum ColumnKind {
         suffix: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         editable: Option<EditableCellSpec>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        summaries: Vec<SummaryKind>,
     },
     Money {
         /// ISO 4217 code.
@@ -125,6 +172,8 @@ pub enum ColumnKind {
         decimals: Option<u8>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         editable: Option<EditableCellSpec>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        summaries: Vec<SummaryKind>,
     },
     Badge {
         options: Vec<BadgeOption>,

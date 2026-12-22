@@ -93,6 +93,7 @@ tinoleaf.NewTable().
 - tables/columns | Columns | Configure all six Go column types, secondary `.Description(..)` lines, badges, and breakpoints.
 - tables/search-and-filters | Search and filters | Enable accent-insensitive Vietnamese search across SQLite, PostgreSQL, and MySQL, plus relationship filters, chips, and sorting.
 - tables/shortcuts-and-tabs | Shortcuts bar and saved views | Combine preset filter tabs with async scoped badge counts and personal or team-shared shortcuts on one PageTabs strip.
+- tables/summaries | Selection summary bar | Display scoped filtered Sum, Average, Minimum, and Maximum in the table footer and switch instantly to ticked rows.
 - guides/databases-and-search | Databases and search | Inspect dialect-specific folding SQL and add indexes for large tables.
 - tables/sqlitefold | SQLite accent folding | Learn how `go/sqlitefold` and `go/fold` accelerate Vietnamese search on SQLite.
 - actions | Actions | Understand row `_can` flags and transactional `bulk_delete`.

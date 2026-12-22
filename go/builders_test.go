@@ -169,12 +169,12 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 		},
 		{
 			schemaDef: "NumberColumn",
-			builder:   NewNumberColumn(&item.Weight).Decimals(2).Suffix("kg"),
+			builder:   NewNumberColumn(&item.Weight).Decimals(2).Suffix("kg").Sum().Min().Max(),
 			name:      nodeName{Name: "weight", Label: "Weight"},
 		},
 		{
 			schemaDef: "MoneyColumn",
-			builder:   NewMoneyColumn(&item.Amount).Currency("USD").Decimals(2),
+			builder:   NewMoneyColumn(&item.Amount).Currency("USD").Decimals(2).Sum().Avg(),
 			name:      nodeName{Name: "amount", Label: "Amount"},
 		},
 		{
@@ -368,8 +368,8 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 
 	tbl := NewTable().
 		Column(NewTextColumn(&proto.Title).Sortable().Searchable().HideBelow(schema.BreakpointMd).Description(&proto.Subtitle).Mono().Copyable().Limit(60).URL(func(*builderItem) string { return "/admin/items/1" })).
-		Column(NewNumberColumn(&proto.Weight).Decimals(2).Suffix("kg")).
-		Column(NewMoneyColumn(&proto.Amount).Currency("USD").Decimals(2)).
+		Column(NewNumberColumn(&proto.Weight).Decimals(2).Suffix("kg").Sum().Min().Max()).
+		Column(NewMoneyColumn(&proto.Amount).Currency("USD").Decimals(2).Sum().Avg()).
 		Column(NewBadgeColumn(&proto.State).Option("on", "On", schema.ColorSuccess)).
 		Column(NewToggleColumn(&proto.Enabled)).
 		Column(NewDateColumn(&proto.DueOn).Label("Due")).

@@ -480,6 +480,14 @@ export const vi = {
   shortcutsSaveFailed: "Chưa lưu được lối tắt",
   shortcutsDeleteFailed: "Chưa xoá được lối tắt",
   shortcutsForbidden: "Tài khoản của bạn không được quản lý lối tắt chia sẻ nhóm.",
+  // Thanh tổng theo lựa chọn (1.17)
+  summaryFilteredLead: (count: string, noun: string) => `Tổng hợp ${count} ${noun}`,
+  summarySelectedLead: (count: string) => `Đã chọn ${count} dòng`,
+  summaryShowAll: "Xem tổng toàn bảng",
+  summarySum: "Tổng",
+  summaryAvg: "Trung bình",
+  summaryMin: "Thấp nhất",
+  summaryMax: "Cao nhất",
 };
 
 export type Text = typeof vi;

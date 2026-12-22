@@ -282,6 +282,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 		if err := checkColumnURLs(m.slug, m.table.columns, m.model.Type); err != nil {
 			return fail("%v", err)
 		}
+		if err := checkSummaryColumns(fmt.Sprintf("`%s` table", m.slug), m.table.columns, m.model.Type, m.userType, m.model.Key.Name); err != nil {
+			return fail("%v", err)
+		}
 		if err := checkEditableColumns(m); err != nil {
 			return fail("%v", err)
 		}
@@ -752,6 +755,13 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 		if err := checkNoEditableColumns(fmt.Sprintf("`%s` table", whereRel), rel.table.columns); err != nil {
 			return err
 		}
+		childInfo, err := modelInfoOf(rel.childModel)
+		if err != nil {
+			return err
+		}
+		if err := checkSummaryColumns(fmt.Sprintf("`%s` table", whereRel), rel.table.columns, rel.childModel, m.userType, childInfo.Key.Name); err != nil {
+			return err
+		}
 		if err := checkFilterDefaults(whereRel, rel.table.filters); err != nil {
 			return err
 		}
@@ -1212,6 +1222,95 @@ func checkNoEditableColumns(whereTable string, cols []compiledColumn) error {
 	for _, c := range cols {
 		if c.editable {
 			return fmt.Errorf("%s: column `%s` uses .Editable(), which is only supported on a resource's main Table; remove .Editable().", whereTable, c.name)
+		}
+	}
+	return nil
+}
+
+func checkNoSummaryColumns(whereTable string, cols []compiledColumn) error {
+	for _, c := range cols {
+		if len(columnSummaries(c)) > 0 {
+			return fmt.Errorf("%s: column `%s` declares column summaries, which are only supported on paginated tables (Resource.Table, RelationManager.Table, or PageTable); remove .Sum()/.Avg()/.Min()/.Max().", whereTable, c.name)
+		}
+	}
+	return nil
+}
+
+func columnSummaries(c compiledColumn) []schema.SummaryKind {
+	if len(c.summaries) > 0 {
+		return c.summaries
+	}
+	switch node := c.node.(type) {
+	case schema.NumberColumn:
+		return node.Summaries
+	case schema.MoneyColumn:
+		return node.Summaries
+	default:
+		return nil
+	}
+}
+
+func isNumericModelFieldType(t reflect.Type) bool {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	switch t.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+		return true
+	}
+	return false
+}
+
+func checkSummaryColumns(whereTable string, cols []compiledColumn, modelType, userType reflect.Type, keyColName string) error {
+	isUserModel := modelType == userType
+	for _, c := range cols {
+		summaries := columnSummaries(c)
+		if len(summaries) == 0 {
+			continue
+		}
+		switch c.node.(type) {
+		case schema.NumberColumn, schema.MoneyColumn:
+		default:
+			return fmt.Errorf("%s: column `%s` cannot declare column summaries because it is not a numeric or money column.", whereTable, c.name)
+		}
+		if len(summaries) > 4 {
+			return fmt.Errorf("%s: column `%s` declares %d summary operations; at most 4 (sum, avg, min, max).", whereTable, c.name, len(summaries))
+		}
+		seen := make(map[schema.SummaryKind]bool, len(summaries))
+		for _, kind := range summaries {
+			switch kind {
+			case schema.SummarySum, schema.SummaryAvg, schema.SummaryMin, schema.SummaryMax:
+			default:
+				return fmt.Errorf("%s: column `%s` has unknown summary kind `%s`.", whereTable, c.name, kind)
+			}
+			if seen[kind] {
+				return fmt.Errorf("%s: column `%s` lists duplicate summary operation `%s`.", whereTable, c.name, kind)
+			}
+			seen[kind] = true
+		}
+		if c.relation != nil {
+			return fmt.Errorf("%s: relationship column `%s` cannot declare column summaries.", whereTable, c.name)
+		}
+		if !plainIdentifier(c.source.Name) {
+			return fmt.Errorf("%s: summary column `%s` must have a plain identifier name (letters, digits, `_`).", whereTable, c.source.Name)
+		}
+		if keyColName != "" && c.source.Name == keyColName {
+			return fmt.Errorf("%s: primary-key column `%s` cannot declare column summaries.", whereTable, c.source.Name)
+		}
+		if strings.HasSuffix(c.source.Name, "_id") {
+			return fmt.Errorf("%s: foreign-key column `%s` cannot declare column summaries.", whereTable, c.source.Name)
+		}
+		sf := modelType.FieldByIndex(c.source.Index)
+		if !isNumericModelFieldType(sf.Type) {
+			return fmt.Errorf("%s: column `%s` field `%s` is not a numeric type and cannot declare column summaries.", whereTable, c.name, sf.Name)
+		}
+		if sf.Tag.Get("json") == "-" {
+			return fmt.Errorf("%s: column `%s` is blocked from column summaries because it is sensitive (json:\"-\").", whereTable, c.source.Name)
+		}
+		if why := commands.SensitiveReason(c.source.Name, false, keyColName != "" && c.source.Name == keyColName, isUserModel); why != commands.ReasonNone {
+			return fmt.Errorf("%s: column `%s` is blocked from column summaries because it is sensitive (%s).", whereTable, c.source.Name, why.Text(commands.En))
 		}
 	}
 	return nil
@@ -1971,6 +2070,9 @@ func (b *PageTable[M, U]) compilePageTable(pageSlug string, resources []resource
 		return nil, err
 	}
 	if err := checkNoEditableColumns(where, compiled.columns); err != nil {
+		return nil, err
+	}
+	if err := checkSummaryColumns(where, compiled.columns, runtime.m.model.Type, runtime.m.userType, runtime.m.model.Key.Name); err != nil {
 		return nil, err
 	}
 	if err := checkFilterDefaults(where, compiled.filters); err != nil {

@@ -1,0 +1,50 @@
+{
+  "current_page": 1,
+  "data": [
+    {
+      "_key": "1",
+      "_can": {
+        "view": true,
+        "update": true,
+        "delete": false,
+        "actions": {
+          "confirm-order": true,
+          "cancel-order": true
+        }
+      },
+      "code": "10482",
+      "customer.name": "Lan Nguyễn",
+      "status": "new",
+      "total": 450000
+    },
+    {
+      "_key": "2",
+      "_can": {
+        "view": true,
+        "update": false,
+        "delete": false,
+        "actions": {
+          "confirm-order": false,
+          "cancel-order": false
+        }
+      },
+      "code": "10481",
+      "customer.name": "Minh Trần",
+      "status": "done",
+      "total": 180000
+    }
+  ],
+  "from": 1,
+  "last_page": 13,
+  "per_page": 10,
+  "summaries": {
+    "total": {
+      "avg": 501953.125,
+      "max": 2850000,
+      "min": 85000,
+      "sum": 64250000
+    }
+  },
+  "to": 2,
+  "total": 128
+}

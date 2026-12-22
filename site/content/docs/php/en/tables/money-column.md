@@ -70,6 +70,21 @@ MoneyColumn::make('price')
     ->editable();
 ```
 
+### `sum`, `avg`, `min`, `max`, `summarize` {#summaries}
+
+Enables the Excel-style selection summary bar in the table footer (server-computed across the filtered query when unselected, switching instantly in the browser to ticked rows).
+
+```php check="MoneyColumn,SummaryKind,label,sum,avg,summarize,Avg,Min,Max"
+MoneyColumn::make('total')
+    ->label('Total')
+    ->sum()
+    ->avg();
+
+MoneyColumn::make('price')
+    ->label('Price')
+    ->summarize([SummaryKind::Avg, SummaryKind::Min, SummaryKind::Max]);
+```
+
 ## Testing {#testing}
 
 ```php check="Json,Rows"
@@ -80,6 +95,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/summaries | Selection summary bar | Reconcile Sum and Average across filtered queries or ticked rows in the table footer.
 - tables/inline-editing | Inline cell editing | Controlled `Popover` price edits with inline `422` validation.
 - forms/money-input | MoneyInput | IME-safe integer currency input for PHP forms.
 - core-concepts/localization-and-money | Localization, VND and time zones | Minor-unit integer money rules across `schema/v1`.

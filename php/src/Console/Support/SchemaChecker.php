@@ -32,7 +32,7 @@ use Tinoleaf\Widgets\TableWidget;
  */
 final class SchemaChecker
 {
-    /** @var array<string, array<string, true>|null> */
+    /** @var array<string, array<string, string>|null> */
     private array $tableColumnsCache = [];
 
     /** @var list<string> */
@@ -132,7 +132,7 @@ final class SchemaChecker
         $this->checkRelations($resourceClass, $slug, $model);
     }
 
-    /** @param  array<string, true>  $columns */
+    /** @param  array<string, string>  $columns */
     private function checkTable(
         Table $table,
         string $slug,
@@ -148,6 +148,9 @@ final class SchemaChecker
         foreach ($table->getColumns() as $column) {
             if ($column instanceof Column) {
                 $this->assertColumnExists($columns, $slug, $tableName, $column->column(), $viTable, $enTable);
+                if (ResourceInspector::extractColumnSummaries($column) !== []) {
+                    $this->assertColumnIsNumeric($columns, $slug, $tableName, $column->column(), $viTable, $enTable);
+                }
 
                 $desc = $column->getDescriptionColumn();
                 if ($desc !== null) {
@@ -166,6 +169,9 @@ final class SchemaChecker
                 $colName = self::schemaName($column);
                 if ($colName !== null && ! str_contains($colName, '.')) {
                     $this->assertColumnExists($columns, $slug, $tableName, $colName, $viTable, $enTable);
+                    if (ResourceInspector::extractColumnSummaries($column) !== []) {
+                        $this->assertColumnIsNumeric($columns, $slug, $tableName, $colName, $viTable, $enTable);
+                    }
                 }
             }
         }
@@ -218,7 +224,7 @@ final class SchemaChecker
         }
     }
 
-    /** @param  array<string, true>  $columns */
+    /** @param  array<string, string>  $columns */
     private function checkForm(
         Form $form,
         string $slug,
@@ -250,7 +256,7 @@ final class SchemaChecker
         }
     }
 
-    /** @param  array<string, true>  $columns */
+    /** @param  array<string, string>  $columns */
     private function checkInfolist(
         Infolist $infolist,
         string $slug,
@@ -520,7 +526,7 @@ final class SchemaChecker
         }
     }
 
-    /** @param  array<string, true>  $columns */
+    /** @param  array<string, string>  $columns */
     private function assertColumnExists(
         array $columns,
         string $slug,
@@ -539,7 +545,32 @@ final class SchemaChecker
         );
     }
 
-    /** @return array<string, true>|null */
+    /** @param  array<string, string>  $columns */
+    private function assertColumnIsNumeric(
+        array $columns,
+        string $slug,
+        string $tableName,
+        string $columnName,
+        string $viContext,
+        string $enContext,
+    ): void {
+        if (! isset($columns[$columnName])) {
+            return;
+        }
+        $typeName = strtolower($columns[$columnName]);
+        foreach (['int', 'decimal', 'numeric', 'float', 'double', 'real', 'number'] as $needle) {
+            if (str_contains($typeName, $needle)) {
+                return;
+            }
+        }
+
+        $this->addError(
+            vi: "Panel `{$this->panel->getId()}`, resource `{$slug}` (bảng `{$tableName}`): cột tổng hợp `{$columnName}` có kiểu CSDL `{$columns[$columnName]}` không phải kiểu số (khai báo ở {$viContext}).",
+            en: "Panel `{$this->panel->getId()}`, resource `{$slug}` (table `{$tableName}`): summary column `{$columnName}` has non-numeric database type `{$columns[$columnName]}` (declared in {$enContext}).",
+        );
+    }
+
+    /** @return array<string, string>|null */
     private function columnsOf(?string $connection, string $table): ?array
     {
         $cacheKey = ($connection ?? '')."\0".$table;
@@ -556,7 +587,7 @@ final class SchemaChecker
 
         $set = [];
         foreach ($schema->getColumns($table) as $col) {
-            $set[$col['name']] = true;
+            $set[$col['name']] = $col['type_name'] !== '' ? $col['type_name'] : $col['type'];
         }
 
         $this->tableColumnsCache[$cacheKey] = $set;

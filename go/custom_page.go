@@ -264,6 +264,13 @@ func (c *compiledPageTable[M, U]) rows(r *web.Request, p *Panel[U], user *U) *we
 	if err != nil {
 		return web.Fail(err)
 	}
+	var summaries map[string]schema.ColumnSummaryValue
+	if page.Total() > 0 {
+		summaries, err = c.runtime.computeSummaries(r, builder, c.table.columns)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
 	items := page.Items()
 	projected, err := c.runtime.project(r, p, user, c.table.columns, items)
 	if err != nil {
@@ -285,7 +292,8 @@ func (c *compiledPageTable[M, U]) rows(r *web.Request, p *Panel[U], user *U) *we
 		}
 	}
 	idx := 0
-	return web.JSON(page.Map(func(M) schema.Row { idx++; return projected[idx-1] }))
+	mapped := page.Map(func(M) schema.Row { idx++; return projected[idx-1] })
+	return rowsJSONResponse(mapped, summaries)
 }
 
 // PageFormOf is a standalone typed form block accepted by CustomPage.Form. Build one with NewPageForm.

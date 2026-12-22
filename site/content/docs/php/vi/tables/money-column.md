@@ -70,6 +70,21 @@ MoneyColumn::make('price')
     ->editable();
 ```
 
+### `sum`, `avg`, `min`, `max`, `summarize` {#summaries}
+
+Bật thanh tổng hợp kiểu Excel ở chân bảng (tổng hợp toàn truy vấn đã lọc khi chưa chọn dòng và đổi tức thì theo các dòng được đánh dấu).
+
+```php check="MoneyColumn,SummaryKind,label,sum,avg,summarize,Avg,Min,Max"
+MoneyColumn::make('total')
+    ->label('Tổng tiền')
+    ->sum()
+    ->avg();
+
+MoneyColumn::make('price')
+    ->label('Giá bán')
+    ->summarize([SummaryKind::Avg, SummaryKind::Min, SummaryKind::Max]);
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```php check="Json,Rows"
@@ -80,6 +95,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/summaries | Thanh tổng theo lựa chọn | Đối soát Tổng và Trung bình theo bộ lọc hoặc theo các dòng đang tick kiểu Excel.
 - tables/inline-editing | Sửa trực tiếp trong ô | Sửa giá nhanh bằng `Popover` có kiểm lỗi `422` tại chỗ.
 - forms/money-input | MoneyInput | Ô nhập tiền tệ số nguyên trên biểu mẫu PHP.
 - core-concepts/localization-and-money | Tiếng Việt, tiền VND và múi giờ | Quy ước lưu số nguyên tiền tệ trong `schema/v1`.

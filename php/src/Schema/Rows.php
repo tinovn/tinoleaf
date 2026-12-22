@@ -6,6 +6,7 @@ namespace Tinoleaf\Schema;
 
 use JsonSerializable;
 use Tinoleaf\Schema\Attributes\ListOf;
+use Tinoleaf\Schema\Attributes\MapOf;
 
 /** Paginated response of GET {path}/_rows/{resource} ($defs/Rows). */
 final readonly class Rows implements JsonSerializable
@@ -15,6 +16,7 @@ final readonly class Rows implements JsonSerializable
     /**
      * @param  list<Row>  $data
      * @param  list<PaginatorLink>  $links
+     * @param  array<string, ColumnSummaryValue>  $summaries
      */
     public function __construct(
         public int $current_page,
@@ -32,5 +34,7 @@ final readonly class Rows implements JsonSerializable
         public string|null|Omit $prev_page_url = Omit::Value,
         #[ListOf(PaginatorLink::class)]
         public array $links = [],
+        #[MapOf(ColumnSummaryValue::class)]
+        public array $summaries = [],
     ) {}
 }

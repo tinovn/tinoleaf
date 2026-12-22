@@ -832,6 +832,95 @@ describe("schema/v1 fixtures", () => {
     expect(validateCounts({ counts: { all: -1 } })).toBe(false);
   });
 
+  it("validates v1.17 SummaryKind, ColumnSummaryValue, column summaries, and Rows.summaries", () => {
+    const validateKind = ajv.getSchema("tinoleaf#/$defs/SummaryKind")!;
+    const validateValue = ajv.getSchema("tinoleaf#/$defs/ColumnSummaryValue")!;
+    const validateText = ajv.getSchema("tinoleaf#/$defs/TextColumn")!;
+    const validateMoney = ajv.getSchema("tinoleaf#/$defs/MoneyColumn")!;
+    const validateNumber = ajv.getSchema("tinoleaf#/$defs/NumberColumn")!;
+    const validateRows = ajv.getSchema("tinoleaf#/$defs/Rows")!;
+
+    expect(
+      validateText({
+        type: "text",
+        name: "title",
+        label: "Title",
+        summaries: ["sum"],
+      }),
+    ).toBe(false);
+
+    for (const kind of ["sum", "avg", "min", "max"]) {
+      expect(validateKind(kind)).toBe(true);
+    }
+    expect(validateKind("median")).toBe(false);
+
+    expect(validateValue({ sum: 64250000, avg: 501953.125, min: 85000, max: 2850000 })).toBe(true);
+    expect(validateValue({ sum: "64250000" })).toBe(false);
+    expect(validateValue({ sum: 100, extra: 1 })).toBe(false);
+
+    expect(
+      validateMoney({
+        type: "money",
+        name: "total",
+        label: "Tổng",
+        currency: "VND",
+        summaries: ["sum", "avg"],
+      }),
+    ).toBe(true);
+    expect(
+      validateMoney({
+        type: "money",
+        name: "total",
+        label: "Tổng",
+        currency: "VND",
+        summaries: [],
+      }),
+    ).toBe(false);
+    expect(
+      validateMoney({
+        type: "money",
+        name: "total",
+        label: "Tổng",
+        currency: "VND",
+        summaries: ["sum", "sum"],
+      }),
+    ).toBe(false);
+
+    expect(
+      validateNumber({
+        type: "number",
+        name: "stock",
+        label: "Tồn kho",
+        summaries: ["sum", "min", "max"],
+      }),
+    ).toBe(true);
+
+    expect(
+      validateRows({
+        current_page: 1,
+        data: [],
+        from: 1,
+        to: 1,
+        last_page: 1,
+        per_page: 25,
+        total: 1,
+        summaries: { total: { sum: 450000, avg: 450000 } },
+      }),
+    ).toBe(true);
+    expect(
+      validateRows({
+        current_page: 1,
+        data: [],
+        from: 1,
+        to: 1,
+        last_page: 1,
+        per_page: 25,
+        total: 1,
+        summaries: { "bad-field!": { sum: 1 } },
+      }),
+    ).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
