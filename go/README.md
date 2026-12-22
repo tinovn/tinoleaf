@@ -6,9 +6,9 @@ It emits exactly the same schema v1 and HTTP contract as the Rust version (`crat
 
 ## Status
 
-Version `go/v0.2.13`, same scope as Rust and PHP `0.2.13`. The repository is public under the MIT license.
+Version `go/v0.3.0` (schema v1 `1.17`), same scope as Rust and PHP `0.3.0`. Includes custom pages, dashboard period comparison, `belongs_to` sort and accent-insensitive search, date-range and sentence advanced filters, customizable tables with per-user preferences, inline cell editing, shortcuts tabs and saved views, forgot/reset password, and column summaries with an instant selection summary bar. The repository is public under the MIT license.
 
-| | Supported in go/v0.2.13 | Tested |
+| | Supported in go/v0.3.0 | Tested |
 |---|---|---|
 | Laravel Go | `go.laravel.com v0.3.0` | v0.3.0 |
 | Go | 1.27 | 1.27.1 |
@@ -22,7 +22,7 @@ Version `go/v0.2.13`, same scope as Rust and PHP `0.2.13`. The repository is pub
 Install the module from the public GitHub repository:
 
 ```sh
-go get github.com/tinovn/tinoleaf/go@v0.2.13
+go get github.com/tinovn/tinoleaf/go@v0.3.0
 ```
 
 Register the package in `bootstrap/app.go`. Import `sqlitefold` only when the app uses SQLite (it registers the `tinoleaf_fold` SQL function; without it, SQLite search falls back to nested `replace()` calls; PostgreSQL and MySQL do not need it):
@@ -77,7 +77,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 }
 ```
 
-`Query` and all five policies are required: a missing one stops the app at boot with a message saying how to fix it, as does any other panel mistake (a relationship without its resource, two resources with the same slug or model in a panel, duplicate widget ids, or invalid upload/relation config). A field of the wrong type for its column, entry, or input (money on a text field) does not compile. The full example is `go/examples/shop` (two-panel bakery shop `/admin` and `/warehouse`, Vietnamese data, resources, custom actions, infolists, relation managers, soft deletes, CSV export/import, uploads, notifications, profile/2FA, dashboard widgets, tests).
+`Query` and all five policies are required: a missing one stops the app at boot with a message saying how to fix it, as does any other panel mistake (a relationship without its resource, two resources with the same slug or model in a panel, duplicate widget ids, or invalid upload/relation config). A field of the wrong type for its column, entry, or input (money on a text field) does not compile. The full example is `go/examples/shop` (two-panel bakery shop `/admin` and `/warehouse`, Vietnamese data, resources, custom actions, infolists, relation managers, soft deletes, CSV export/import, uploads, notifications, profile/2FA and password reset, dashboard widgets with period comparison, custom pages, date-range and advanced filters, customizable tables, inline cell editing, shortcuts tabs and saved views, column summaries, tests).
 
 ## Security
 

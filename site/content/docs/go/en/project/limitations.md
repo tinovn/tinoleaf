@@ -1,11 +1,11 @@
 ---
-title: Known limitations in 0.2
+title: Known limitations in 0.3
 navTitle: Known limitations
-description: Accepted scope boundaries and technical trade-offs in Tinoleaf go/v0.2.13, sourced from CHANGELOG.md, go/README.md, and docs/quyet-dinh.md.
+description: Accepted scope boundaries and technical trade-offs in Tinoleaf go/v0.3.0, sourced from CHANGELOG.md, go/README.md, and docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf `go/v0.2.13` matches the exact scope of Rust and PHP `0.2.13`. Every constraint below is verified in the codebase, enforced at startup, or documented in `CHANGELOG.md`, `go/README.md`, and `docs/quyet-dinh.md`.
+Tinoleaf `go/v0.3.0` matches the exact scope of Rust and PHP `0.3.0`. Every constraint below is verified in the codebase, enforced at startup, or documented in `CHANGELOG.md`, `go/README.md`, and `docs/quyet-dinh.md`.
 
 ## Framework and database drivers {#database-and-framework}
 
@@ -15,7 +15,7 @@ Tinoleaf `go/v0.2.13` matches the exact scope of Rust and PHP `0.2.13`. Every co
 ## Panels, resources, tables, and forms {#panels-and-resources}
 
 - **One resource per model within a panel:** multiple panels may share one user type side by side (such as `/admin` and `/warehouse`), and separate panels may each register a resource for the same model. Inside a single panel, relationship titles and `_options` look up target resources by model type, so boot validation rejects duplicate model types in the same panel (`go/panel_check.go`, `docs/quyet-dinh.md` §9, §14).
-- **Table, form, and upload bounds:** aggregate and computed columns are not included; `PerPage` accepts `10`, `25`, `50`, or `100`; forms accept `1` to `4` columns (plus `Tabs` and `Fieldset`) and infolists accept `1` to `3` columns; `NewFileUpload` is supported only on a resource's own form (not relation managers or action dialogs), and `NewMultiSelectRelation` works only on resource forms; integer inputs do not cap values above `2^53 - 1`, and record updates do not acquire row-level `SELECT ... FOR UPDATE` locks (`CHANGELOG.md`, `docs/quyet-dinh.md` §7, §12, §13).
+- **Table, form, and upload bounds:** per-row relationship aggregate (`withCount`, `withSum`) and computed columns are not included (table footer summaries `Sum`/`Avg`/`Min`/`Max` are supported on `MoneyColumn` and `NumberColumn`); `PerPage` accepts `10`, `25`, `50`, or `100`; forms accept `1` to `4` columns (plus `Tabs` and `Fieldset`) and infolists accept `1` to `3` columns; `NewFileUpload` is supported only on a resource's own form (not relation managers or action dialogs), and `NewMultiSelectRelation` works only on resource forms; integer inputs do not cap values above `2^53 - 1`, and record updates do not acquire row-level `SELECT ... FOR UPDATE` locks (`CHANGELOG.md`, `docs/quyet-dinh.md` §7, §12, §13).
 - **Dashboard widget queries:** `StatsWidget`, `TableWidget`, and `ChartWidget` callbacks execute on each dashboard load without built-in caching (`docs/quyet-dinh.md` §10).
 
 ## Authentication, profile, and code generators {#auth-and-generators}
@@ -29,5 +29,5 @@ Tinoleaf `go/v0.2.13` matches the exact scope of Rust and PHP `0.2.13`. Every co
 - guides/databases-and-search | Databases and search | Configure SQLite, PostgreSQL, and MySQL and index Vietnamese search.
 - panels/multiple-panels | Multiple panels | Run several panels side by side on the same user type.
 - access/profile-and-two-factor | Profile and two-step sign-in | Enable password changes, TOTP 2FA, and signed-in sessions.
-- project/roadmap | Roadmap | See shipped `go/v0.2.13` features and planned items for `0.3+`.
+- project/roadmap | Roadmap | See shipped `go/v0.3.0` features and planned items for `0.4+`.
 :::

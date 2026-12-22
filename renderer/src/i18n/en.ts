@@ -473,6 +473,7 @@ export const en: Text = {
   summaryFilteredLead: (count, noun) => `Summary across ${count} ${noun}`,
   summarySelectedLead: (count) => `Selected ${count} rows`,
   summaryShowAll: "Show full table summary",
+  summaryShowSelected: "Show selected summary",
   summarySum: "Sum",
   summaryAvg: "Average",
   summaryMin: "Minimum",

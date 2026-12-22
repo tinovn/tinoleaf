@@ -18,7 +18,7 @@ fn admin_panel_configuration_is_valid() {
 }
 ```
 
-| Check | Requirement in `0.2.13` |
+| Check | Requirement in `0.3.0` |
 | --- | --- |
 | Panel `access` | `.access(..)` must be set (`None` fails boot so a panel never opens by accident) |
 | Panel `id`, `path`, `brand_color`, `chrome_color`, `asset_prefix`, `login_hero`, and `context_picker` | `id` is a valid slug; `path` looks like `/admin` (lowercase ASCII, digits, `-`, `_`) and is not `/vendor` or under `/vendor/`; `brand_color` and `chrome_color` (when set) are `#rrggbb`; `asset_prefix` (if non-empty) starts with `/`, does not end with `/`, and contains no `//`, `\`, `?`, `#`, `"`, or whitespace; `.login_hero(..)` and `.login_scene()` cannot be combined; `login_hero.image_url` and `context_picker.endpoint` must be safe root-relative URLs (`≤ 2048` chars); `login_hero.label` and `context_picker.label` must be `1..=40` chars, `login_hero.title` `1..=120` chars, and `login_hero.text` `1..=240` chars |

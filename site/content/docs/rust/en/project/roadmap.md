@@ -1,11 +1,17 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf 0.2.0 milestones and planned capabilities after 0.2.0, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf 0.2.0 to 0.3.0 milestones and planned capabilities after 0.3.0, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.2.13` (`v0.2.13` and `go/v0.2.13`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.3.0` (`v0.3.0` and `go/v0.3.0`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.3.0 {#shipped-in-0-3-0}
+
+- **Custom pages, dashboard period selector, and `belongs_to` sort & search:** `Panel::custom_page(CustomPage::make(..))` composes standalone pages from widget groups, narrowed resource tables (`PageTable`), and custom forms (`PageForm`); `Panel::dashboard_period(DashboardPeriod::standard() | new())` adds preset and custom time ranges with previous-period comparison (`StatValue::previous_value`, `compare_previous`); `TextColumn::relationship` / `belongs_to` supports `.sortable()` and accent-insensitive `.searchable()` scoped by target `query(user)` across SQLite, PostgreSQL, and MySQL. Schema `v1.14` (`CHANGELOG.md`).
+- **Date-range filters, sentence advanced filters, customizable tables, and inline cell editing:** `DateRangeFilter` with presets and timezone-aware ranges, `Table::advanced_filters()` / `FilterField` composable `all`/`any` rules (`?rules=`), `Table::customizable()` with column order/visibility/density (`Panel::table_preferences()` + `tinoleaf::table_preferences::create_table`), and `.editable()` popover editing on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
+- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table::tab(TableTab::all|make)` with async `_tab-counts` and personal/team-shared `Panel::saved_views(SavedViews::make())` (`tinoleaf::saved_views::create_table`); `Panel::password_reset(PasswordReset::make())` with enumeration-safe HMAC-signed reset links; and `MoneyColumn` / `NumberColumn` `.sum()` / `.avg()` / `.min()` / `.max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Shipped in 0.2.13 {#shipped-in-0-2-13}
 
@@ -67,13 +73,12 @@ This page tracks what shipped in `0.2.0` to `0.2.13` (`v0.2.13` and `go/v0.2.13`
 - **Uploads, multiple panels, notifications, profile, and 2FA:** staged file and image uploads with magic-byte verification, multiple panels per user type with custom brand colours, database notification inbox, profile page with password changes, TOTP two-step sign-in (`tinoleaf:reset-2fa`), signed-in sessions, and staff area (`schema/v1` `1.5`–`1.6`, `CHANGELOG.md`).
 - **Synchronized Rust and Go releases:** `v0.2.0` and `go/v0.2.0` ship the same feature set, `schema/v1` `1.6` contract, and byte-identical embedded renderer (`README.md`, `go/README.md`, `CHANGELOG.md`).
 
-## Planned after 0.2 {#planned-after-0-2-0}
+## Planned after 0.3 {#planned-after-0-3-0}
 
-- **`0.3` "stronger tables":** custom pages, dashboard period selector, sorting and searching on relationship columns, date-range filters, table customization, inline cell editing, quick shortcuts and saved views, summary rows, and password reset.
-- **Later and framework work:** `simple_paginate`, accent folding beyond Vietnamese letters, aggregate and computed columns, server-side widget query caching, `SELECT ... FOR UPDATE` row locking on updates, safe integer caps in Rust and Go, known-device cookie or account-unlock command, upgrading to `laravel-rust` `0.4`, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
+- **Later and framework work:** `simple_paginate`, accent folding beyond Vietnamese letters, per-row relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, `SELECT ... FOR UPDATE` row locking on updates, safe integer caps in Rust and Go, known-device cookie or account-unlock command, upgrading to `laravel-rust` `0.4`, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `v0.2.13` and `go/v0.2.13` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `0.2.13` boundaries and workarounds.
+- project | Project overview | Check current `v0.3.0` and `go/v0.3.0` compatibility.
+- project/limitations | Known limitations in 0.3 | Review current `0.3.0` boundaries and workarounds.
 :::
