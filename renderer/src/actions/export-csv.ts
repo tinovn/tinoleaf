@@ -7,12 +7,16 @@ import type { ExportCsvParams } from "../api/client";
 import { isApiError } from "../api/errors";
 import { useApi } from "../api/queries";
 import { retryAfterText, useText } from "../i18n";
-import { serializeFilterQuery, type ListState } from "../pages/list/use-list-params";
-import type { CsvExportSpec } from "../schema";
+import { resolvedDefaultTab, serializeFilterQuery, type ListState } from "../pages/list/use-list-params";
+import type { CsvExportSpec, Table } from "../schema";
 import { BULK_MAX } from "./run-bulk-delete";
 
 /** Builds query parameters for GET `_export/{resource}` from the active list state or selected row keys. */
-export function buildExportCsvParams(state: ListState, selectedKeys?: readonly string[]): ExportCsvParams {
+export function buildExportCsvParams(
+  state: ListState,
+  selectedKeys?: readonly string[],
+  table?: Table,
+): ExportCsvParams {
   if (selectedKeys && selectedKeys.length > 0) {
     if (selectedKeys.length > BULK_MAX) {
       throw new RangeError(`CSV selected export takes 1 to ${BULK_MAX} keys, got ${selectedKeys.length}`);
@@ -37,6 +41,9 @@ export function buildExportCsvParams(state: ListState, selectedKeys?: readonly s
   const rules = serializeFilterQuery(state.rules);
   if (rules) {
     params.rules = rules;
+  }
+  if (state.tab && (!table || state.tab !== resolvedDefaultTab(table))) {
+    params.tab = state.tab;
   }
   return params;
 }
@@ -63,7 +70,7 @@ function isAbortError(err: unknown): boolean {
   return err instanceof DOMException && err.name === "AbortError";
 }
 
-export function useCsvExport(resource: string, spec: CsvExportSpec | undefined) {
+export function useCsvExport(resource: string, spec: CsvExportSpec | undefined, table?: Table) {
   const api = useApi();
   const toast = useToast();
   const t = useText();
@@ -86,7 +93,7 @@ export function useCsvExport(resource: string, spec: CsvExportSpec | undefined) 
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        const params = buildExportCsvParams(state, selectedKeys);
+        const params = buildExportCsvParams(state, selectedKeys, table);
         const result = await api.exportCsv(resource, params, controller.signal);
         const filename = result.filename ?? spec.filename ?? `${resource}.csv`;
         triggerBlobDownload(result.blob, filename);
@@ -113,7 +120,7 @@ export function useCsvExport(resource: string, spec: CsvExportSpec | undefined) 
         setBusy(null);
       }
     },
-    [api, resource, spec, t, toast],
+    [api, resource, spec, t, table, toast],
   );
 
   return { busy, exportRows };

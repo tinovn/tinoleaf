@@ -192,6 +192,8 @@ export interface ListFiltersProps {
   setState: (next: ListState) => void;
   /** Optional custom placeholder for the search box (used by embedded relation tables). */
   searchPlaceholder?: string;
+  /** Optional shortcuts bar (`PageTabs` of preset `TableTab` items + saved views) replacing status chips on row 2. */
+  shortcuts?: ReactNode;
   /** Optional trailing toolbar control (e.g., "Tuỳ chỉnh bảng") placed at the end of the primary row. */
   trailing?: ReactNode;
   className?: string;
@@ -206,6 +208,7 @@ export function ListFilters({
   state,
   setState,
   searchPlaceholder,
+  shortcuts,
   trailing,
   className,
 }: ListFiltersProps) {
@@ -237,7 +240,9 @@ export function ListFilters({
     if (q !== state.q) setState(setQuery(state, q));
   });
 
-  const chipFilter = filters.find((f) => f.type === "select" && f.display === "chips" && f.options);
+  const chipFilter = shortcuts
+    ? undefined
+    : filters.find((f) => f.type === "select" && f.display === "chips" && f.options);
   const dateRangeFilters = filters.filter((f): f is DateRangeFilter => f.type === "date_range");
   const selectFilters = filters.filter((f) => f !== chipFilter && f.type !== "date_range");
   const searchable = table.columns.filter((c) => c.searchable).map((c) => lowerFirst(c.label, locale));
@@ -378,7 +383,7 @@ export function ListFilters({
     dateRangeFilters.length > 0;
   const clearAllFilters = () => setState(resetListFilters(state, table));
 
-  if (controls === 0 && !trailing) return null;
+  if (controls === 0 && !trailing && !shortcuts) return null;
 
   return (
     <div
@@ -427,16 +432,20 @@ export function ListFilters({
         </div>
       )}
 
-      {(chipFilter || dateRangeControls) && (
-        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:gap-3">
-          {chipFilter && (
-            <FilterChips
-              value={state.filters[chipFilter.name] ?? ""}
-              options={[["", t.filterAll], ...choicesOf(chipFilter).map((c): [string, string] => [c.value, c.label])]}
-              onChange={set(chipFilter.name)}
-              label={chipFilter.label}
-              className="min-w-0 max-md:w-full md:flex-1"
-            />
+      {(shortcuts || chipFilter || dateRangeControls) && (
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:gap-4">
+          {shortcuts ? (
+            <div className="min-w-0 max-md:w-full md:flex-1">{shortcuts}</div>
+          ) : (
+            chipFilter && (
+              <FilterChips
+                value={state.filters[chipFilter.name] ?? ""}
+                options={[["", t.filterAll], ...choicesOf(chipFilter).map((c): [string, string] => [c.value, c.label])]}
+                onChange={set(chipFilter.name)}
+                label={chipFilter.label}
+                className="min-w-0 max-md:w-full md:flex-1"
+              />
+            )
           )}
           {dateRangeControls && (
             <div className="flex flex-col gap-2.5 md:ml-auto md:shrink-0 md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-2">

@@ -433,4 +433,28 @@ export const en: Text = {
   inlineEditSaved: (label) => `Updated ${label}`,
   inlineEditForbidden: "Your account is not allowed to update this field.",
   inlineEditFailed: "Could not update. Try again in a few minutes.",
+  // Shortcuts bar & saved views (1.16)
+  shortcutsLabel: "Shortcuts",
+  shortcutsSave: "Save shortcut",
+  shortcutsSaveNew: "+ Save shortcut",
+  shortcutsUpdate: "Update shortcut",
+  shortcutsRename: "Rename shortcut",
+  shortcutsDelete: "Delete shortcut",
+  shortcutsActionsLabel: (name) => `Shortcut actions for ${name}`,
+  shortcutsNameField: "Shortcut name",
+  shortcutsNamePlaceholder: "e.g. Urgent orders today",
+  shortcutsNameRequired: "Enter a shortcut name (1 to 60 characters).",
+  shortcutsShareWithTeam: "Share with team",
+  shortcutsSharedHint: "Teammates only see records within their own access scope.",
+  shortcutsSavedToast: (name) => `Saved shortcut "${name}"`,
+  shortcutsUpdatedToast: (name) => `Updated shortcut "${name}"`,
+  shortcutsDeletedToast: (name) => `Deleted shortcut "${name}"`,
+  shortcutsDeleteConfirmTitle: (name) => `Delete shortcut "${name}"?`,
+  shortcutsDeleteConfirmSharedText:
+    "This shared shortcut will be removed for the whole team. Records are not affected.",
+  shortcutsDeleteConfirmPersonalText:
+    "This shortcut will be removed from your shortcuts bar. Records are not affected.",
+  shortcutsSaveFailed: "Could not save shortcut",
+  shortcutsDeleteFailed: "Could not delete shortcut",
+  shortcutsForbidden: "Your account is not allowed to manage team-shared shortcuts.",
 };
