@@ -359,6 +359,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
             check_advanced_filters(&format!("`{slug}` table"), slug, &table, &models).or_else(fail)?;
             check_empty_action(&format!("`{slug}` table"), &table).or_else(fail)?;
             check_table_customizable(&format!("`{slug}` table"), &table).or_else(fail)?;
+            check_table_shortcuts(
+                &format!("`{slug}` table"),
+                resource.user_type(),
+                self.has_saved_views(),
+                &table,
+            )
+            .or_else(fail)?;
             let relations = table
                 .columns
                 .iter()
@@ -1213,6 +1220,87 @@ fn check_table_customizable(where_table: &str, table: &TableSpec) -> Result<(), 
     Ok(())
 }
 
+fn check_table_shortcuts(
+    where_table: &str,
+    resource_user: (std::any::TypeId, &'static str),
+    panel_has_saved_views: bool,
+    table: &TableSpec,
+) -> Result<(), String> {
+    if table.saved_views && !panel_has_saved_views {
+        return Err(format!(
+            "{where_table}: enables `.saved_views()`, but the panel did not enable `.saved_views(SavedViews::make())`."
+        ));
+    }
+    if table.tabs.len() > crate::saved_views::MAX_TABS_PER_TABLE {
+        return Err(format!(
+            "{where_table}: declares {} tabs; at most {} tabs are allowed per table.",
+            table.tabs.len(),
+            crate::saved_views::MAX_TABS_PER_TABLE
+        ));
+    }
+    let mut seen_slugs = HashSet::new();
+    for tab in &table.tabs {
+        let slug = tab.schema.slug.as_str();
+        if !valid_slug(slug) || slug.len() > 64 {
+            return Err(format!(
+                "{where_table}: tab slug `{slug}` must use lowercase letters, digits, and `-` (1 to 64 chars)."
+            ));
+        }
+        if !seen_slugs.insert(slug) {
+            return Err(format!("{where_table}: two tabs use the slug `{slug}`."));
+        }
+        if tab.schema.label.trim().is_empty() {
+            return Err(format!("{where_table}: tab `{slug}` label cannot be empty."));
+        }
+        if tab.schema.is_all {
+            if tab.query.is_some() {
+                return Err(format!(
+                    "{where_table}: tab `{slug}` is marked as `all` and must not also declare `.query(..)`."
+                ));
+            }
+        } else {
+            let Some(q) = &tab.query else {
+                return Err(format!(
+                    "{where_table}: tab `{slug}` needs `.query(|q, user| ...)` (or use `TableTab::all(..)` for the unfiltered tab)."
+                ));
+            };
+            if q.user_type.0 != resource_user.0 {
+                return Err(format!(
+                    "{where_table}: tab `{slug}` `.query(..)` uses user type `{}`, expected `{}`.",
+                    q.user_type.1, resource_user.1
+                ));
+            }
+        }
+    }
+    if let Some(def) = &table.schema.default_tab {
+        if table.tabs.is_empty() {
+            return Err(format!(
+                "{where_table}: `.default_tab(\"{def}\")` requires at least one `.tab(..)` on the same table."
+            ));
+        }
+        if !seen_slugs.contains(def.as_str()) {
+            return Err(format!(
+                "{where_table}: `default_tab` `{def}` does not match any declared tab on this table."
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_no_table_shortcuts(where_table: &str, table: &TableSpec) -> Result<(), String> {
+    if !table.tabs.is_empty() || table.schema.default_tab.is_some() {
+        return Err(format!(
+            "{where_table}: preset `.tab(..)` shortcuts are only supported on top-level resource list tables."
+        ));
+    }
+    if table.saved_views {
+        return Err(format!(
+            "{where_table}: `.saved_views()` is only supported on top-level resource list tables."
+        ));
+    }
+    Ok(())
+}
+
 fn check_filter_defaults(where_table: &str, filters: &[FilterSpec]) -> Result<(), String> {
     for filter in filters {
         if !crate::search::sql::plain_identifier(filter.column) {
@@ -1910,6 +1998,7 @@ fn check_relation_managers(
         check_advanced_filters(&format!("`{where_rel}` table"), &where_rel, &rel.table, models)?;
         check_empty_action(&format!("`{where_rel}` table"), &rel.table)?;
         check_table_customizable(&format!("`{where_rel}` table"), &rel.table)?;
+        check_no_table_shortcuts(&format!("`{where_rel}` table"), &rel.table)?;
         if let Some(label) = &rel.empty_action_label {
             if rel.table.schema.empty_state.is_none() {
                 return Err(format!(
@@ -2472,6 +2561,7 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                     check_advanced_filters(&where_block, &where_block, table, models)?;
                     check_empty_action(&where_block, table)?;
                     check_table_customizable(&where_block, table)?;
+                    check_no_table_shortcuts(&where_block, table)?;
                 }
                 CustomPageBlockEntry::Form(form_block) => {
                     let bid = form_block.id();

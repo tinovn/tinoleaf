@@ -18,6 +18,7 @@ pub(crate) mod relations;
 pub(crate) mod reorder_access;
 pub(crate) mod repeater_write;
 pub(crate) mod rows;
+pub(crate) mod saved_views;
 mod schema_page;
 pub(crate) mod search;
 mod shell;
@@ -422,6 +423,39 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                     "/_table-preferences/{table_key}",
                     on_panel!(panel, |auth: Auth<U>, params: Params<String>| {
                         table_preferences::destroy(auth, panel, params).await
+                    }),
+                );
+                // Preset tab counts and user-saved table shortcuts (schema v1.16).
+                route.get(
+                    "/_tab-counts/{resource}",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<String>| {
+                        saved_views::tab_counts(auth, panel, params).await
+                    }),
+                );
+                route.get(
+                    "/_views/{resource}",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<String>| {
+                        saved_views::index(auth, panel, params).await
+                    }),
+                );
+                route.post(
+                    "/_views/{resource}",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<String>, request: Request| {
+                        saved_views::store(auth, panel, params, request).await
+                    }),
+                );
+                route.patch(
+                    "/_views/{resource}/{id}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String)>,
+                                      request: Request| {
+                        saved_views::update(auth, panel, params, request).await
+                    }),
+                );
+                route.delete(
+                    "/_views/{resource}/{id}",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<(String, String)>| {
+                        saved_views::destroy(auth, panel, params).await
                     }),
                 );
                 // Custom pages (`kind = "custom"`, schema v1.14).
