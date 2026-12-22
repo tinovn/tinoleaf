@@ -287,12 +287,16 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 						Suffix("món").
 						HideBelow(schema.BreakpointMd),
 				).
+				// docs:start order-column-summaries
 				Column(
 					tinoleaf.NewMoneyColumn(&o.Total).
 						Label("Tổng").
 						Sortable().
-						Editable(),
+						Editable().
+						Sum().
+						Avg(),
 				).
+				// docs:end
 				Column(StatusBadge(o).Editable()).
 				Column(tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt").Sortable()).
 				Column(tinoleaf.NewTextColumn(&o.Note).Label("Ghi chú").Limit(40)).

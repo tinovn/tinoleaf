@@ -87,6 +87,48 @@ const (
 	TextLinkDownload TextLink = "download"
 )
 
+// SummaryKind identifies an aggregate function declared on a NumberColumn or MoneyColumn (schema/v1 1.17).
+type SummaryKind string
+
+const (
+	// SummarySum computes the sum across all filtered records (and selected rows).
+	SummarySum SummaryKind = "sum"
+	// SummaryAvg computes the arithmetic average across all filtered records (and selected rows).
+	SummaryAvg SummaryKind = "avg"
+	// SummaryMin computes the minimum value across all filtered records (and selected rows).
+	SummaryMin SummaryKind = "min"
+	// SummaryMax computes the maximum value across all filtered records (and selected rows).
+	SummaryMax SummaryKind = "max"
+)
+
+// ColumnSummaryValue holds computed aggregate values across all filtered records for one numeric or money column.
+type ColumnSummaryValue struct {
+	Sum *float64 `json:"sum,omitempty"`
+	Avg *float64 `json:"avg,omitempty"`
+	Min *float64 `json:"min,omitempty"`
+	Max *float64 `json:"max,omitempty"`
+}
+
+// IsEmpty reports whether every aggregate slot is nil.
+func (v ColumnSummaryValue) IsEmpty() bool {
+	return v.Sum == nil && v.Avg == nil && v.Min == nil && v.Max == nil
+}
+
+// UnmarshalJSONFrom decodes ColumnSummaryValue while rejecting unknown members.
+func (v *ColumnSummaryValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	raw, err := dec.ReadValue()
+	if err != nil {
+		return err
+	}
+	type alias ColumnSummaryValue
+	var a alias
+	if err := json.Unmarshal(raw, &a, dec.Options(), json.RejectUnknownMembers(true)); err != nil {
+		return err
+	}
+	*v = ColumnSummaryValue(a)
+	return nil
+}
+
 // EditableCellKind identifies the inline editor control rendered inside a table cell popover.
 type EditableCellKind string
 
@@ -173,6 +215,7 @@ type NumberColumn struct {
 	Decimals   *int              `json:"decimals,omitempty"`
 	Suffix     string            `json:"suffix,omitempty"`
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
+	Summaries  []SummaryKind     `json:"summaries,omitempty"`
 }
 
 func (NumberColumn) isColumn() {}
@@ -199,6 +242,7 @@ type MoneyColumn struct {
 	Currency   string            `json:"currency"`
 	Decimals   *int              `json:"decimals,omitempty"`
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
+	Summaries  []SummaryKind     `json:"summaries,omitempty"`
 }
 
 func (MoneyColumn) isColumn() {}

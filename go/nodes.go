@@ -61,6 +61,7 @@ type columnDef struct {
 	editable           bool
 	editableOptionsSet bool
 	editableOptions    []schema.Choice
+	summaries          []schema.SummaryKind
 	build              func(n nodeName) schema.Column
 }
 
