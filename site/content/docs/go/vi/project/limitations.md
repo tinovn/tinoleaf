@@ -1,11 +1,11 @@
 ---
 title: Giới hạn đã biết ở 0.3
 navTitle: Giới hạn đã biết
-description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf go/v0.3.1, trích từ CHANGELOG.md, go/README.md và docs/quyet-dinh.md.
+description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf go/v0.3.2, trích từ CHANGELOG.md, go/README.md và docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf `go/v0.3.1` có cùng phạm vi tính năng với bản Rust và PHP `0.3.1`. Mọi ràng buộc dưới đây đều được kiểm trong mã nguồn, chặn lúc khởi động hoặc ghi nhận trong `CHANGELOG.md`, `go/README.md` và `docs/quyet-dinh.md`.
+Tinoleaf `go/v0.3.2` có cùng phạm vi tính năng với bản Rust và PHP `0.3.2`. Mọi ràng buộc dưới đây đều được kiểm trong mã nguồn, chặn lúc khởi động hoặc ghi nhận trong `CHANGELOG.md`, `go/README.md` và `docs/quyet-dinh.md`.
 
 ## Framework và trình điều khiển cơ sở dữ liệu {#csdl-va-framework}
 
@@ -15,7 +15,7 @@ Tinoleaf `go/v0.3.1` có cùng phạm vi tính năng với bản Rust và PHP `0
 ## Panel, resource, bảng và biểu mẫu {#panel-va-resource}
 
 - **Một resource cho mỗi model trong một panel:** một ứng dụng có thể đăng ký nhiều panel cạnh nhau dùng chung kiểu người dùng (ví dụ `/admin` và `/warehouse`) và mỗi panel có thể có resource riêng cho cùng model. Trong phạm vi **một panel**, tiêu đề quan hệ và `_options` tra resource đích theo kiểu model nên bước kiểm tra khởi động từ chối hai resource dùng chung một kiểu model trong cùng panel (`go/panel_check.go`, `docs/quyet-dinh.md` §9, §14).
-- **Giới hạn trên bảng, form và tải tệp:** chưa có cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) hay cột tính toán (tổng cột ở chân bảng `Sum`/`Avg`/`Min`/`Max` đã hỗ trợ trên `MoneyColumn` và `NumberColumn`); `PerPage` chỉ nhận `10`, `25`, `50` hoặc `100`; form nhận `1` đến `4` cột (kèm `Tabs` và `Fieldset`), infolist nhận `1` đến `3` cột; `NewFileUpload` chỉ dùng được trên form chính của resource (không dùng trong quản lý quan hệ hay hộp thoại action), `NewMultiSelectRelation` chỉ dùng trong form resource; ô nhập số nguyên chưa chặn trần `2^53 - 1`, và thao tác sửa chưa khoá dòng bằng `SELECT ... FOR UPDATE` (`CHANGELOG.md`, `docs/quyet-dinh.md` §7, §12, §13).
+- **Giới hạn trên bảng, form và tải tệp:** chưa có cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) hay cột tính toán (tổng cột ở chân bảng `Sum`/`Avg`/`Min`/`Max` đã hỗ trợ trên `MoneyColumn` và `NumberColumn`); `PerPage` chỉ nhận `10`, `25`, `50` hoặc `100`; form nhận `1` đến `4` cột (kèm `Tabs` và `Fieldset`), infolist nhận `1` đến `3` cột; `NewFileUpload` chỉ dùng được trên form chính của resource (không dùng trong quản lý quan hệ hay hộp thoại action), `NewMultiSelectRelation` chỉ dùng trong form resource; ô nhập số nguyên chưa chặn trần `2^53 - 1`, và thao tác sửa chỉ khoá dòng (`SELECT ... FOR UPDATE`) ở resource bật `ConflictCheck` (`CHANGELOG.md`, `docs/quyet-dinh.md` §7, §12, §13).
 - **Truy vấn widget tổng quan:** hàm nạp dữ liệu của `StatsWidget`, `TableWidget` và `ChartWidget` chạy trực tiếp mỗi lần tải trang tổng quan, chưa có lớp cache sẵn (`docs/quyet-dinh.md` §10).
 
 ## Xác thực, hồ sơ và lệnh sinh mã {#xac-thuc-va-sinh-ma}
@@ -29,5 +29,5 @@ Tinoleaf `go/v0.3.1` có cùng phạm vi tính năng với bản Rust và PHP `0
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình SQLite, PostgreSQL, MySQL và đánh chỉ mục tìm tiếng Việt.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều panel cạnh nhau dùng chung kiểu người dùng.
 - access/profile-and-two-factor | Hồ sơ và xác thực hai bước | Bật đổi mật khẩu, 2FA TOTP và quản lý phiên đăng nhập.
-- project/roadmap | Lộ trình | Xem tính năng đã phát hành ở `go/v0.3.1` và kế hoạch cho `0.4+`.
+- project/roadmap | Lộ trình | Xem tính năng đã phát hành ở `go/v0.3.2` và kế hoạch cho `0.4+`.
 :::

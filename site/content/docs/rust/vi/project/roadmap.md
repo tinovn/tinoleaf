@@ -1,11 +1,17 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.3.1 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.3.2 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.3.1` (`v0.3.1` và `go/v0.3.1`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.3.2` (`v0.3.2` và `go/v0.3.2`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.3.2 {#da-phat-hanh-0-3-2}
+
+- **Cảnh báo khi hai người cùng sửa một bản ghi:** `Resource::CONFLICT_CHECK` bật kiểm phiên bản cho form, hộp thoại quan hệ, ô sửa nhanh và thao tác trên một bản ghi. Người lưu sau thấy bảng đối chiếu hai bên thay vì ghi đè lặng lẽ; chọn giữ bản của mình thì chỉ gửi những trường mình đã sửa. Không cần thêm cột trong cơ sở dữ liệu. (`CHANGELOG.md`)
+- **Dữ liệu kinh doanh Việt Nam:** tiền bằng chữ (`.in_words()`), kiểm mã số thuế, căn cước 12 số và số điện thoại trên máy chủ (`.vn_tax_code()`, `.vn_id_card()`, `.vn_phone()`), che dữ liệu cá nhân ở mọi đường danh sách, tìm kiếm và CSV (`.mask_vn_id()`, `.mask_vn_phone()`, `.mask(..)`) kèm quyền riêng để xuất dữ liệu gốc (`CsvExport::can_export_unmasked(..)`), và ngày âm lịch tính theo `UTC+7` (`.lunar()`). (`CHANGELOG.md`)
+- **Biểu đồ:** biểu đồ tròn (`ChartWidget::donut()`), chuyển biểu đồ / bảng số (`.table_view(true)`), tải CSV (`.csv_download(true)`) và đường xu hướng nhỏ trên thẻ số liệu (`StatValue::sparkline(..)`). (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.3.1 {#da-phat-hanh-0-3-1}
 
@@ -15,7 +21,7 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` �
 
 - **Trang tuỳ biến, bộ chọn kỳ Tổng quan và sắp xếp/tìm theo cột quan hệ `belongs_to`:** `Panel::custom_page(CustomPage::make(..))` ghép trang độc lập từ khối widget, bảng tài nguyên thu hẹp (`PageTable`) và biểu mẫu tuỳ biến (`PageForm`); `Panel::dashboard_period(DashboardPeriod::standard() | new())` bổ sung mốc kỳ và khoảng tuỳ chọn kèm so sánh kỳ trước (`StatValue::previous_value`, `compare_previous`); `TextColumn::relationship` / `belongs_to` hỗ trợ `.sortable()` và tìm không dấu `.searchable()` theo đúng `query(user)` đích trên SQLite, PostgreSQL và MySQL. Schema `v1.14` (`CHANGELOG.md`).
 - **Lọc khoảng ngày, câu điều kiện nâng cao, tuỳ chỉnh bảng và sửa trực tiếp trong ô:** `DateRangeFilter` có mốc nhanh theo múi giờ panel, `Table::advanced_filters()` / `FilterField` ghép điều kiện `all`/`any` (`?rules=`), `Table::customizable()` đổi thứ tự/ẩn hiện cột và mật độ dòng (`Panel::table_preferences()` + `tinoleaf::table_preferences::create_table`), cùng `.editable()` sửa nhanh qua popover trên `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
-- **Dải lối tắt (tab có số đếm & góc nhìn đã lưu), quên mật khẩu và thanh tổng cột:** `Table::tab(TableTab::all|make)` kèm `_tab-counts` bất đồng bộ và `Panel::saved_views(SavedViews::make())` cá nhân/nhóm (`tinoleaf::saved_views::create_table`); `Panel::password_reset(PasswordReset::make())` với liên kết ký HMAC chống dò tài khoản; và `.sum()` / `.avg()` / `.min()` / `.max()` trên `MoneyColumn` / `NumberColumn` kèm thanh tổng tức thì theo dòng đang chọn (có nút chuyển qua lại tổng toàn bảng mà không bỏ tick). Renderer lên tino-ui `2.21.0`. Schema `v1.16`–`v1.18` (`CHANGELOG.md`).
+- **Dải lối tắt (tab có số đếm & góc nhìn đã lưu), quên mật khẩu và thanh tổng cột:** `Table::tab(TableTab::all|make)` kèm `_tab-counts` bất đồng bộ và `Panel::saved_views(SavedViews::make())` cá nhân/nhóm (`tinoleaf::saved_views::create_table`); `Panel::password_reset(PasswordReset::make())` với liên kết ký HMAC chống dò tài khoản; và `.sum()` / `.avg()` / `.min()` / `.max()` trên `MoneyColumn` / `NumberColumn` kèm thanh tổng tức thì theo dòng đang chọn (có nút chuyển qua lại tổng toàn bảng mà không bỏ tick). Renderer lên tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Đã phát hành ở 0.2.13 {#da-phat-hanh-0-2-13}
 
@@ -79,10 +85,10 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` �
 
 ## Kế hoạch sau 0.3 {#ke-hoach-sau-0-3-0}
 
-- **Hạng mục tiếp theo và framework:** phân trang `simple_paginate`, gộp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, khoá dòng `SELECT ... FOR UPDATE` khi cập nhật, chặn trần `2^53 - 1` ở Rust và Go, cookie thiết bị đã biết hoặc lệnh mở khoá tài khoản, nâng lên `laravel-rust` `0.4` và phát hành `tinoleaf`, `tinoleaf-react` lên `crates.io` (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
+- **Hạng mục tiếp theo và framework:** phân trang `simple_paginate`, gộp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, chặn trần `2^53 - 1` ở Rust và Go, cookie thiết bị đã biết hoặc lệnh mở khoá tài khoản, nâng lên `laravel-rust` `0.4` và phát hành `tinoleaf`, `tinoleaf-react` lên `crates.io` (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.3.1` và `go/v0.3.1`.
-- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.1`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.3.2` và `go/v0.3.2`.
+- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.2`.
 :::

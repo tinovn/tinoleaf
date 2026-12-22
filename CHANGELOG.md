@@ -6,6 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-22
+
+Conflict warnings, Vietnamese business data, and richer charts (`schema/v1` `1.19`, additive). Every feature is opt-in: panels that do not call the new methods keep the exact `0.3.1` JSON.
+
+### Added
+
+- **Warning when two people edit the same record** (`Resource::CONFLICT_CHECK` in Rust, `Resource.ConflictCheck` in Go, `Resource::$conflictCheck` in PHP; off by default): edit forms, `has_many` relation dialogs, inline cells, and single-record actions send the version they loaded. When the record changed in between, the server answers `409 RecordConflictError` and the form opens a comparison (field, your value, current server value) with three choices: back to the form, load the latest, or keep your changes, which re-sends only the fields you edited.
+  - The version is an `HMAC-SHA256` over every model column and many-to-many key, so it needs no extra column and also detects two writes in the same second on MySQL `DATETIME(0)`. The check runs on the row locked with `SELECT ... FOR UPDATE`, in the same transaction as the write.
+  - `404` and `403` always come before `422` and `409`. The `409` body leaves out fields hidden by `visible_when`, credential fields, and related records outside the viewer's `query(user)`. API clients that send no version keep working.
+  - The form field name `_expected_version` is reserved and stops startup.
+- **Vietnamese business data:**
+  - Money in words on `MoneyColumn`, `MoneyEntry`, and `MoneyInput`: `in_words` / `InWords` / `inWords`.
+  - Server-side checks and normalization on `TextInput`: tax codes (10-digit check digit, 13-character branches, optional 12-digit personal codes), 12-digit citizen IDs, and phone numbers with optional landlines and `+84` storage: `vn_tax_code`, `vn_enterprise_tax_code`, `vn_id_card`, `vn_phone`, `vn_phone_with_landline`, `vn_phone_e164` (Go `VNTaxCode`…, PHP `vnTaxCode`…).
+  - Masked `TextColumn`: `mask_vn_id`, `mask_vn_phone`, `mask(start, end)` (Go `MaskVNID`…, PHP `maskVnId`…). The server masks lists, relation tables, table widgets, custom page tables, global search, and CSV exports, and drops row links that contain the original value. `CsvExport::can_export_unmasked(..)` lets chosen users export original values; everyone else gets `403`. Boot checks reject masked columns that are copyable or editable, and searchable, sortable, or filterable citizen ID columns.
+  - Lunar dates computed at `UTC+7` for 1900–2100 on `DateColumn`, `DateEntry`, `DatePicker`, and `DateTimePicker`: `lunar` / `Lunar`.
+- **Charts:** ring charts (`ChartWidget` `donut`), a chart / table switch (`table_view` / `TableView` / `tableView`), CSV download (`csv_download` / `CSVDownload` / `csvDownload`), and trend lines on stat cards (`StatValue` `sparkline` / `Sparkline`).
+
+### Changed
+
+- **Renderer:** tino-ui `2.22.1`. The lunar calendar is its own 2.5 KB chunk, loaded only on pages that show lunar dates.
+
+### Fixed
+
+- **Mobile top bar:** at 390 px the staff badge no longer overlaps the panel switcher.
+- **Dashboard charts:** a chart beside a taller widget fills the height of its card, and chart tables show column labels on phones.
+
+## [go/v0.3.2] - 2026-12-22
+
+The Laravel Go version, same scope as `0.3.2` (`schema/v1` `1.19`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- Same as `0.3.2`: `Resource.ConflictCheck`, `InWords`, `VNTaxCode` / `VNIDCard` / `VNPhone`, `MaskVNID` / `MaskVNPhone` / `Mask`, `CSVExport.CanExportUnmasked`, `Lunar`, `ChartWidget.Donut` / `TableView` / `CSVDownload`, and `StatValue.Sparkline`.
+
 ## [0.3.1] - 2026-12-22
 
 Panel appearance: colour palettes, fonts, corner styles, and an optional Appearance drawer (`schema/v1` `1.18`, additive). Panels that do not call `appearance` keep the exact `0.3.0` look and JSON.

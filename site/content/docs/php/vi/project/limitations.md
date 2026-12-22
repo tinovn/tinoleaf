@@ -1,11 +1,11 @@
 ---
 title: Giới hạn đã biết ở 0.3
 navTitle: Giới hạn đã biết
-description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf bản PHP 0.3.1, trích từ CHANGELOG.md và docs/quyet-dinh.md.
+description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf bản PHP 0.3.2, trích từ CHANGELOG.md và docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf bản PHP (`0.3.1`) chia sẻ cùng hợp đồng `schema/v1` (`1.18`) và phạm vi tính năng với bản Rust và bản Go. Mọi ràng buộc dưới đây đều được kiểm bởi `Panel::check()`, `php artisan tinoleaf:check` hoặc ghi nhận trong `CHANGELOG.md`.
+Tinoleaf bản PHP (`0.3.2`) chia sẻ cùng hợp đồng `schema/v1` (`1.19`) và phạm vi tính năng với bản Rust và bản Go. Mọi ràng buộc dưới đây đều được kiểm bởi `Panel::check()`, `php artisan tinoleaf:check` hoặc ghi nhận trong `CHANGELOG.md`.
 
 ## Framework và cơ sở dữ liệu {#csdl-va-framework}
 
@@ -15,7 +15,7 @@ Tinoleaf bản PHP (`0.3.1`) chia sẻ cùng hợp đồng `schema/v1` (`1.18`) 
 ## Panel, resource, bảng và biểu mẫu {#panel-va-resource}
 
 - **Một resource cho mỗi model trong một panel:** nhiều panel trong cùng ứng dụng (như `/admin` và `/warehouse`) có thể có resource riêng cho cùng một Eloquent model kèm `$policy` riêng, nhưng trong **một panel** mỗi model chỉ gắn tối đa một resource.
-- **Giới hạn trên bảng, form và tải tệp:** chưa có cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) hay cột tính toán (tổng cột ở chân bảng `sum`/`avg`/`min`/`max` đã hỗ trợ trên `MoneyColumn` và `NumberColumn`); `perPage()` chỉ nhận `10`, `25`, `50` hoặc `100`; form nhận `1..4` cột (kèm `Tab` và `Fieldset`), infolist nhận `1..3` cột; `FileUpload` chỉ dùng trên form chính của resource (không dùng trong form `has_many` hay hộp thoại action); `MultiSelect::belongsToMany` chỉ dùng trên form resource; thao tác sửa chưa khoá dòng bằng `SELECT ... FOR UPDATE`.
+- **Giới hạn trên bảng, form và tải tệp:** chưa có cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) hay cột tính toán (tổng cột ở chân bảng `sum`/`avg`/`min`/`max` đã hỗ trợ trên `MoneyColumn` và `NumberColumn`); `perPage()` chỉ nhận `10`, `25`, `50` hoặc `100`; form nhận `1..4` cột (kèm `Tab` và `Fieldset`), infolist nhận `1..3` cột; `FileUpload` chỉ dùng trên form chính của resource (không dùng trong form `has_many` hay hộp thoại action); `MultiSelect::belongsToMany` chỉ dùng trên form resource; thao tác sửa chỉ khoá dòng (`SELECT ... FOR UPDATE`) ở resource bật `$conflictCheck`.
 - **Truy vấn widget tổng quan:** hàm nạp dữ liệu của `StatsWidget`, `TableWidget` và `ChartWidget` chạy trực tiếp mỗi lần tải tổng quan, chưa có lớp cache tự động.
 
 ## Xác thực, hồ sơ và cache nhiều tiến trình {#xac-thuc-va-cache}
@@ -28,5 +28,5 @@ Tinoleaf bản PHP (`0.3.1`) chia sẻ cùng hợp đồng `schema/v1` (`1.18`) 
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình SQLite, PostgreSQL, MySQL và đánh chỉ mục tìm tiếng Việt.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều `PanelProvider` cạnh nhau trong một ứng dụng Laravel.
 - access/profile-and-two-factor | Hồ sơ và xác thực hai bước | Bật đổi mật khẩu, 2FA TOTP và quản lý phiên đăng nhập.
-- project/roadmap | Lộ trình | Xem các hạng mục của bản `0.3.1` và kế hoạch tiếp theo.
+- project/roadmap | Lộ trình | Xem các hạng mục của bản `0.3.2` và kế hoạch tiếp theo.
 :::
