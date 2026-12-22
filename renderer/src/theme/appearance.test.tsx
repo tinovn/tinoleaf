@@ -139,8 +139,9 @@ describe("panel appearance", () => {
     await user.click(appearanceItem);
     const dialog = await screen.findByRole("dialog", { name: "Giao diện" });
 
-    // Preview box has real button, status badges, and sample order line.
-    expect(within(dialog).getByRole("button", { name: "Lưu thay đổi" })).toBeTruthy();
+    // Preview box is inert and shows real primary button, status badges, and sample order line.
+    const previewButton = within(dialog).getByRole("button", { name: "Nút chính" });
+    expect(previewButton.closest("[inert]")).not.toBeNull();
     expect(within(dialog).getByText("Hoàn tất")).toBeTruthy();
     expect(within(dialog).getByText("Đơn 10482 · 1.250.000 đ")).toBeTruthy();
 
@@ -275,5 +276,50 @@ describe("panel appearance", () => {
       for (const cb of listeners) cb({ matches: false } as MediaQueryListEvent);
     });
     expect(document.documentElement.dataset.theme).toBeUndefined();
+  });
+
+  it("hides the duplicate palette matching the panel default and maps stored hidden palette to Default", async () => {
+    // 1. Panel with no custom brand/chrome colours -> default IS leaf -> hide "Xanh lá", map stored leaf -> "Màu mặc định".
+    window.localStorage.setItem(appearanceStorageKey("admin"), JSON.stringify({ palette: "leaf" }));
+    const user = userEvent.setup();
+    const defaultBoot = bootWithAppearance({ user_choice: true });
+    const first = renderPanel("/admin/products", [schemaRoute(defaultBoot.panel)], defaultBoot);
+
+    await user.click(await screen.findByRole("button", { name: /Tài khoản/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Giao diện" }));
+    const dialog1 = await screen.findByRole("dialog", { name: "Giao diện" });
+    const group1 = within(dialog1).getByRole("radiogroup", { name: "Bộ màu" });
+    expect(within(group1).queryByRole("radio", { name: "Xanh lá" })).toBeNull();
+    expect(within(group1).getByRole("radio", { name: "Màu mặc định" }).getAttribute("aria-checked")).toBe("true");
+    first.unmount();
+
+    // 2. Panel declaring palette: "ocean" -> hide "Xanh biển", map stored ocean -> "Màu mặc định", keep "Xanh lá".
+    window.localStorage.setItem(appearanceStorageKey("admin"), JSON.stringify({ palette: "ocean" }));
+    const oceanBoot = bootWithAppearance({ palette: "ocean", user_choice: true });
+    const second = renderPanel("/admin/products", [schemaRoute(oceanBoot.panel)], oceanBoot);
+
+    await user.click(await screen.findByRole("button", { name: /Tài khoản/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Giao diện" }));
+    const dialog2 = await screen.findByRole("dialog", { name: "Giao diện" });
+    const group2 = within(dialog2).getByRole("radiogroup", { name: "Bộ màu" });
+    expect(within(group2).queryByRole("radio", { name: "Xanh biển" })).toBeNull();
+    expect(within(group2).getByRole("radio", { name: "Xanh lá" })).toBeTruthy();
+    expect(within(group2).getByRole("radio", { name: "Màu mặc định" }).getAttribute("aria-checked")).toBe("true");
+    second.unmount();
+
+    // 3. Panel with custom brand_color -> all 8 built-in palettes (including "Xanh lá") remain visible.
+    window.localStorage.clear();
+    const brandedBoot = bootWithAppearance(
+      { user_choice: true },
+      { brand: { name: "Bếp & Kho", color: hex("0f766e"), chrome_color: hex("134e4a") } },
+    );
+    renderPanel("/admin/products", [schemaRoute(brandedBoot.panel)], brandedBoot);
+
+    await user.click(await screen.findByRole("button", { name: /Tài khoản/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Giao diện" }));
+    const dialog3 = await screen.findByRole("dialog", { name: "Giao diện" });
+    const group3 = within(dialog3).getByRole("radiogroup", { name: "Bộ màu" });
+    expect(within(group3).getAllByRole("radio")).toHaveLength(9);
+    expect(within(group3).getByRole("radio", { name: "Xanh lá" })).toBeTruthy();
   });
 });

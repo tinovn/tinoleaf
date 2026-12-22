@@ -103,8 +103,14 @@ describe("built-in appearance palettes", () => {
         expect(contrastRatio(onBrand, fill)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(onBrand, fillHover)).toBeGreaterThanOrEqual(4.5);
 
-        // 2. Brand text on card surface (>= 4.5:1)
+        // 2. Brand text on card surface (>= 4.5:1) and in light mode on tinted brand-50 / brand-100 pill/tab surfaces
         expect(contrastRatio(brandInk, cardSurface)).toBeGreaterThanOrEqual(4.5);
+        if (theme === "light") {
+          const brand50 = parseHexColor(b["--color-brand-50"])!;
+          const brand100 = parseHexColor(b["--color-brand-100"])!;
+          expect(contrastRatio(brandInk, brand50)).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(brandInk, brand100)).toBeGreaterThanOrEqual(4.5);
+        }
 
         // 3. Frame text and selected item on frame (same sheet applies to `:root, [data-area="admin"]`, i.e. customer & staff)
         const frameBg = parseHexColor(c["--color-frame-bg"])!;

@@ -97,6 +97,20 @@ export function panelAppearanceDefaults(panel: PanelInfo): PanelAppearanceDefaul
   };
 }
 
+/**
+ * Palette key that is visually identical to the panel's "Default" option and should be hidden from the
+ * palette picker grid to avoid duplicate swatches:
+ * - Panel declared `appearance.palette = X` -> hide `X`.
+ * - Panel declared neither `brand.color` nor `brand.chrome_color` (original Tino green) -> hide `leaf`.
+ * - Panel declared custom `brand.color` or `brand.chrome_color` -> hide nothing (all 8 palettes are distinct).
+ */
+export function hiddenPaletteForPanel(panel: PanelInfo): Palette | undefined {
+  const declared = panelAppearanceDefaults(panel).palette;
+  if (declared) return declared;
+  if (!panel.brand.color && !panel.brand.chrome_color) return "leaf";
+  return undefined;
+}
+
 /** Resolves effective appearance for the current route and user overrides. */
 export function resolveAppearance(
   panel: PanelInfo,
@@ -178,6 +192,7 @@ export function useAppearance(panel: PanelInfo, theme: Theme, authRoute: boolean
   }
 
   const defaults = useMemo(() => panelAppearanceDefaults(panel), [panel]);
+  const hiddenPalette = useMemo(() => hiddenPaletteForPanel(panel), [panel]);
   const resolved = useMemo(() => resolveAppearance(panel, stored, authRoute), [panel, stored, authRoute]);
 
   useEffect(() => {
@@ -199,7 +214,7 @@ export function useAppearance(panel: PanelInfo, theme: Theme, authRoute: boolean
     (next: "default" | Palette) => {
       update((prev) => {
         const copy = { ...prev };
-        if (next === "default") {
+        if (next === "default" || next === hiddenPalette) {
           delete copy.palette;
         } else {
           copy.palette = next;
@@ -207,7 +222,7 @@ export function useAppearance(panel: PanelInfo, theme: Theme, authRoute: boolean
         return copy;
       });
     },
-    [update],
+    [hiddenPalette, update],
   );
 
   const setFont = useCallback(
@@ -246,7 +261,7 @@ export function useAppearance(panel: PanelInfo, theme: Theme, authRoute: boolean
   }, [panelId]);
 
   const selectedPalette: "default" | Palette =
-    enabled && stored.palette !== undefined ? stored.palette : "default";
+    enabled && stored.palette !== undefined && stored.palette !== hiddenPalette ? stored.palette : "default";
   const hasOverrides = Object.keys(stored).length > 0;
 
   return {

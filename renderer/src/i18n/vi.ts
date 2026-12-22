@@ -493,7 +493,7 @@ export const vi = {
   appearanceTitle: "Giao diện",
   appearanceSub: "Thay đổi áp dụng ngay cho trình duyệt này.",
   appearancePreviewLabel: "Xem thử",
-  appearancePreviewButton: "Lưu thay đổi",
+  appearancePreviewButton: "Nút chính",
   appearancePreviewOk: "Hoàn tất",
   appearancePreviewWarn: "Chờ xử lý",
   appearancePreviewBad: "Đã huỷ",

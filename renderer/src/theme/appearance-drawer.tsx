@@ -2,12 +2,12 @@
 // Live preview with real components -> Mode (Segmented) -> Palette (grid of swatch cards) -> Font (each row rendered
 // in its own font) -> Corners (Segmented) -> Footer reset button. Zero hex literals, zero `style=`, zero emoji.
 import { Check } from "lucide-react";
-import { useEffect, useId, useRef, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, type KeyboardEvent } from "react";
 import { Button, Drawer, FOCUS_RING, Segmented, StatusBadge, cx } from "../tino-ui";
 import { useText, type Text } from "../i18n";
 import type { Corners, Palette, PanelFont, PanelInfo } from "../schema";
 import type { Theme, ThemeMode } from "../shell/use-theme";
-import { PANEL_FONTS, type AppearanceController } from "./appearance";
+import { PANEL_FONTS, hiddenPaletteForPanel, type AppearanceController } from "./appearance";
 import { PALETTES, clearPaletteSwatchSheet, syncPaletteSwatchSheet } from "./palettes";
 
 export interface AppearanceDrawerProps {
@@ -60,8 +60,6 @@ function fontLabel(t: Text, key: PanelFont): string {
   }
 }
 
-const PALETTE_CHOICES: readonly PaletteChoice[] = ["default", ...PALETTES.map((p) => p.key)];
-
 export function AppearanceDrawer({
   open,
   onClose,
@@ -76,24 +74,29 @@ export function AppearanceDrawer({
   const paletteRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const fontRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
+  const paletteChoices = useMemo<readonly PaletteChoice[]>(() => {
+    const hidden = hiddenPaletteForPanel(panel);
+    return ["default", ...PALETTES.map((p) => p.key).filter((k) => k !== hidden)];
+  }, [panel]);
+
   useEffect(() => {
     if (!open) return;
     syncPaletteSwatchSheet(panel, theme);
     return () => clearPaletteSwatchSheet();
   }, [open, panel, theme]);
 
-  const activePaletteIdx = Math.max(0, PALETTE_CHOICES.indexOf(appearance.selectedPalette));
+  const activePaletteIdx = Math.max(0, paletteChoices.indexOf(appearance.selectedPalette));
   const activeFontIdx = Math.max(0, PANEL_FONTS.indexOf(appearance.resolved.font));
 
   const onPaletteKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    const len = PALETTE_CHOICES.length;
+    const len = paletteChoices.length;
     let next = -1;
     if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (idx + 1) % len;
     else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (idx - 1 + len) % len;
     else if (e.key === "Home") next = 0;
     else if (e.key === "End") next = len - 1;
     if (next < 0) return;
-    const choice = PALETTE_CHOICES[next];
+    const choice = paletteChoices[next];
     if (!choice) return;
     e.preventDefault();
     appearance.setPalette(choice);
@@ -135,16 +138,14 @@ export function AppearanceDrawer({
       }
     >
       <div className="flex flex-col gap-6">
-        {/* Live preview using real tino-ui components */}
+        {/* Live preview using real tino-ui components (inert so users do not click or Tab into it) */}
         <section aria-labelledby={`${id}-preview`} className="flex flex-col gap-2">
           <h3 id={`${id}-preview`} className="text-[11.5px] font-bold tracking-[0.07em] text-ink-3 uppercase">
             {t.appearancePreviewLabel}
           </h3>
-          <div className="flex flex-col gap-3 rounded-card border border-line bg-panel-2 p-4">
+          <div inert className="flex flex-col gap-3 rounded-card border border-line bg-panel-2 p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={(e) => e.preventDefault()}>
-                {t.appearancePreviewButton}
-              </Button>
+              <Button size="sm">{t.appearancePreviewButton}</Button>
               <StatusBadge tone="ok">{t.appearancePreviewOk}</StatusBadge>
               <StatusBadge tone="warn">{t.appearancePreviewWarn}</StatusBadge>
               <StatusBadge tone="bad">{t.appearancePreviewBad}</StatusBadge>
@@ -179,9 +180,9 @@ export function AppearanceDrawer({
           <div
             role="radiogroup"
             aria-labelledby={`${id}-palette`}
-            className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+            className="grid grid-cols-2 gap-2"
           >
-            {PALETTE_CHOICES.map((key, idx) => {
+            {paletteChoices.map((key, idx) => {
               const selected = appearance.selectedPalette === key;
               const name = paletteLabel(t, key);
               return (

@@ -111,3 +111,68 @@ for (const mode of MODES) {
     await context.close();
   });
 }
+
+test("appearance drawer and palette/font combinations", async ({ browser }) => {
+  const drawerCases = [
+    { name: "giao-dien-ngan-1920-sang", width: 1920, height: 1080, scale: 1, theme: "light" },
+    { name: "giao-dien-ngan-1440-toi", width: 1440, height: 900, scale: 1, theme: "dark" },
+    { name: "giao-dien-ngan-390-sang", width: 390, height: 844, scale: 2, theme: "light" },
+  ] as const;
+
+  for (const c of drawerCases) {
+    const context = await browser.newContext({
+      viewport: { width: c.width, height: c.height },
+      deviceScaleFactor: c.scale,
+      locale: "vi-VN",
+      timezoneId: "Asia/Ho_Chi_Minh",
+    });
+    await context.addInitScript((theme) => window.localStorage.setItem("tinoleaf.theme", theme), c.theme);
+    const page = await context.newPage();
+    await page.goto("/admin/login");
+    await signIn(page, ADMIN);
+    await page.goto("/admin/orders");
+    await expect(page.getByRole("table", { name: "Danh sách đơn hàng" })).toBeVisible();
+    await page.getByRole("button", { name: /^Tài khoản/ }).click();
+    await page.getByRole("menuitem", { name: "Giao diện", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Giao diện" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await shoot(page, c.name);
+    await context.close();
+  }
+
+  const orderCombos = [
+    { slug: "leaf", appearance: { palette: "leaf" } },
+    { slug: "ocean-nunito", appearance: { palette: "ocean", font: "nunito" } },
+    { slug: "indigo", appearance: { palette: "indigo" } },
+    { slug: "violet-plex-soft", appearance: { palette: "violet", font: "plex", corners: "soft" } },
+    { slug: "lotus", appearance: { palette: "lotus" } },
+    { slug: "amber", appearance: { palette: "amber" } },
+    { slug: "teal", appearance: { palette: "teal" } },
+    { slug: "slate-source", appearance: { palette: "slate", font: "source" } },
+  ] as const;
+
+  for (const theme of ["light", "dark"] as const) {
+    const suffix = theme === "light" ? "1440-sang" : "1440-toi";
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: 1,
+      locale: "vi-VN",
+      timezoneId: "Asia/Ho_Chi_Minh",
+    });
+    await context.addInitScript((t) => window.localStorage.setItem("tinoleaf.theme", t), theme);
+    const page = await context.newPage();
+    await page.goto("/admin/login");
+    await signIn(page, ADMIN);
+    for (const combo of orderCombos) {
+      await page.evaluate(
+        (pref) => window.localStorage.setItem("tinoleaf.appearance.admin", JSON.stringify(pref)),
+        combo.appearance,
+      );
+      await page.goto("/admin/orders");
+      await expect(page.getByRole("table", { name: "Danh sách đơn hàng" })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await shoot(page, `giao-dien-${combo.slug}-${suffix}`);
+    }
+    await context.close();
+  }
+});

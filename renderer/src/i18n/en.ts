@@ -482,7 +482,7 @@ export const en: Text = {
   appearanceTitle: "Appearance",
   appearanceSub: "Changes apply immediately in this browser.",
   appearancePreviewLabel: "Preview",
-  appearancePreviewButton: "Save changes",
+  appearancePreviewButton: "Primary button",
   appearancePreviewOk: "Completed",
   appearancePreviewWarn: "Pending",
   appearancePreviewBad: "Cancelled",
