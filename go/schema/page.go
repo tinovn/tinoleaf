@@ -217,6 +217,7 @@ type Page struct {
 	Description   string               `json:"description,omitempty"`
 	Blocks        CustomPageBlocks     `json:"blocks,omitempty"`
 	Period        *DashboardPeriodSpec `json:"period,omitempty"`
+	ListKPIs      *ListKPIsSpec        `json:"list_kpis,omitempty"`
 }
 
 // CustomPageBlock is one block inside Page.Blocks on a kind="custom" page, discriminated by its JSON "type" field.

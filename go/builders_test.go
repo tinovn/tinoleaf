@@ -364,8 +364,11 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 		t.Run("field/"+tc.schemaDef+"/"+tc.name.Name, func(t *testing.T) {
 			node := tc.builder.fieldDef().build(tc.name)
 			raw, got := marshalAndCheck(t, tc.schemaDef, node)
-			if !reflect.DeepEqual(got, wantFields[i]) {
-				t.Fatalf("field %d mismatch\nwant: %#v\ngot:  %#v\njson: %s", i, wantFields[i], got, raw)
+			want := maps.Clone(wantFields[i].(map[string]any))
+			delete(want, "no_character_count")
+			delete(want, "keep_on_create_another")
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("field %d mismatch\nwant: %#v\ngot:  %#v\njson: %s", i, want, got, raw)
 			}
 		})
 	}
@@ -552,16 +555,22 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileForm: %v", err)
 	}
 	formRaw, gotForm := marshalAndCheck(t, "Form", cf.schema)
-	// page.all-kinds.json also carries v1.5 file_upload whose builder is tested separately.
-	wantForm := fixture["form"].(map[string]any)
+	// page.all-kinds.json also carries v1.5 file_upload and v1.20 P11 schema flags whose builders land in P11.
+	wantForm := maps.Clone(fixture["form"].(map[string]any))
+	delete(wantForm, "create_another")
+	delete(wantForm, "no_unsaved_warning")
+	delete(wantForm, "no_floating_save_bar")
 	for _, secAny := range wantForm["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, fldAny := range sec["fields"].([]any) {
-			m := fldAny.(map[string]any)
-			if m["type"] != "file_upload" {
-				kept = append(kept, m)
+			m := maps.Clone(fldAny.(map[string]any))
+			if m["type"] == "file_upload" || m["buttons"] == true {
+				continue
 			}
+			delete(m, "no_character_count")
+			delete(m, "keep_on_create_another")
+			kept = append(kept, m)
 		}
 		sec["fields"] = kept
 	}
