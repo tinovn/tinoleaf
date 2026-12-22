@@ -126,6 +126,9 @@ func defOf(file string) string {
 	if strings.HasPrefix(file, "tab-counts.") {
 		return "TabCountsResponse"
 	}
+	if file == "error.record-conflict.json" {
+		return "RecordConflictError"
+	}
 	kebab, _, _ := strings.Cut(strings.TrimSuffix(file, ".json"), ".")
 	var b strings.Builder
 	for part := range strings.SplitSeq(kebab, "-") {
@@ -165,7 +168,7 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 	}
 	var files []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && e.Name() != "vn-validation-vectors.json" {
 			files = append(files, e.Name())
 		}
 	}
@@ -210,6 +213,8 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.Error](t, def, raw)
 			case "ValidationError":
 				roundTripFixture[schema.ValidationError](t, def, raw)
+			case "RecordConflictError":
+				roundTripFixture[schema.RecordConflictError](t, def, raw)
 			case "StatsData":
 				roundTripFixture[schema.StatsData](t, def, raw)
 			case "TableWidgetData":
@@ -743,6 +748,68 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	}
 	if !hasMoneySummaries || !hasNumberSummaries {
 		t.Fatalf("page.all-kinds.json must cover v1.17 column summaries: money=%v number=%v", hasMoneySummaries, hasNumberSummaries)
+	}
+	var hasMaskedCol, hasMoneyColInWords, hasDateColLunar, hasPhoneField, hasMoneyFieldInWords, hasDateFieldLunar, hasDatetimeFieldLunar, hasMoneyEntryInWords, hasDateEntryLunar, hasDonutChart bool
+	for _, col := range page.Table.Columns {
+		switch c := col.(type) {
+		case schema.TextColumn:
+			if c.Masked {
+				hasMaskedCol = true
+			}
+		case schema.MoneyColumn:
+			if c.InWords {
+				hasMoneyColInWords = true
+			}
+		case schema.DateColumn:
+			if c.Lunar {
+				hasDateColLunar = true
+			}
+		}
+	}
+	for _, sec := range page.Form.Sections {
+		for _, fld := range sec.Fields {
+			switch f := fld.(type) {
+			case schema.TextField:
+				if f.VNFormat == schema.VNTextFormatPhone && f.PhoneE164 {
+					hasPhoneField = true
+				}
+			case schema.MoneyField:
+				if f.InWords {
+					hasMoneyFieldInWords = true
+				}
+			case schema.DateField:
+				if f.Lunar {
+					hasDateFieldLunar = true
+				}
+			case schema.DatetimeField:
+				if f.Lunar {
+					hasDatetimeFieldLunar = true
+				}
+			}
+		}
+	}
+	for _, sec := range page.Infolist.Sections {
+		for _, ent := range sec.Entries {
+			switch e := ent.(type) {
+			case schema.MoneyEntry:
+				if e.InWords {
+					hasMoneyEntryInWords = true
+				}
+			case schema.DateEntry:
+				if e.Lunar {
+					hasDateEntryLunar = true
+				}
+			}
+		}
+	}
+	for _, w := range page.Widgets {
+		if c, ok := w.(schema.ChartWidget); ok && c.Variant == schema.ChartVariantDonut && c.TableView && c.CSVDownload {
+			hasDonutChart = true
+		}
+	}
+	if !hasMaskedCol || !hasMoneyColInWords || !hasDateColLunar || !page.Table.CSVExport.CanExportUnmasked || !hasPhoneField || !hasMoneyFieldInWords || !hasDateFieldLunar || !hasDatetimeFieldLunar || !hasMoneyEntryInWords || !hasDateEntryLunar || !hasDonutChart {
+		t.Fatalf("page.all-kinds.json must cover v1.19 fields: masked=%v moneyCol=%v dateCol=%v csvUnmasked=%v phone=%v moneyField=%v dateField=%v datetimeField=%v moneyEntry=%v dateEntry=%v donut=%v",
+			hasMaskedCol, hasMoneyColInWords, hasDateColLunar, page.Table.CSVExport.CanExportUnmasked, hasPhoneField, hasMoneyFieldInWords, hasDateFieldLunar, hasDatetimeFieldLunar, hasMoneyEntryInWords, hasDateEntryLunar, hasDonutChart)
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
@@ -3016,6 +3083,134 @@ func TestUnknownNodeTypeFailsNamingTheType(t *testing.T) {
 		if err := json.Unmarshal([]byte(`{"type":"edit","name":"x","label":"X"}`), &customAct); err == nil || !strings.Contains(err.Error(), "edit") {
 			t.Fatalf("expected error naming edit, got %v", err)
 		}
+	})
+}
+
+func TestV119ContractRoundTrip(t *testing.T) {
+	const ver = "v1:8f3c1e09b2a44d719c6e5a013b8f24d9"
+
+	t.Run("minimal RecordConflictError omits optional fields", func(t *testing.T) {
+		val := schema.RecordConflictError{
+			Message:        "Bản ghi đã thay đổi.",
+			CurrentVersion: ver,
+		}
+		raw, err := json.Marshal(val)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := schematest.Check("RecordConflictError", raw); err != nil {
+			t.Fatalf("schema check failed: %v\n%s", err, raw)
+		}
+		roundTripFixture[schema.RecordConflictError](t, "RecordConflictError", raw)
+	})
+
+	t.Run("versioned Record, InfolistRecord, Row, CellUpdateRequest, ActionRequest", func(t *testing.T) {
+		rec := schema.Record{
+			Key:     "1",
+			Data:    map[string]schema.FieldValue{"name": schema.ScalarValue(schema.String("Cà phê"))},
+			Can:     schema.RowCan{Update: true, Delete: false},
+			Version: ver,
+		}
+		recRaw, err := json.Marshal(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.Record](t, "Record", recRaw)
+
+		info := schema.InfolistRecord{
+			Key:     "1",
+			Data:    map[string]schema.Scalar{"name": schema.String("Cà phê")},
+			Can:     schema.RowCan{View: true, Update: true, Delete: false},
+			Version: ver,
+		}
+		infoRaw, err := json.Marshal(info)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.InfolistRecord](t, "InfolistRecord", infoRaw)
+
+		row := schema.Row{
+			Key:     "1",
+			Can:     schema.RowCan{Update: true, Delete: false},
+			Version: ver,
+			Values:  map[string]schema.Scalar{"name": schema.String("Cà phê")},
+		}
+		rowRaw, err := json.Marshal(row)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.Row](t, "Row", rowRaw)
+
+		cell := schema.CellUpdateRequest{
+			Column:          "price",
+			Value:           schema.Int(195000),
+			ExpectedVersion: ver,
+		}
+		cellRaw, err := json.Marshal(cell)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.CellUpdateRequest](t, "CellUpdateRequest", cellRaw)
+
+		var badCell schema.CellUpdateRequest
+		if err := json.Unmarshal([]byte(`{"column":"price","value":100,"expected_version":null}`), &badCell); err == nil {
+			t.Fatal("expected CellUpdateRequest to reject null expected_version")
+		}
+
+		act := schema.ActionRequest{
+			Key:             "1",
+			ExpectedVersion: ver,
+		}
+		actRaw, err := json.Marshal(act)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.ActionRequest](t, "ActionRequest", actRaw)
+	})
+
+	t.Run("VnTextFormat enum matches JSON Schema", func(t *testing.T) {
+		doc := loadSchemaDoc(t)
+		want := stringEnum(t, doc.Defs["VnTextFormat"].Enum)
+		got := []string{
+			string(schema.VNTextFormatTaxCode),
+			string(schema.VNTextFormatEnterpriseTaxCode),
+			string(schema.VNTextFormatCCCD),
+			string(schema.VNTextFormatPhone),
+			string(schema.VNTextFormatPhoneWithLandline),
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("VnTextFormat mismatch: got %v, want %v", got, want)
+		}
+	})
+
+	t.Run("ChartWidget donut and Stat sparkline round-trip", func(t *testing.T) {
+		donut := schema.ChartWidget{
+			ID:          "orders-by-status",
+			Title:       "Tỷ trọng đơn",
+			Span:        schema.WidgetSpanSide,
+			Variant:     schema.ChartVariantDonut,
+			Format:      schema.ChartValueFormatNumber,
+			TableView:   true,
+			CSVDownload: true,
+		}
+		donutRaw, err := json.Marshal(donut)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.ChartWidget](t, "ChartWidget", donutRaw)
+
+		stat := schema.Stat{
+			Label:     "Doanh thu",
+			Value:     140570000,
+			Format:    schema.StatFormatMoney,
+			Currency:  "VND",
+			Sparkline: []float64{12500000, 18400000, 28000000},
+		}
+		statRaw, err := json.Marshal(stat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.Stat](t, "Stat", statRaw)
 	})
 }
 

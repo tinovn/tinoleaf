@@ -9,6 +9,8 @@ pub struct Customer {
     pub name: String,
     pub email: String,
     pub phone: Option<String>,
+    pub tax_code: Option<String>,
+    pub id_card: Option<String>,
     /// `regular` = Thường, `vip` = Thân thiết, `new` = Mới.
     pub tier: String,
     pub created_at: Timestamp,

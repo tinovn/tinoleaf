@@ -1,4 +1,4 @@
-// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
 // Trạng thái DataTable ⇄ query string, để tải lại trang, gửi link hay bấm Back đều ra đúng các hàng đó.
 // Tên tham số có tiền tố `<urlKey>_` để hai bảng trên một trang không đè nhau:
 //   <p>sort=-created (giảm dần) · <p>page=3 · <p>size=50 · <p>cursor=… · <p>q=… · <p>f_<khoá lọc>=…

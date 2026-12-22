@@ -5,6 +5,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { MoneyInput, TextInput } from "../../tino-ui";
 import { currencyUnit } from "../../format";
+import { formatMoneyWords } from "../../i18n/vi-money-words";
 import {
   joinMoney,
   meaningfulBefore,
@@ -78,6 +79,7 @@ export function MoneyField(props: FieldProps<MoneyFieldNode>) {
   const negative = field.min === undefined || field.min < 0;
   const useVndInput = field.currency === "VND" && decimals === 0 && !negative;
   const amount = typeof value === "number" ? value : null;
+  const words = field.in_words && amount !== null ? formatMoneyWords(amount, field.currency, ctx.locale, decimals) : "";
 
   return (
     <FieldShell field={field} ids={ids} error={error}>
@@ -96,6 +98,7 @@ export function MoneyField(props: FieldProps<MoneyFieldNode>) {
       ) : (
         <CustomCurrencyMoneyInput {...props} />
       )}
+      {words && <p className="text-xs text-ink-3">{words}</p>}
     </FieldShell>
   );
 }

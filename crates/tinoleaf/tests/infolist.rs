@@ -229,10 +229,10 @@ fn infolist_equals_the_all_kinds_fixture() {
                         .download(),
                 )
                 .entry(NumberEntry::make(Item::weight).decimals(2).suffix("kg"))
-                .entry(MoneyEntry::make(Item::amount).currency("USD").decimals(2))
+                .entry(MoneyEntry::make(Item::amount).currency("USD").decimals(2).in_words())
                 .entry(BadgeEntry::make(Item::state).option("on", "On", Color::Success))
                 .entry(BooleanEntry::make(Item::enabled).true_label("Yes").false_label("No"))
-                .entry(DateEntry::make(Item::due_on).label("Due").column_span_full())
+                .entry(DateEntry::make(Item::due_on).label("Due").column_span_full().lunar())
                 .entry(JsonEntry::make(Item::metadata).column_span_full().placeholder("Empty")),
         )
         .section(

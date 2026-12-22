@@ -18,7 +18,7 @@ import { parseBoot, type Page } from "./schema";
 const dir = `${resolve(process.cwd(), "../schema/v1")}/`;
 const schema = JSON.parse(readFileSync(`${dir}tinoleaf.schema.json`, "utf8")) as object;
 const fixtures = readdirSync(`${dir}fixtures`)
-  .filter((name) => name.endsWith(".json"))
+  .filter((name) => name.endsWith(".json") && name !== "vn-validation-vectors.json")
   .map((name) => [name, JSON.parse(readFileSync(`${dir}fixtures/${name}`, "utf8")) as unknown] as const);
 
 // "page.shop-products-list.json" → $defs/Page; "validation-error.login.json" → $defs/ValidationError.
@@ -29,6 +29,7 @@ const defOf = (name: string) => {
   if (name.startsWith("table-preference.")) return "TablePreferencePayload";
   if (name.startsWith("saved-views-list.")) return "SavedViewsListResponse";
   if (name.startsWith("tab-counts.")) return "TabCountsResponse";
+  if (name === "error.record-conflict.json") return "RecordConflictError";
   return name
     .split(".")[0]!
     .split("-")
@@ -945,6 +946,62 @@ describe("schema/v1 fixtures", () => {
     expect(validateAppearance({ palette: "ocean", font: "nunito", corners: "soft", user_choice: true })).toBe(true);
     expect(validateAppearance({ user_choice: false })).toBe(false);
     expect(validateAppearance({ palette: "ocean", extra: true })).toBe(false);
+  });
+
+  it("validates v1.19 RecordVersion, RecordConflictError, VnTextFormat, donut ChartWidget, and Stat.sparkline", () => {
+    const validateVersion = ajv.getSchema("tinoleaf#/$defs/RecordVersion")!;
+    const validateConflict = ajv.getSchema("tinoleaf#/$defs/RecordConflictError")!;
+    const validateVn = ajv.getSchema("tinoleaf#/$defs/VnTextFormat")!;
+    const validateChart = ajv.getSchema("tinoleaf#/$defs/ChartWidget")!;
+    const validateStat = ajv.getSchema("tinoleaf#/$defs/Stat")!;
+
+    const ver = "v1:8f3c1e09b2a44d719c6e5a013b8f24d9";
+    expect(validateVersion(ver)).toBe(true);
+    expect(validateVersion("v2:8f3c1e09b2a44d719c6e5a013b8f24d9")).toBe(false);
+    expect(validateVersion("v1:short")).toBe(false);
+
+    expect(validateConflict({ message: "Conflict", current_version: ver })).toBe(true);
+    expect(validateConflict({ current_version: ver })).toBe(false);
+    expect(validateConflict({ message: "Conflict", current_version: ver, extra: true })).toBe(false);
+
+    for (const fmt of ["tax_code", "enterprise_tax_code", "cccd", "phone", "phone_with_landline"]) {
+      expect(validateVn(fmt)).toBe(true);
+    }
+    expect(validateVn("cmnd")).toBe(false);
+
+    expect(
+      validateChart({
+        type: "chart",
+        id: "orders-by-status",
+        title: "Tỷ trọng đơn",
+        variant: "donut",
+        table_view: true,
+        csv_download: true,
+      }),
+    ).toBe(true);
+    expect(
+      validateChart({
+        type: "chart",
+        id: "orders-by-status",
+        title: "Tỷ trọng đơn",
+        variant: "donut",
+        table_view: false,
+      }),
+    ).toBe(false);
+
+    expect(
+      validateStat({
+        label: "Doanh thu",
+        value: 140570000,
+        format: "money",
+        currency: "VND",
+        sparkline: [12500000, 18400000, 28000000],
+      }),
+    ).toBe(true);
+    expect(validateStat({ label: "A", value: 1, format: "number", sparkline: [1] })).toBe(false);
+    expect(
+      validateStat({ label: "A", value: 1, format: "number", sparkline: Array.from({ length: 61 }, () => 1) }),
+    ).toBe(false);
   });
 
   it("boot.shop parses as Boot", () => {

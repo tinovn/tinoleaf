@@ -5,6 +5,8 @@ mod access;
 pub(crate) mod actions;
 pub(crate) mod auth;
 pub(crate) mod cell_edit;
+pub(crate) mod conflict;
+mod conflict_error;
 pub(crate) mod csv;
 pub(crate) mod custom_pages;
 pub(crate) mod headers;

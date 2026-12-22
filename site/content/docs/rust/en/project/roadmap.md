@@ -1,11 +1,17 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf 0.2.0 to 0.3.1 milestones and planned capabilities after 0.3.1, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf 0.2.0 to 0.3.2 milestones and planned capabilities after 0.3.2, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.3.1` (`v0.3.1` and `go/v0.3.1`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.3.2` (`v0.3.2` and `go/v0.3.2`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.3.2 {#shipped-in-0-3-2}
+
+- **Warning when two people edit the same record:** `Resource::CONFLICT_CHECK` turns on version checks for forms, relation dialogs, inline cells, and single-record actions. The second save opens a comparison of both sides instead of overwriting; keeping your version sends only the fields you changed. No extra database column. (`CHANGELOG.md`)
+- **Vietnamese business data:** money in words (`.in_words()`), server-side checks for tax codes, 12-digit citizen IDs, and phone numbers (`.vn_tax_code()`, `.vn_id_card()`, `.vn_phone()`), masked columns on every list, search, and CSV path (`.mask_vn_id()`, `.mask_vn_phone()`, `.mask(..)`) with a separate permission for original values (`CsvExport::can_export_unmasked(..)`), and lunar dates computed at `UTC+7` (`.lunar()`). (`CHANGELOG.md`)
+- **Charts:** ring charts (`ChartWidget::donut()`), a chart / table switch (`.table_view(true)`), CSV download (`.csv_download(true)`), and small trend lines on stat cards (`StatValue::sparkline(..)`). (`CHANGELOG.md`)
 
 ## Shipped in 0.3.1 {#shipped-in-0-3-1}
 
@@ -15,7 +21,7 @@ This page tracks what shipped in `0.2.0` to `0.3.1` (`v0.3.1` and `go/v0.3.1`) a
 
 - **Custom pages, dashboard period selector, and `belongs_to` sort & search:** `Panel::custom_page(CustomPage::make(..))` composes standalone pages from widget groups, narrowed resource tables (`PageTable`), and custom forms (`PageForm`); `Panel::dashboard_period(DashboardPeriod::standard() | new())` adds preset and custom time ranges with previous-period comparison (`StatValue::previous_value`, `compare_previous`); `TextColumn::relationship` / `belongs_to` supports `.sortable()` and accent-insensitive `.searchable()` scoped by target `query(user)` across SQLite, PostgreSQL, and MySQL. Schema `v1.14` (`CHANGELOG.md`).
 - **Date-range filters, sentence advanced filters, customizable tables, and inline cell editing:** `DateRangeFilter` with presets and timezone-aware ranges, `Table::advanced_filters()` / `FilterField` composable `all`/`any` rules (`?rules=`), `Table::customizable()` with column order/visibility/density (`Panel::table_preferences()` + `tinoleaf::table_preferences::create_table`), and `.editable()` popover editing on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
-- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table::tab(TableTab::all|make)` with async `_tab-counts` and personal/team-shared `Panel::saved_views(SavedViews::make())` (`tinoleaf::saved_views::create_table`); `Panel::password_reset(PasswordReset::make())` with enumeration-safe HMAC-signed reset links; and `MoneyColumn` / `NumberColumn` `.sum()` / `.avg()` / `.min()` / `.max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.18` (`CHANGELOG.md`).
+- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table::tab(TableTab::all|make)` with async `_tab-counts` and personal/team-shared `Panel::saved_views(SavedViews::make())` (`tinoleaf::saved_views::create_table`); `Panel::password_reset(PasswordReset::make())` with enumeration-safe HMAC-signed reset links; and `MoneyColumn` / `NumberColumn` `.sum()` / `.avg()` / `.min()` / `.max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Shipped in 0.2.13 {#shipped-in-0-2-13}
 
@@ -79,10 +85,10 @@ This page tracks what shipped in `0.2.0` to `0.3.1` (`v0.3.1` and `go/v0.3.1`) a
 
 ## Planned after 0.3 {#planned-after-0-3-0}
 
-- **Later and framework work:** `simple_paginate`, accent folding beyond Vietnamese letters, per-row relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, `SELECT ... FOR UPDATE` row locking on updates, safe integer caps in Rust and Go, known-device cookie or account-unlock command, upgrading to `laravel-rust` `0.4`, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
+- **Later and framework work:** `simple_paginate`, accent folding beyond Vietnamese letters, per-row relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, safe integer caps in Rust and Go, known-device cookie or account-unlock command, upgrading to `laravel-rust` `0.4`, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `v0.3.1` and `go/v0.3.1` compatibility.
-- project/limitations | Known limitations in 0.3 | Review current `0.3.1` boundaries and workarounds.
+- project | Project overview | Check current `v0.3.2` and `go/v0.3.2` compatibility.
+- project/limitations | Known limitations in 0.3 | Review current `0.3.2` boundaries and workarounds.
 :::

@@ -65,6 +65,8 @@ pub(crate) enum Text {
     SavedViewInvalidPayload,
     SavedViewNameRequired,
     SavedViewLimitReached,
+    RecordConflict,
+    InvalidExpectedVersion,
 }
 
 impl Text {
@@ -206,6 +208,14 @@ impl Text {
             (Self::ReasonTooLong, Locale::En) => "The reason may have at most 1,000 characters.",
             (Self::ActionNoneAllowed, Locale::Vi) => "Không bản ghi nào đã chọn được chạy thao tác này.",
             (Self::ActionNoneAllowed, Locale::En) => "None of the selected records may run this action.",
+            (Self::RecordConflict, Locale::Vi) => {
+                "Bản ghi này vừa được cập nhật ở phiên khác. Vui lòng kiểm tra trước khi lưu."
+            }
+            (Self::RecordConflict, Locale::En) => {
+                "This record was updated in another session. Please review the latest values before saving."
+            }
+            (Self::InvalidExpectedVersion, Locale::Vi) => "Mã phiên bản bản ghi không hợp lệ.",
+            (Self::InvalidExpectedVersion, Locale::En) => "The record version token is invalid.",
         }
     }
 }

@@ -47,6 +47,7 @@ import { LoadingState } from "../states/loading-state";
 import { clusterBreadcrumb } from "../shell/cluster-nav";
 import { TrashedBanner } from "../pages/trashed-banner";
 import { RelationManagersSection } from "../relations/relation-section";
+import { ConflictDialog } from "./conflict-dialog";
 import { snapshotVisibleForm } from "./repeater-utils";
 import { initialValues, useFormState, type FormBanner } from "./use-form-state";
 
@@ -317,7 +318,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   }, [pendingFocus, resolvedTab, tabOfField, focusControl]);
 
   const [initial] = useState(() => initialValues(fields, record));
-  const state = useFormState(fields, initial, locale, focusField, Boolean(record));
+  const state = useFormState(fields, initial, locale, focusField, Boolean(record), record);
   const [pendingFields, setPendingFields] = useState<ReadonlySet<string>>(() => new Set());
   const handlePendingChange = useCallback((name: string, pending: boolean) => {
     setPendingFields((prev) => {
@@ -346,8 +347,8 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     text: t,
     resource: resource.slug,
     recordKey: record?.key,
-    labels: record?.labels ?? {},
-    multiLabels: record?.multi_labels ?? {},
+    labels: state.labels,
+    multiLabels: state.multiLabels,
     files: record?.files,
     formValues,
     scopeValues: state.effectiveValues,
@@ -361,6 +362,15 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     },
   };
 
+  const notifyUpdated = useCallback(() => {
+    if (!record) return;
+    notify({ status: "success", title: t.saved });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource.slug) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.record(resource.slug, record.key) });
+    // The edit page title is the record's name: it may have changed.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.schema(`${resource.slug}/${record.key}/edit`) });
+  }, [notify, queryClient, record, resource.slug, t.saved]);
+
   const listHref = pageHref(path, resource.slug);
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -368,11 +378,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     if (record) {
       const saved = await state.submit((input) => api.update(resource.slug, record.key, input));
       if (!saved) return;
-      notify({ status: "success", title: t.saved });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource.slug) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.record(resource.slug, record.key) });
-      // The edit page title is the record's name: it may have changed.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.schema(`${resource.slug}/${record.key}/edit`) });
+      notifyUpdated();
     } else {
       const saved = await state.submit((input) => api.create(resource.slug, input));
       if (!saved) return;
@@ -380,6 +386,12 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
       void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource.slug) });
       navigate(pageHref(path, `${resource.slug}/${saved.key}/edit`));
     }
+  };
+
+  const handleOverwriteConflict = async () => {
+    if (!record || hasPendingUploads) return;
+    const saved = await state.overwriteConflict((input) => api.update(resource.slug, record.key, input));
+    if (saved) notifyUpdated();
   };
 
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
@@ -420,7 +432,12 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
         />
       );
     }
-    const target = { kind: "row" as const, key: record.key, name: page.page.title };
+    const target = {
+      kind: "row" as const,
+      key: record.key,
+      name: page.page.title,
+      expectedVersion: state.loadedVersion,
+    };
     return (
       <Button
         key={action.name}
@@ -660,6 +677,19 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
         />
       )}
       <form noValidate aria-label={page.page.title} onSubmit={(e) => void onSubmit(e)} className="space-y-4">
+        {state.conflict && !state.conflictDialogOpen && (
+          <Banner
+            tone="warn"
+            role="alert"
+            title={t.conflictTitle}
+            text={t.conflictBanner}
+            action={
+              <Button kind="secondary" size="sm" onClick={state.openConflictDialog}>
+                {t.conflictReviewAction}
+              </Button>
+            }
+          />
+        )}
         {banner && (
           <Banner
             tone="bad"
@@ -702,6 +732,21 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
         state={custom.dialog}
         onClose={custom.closeDialog}
         onCompleted={custom.handleDialogCompleted}
+      />
+      <ConflictDialog
+        open={state.conflictDialogOpen}
+        fields={fields}
+        baselineValues={state.baseline}
+        userValues={state.values}
+        userLabels={state.labels}
+        userMultiLabels={state.multiLabels}
+        conflict={state.conflict}
+        locale={locale}
+        timezone={timezone}
+        submitting={state.submitting}
+        onBackToForm={state.dismissConflictDialog}
+        onReloadServer={state.reloadFromConflict}
+        onOverwriteMine={() => void handleOverwriteConflict()}
       />
     </>
   );

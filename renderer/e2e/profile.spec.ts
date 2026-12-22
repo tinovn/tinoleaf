@@ -69,6 +69,8 @@ test("kitchen staff turn on two-step sign-in, sign in with a code and turn it of
   await expect(codes.getByRole("list", { name: "Các mã khôi phục" }).getByRole("listitem")).toHaveCount(8, {
     timeout: 15_000,
   });
+  // The card behind the dialog reloads and its button changes colour: measure once that has happened.
+  await expect(page.getByText("Đang bật", { exact: true })).toBeVisible();
   await expectNoViolations(page, "mã khôi phục");
   await codes.getByRole("button", { name: "Tôi đã lưu các mã" }).click();
   await expect(page.getByText("Đang bật", { exact: true })).toBeVisible();

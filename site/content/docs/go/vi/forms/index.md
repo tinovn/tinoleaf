@@ -27,4 +27,5 @@ Trong Tinoleaf bản Go, `Resource.Form` mô tả cách trang tạo mới và tr
 - forms/sections-and-layout | Khối và bố cục form | Cấu hình lưới 1 hoặc 2 cột, khối `NewSection`, cột bên `.Aside()` và trường trải rộng.
 - forms/fields | Các loại trường | Tra cứu đủ tám builder trường nhập liệu Go, tuỳ chọn chung và ô chọn quan hệ.
 - forms/validation | Kiểm tra dữ liệu | Viết quy tắc `validation.For`, cập nhật một phần `PATCH` và kiểm tra trùng khoá.
+- forms/optimistic-locking | Khoá lạc quan | Ngăn ghi đè nhầm khi sửa trùng bản ghi với `Resource.ConflictCheck` và hộp thoại đối chiếu `409`.
 :::

@@ -1,4 +1,4 @@
-// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type MouseEvent } from "react";
 import { useLabels } from "../context/tino-ui-provider";

@@ -26,6 +26,7 @@ import type {
   OptionsRequest,
   Page,
   PasswordChangeRequest,
+  RecordConflictError,
   RecordData,
   RecordInput,
   RecoveryCodesResponse,
@@ -92,6 +93,8 @@ export interface ExportCsvParams {
   tab?: string;
   /** Selected record keys (1..=100) to export instead of the full filtered set. */
   ids?: readonly string[];
+  /** Request original unmasked values (`?unmasked=1`, gated by `can_export_unmasked` on the server). */
+  unmasked?: boolean;
 }
 
 export interface CsvDownload {
@@ -213,9 +216,15 @@ export function createApiClient(options: ApiClientOptions) {
       case 404:
         throw new ApiError("not-found", { status });
       case 409: {
-        const body = await json<{ message?: unknown }>(res).catch(() => undefined);
+        const body = await json<Partial<RecordConflictError> & { message?: unknown }>(res).catch(() => undefined);
         const detail = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : undefined;
-        throw new ApiError("conflict", { status, detail });
+        const conflict =
+          typeof body?.message === "string" &&
+          typeof body?.current_version === "string" &&
+          /^v1:[0-9a-f]{32}$/.test(body.current_version)
+            ? (body as RecordConflictError)
+            : undefined;
+        throw new ApiError("conflict", { status, detail, conflict });
       }
       case 413: {
         const body = await json<{ message?: unknown }>(res).catch(() => undefined);
@@ -378,6 +387,9 @@ export function createApiClient(options: ApiClientOptions) {
       }
       for (const id of params.ids ?? []) {
         query.append("ids[]", id);
+      }
+      if (params.unmasked) {
+        query.set("unmasked", "1");
       }
       return requestBlob(`_export/${segment(resource)}`, { query, signal });
     },

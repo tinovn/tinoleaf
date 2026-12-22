@@ -189,6 +189,7 @@ type TextColumn struct {
 	Limit       int               `json:"limit,omitzero"`
 	Link        TextLink          `json:"link,omitempty"`
 	Editable    *EditableCellSpec `json:"editable,omitempty"`
+	Masked      bool              `json:"masked,omitzero"`
 }
 
 func (TextColumn) isColumn() {}
@@ -243,6 +244,7 @@ type MoneyColumn struct {
 	Decimals   *int              `json:"decimals,omitempty"`
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
 	Summaries  []SummaryKind     `json:"summaries,omitempty"`
+	InWords    bool              `json:"in_words,omitzero"`
 }
 
 func (MoneyColumn) isColumn() {}
@@ -332,6 +334,7 @@ type DateColumn struct {
 	Searchable bool       `json:"searchable,omitzero"`
 	HideBelow  Breakpoint `json:"hide_below,omitempty"`
 	Format     DateFormat `json:"format"`
+	Lunar      bool       `json:"lunar,omitzero"`
 }
 
 func (DateColumn) isColumn() {}

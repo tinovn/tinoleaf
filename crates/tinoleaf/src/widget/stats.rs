@@ -11,6 +11,9 @@ use crate::resource::BoxFuture;
 use crate::schema::{self, Color, Icon, Locale, StatBadge, StatFormat, WidgetKind, WidgetSpan};
 use crate::value::NumberLiteral;
 
+/// Maximum number of trend points in `Stat.sparkline` (`schema/v1/tinoleaf.schema.json`).
+const MAX_SPARKLINE_POINTS: usize = 60;
+
 /// What a widget's closure receives: the signed-in user, the panel's time zone (for "this month" or
 /// daily bucketing), the validated range key for chart widgets, and the resolved dashboard period
 /// when [`Panel::dashboard_period`](crate::Panel::dashboard_period) is enabled.
@@ -290,6 +293,7 @@ impl<U: Send + Sync + 'static> Stat<U> {
                 .filter(|n| n.is_finite())
                 .map(|prev| format_stat_value(prev, self.format, self.currency.as_deref(), self.decimals, locale))
         });
+        let sparkline = validate_sparkline(&self.label, value.sparkline)?;
         Ok(schema::Stat {
             label: self.label.clone(),
             value: number,
@@ -301,8 +305,35 @@ impl<U: Send + Sync + 'static> Stat<U> {
             icon: self.icon,
             color: self.color,
             previous_value,
+            sparkline,
         })
     }
+}
+
+fn validate_sparkline(label: &str, raw: Vec<Option<Number>>) -> laravel::Result<Vec<Number>> {
+    if raw.len() > MAX_SPARKLINE_POINTS {
+        return Err(laravel::abort_with(
+            500,
+            format!(
+                "the stat `{label}` has {} sparkline points; maximum is {MAX_SPARKLINE_POINTS}",
+                raw.len()
+            ),
+        ));
+    }
+    let mut points = Vec::with_capacity(raw.len());
+    for (index, item) in raw.into_iter().enumerate() {
+        let Some(number) = item else {
+            return Err(laravel::abort_with(
+                500,
+                format!("the stat `{label}` has a non-finite sparkline value at index {index}"),
+            ));
+        };
+        points.push(number);
+    }
+    if points.len() < 2 {
+        return Ok(Vec::new());
+    }
+    Ok(points)
 }
 
 /// The value a stat's closure returns: a number, and optionally a trend or a badge and a description.
@@ -320,6 +351,8 @@ pub struct StatValue {
     description: Option<String>,
     previous_value: Option<String>,
     previous_raw: Option<f64>,
+    /// `None` marks a non-finite float rejected when building `schema::Stat`.
+    sparkline: Vec<Option<Number>>,
 }
 
 impl StatValue {
@@ -333,6 +366,7 @@ impl StatValue {
             description: None,
             previous_value: None,
             previous_raw: None,
+            sparkline: Vec::new(),
         }
     }
 
@@ -377,6 +411,21 @@ impl StatValue {
                 self.trend = Some((current - previous) / previous * 100.0);
             }
         }
+        self
+    }
+
+    /// Attaches 2..=60 finite trend points drawn as a compact sparkline inside the KPI card.
+    /// Lists with fewer than 2 points are omitted; > 60 points or NaN/Inf returns a 500 widget error.
+    #[must_use]
+    pub fn sparkline<I, N>(mut self, points: I) -> Self
+    where
+        I: IntoIterator<Item = N>,
+        N: NumberLiteral,
+    {
+        self.sparkline = points
+            .into_iter()
+            .map(|point| point.is_finite().then(|| point.to_json()))
+            .collect();
         self
     }
 }

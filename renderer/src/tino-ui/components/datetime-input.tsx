@@ -1,4 +1,4 @@
-// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
 import { CalendarDays, Clock, X } from "lucide-react";
 import {
   Component,
@@ -26,6 +26,13 @@ import { cx, fieldBox, FOCUS_RING } from "./utils";
 
 export type DateTimeInputType = "date" | "datetime-local" | "time";
 
+export interface DateTimeDaySub {
+  /** Dòng chữ ngắn hiển thị dưới số ngày trong lưới lịch (VD ngày âm lịch hoặc nhãn sự kiện). */
+  text: string;
+  /** Tô nổi bằng màu `brand-ink` (trên ngày thường) hoặc đậm (trên ngày đang chọn). */
+  highlight?: boolean;
+}
+
 export type DateTimeInputProps = {
   type?: DateTimeInputType;
   value?: string;
@@ -36,6 +43,8 @@ export type DateTimeInputProps = {
   invalid?: boolean;
   /** (2.12.0) "filter": viên bo tròn hết cao 38 px cùng dáng ô chọn trên hàng lọc (`FilterBar`). Mặc định "field" (42 px). */
   variant?: FieldVariant;
+  /** (2.22.0) Dòng phụ nhỏ dưới số ngày trong lịch chọn (cỡ chữ ≥ 10 px, đọc kèm nhãn trợ năng của ô ngày). */
+  daySub?: (date: Date) => DateTimeDaySub | undefined;
   ref?: Ref<HTMLInputElement>;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "defaultValue" | "onChange" | "min" | "max">;
 
@@ -181,6 +190,7 @@ export function DateTimeInput({
   max,
   invalid,
   variant = "field",
+  daySub,
   className,
   name,
   disabled,
@@ -402,6 +412,7 @@ export function DateTimeInput({
                   min={min}
                   max={max}
                   step={step}
+                  daySub={daySub}
                   onEmit={emit}
                   onClose={closePicker}
                   onReady={reposition}

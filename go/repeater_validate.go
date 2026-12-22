@@ -23,7 +23,7 @@ const (
 func validateRepeaterSubField(locale Locale, sf compiledField, rawVal jsontext.Value, present bool) (jsontext.Value, bool, string) {
 	switch node := sf.node.(type) {
 	case schema.TextField:
-		return validateRepeaterText(locale, sf.required, node.MaxLength, rawVal, present)
+		return validateRepeaterVNText(locale, sf.required, sf.label, node.MaxLength, node.VNFormat, node.PhoneE164, rawVal, present)
 	case schema.TextareaField:
 		return validateRepeaterText(locale, sf.required, node.MaxLength, rawVal, present)
 	case schema.SelectField, schema.RadioField:
@@ -45,6 +45,23 @@ func validateRepeaterSubField(locale Locale, sf compiledField, rawVal jsontext.V
 	default:
 		return nil, false, textRepeaterExpectedString.in(locale)
 	}
+}
+
+func validateRepeaterVNText(locale Locale, required bool, label string, maxLen int, vnFmt schema.VNTextFormat, phoneE164 bool, rawVal jsontext.Value, present bool) (jsontext.Value, bool, string) {
+	if vnFmt != "" && present && len(rawVal) > 0 && rawVal.Kind() == '"' {
+		var s string
+		if err := json.Unmarshal(rawVal, &s); err == nil && strings.TrimSpace(s) != "" {
+			norm, err := normalizeVNText(vnFmt, phoneE164, s)
+			if err != nil {
+				return nil, false, vnErrorMessage(locale, vnFmt, label)
+			}
+			if maxLen > 0 && utf8.RuneCountInString(norm) > maxLen {
+				return nil, false, repeaterMaxLength(locale, maxLen)
+			}
+			return marshalJSONString(norm), true, ""
+		}
+	}
+	return validateRepeaterText(locale, required, maxLen, rawVal, present)
 }
 
 func validateRepeaterText(locale Locale, required bool, maxLen int, rawVal jsontext.Value, present bool) (jsontext.Value, bool, string) {

@@ -1,11 +1,17 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.3.1 (schema 1.18) và các hạng mục kế hoạch cho các bản tiếp theo.
+description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.3.2 (schema 1.19) và các hạng mục kế hoạch cho các bản tiếp theo.
 order: 132
 ---
 
-Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.3.1` (`v0.3.1`, `schema/v1` `1.18`, đồng bộ cùng Rust `v0.3.1` và Go `go/v0.3.1`) và kế hoạch cho giai đoạn tiếp theo.
+Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.3.2` (`v0.3.2`, `schema/v1` `1.19`, đồng bộ cùng Rust `v0.3.2` và Go `go/v0.3.2`) và kế hoạch cho giai đoạn tiếp theo.
+
+## Đã phát hành ở 0.3.2 {#da-phat-hanh-0-3-2}
+
+- **Cảnh báo khi hai người cùng sửa một bản ghi:** `Resource::$conflictCheck` bật kiểm phiên bản cho form, hộp thoại quan hệ, ô sửa nhanh và thao tác trên một bản ghi. Người lưu sau thấy bảng đối chiếu hai bên thay vì ghi đè lặng lẽ; chọn giữ bản của mình thì chỉ gửi những trường mình đã sửa. Không cần thêm cột trong cơ sở dữ liệu. (`CHANGELOG.md`)
+- **Dữ liệu kinh doanh Việt Nam:** tiền bằng chữ (`->inWords()`), kiểm mã số thuế, căn cước 12 số và số điện thoại trên máy chủ (`->vnTaxCode()`, `->vnIdCard()`, `->vnPhone()`), che dữ liệu cá nhân ở mọi đường danh sách, tìm kiếm và CSV (`->maskVnId()`, `->maskVnPhone()`, `->mask(..)`) kèm quyền riêng để xuất dữ liệu gốc (`CsvExport::canExportUnmasked(..)`), và ngày âm lịch tính theo `UTC+7` (`->lunar()`). (`CHANGELOG.md`)
+- **Biểu đồ:** biểu đồ tròn (`ChartWidget::donut()`), chuyển biểu đồ / bảng số (`->tableView()`), tải CSV (`->csvDownload()`) và đường xu hướng nhỏ trên thẻ số liệu (`StatValue::sparkline(..)`). (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.3.1 {#da-phat-hanh-0-3-1}
 
@@ -15,7 +21,7 @@ Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `
 
 - **Trang tuỳ biến, bộ chọn kỳ Tổng quan và sắp xếp/tìm theo cột quan hệ `belongs_to`:** `Panel::customPage(CustomPage::make(..))` ghép trang độc lập từ khối widget, bảng tài nguyên thu hẹp (`PageTable`) và biểu mẫu tuỳ biến (`PageForm`); `Panel::dashboardPeriod(DashboardPeriod::standard() | make())` bổ sung mốc kỳ và khoảng tuỳ chọn kèm so sánh kỳ trước (`ResolvedPeriod`, `StatValue::previousValue`, `comparePrevious`); `TextColumn::relationship` / `belongsTo` hỗ trợ `->sortable()` và tìm không dấu `->searchable()` theo đúng `Resource::query($user)` đích trên SQLite, PostgreSQL và MySQL. Schema `v1.14` (`CHANGELOG.md`).
 - **Lọc khoảng ngày, câu điều kiện nâng cao, tuỳ chỉnh bảng và sửa trực tiếp trong ô:** `DateRangeFilter` có mốc nhanh theo múi giờ panel, `Table::advancedFilters()` / `AdvancedFilterField` ghép điều kiện `all`/`any` (`?rules=`), `Table::customizable()` đổi thứ tự/ẩn hiện cột và mật độ dòng (`Panel::tablePreferences()` + migration `tinoleaf_table_preferences` tự đăng ký), cùng `->editable()` sửa nhanh qua popover trên `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
-- **Dải lối tắt (tab có số đếm & góc nhìn đã lưu), quên mật khẩu và thanh tổng cột:** `Table::tab(TableTab::all|make)` kèm `_tab-counts` bất đồng bộ và `Panel::savedViews(SavedViews::make())` cá nhân/nhóm (migration `tinoleaf_saved_views`); `Panel::passwordReset(PasswordReset::make())` với liên kết ký HMAC chống dò tài khoản (`PasswordResetMail`); và `->sum()` / `->avg()` / `->min()` / `->max()` trên `MoneyColumn` / `NumberColumn` kèm thanh tổng tức thì theo dòng đang chọn (có nút chuyển qua lại tổng toàn bảng mà không bỏ tick). Renderer lên tino-ui `2.21.0`. Schema `v1.16`–`v1.18` (`CHANGELOG.md`).
+- **Dải lối tắt (tab có số đếm & góc nhìn đã lưu), quên mật khẩu và thanh tổng cột:** `Table::tab(TableTab::all|make)` kèm `_tab-counts` bất đồng bộ và `Panel::savedViews(SavedViews::make())` cá nhân/nhóm (migration `tinoleaf_saved_views`); `Panel::passwordReset(PasswordReset::make())` với liên kết ký HMAC chống dò tài khoản (`PasswordResetMail`); và `->sum()` / `->avg()` / `->min()` / `->max()` trên `MoneyColumn` / `NumberColumn` kèm thanh tổng tức thì theo dòng đang chọn (có nút chuyển qua lại tổng toàn bảng mà không bỏ tick). Renderer lên tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Đã phát hành ở 0.2.13 {#da-phat-hanh-0-2-13}
 
@@ -28,10 +34,10 @@ Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `
 
 ## Kế hoạch sau 0.3 {#ke-hoach-tiep-theo}
 
-- **Hạng mục tiếp theo và đồng bộ ba bản:** phân trang rút gọn (`simplePaginate`), gấp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, khoá dòng (`SELECT ... FOR UPDATE`) khi cập nhật, cookie thiết bị đã biết hoặc lệnh mở khoá cho trần `50 lần / giờ` theo tài khoản, và giữ đồng bộ `schema/v1` cùng bộ hiển thị React giữa bản PHP (`tinovn/tinoleaf`), bản Go và bản Rust (`README.md` mục Roadmap, `CHANGELOG.md`).
+- **Hạng mục tiếp theo và đồng bộ ba bản:** phân trang rút gọn (`simplePaginate`), gấp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, cookie thiết bị đã biết hoặc lệnh mở khoá cho trần `50 lần / giờ` theo tài khoản, và giữ đồng bộ `schema/v1` cùng bộ hiển thị React giữa bản PHP (`tinovn/tinoleaf`), bản Go và bản Rust (`README.md` mục Roadmap, `CHANGELOG.md`).
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
 - project | Tổng quan dự án | Xem ma trận tương thích hiện tại của bản PHP, Go và Rust.
-- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.1`.
+- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.2`.
 :::

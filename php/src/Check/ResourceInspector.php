@@ -65,12 +65,15 @@ use Tinoleaf\Schema\TextareaField;
 use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Schema\TextField;
 use Tinoleaf\Schema\ToggleField;
+use Tinoleaf\Schema\VnTextFormat;
 use Tinoleaf\Tables\Columns\BadgeColumn;
 use Tinoleaf\Tables\Columns\Column;
 use Tinoleaf\Tables\Columns\ImageColumn;
 use Tinoleaf\Tables\Columns\MoneyColumn;
 use Tinoleaf\Tables\Columns\NumberColumn;
 use Tinoleaf\Tables\Columns\TextColumn;
+use Tinoleaf\Tables\Filters\AdvancedFilterField;
+use Tinoleaf\Tables\Filters\Filter;
 use Tinoleaf\Tables\Filters\FilterQueryEvaluator;
 use Tinoleaf\Tables\Filters\SelectFilter;
 use Tinoleaf\Tables\Table;
@@ -329,10 +332,12 @@ final class ResourceInspector
         }
 
         self::checkColumns($panelId, "`{$slug}`", $table->getColumns(), $modelClass, $registeredModels);
+        self::checkMaskedTable($panelId, "`{$slug}` table", $table);
         self::checkSummaryColumns($panelId, "`{$slug}` table", $table->getColumns(), $modelClass, $meta['hiddenColumns'], $form);
         self::checkEditableColumns($panelId, $meta, $table, $form);
         self::checkFilters($panelId, "`{$slug}`", $table->getFilters(), $modelClass, $registeredModels);
         self::checkAdvancedFilters($panelId, "`{$slug}`", $table, $modelClass, $meta['hiddenColumns'], $registeredModels);
+        self::checkGlobalSearchVnId($panelId, $slug, $resourceClass::globallySearchableColumns(), $table, $form);
 
         self::checkResourceActions(
             panelId: $panelId,
@@ -387,6 +392,35 @@ final class ResourceInspector
             }
 
             if ($column instanceof Column) {
+                if ($column instanceof TextColumn && $column->isMasked()) {
+                    if ($column->isCopyable()) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$where} table: masked text column `{$column->name()}` cannot use ->copyable(); remove ->copyable().",
+                        );
+                    }
+                    if ($column->isEditable()) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$where} table: masked text column `{$column->name()}` cannot use ->editable(); edit sensitive values on the resource form.",
+                        );
+                    }
+                    if ($column->isMaskVnId()) {
+                        if ($column->isSearchable()) {
+                            throw PanelConfigurationException::forPanel(
+                                $panelId,
+                                "{$where} table: ->maskVnId() column `{$column->name()}` cannot use ->searchable() because searching leaks personal ID digits.",
+                            );
+                        }
+                        if ($column->isSortable()) {
+                            throw PanelConfigurationException::forPanel(
+                                $panelId,
+                                "{$where} table: ->maskVnId() column `{$column->name()}` cannot use ->sortable() because sorting leaks personal ID prefixes.",
+                            );
+                        }
+                    }
+                }
+
                 $limit = $column->getLimit();
                 if ($limit !== null && ($limit < 1 || $limit > 500)) {
                     throw PanelConfigurationException::forPanel(
@@ -439,6 +473,20 @@ final class ResourceInspector
             }
 
             if ($schemaCol instanceof SchemaTextColumn) {
+                if ($schemaCol->masked) {
+                    if ($schemaCol->copyable) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$where} table: masked text column `{$schemaCol->name}` cannot use ->copyable(); remove ->copyable().",
+                        );
+                    }
+                    if ($schemaCol->editable !== null) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$where} table: masked text column `{$schemaCol->name}` cannot use ->editable(); edit sensitive values on the resource form.",
+                        );
+                    }
+                }
                 if ($schemaCol->limit !== null && ($schemaCol->limit < 1 || $schemaCol->limit > 500)) {
                     throw PanelConfigurationException::forPanel(
                         $panelId,
@@ -979,6 +1027,92 @@ final class ResourceInspector
         return in_array($reason, ['credential or secret', 'personal data'], true) ? $reason : null;
     }
 
+    private static function checkMaskedTable(
+        string $panelId,
+        string $whereTable,
+        Table $table,
+    ): void {
+        $defaultSort = $table->getDefaultSortColumn();
+        foreach ($table->getColumns() as $column) {
+            if (! ($column instanceof TextColumn) || ! $column->isMaskVnId()) {
+                continue;
+            }
+            $colName = $column->name();
+            $colSource = $column->column();
+
+            if ($defaultSort !== null && ($defaultSort === $colSource || $defaultSort === $colName)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: defaultSort cannot target ->maskVnId() column `{$colName}`.",
+                );
+            }
+
+            foreach ($table->getFilters() as $flt) {
+                $fltName = $flt instanceof Filter
+                    ? $flt->getName()
+                    : ((property_exists($flt, 'name') && is_string($flt->name)) ? $flt->name : '');
+                if ($fltName === $colSource || $fltName === $colName) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$whereTable}: filter `{$fltName}` cannot target ->maskVnId() column `{$colName}`.",
+                    );
+                }
+            }
+
+            foreach ($table->getExplicitAdvancedFilters() as $adv) {
+                $advCol = $adv instanceof AdvancedFilterField ? $adv->getColumn() : $adv->name;
+                $advName = $adv instanceof AdvancedFilterField ? $adv->getName() : $adv->name;
+                if ($advCol === $colSource || $advName === $colName || $advName === $colSource) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$whereTable}: advanced filter `{$advName}` cannot target ->maskVnId() column `{$colName}`.",
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<int, mixed>  $globalColumns
+     */
+    private static function checkGlobalSearchVnId(
+        string $panelId,
+        string $slug,
+        array $globalColumns,
+        Table $table,
+        ?Form $form,
+    ): void {
+        if ($globalColumns === []) {
+            return;
+        }
+
+        $maskedIdCols = [];
+        foreach ($table->getColumns() as $col) {
+            if ($col instanceof TextColumn && $col->isMaskVnId()) {
+                $maskedIdCols[$col->column()] = true;
+                $maskedIdCols[$col->name()] = true;
+            }
+        }
+
+        $cccdFields = [];
+        if ($form !== null) {
+            foreach ($form->allFields() as $field) {
+                if ($field instanceof TextInput && $field->getVnFormat() === VnTextFormat::Cccd) {
+                    $cccdFields[$field->getName()] = true;
+                }
+            }
+        }
+
+        foreach ($globalColumns as $colName) {
+            if (is_string($colName) && (isset($maskedIdCols[$colName]) || isset($cccdFields[$colName]))) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "`{$slug}` global search: personal ID column `{$colName}` (`maskVnId` / `vnIdCard`) cannot be indexed in global search. Remove it from globallySearchableColumns().",
+                );
+            }
+        }
+    }
+
     /**
      * Returns the English reason a column/field is sensitive (matching `go/internal/commands/sensitive.go`),
      * or null when it is safe.
@@ -1234,6 +1368,12 @@ final class ResourceInspector
         $seen = [];
         foreach ($fields as $field) {
             $name = $field->getName();
+            if ($name === '_expected_version') {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: field `_expected_version` is reserved for optimistic concurrency checks (`Resource::\$conflictCheck`). Rename this field.",
+                );
+            }
             if (! self::isValidFieldName($name)) {
                 throw PanelConfigurationException::forPanel(
                     $panelId,
@@ -1716,6 +1856,9 @@ final class ResourceInspector
         $export = $table->getCsvExport();
         if ($export !== null) {
             PanelChecker::checkCallback($panelId, "`{$slug}` CSV export canExport", $export->getCanExport());
+            if ($export->getCanExportUnmasked() !== null) {
+                PanelChecker::checkCallback($panelId, "`{$slug}` CSV export canExportUnmasked", $export->getCanExportUnmasked());
+            }
         }
 
         $import = $table->getCsvImport();
@@ -1873,6 +2016,7 @@ final class ResourceInspector
             $childHidden = array_map(strval(...), $childProto->getHidden());
             $childForm = self::hasDeclaredForm($childResourceClass) ? $childResourceClass::form(Form::make()) : null;
             self::checkColumns($panelId, $whereRel, $relTable->getColumns(), $childModelClass, $registeredModels);
+            self::checkMaskedTable($panelId, "{$whereRel} table", $relTable);
             self::checkNoEditableColumns($panelId, "{$whereRel} table", $relTable->getColumns());
             self::checkSummaryColumns($panelId, "{$whereRel} table", $relTable->getColumns(), $childModelClass, $childHidden, $childForm);
             self::checkNoTableShortcuts($panelId, "{$whereRel} table", $relTable);
@@ -2503,6 +2647,7 @@ final class ResourceInspector
 
         $resourceForm = $hasForm ? $resourceClass::form(Form::make()) : null;
         self::checkColumns($panelId, $where, $table->getColumns(), $ownerModelClass, $registeredModels);
+        self::checkMaskedTable($panelId, $where, $table);
         self::checkNoEditableColumns($panelId, $where, $table->getColumns());
         self::checkSummaryColumns($panelId, $where, $table->getColumns(), $ownerModelClass, $meta['hiddenColumns'], $resourceForm);
         self::checkFilters($panelId, $where, $table->getFilters(), $ownerModelClass, $registeredModels);
@@ -2645,6 +2790,12 @@ final class ResourceInspector
         $seen = [];
         foreach ($fields as $field) {
             $name = $field->getName();
+            if ($name === '_expected_version') {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: field `_expected_version` is reserved for optimistic concurrency checks (`Resource::\$conflictCheck`). Rename this field.",
+                );
+            }
             if (! self::isValidFieldName($name)) {
                 throw PanelConfigurationException::forPanel(
                     $panelId,

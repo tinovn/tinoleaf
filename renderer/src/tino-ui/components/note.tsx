@@ -1,4 +1,4 @@
-// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
 import { Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { DUO, DuoIcon, type DuoIconName } from "../icons/duo-icon";

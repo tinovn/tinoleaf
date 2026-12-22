@@ -53,10 +53,10 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 				Columns(2).
 				Entry(NewTextEntry(&proto.Title).Mono().Copyable().Placeholder("Untitled").URL(func(*builderItem) string { return "/admin/items/1/download" }).Download()).
 				Entry(NewNumberEntry(&proto.Weight).Decimals(2).Suffix("kg")).
-				Entry(NewMoneyEntry(&proto.Amount).Currency("USD").Decimals(2)).
+				Entry(NewMoneyEntry(&proto.Amount).Currency("USD").Decimals(2).InWords()).
 				Entry(NewBadgeEntry(&proto.State).Option("on", "On", schema.ColorSuccess)).
 				Entry(NewBooleanEntry(&proto.Enabled).TrueLabel("Yes").FalseLabel("No")).
-				Entry(NewDateEntry(&proto.DueOn).Label("Due").ColumnSpanFull()).
+				Entry(NewDateEntry(&proto.DueOn).Label("Due").ColumnSpanFull().Lunar()).
 				Entry(NewJSONEntry(&proto.Metadata).ColumnSpanFull().Placeholder("Empty")),
 		).
 		Section(

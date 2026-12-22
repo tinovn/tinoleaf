@@ -36,10 +36,11 @@ type CSVImportDef interface {
 // CSVExport configures CSV export on a resource table (Table.ExportCSV).
 // By default it exports the columns declared on the Table. CanExport is required and checked at boot.
 type CSVExport[U auth.Authenticatable] struct {
-	filename    string
-	filenameSet bool
-	maxRows     int
-	canExport   auth.Ability[U]
+	filename          string
+	filenameSet       bool
+	maxRows           int
+	canExport         auth.Ability[U]
+	canExportUnmasked auth.Ability[U]
 }
 
 // NewCSVExport returns a CSV export builder with default MaxRows (10000) and no custom filename.
@@ -64,6 +65,13 @@ func (e *CSVExport[U]) MaxRows(n int) *CSVExport[U] {
 // Required: omitting it stops startup during Panel.Register.
 func (e *CSVExport[U]) CanExport(ability auth.Ability[U]) *CSVExport[U] {
 	e.canExport = ability
+	return e
+}
+
+// CanExportUnmasked sets the optional policy deciding whether a user may export unmasked values
+// (GET /_export/{resource}?unmasked=1) when the table declares masked columns. Denies by default when omitted.
+func (e *CSVExport[U]) CanExportUnmasked(ability auth.Ability[U]) *CSVExport[U] {
+	e.canExportUnmasked = ability
 	return e
 }
 
@@ -94,6 +102,16 @@ func (e *CSVExport[U]) csvExportDef() *csvExportDef {
 				return false, nil
 			}
 			return allowed(ctx, u, e.canExport)
+		},
+		canExportUnmasked: func(ctx context.Context, user any) (bool, error) {
+			if e.canExportUnmasked == nil {
+				return false, nil
+			}
+			u, ok := user.(*U)
+			if !ok {
+				return false, nil
+			}
+			return allowed(ctx, u, e.canExportUnmasked)
 		},
 	}
 }
@@ -180,11 +198,12 @@ func (i *CSVImport[M, U]) csvImportDef() *csvImportDef {
 }
 
 type csvExportDef struct {
-	spec         schema.CSVExportSpec
-	filenameSet  bool
-	userType     reflect.Type
-	hasCanExport bool
-	canExport    func(ctx context.Context, user any) (bool, error)
+	spec              schema.CSVExportSpec
+	filenameSet       bool
+	userType          reflect.Type
+	hasCanExport      bool
+	canExport         func(ctx context.Context, user any) (bool, error)
+	canExportUnmasked func(ctx context.Context, user any) (bool, error)
 }
 
 type csvImportDef struct {
@@ -196,11 +215,12 @@ type csvImportDef struct {
 }
 
 type compiledCSVExport struct {
-	spec         schema.CSVExportSpec
-	filenameSet  bool
-	userType     reflect.Type
-	hasCanExport bool
-	canExport    func(ctx context.Context, user any) (bool, error)
+	spec              schema.CSVExportSpec
+	filenameSet       bool
+	userType          reflect.Type
+	hasCanExport      bool
+	canExport         func(ctx context.Context, user any) (bool, error)
+	canExportUnmasked func(ctx context.Context, user any) (bool, error)
 }
 
 type compiledCSVImport struct {
@@ -220,11 +240,12 @@ func compileCSVExport(e CSVExportDef, r resolver) (*compiledCSVExport, error) {
 		return nil, fmt.Errorf("%s: nil CSV export configuration", r.where)
 	}
 	return &compiledCSVExport{
-		spec:         def.spec,
-		filenameSet:  def.filenameSet,
-		userType:     def.userType,
-		hasCanExport: def.hasCanExport,
-		canExport:    def.canExport,
+		spec:              def.spec,
+		filenameSet:       def.filenameSet,
+		userType:          def.userType,
+		hasCanExport:      def.hasCanExport,
+		canExport:         def.canExport,
+		canExportUnmasked: def.canExportUnmasked,
 	}, nil
 }
 

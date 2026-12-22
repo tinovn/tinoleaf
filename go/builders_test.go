@@ -53,6 +53,7 @@ type builderItem struct {
 	ID             int64
 	Title          string
 	Subtitle       string
+	Phone          string
 	Weight         float64
 	WeightOpt      *float64
 	Amount         int64
@@ -168,13 +169,18 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 			name: nodeName{Name: "title", Label: "Title", Description: "subtitle"},
 		},
 		{
+			schemaDef: "TextColumn",
+			builder:   NewTextColumn(&item.Phone).Mono().MaskVNPhone(),
+			name:      nodeName{Name: "phone", Label: "Phone"},
+		},
+		{
 			schemaDef: "NumberColumn",
 			builder:   NewNumberColumn(&item.Weight).Decimals(2).Suffix("kg").Sum().Min().Max(),
 			name:      nodeName{Name: "weight", Label: "Weight"},
 		},
 		{
 			schemaDef: "MoneyColumn",
-			builder:   NewMoneyColumn(&item.Amount).Currency("USD").Decimals(2).Sum().Avg(),
+			builder:   NewMoneyColumn(&item.Amount).Currency("USD").Decimals(2).Sum().Avg().InWords(),
 			name:      nodeName{Name: "amount", Label: "Amount"},
 		},
 		{
@@ -189,7 +195,7 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 		},
 		{
 			schemaDef: "DateColumn",
-			builder:   NewDateColumn(&item.DueOn).Label("Due"),
+			builder:   NewDateColumn(&item.DueOn).Label("Due").Lunar(),
 			name:      nodeName{Name: "due_on", Label: "Due on"},
 		},
 	}
@@ -268,6 +274,11 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 			name: nodeName{Name: "title", Label: "Title"},
 		},
 		{
+			schemaDef: "TextField",
+			builder:   NewTextInput(&item.Phone).VNPhone().VNPhoneE164(),
+			name:      nodeName{Name: "phone", Label: "Phone"},
+		},
+		{
 			schemaDef: "TextareaField",
 			builder: NewTextarea(&item.Notes).
 				DisabledWhen(WhenEq(&item.Enabled, false)).
@@ -308,12 +319,12 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 		},
 		{
 			schemaDef: "MoneyField",
-			builder:   NewMoneyInput(&item.Amount).Currency("USD").Decimals(2).Min(0).Max(100_000),
+			builder:   NewMoneyInput(&item.Amount).Currency("USD").Decimals(2).Min(0).Max(100_000).InWords(),
 			name:      nodeName{Name: "amount", Label: "Amount"},
 		},
 		{
 			schemaDef: "DateField",
-			builder:   NewDatePicker(&item.DueOn).Label("Due").DisabledWhen(WhenNotIn(&item.State, "on")),
+			builder:   NewDatePicker(&item.DueOn).Label("Due").DisabledWhen(WhenNotIn(&item.State, "on")).Lunar(),
 			name: nodeName{
 				Name:         "due_on",
 				Label:        "Due on",
@@ -322,7 +333,7 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 		},
 		{
 			schemaDef: "DatetimeField",
-			builder:   NewDateTimePicker(&item.StartsAt).Label("Starts").DisabledWhen(WhenBlank(&item.Notes)),
+			builder:   NewDateTimePicker(&item.StartsAt).Label("Starts").DisabledWhen(WhenBlank(&item.Notes)).Lunar(),
 			name: nodeName{
 				Name:         "starts_at",
 				Label:        "Starts at",
@@ -368,11 +379,12 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 
 	tbl := NewTable().
 		Column(NewTextColumn(&proto.Title).Sortable().Searchable().HideBelow(schema.BreakpointMd).Description(&proto.Subtitle).Mono().Copyable().Limit(60).URL(func(*builderItem) string { return "/admin/items/1" })).
+		Column(NewTextColumn(&proto.Phone).Mono().MaskVNPhone()).
 		Column(NewNumberColumn(&proto.Weight).Decimals(2).Suffix("kg").Sum().Min().Max()).
-		Column(NewMoneyColumn(&proto.Amount).Currency("USD").Decimals(2).Sum().Avg()).
+		Column(NewMoneyColumn(&proto.Amount).Currency("USD").Decimals(2).Sum().Avg().InWords()).
 		Column(NewBadgeColumn(&proto.State).Option("on", "On", schema.ColorSuccess)).
 		Column(NewToggleColumn(&proto.Enabled)).
-		Column(NewDateColumn(&proto.DueOn).Label("Due")).
+		Column(NewDateColumn(&proto.DueOn).Label("Due").Lunar()).
 		Filter(NewSelectFilter(&proto.State).Option("on", "On").Option("off", "Off").Chips().Default("on")).
 		Filter(NewSelectFilter(&proto.OwnerID).Relationship(ownerName)).
 		Filter(NewTernaryFilter(&proto.Enabled).Default(false)).
@@ -400,7 +412,7 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	wantTable := fixture["table"].(map[string]any)
 	gotTableMap := gotTable.(map[string]any)
 	// page.all-kinds.json also carries v1.5 image column (tested separately) and v1.15
-	// form-enriched editable specs (tested in inline_cell_edit_test.go).
+	// form-enriched editable specs (tested in inline_cell_edit_test.go); compare standalone builders here.
 	var wantBuiltColumns []any
 	for _, item := range wantTable["columns"].([]any) {
 		m := maps.Clone(item.(map[string]any))
@@ -445,15 +457,16 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 			NewSection("All fields").
 				Description("One of each.").
 				Field(NewTextInput(&proto.Title).Required().Disabled().Hint("Hint").Placeholder("Placeholder").ColumnSpanFull().Default("x").Email().MaxLength(10).Mono().Suffix("@")).
+				Field(NewTextInput(&proto.Phone).VNPhone().VNPhoneE164()).
 				Field(NewTextarea(&proto.Notes).DisabledWhen(WhenEq(&proto.Enabled, false)).VisibleWhen(WhenEq(&proto.State, "on")).MaxLength(500).Rows(3)).
 				Field(NewSelect(&proto.State).Option("on", "On").Default("on")).
 				Field(NewSelect(&proto.OwnerID).Relationship(ownerName).Searchable()).
 				Field(NewSelect(&proto.SubState).Label("Sub-state").Searchable().OptionsUsing(noopOptions).DependsOn("state")).
 				Field(NewToggle(&proto.Enabled).Default(false)).
 				Field(NewNumberInput(&proto.Weight).Min(0).Max(99.5).Step(0.5).Suffix("kg")).
-				Field(NewMoneyInput(&proto.Amount).Currency("USD").Decimals(2).Min(0).Max(100_000)).
-				Field(NewDatePicker(&proto.DueOn).Label("Due").DisabledWhen(WhenNotIn(&proto.State, "on"))).
-				Field(NewDateTimePicker(&proto.StartsAt).Label("Starts").DisabledWhen(WhenBlank(&proto.Notes))).
+				Field(NewMoneyInput(&proto.Amount).Currency("USD").Decimals(2).Min(0).Max(100_000).InWords()).
+				Field(NewDatePicker(&proto.DueOn).Label("Due").DisabledWhen(WhenNotIn(&proto.State, "on")).Lunar()).
+				Field(NewDateTimePicker(&proto.StartsAt).Label("Starts").DisabledWhen(WhenBlank(&proto.Notes)).Lunar()).
 				Field(NewJSONInput(&proto.Metadata).DisabledWhen(WhenEq(&proto.Weight, 0)).Hint("Valid JSON text.").Placeholder("{\n  \"key\": \"value\"\n}").ColumnSpanFull().Default("{}").Rows(10)),
 		).
 		Section(

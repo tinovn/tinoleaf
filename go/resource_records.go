@@ -96,6 +96,13 @@ func (c *compiledResource[M, U]) record(r *web.Request, p *Panel[U], user *U, ra
 		out.Data[f.name] = fv
 	}
 	out.Files = c.recordFiles(p.path, out.Key, record)
+	if c.m.conflictCheck {
+		ver, err := c.computeRecordVersion(r, p.id, record)
+		if err != nil {
+			return web.Fail(err)
+		}
+		out.Version = ver
+	}
 	return web.JSON(out)
 }
 
@@ -164,6 +171,118 @@ func (c *compiledResource[M, U]) store(r *web.Request, p *Panel[U], user *U) *we
 // the input, then as store. Fields the body leaves out keep their value (validation.Sometimes in the
 // input type).
 func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, raw string) *web.Response {
+	if c.m.conflictCheck {
+		if ok, err := c.canViewAny(r, user); err != nil || !ok {
+			return web.Fail(forbiddenOr(err))
+		}
+		parsedKey, ok := parseKey(c.m.model.Key.Type, raw)
+		if !ok {
+			return web.Fail(errNotFound)
+		}
+		var (
+			key         string
+			copiedFiles *fileChanges
+		)
+		err := db.Transaction(r, func(ctx context.Context) error {
+			found, err := c.query(ctx, user, scopeAny).LockForUpdate().Find(ctx, parsedKey)
+			if db.IsNotFound(err) {
+				return errNotFound
+			}
+			if err != nil {
+				return err
+			}
+			record := &found
+			if ok, err := allowed(ctx, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil || c.trashed(record) {
+				return forbiddenOr(err)
+			}
+			txReq := r.WithContext(ctx)
+			rawBody, err := txReq.JSON[map[string]jsontext.Value]()
+			if err != nil {
+				return err
+			}
+			if rawBody == nil {
+				rawBody = map[string]jsontext.Value{}
+			}
+			expected, hasExpected, err := extractExpectedVersion(p.locale, rawBody, "_expected_version")
+			if err != nil {
+				return err
+			}
+			if hasExpected {
+				currentVersion, err := c.computeRecordVersion(ctx, p.id, record)
+				if err != nil {
+					return err
+				}
+				if !versionsMatch(expected, currentVersion) {
+					conflictErr, err := c.buildFormConflictError(ctx, p, user, record, c.m.form, currentVersion, expected, rawBody)
+					if err != nil {
+						return err
+					}
+					return &conflictAbortError{err: conflictErr}
+				}
+				txReq, err = rewriteJSONRequest(txReq, rawBody)
+				if err != nil {
+					return err
+				}
+			}
+
+			var fields []compiledField
+			if c.m.form != nil {
+				fields = c.m.form.fields
+			}
+			prep, err := prepareWrite(txReq, p.locale, fields, record)
+			if err != nil {
+				return err
+			}
+			nr, body := prep.req, prep.body
+			files, err := c.prepareFiles(nr, p, user, record)
+			if err != nil {
+				return err
+			}
+			input := c.def.Update.newInput()
+			if err := validateInputWithRepeaters(nr, input, fields, body, func(req *web.Request, dst any) error {
+				return req.ValidateInto(dst)
+			}); err != nil {
+				return err
+			}
+			if body == nil {
+				body, err = nr.JSON[map[string]jsontext.Value]()
+				if err != nil {
+					return err
+				}
+			}
+			if err := p.checkFieldRelations(nr, user, fields, body); err != nil {
+				return err
+			}
+			if fieldsHaveOptionsUsing(fields) {
+				heldState, err := c.heldFormStateWithJoins(nr, record, fields, prep.heldState, body)
+				if err != nil {
+					return err
+				}
+				recordKey := keyText(reflect.ValueOf(record).Elem().FieldByIndex(c.m.model.Key.Index))
+				if err := p.checkFieldOptions(nr, user, c.m.slug, fields, recordKey, body, heldState, true, prep.fields, ""); err != nil {
+					return err
+				}
+			}
+			if err := files.copy(txReq); err != nil {
+				files.finish(txReq, false)
+				return err
+			}
+			copiedFiles = files
+			if err := c.def.Update.update(ctx, user, record, input); err != nil {
+				return err
+			}
+			if err := c.saveJoins(ctx, p, user, record, body); err != nil {
+				return err
+			}
+			key, err = c.inScope(ctx, user, record)
+			return err
+		})
+		if copiedFiles != nil {
+			copiedFiles.finish(r, err == nil)
+		}
+		return respondOrFail(err, schema.Saved{Key: key})
+	}
+
 	record, err := c.find(r, user, raw)
 	if err != nil {
 		return web.Fail(err)
@@ -478,7 +597,7 @@ func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, 
 
 func fieldsNeedPrepare(fields []compiledField) bool {
 	return slices.ContainsFunc(fields, func(f compiledField) bool {
-		return f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField || f.repeater != nil
+		return f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField || f.repeater != nil || f.vnFormat != ""
 	})
 }
 
@@ -577,6 +696,38 @@ func prepareFieldMap(
 	}
 
 	var invalid validation.Errors
+	if slices.ContainsFunc(fields, func(f compiledField) bool { return f.vnFormat != "" }) {
+		for _, f := range fields {
+			if f.vnFormat == "" || skipped[f.name] {
+				continue
+			}
+			raw, ok := body[f.name]
+			if !ok || len(raw) == 0 || raw.Kind() == 'n' {
+				continue
+			}
+			if raw.Kind() != '"' {
+				invalid.Add(errorPrefix+f.name, textRepeaterExpectedString.in(locale))
+				continue
+			}
+			var s string
+			if err := json.Unmarshal(raw, &s); err != nil {
+				invalid.Add(errorPrefix+f.name, textRepeaterExpectedString.in(locale))
+				continue
+			}
+			if strings.TrimSpace(s) == "" {
+				body[f.name] = jsontext.Value("null")
+				modified = true
+				continue
+			}
+			norm, err := normalizeVNText(f.vnFormat, f.phoneE164, s)
+			if err != nil {
+				invalid.Add(errorPrefix+f.name, vnErrorMessage(locale, f.vnFormat, f.label))
+				continue
+			}
+			body[f.name] = marshalJSONString(norm)
+			modified = true
+		}
+	}
 	if slices.ContainsFunc(fields, func(f compiledField) bool { return f.jsonField }) {
 		for _, f := range fields {
 			if !f.jsonField || skipped[f.name] {

@@ -1,4 +1,4 @@
-// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
 // Khối gắn vào slot của Topbar:
 // - TopbarPicker: ô chọn ngữ cảnh không phải tài khoản (VD chọn website của WAF), slot `left`;
 //   không dùng TopbarPicker để chọn tài khoản hay hiện gói (2.10.0: đổi tài khoản nằm trong AccountMenu, gói gộp vào QuotaChip);
@@ -33,7 +33,7 @@ export function TopbarPicker({ label, icon, initials, title, note, value, option
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   return (
-    <div className="relative min-w-0 flex-[0_4_auto] max-w-[240px] @max-[1050px]/top:max-w-[136px]">
+    <div className="relative min-w-[42px] flex-[0_4_auto] max-w-[240px] max-md:shrink-0 @max-[1050px]/top:max-w-[136px]">
       <button
         ref={button}
         type="button"
@@ -43,7 +43,8 @@ export function TopbarPicker({ label, icon, initials, title, note, value, option
         onClick={() => setOpen(!open)}
         className={cx(
           // Dưới 768 px chữ và mũi tên ẩn: đệm đều 4 px quanh vòng ảnh đại diện (2.8.0; trước còn pr-2.5 thành đuôi lệch phải).
-          "flex h-[42px] w-full max-w-[240px] min-w-0 items-center gap-2 rounded-ctl bg-frame-ctl pr-2.5 pl-1 text-left text-frame-ink max-md:pr-1 @max-[1100px]/top:max-w-[200px]",
+          // Không co dưới 42 px để hai bộ chọn đứng cạnh nhau ở dạng thu gọn không bị ép và chồng vòng icon.
+          "flex h-[42px] w-full max-w-[240px] min-w-[42px] items-center gap-2 rounded-ctl bg-frame-ctl pr-2.5 pl-1 text-left text-frame-ink max-md:w-[42px] max-md:pr-1 @max-[1100px]/top:max-w-[200px]",
           FOCUS_RING,
         )}
       >

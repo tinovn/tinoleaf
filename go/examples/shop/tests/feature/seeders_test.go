@@ -122,11 +122,20 @@ func TestDatabaseSeederPopulatesFixedShopData(t *testing.T) {
 			t.Fatalf("seeded customer %q must have phone", customer.Name)
 		}
 		phone := *customer.Phone
-		if !strings.Contains(phone, "***") {
-			t.Errorf("phone must be masked: %s", phone)
+		if len(phone) != 10 || phone[0] != '0' || countASCIIDigits(phone) != 10 {
+			t.Errorf("phone must be normalized 10-digit VN mobile: %s", phone)
 		}
-		if digits := countASCIIDigits(phone); digits > 7 {
-			t.Errorf("phone has too many visible digits (%d): %s", digits, phone)
+		if customer.TaxCode != nil {
+			tc := *customer.TaxCode
+			if len(tc) != 10 || countASCIIDigits(tc) != 10 {
+				t.Errorf("tax_code must be normalized 10-digit MST: %s", tc)
+			}
+		}
+		if customer.IDCard != nil {
+			cccd := *customer.IDCard
+			if len(cccd) != 12 || countASCIIDigits(cccd) != 12 {
+				t.Errorf("id_card must be normalized 12-digit CCCD: %s", cccd)
+			}
 		}
 	}
 

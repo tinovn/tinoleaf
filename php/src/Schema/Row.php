@@ -30,5 +30,6 @@ final readonly class Row implements JsonSerializable
         public array $_urls = [],
         #[MapOf('string')]
         public array $_action_urls = [],
+        public ?string $_version = null,
     ) {}
 }

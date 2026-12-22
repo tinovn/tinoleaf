@@ -8,12 +8,20 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tinoleaf\Schema\BuiltinBulkAction;
 use Tinoleaf\Schema\BuiltinRowAction;
+use Tinoleaf\Schema\ChartVariant;
+use Tinoleaf\Schema\ChartWidget;
 use Tinoleaf\Schema\CustomAction;
+use Tinoleaf\Schema\DateColumn;
+use Tinoleaf\Schema\DateEntry;
+use Tinoleaf\Schema\DateField;
+use Tinoleaf\Schema\DatetimeField;
 use Tinoleaf\Schema\Field;
 use Tinoleaf\Schema\Fieldset;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\Schema\JsonField;
 use Tinoleaf\Schema\MoneyColumn;
+use Tinoleaf\Schema\MoneyEntry;
+use Tinoleaf\Schema\MoneyField;
 use Tinoleaf\Schema\MultiSelectField;
 use Tinoleaf\Schema\NumberColumn;
 use Tinoleaf\Schema\Page;
@@ -26,6 +34,8 @@ use Tinoleaf\Schema\TernaryFilter;
 use Tinoleaf\Schema\TextareaField;
 use Tinoleaf\Schema\TextColumn;
 use Tinoleaf\Schema\TextEntry;
+use Tinoleaf\Schema\TextField;
+use Tinoleaf\Schema\VnTextFormat;
 use Tinoleaf\Tests\Support\JsonSchema;
 
 final class FixtureRoundTripTest extends TestCase
@@ -36,6 +46,9 @@ final class FixtureRoundTripTest extends TestCase
         $files = glob(JsonSchema::schemaDirectory().'/fixtures/*.json') ?: [];
         sort($files);
         foreach ($files as $file) {
+            if (basename($file) === 'vn-validation-vectors.json') {
+                continue;
+            }
             yield basename($file) => [$file];
         }
     }
@@ -209,5 +222,18 @@ final class FixtureRoundTripTest extends TestCase
         $this->assertTrue(array_any($allFields, static fn (Field $f): bool => $f instanceof MultiSelectField && $f->options_from_server && $f->depends_on !== []));
         $this->assertTrue(array_any($allFields, static fn (Field $f): bool => ($f instanceof TextareaField || $f instanceof JsonField) && $f->disabled_when !== null));
         $this->assertTrue(array_any($allFields, static fn (Field $f): bool => $f instanceof RepeaterField && array_any($f->fields, static fn (Field $sub): bool => $sub instanceof RepeaterField && $sub->visible_when !== null)));
+
+        // v1.19 coverage in page.all-kinds.json (P12 + P13).
+        $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof TextColumn && $c->masked));
+        $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof MoneyColumn && $c->in_words));
+        $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof DateColumn && $c->lunar));
+        $this->assertTrue($page->table->csv_export->can_export_unmasked);
+        $this->assertTrue(array_any($allFields, static fn (Field $f): bool => $f instanceof TextField && $f->vn_format === VnTextFormat::Phone && $f->phone_e164));
+        $this->assertTrue(array_any($allFields, static fn (Field $f): bool => $f instanceof MoneyField && $f->in_words));
+        $this->assertTrue(array_any($allFields, static fn (Field $f): bool => $f instanceof DateField && $f->lunar));
+        $this->assertTrue(array_any($allFields, static fn (Field $f): bool => $f instanceof DatetimeField && $f->lunar));
+        $this->assertTrue(array_any($page->infolist->sections[0]->entries, static fn ($e): bool => $e instanceof MoneyEntry && $e->in_words));
+        $this->assertTrue(array_any($page->infolist->sections[0]->entries, static fn ($e): bool => $e instanceof DateEntry && $e->lunar));
+        $this->assertTrue(array_any($page->widgets, static fn ($w): bool => $w instanceof ChartWidget && $w->variant === ChartVariant::Donut && $w->table_view && $w->csv_download));
     }
 }

@@ -1,14 +1,18 @@
-// Chart widget (design: showcase tong-quan + screens-shop.js): renders bar, grouped_bar, line, or area_hero
-// directly on tino-ui's BarChart, LineChart, and AreaChart (zero external chart libraries, zero hex colors, zero
-// inline styles). Loads its own data from `GET {path}/_widgets/{id}?range=<key>` with loading, empty, error+Retry,
-// and data states isolated from sibling widgets.
+// Chart widget (design: showcase tong-quan + screens-shop.js): renders bar, grouped_bar, line, area_hero, or
+// donut directly on tino-ui's BarChart, LineChart, AreaChart, and DonutChart (zero external chart libraries, zero
+// hex colors, zero inline styles). Supports opt-in "Biểu đồ | Bảng số" toggle (`table_view`) and client-side CSV
+// export (`csv_download`) on already-loaded data without extra network requests.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Download } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AreaChart,
   BarChart,
+  Button,
   Card,
   cx,
+  DataTable,
+  DonutChart,
   DuoIcon,
   EmptyState,
   LineChart,
@@ -16,12 +20,15 @@ import {
   Skeleton,
   StatusBadge,
   type BarSeries,
+  type Column as TableColumn,
+  type DonutSlice,
   type LineSeries,
   type Tone,
 } from "../../tino-ui";
 import { queryKeys, useApi } from "../../api/queries";
 import { formatMoney, formatMoneyCompact, formatNumber, formatPercent } from "../../format";
 import type { ChartWidget as ChartNode, ChartWidgetData, Color, Locale } from "../../schema";
+import { allocateShareTenths, buildChartCsv, downloadChartCsv, formatShareTenths } from "./chart-csv";
 import { leavingPage, WidgetError } from "./stats-widget";
 import type { WidgetContext } from "./widget-props";
 
@@ -30,6 +37,12 @@ const DEFAULT_SERIES_COLORS: readonly Color[] = ["success", "info", "warning", "
 // AreaChart default plot height (104 px) and its axis label row (mt-2 = 8 px, h-4 = 16 px; total 128 px).
 const HERO_MIN_HEIGHT = 104;
 const HERO_AXIS_HEIGHT = 24;
+// BarChart / LineChart default plot height (180 px), x-axis label row (mt-2 + 11.5 px line ≈ 26 px),
+// and legend row (mt-3 + 12.5 px line ≈ 30 px; total 56 px when a legend is shown).
+const CHART_MIN_HEIGHT = 180;
+const CHART_AXIS_HEIGHT = 26;
+const CHART_LEGEND_CHROME_HEIGHT = 56;
+const MAX_DONUT_SLICES = 6;
 
 const BAR_COLOR: Record<Color, string> = {
   success: "bg-brand",
@@ -46,6 +59,22 @@ const LINE_STYLE: Record<Color, { color: string; dot: string }> = {
   danger: { color: "stroke-bad-dot", dot: "bg-bad-dot" },
   neutral: { color: "stroke-ink-3", dot: "bg-ink-3" },
 };
+
+// Palette-independent categorical hues (never `--color-brand`) ordered for luminance & color-blind contrast
+// across all 8 appearance palettes in light and dark themes.
+export const DONUT_PALETTE = [
+  { strokeClass: "stroke-hue-blue", swatchClass: "bg-hue-blue" },
+  { strokeClass: "stroke-warn-bar", swatchClass: "bg-warn-bar" },
+  { strokeClass: "stroke-hue-teal", swatchClass: "bg-hue-teal" },
+  { strokeClass: "stroke-hue-violet", swatchClass: "bg-hue-violet" },
+  { strokeClass: "stroke-hue-green", swatchClass: "bg-hue-green" },
+  { strokeClass: "stroke-hue-red", swatchClass: "bg-hue-red" },
+] as const;
+
+export const DONUT_OTHER_COLOR = {
+  strokeClass: "stroke-ink-3",
+  swatchClass: "bg-ink-3",
+} as const;
 
 const TONE: Record<Color, Tone> = {
   success: "ok",
@@ -76,12 +105,51 @@ function isValidChartData(value: unknown): value is ChartWidgetData {
   );
 }
 
-function isEmptyChart(data: ChartWidgetData): boolean {
-  return (
-    data.labels.length === 0 ||
-    data.series.length === 0 ||
-    data.series.every((item) => item.values.every((v) => v === 0))
-  );
+function isEmptyChart(data: ChartWidgetData, isDonut = false): boolean {
+  if (data.labels.length === 0 || data.series.length === 0) return true;
+  if (isDonut) {
+    return data.series[0]!.values.every((v) => v <= 0);
+  }
+  return data.series.every((item) => item.values.every((v) => v === 0));
+}
+
+/** Builds up to 6 categorical slices plus an optional aggregated "Khác"/"Other" slice from single-series data. */
+export function buildDonutSlices(data: ChartWidgetData, otherLabel: string): DonutSlice[] {
+  const values = data.series[0]?.values ?? [];
+  const entries = data.labels.map((label, index) => {
+    const raw = values[index] ?? 0;
+    return {
+      label,
+      value: Number.isFinite(raw) && raw > 0 ? raw : 0,
+      index,
+    };
+  });
+
+  if (entries.length <= MAX_DONUT_SLICES) {
+    return entries.map((entry, idx) => ({
+      label: entry.label,
+      value: entry.value,
+      ...DONUT_PALETTE[idx % DONUT_PALETTE.length]!,
+    }));
+  }
+
+  const ranked = [...entries].sort((a, b) => (b.value !== a.value ? b.value - a.value : a.index - b.index));
+  const top = ranked.slice(0, MAX_DONUT_SLICES);
+  const otherValue = ranked.slice(MAX_DONUT_SLICES).reduce((sum, item) => sum + item.value, 0);
+
+  const slices: DonutSlice[] = top.map((entry, idx) => ({
+    label: entry.label,
+    value: entry.value,
+    ...DONUT_PALETTE[idx]!,
+  }));
+  if (otherValue > 0) {
+    slices.push({
+      label: otherLabel,
+      value: otherValue,
+      ...DONUT_OTHER_COLOR,
+    });
+  }
+  return slices;
 }
 
 function valueFormatter(widget: ChartNode, locale: Locale): (value: number) => string {
@@ -122,6 +190,13 @@ function responsiveEvery(requested: number | undefined, count: number, width: nu
   return step;
 }
 
+interface ChartTableRow {
+  key: string;
+  label: string;
+  values: number[];
+  share: string;
+}
+
 function ChartLoading({ hero }: { hero: boolean }) {
   if (hero) {
     return (
@@ -146,6 +221,7 @@ function ChartLoading({ hero }: { hero: boolean }) {
 
 export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetContext }) {
   const api = useApi();
+  const isDonut = widget.variant === "donut";
   const ranges = useMemo(() => widget.ranges ?? [], [widget.ranges]);
   const initialRange = useMemo(() => {
     if (ranges.length === 0) return undefined;
@@ -157,6 +233,7 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
 
   const [chosenRange, setChosenRange] = useState<string | undefined>(initialRange);
   const [localRangeOverride, setLocalRangeOverride] = useState<string | undefined>(undefined);
+  const [viewMode, setViewMode] = useState<"chart" | "table">("chart");
   const periodSignature = ctx.period
     ? `${ctx.period.period ?? ""}|${ctx.period.from ?? ""}|${ctx.period.to ?? ""}`
     : "";
@@ -169,6 +246,7 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   const activeRange = chosenRange && ranges.some((r) => r.key === chosenRange) ? chosenRange : initialRange;
   const chartBoxRef = useRef<HTMLDivElement>(null);
   const [chartWidth, setChartWidth] = useState(0);
+  const [chartHeight, setChartHeight] = useState(CHART_MIN_HEIGHT);
   const heroBoxRef = useRef<HTMLDivElement>(null);
   const [heroHeight, setHeroHeight] = useState(HERO_MIN_HEIGHT);
 
@@ -204,43 +282,61 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
     }
   };
 
-  const rangeControl =
-    rangeOptions.length > 0 ? (
-      <Segmented
-        label={ctx.text.chartRangeLabel}
-        value={displayedRange}
-        options={rangeOptions}
-        onChange={handleRangeChange}
-      />
-    ) : null;
-
   const valid = !query.isPending && !query.isError && isValidChartData(query.data);
   const data = valid ? (query.data as ChartWidgetData) : null;
   const failed = !query.isPending && !valid;
-  const hasBarChart = data !== null && !isEmptyChart(data) && widget.variant !== "area_hero" && widget.variant !== "line";
-  const hasAreaHero = data !== null && !isEmptyChart(data) && widget.variant === "area_hero";
+  const empty = data !== null && isEmptyChart(data, isDonut);
+  const effectiveView = widget.table_view ? viewMode : "chart";
 
-  useEffect(() => {
-    if (!hasBarChart) {
+  const hasCartesianChart =
+    effectiveView === "chart" &&
+    data !== null &&
+    !empty &&
+    (widget.variant === "bar" || widget.variant === "grouped_bar" || widget.variant === "line");
+  const hasCartesianLegend =
+    widget.variant === "line" ||
+    ((widget.variant === "bar" || widget.variant === "grouped_bar") && (data?.series.length ?? 0) > 1);
+  const chartChromeHeight = hasCartesianLegend ? CHART_LEGEND_CHROME_HEIGHT : CHART_AXIS_HEIGHT;
+  const hasAreaHero = effectiveView === "chart" && data !== null && !empty && widget.variant === "area_hero";
+
+  useLayoutEffect(() => {
+    if (!hasCartesianChart) {
       return;
     }
     const el = chartBoxRef.current;
     if (!el) {
       return;
     }
-    const update = () => {
-      setChartWidth(el.clientWidth);
+    const update = (entries?: ReadonlyArray<ResizeObserverEntry>) => {
+      const lastRect = entries?.[entries.length - 1]?.contentRect;
+      const boxWidth = Number.isFinite(lastRect?.width) ? lastRect!.width : el.clientWidth;
+      setChartWidth((prev) => (prev === boxWidth ? prev : boxWidth));
+
+      const boxHeight = Number.isFinite(lastRect?.height)
+        ? lastRect!.height
+        : el.clientHeight || el.getBoundingClientRect().height;
+      const inner = el.firstElementChild as HTMLElement | null;
+      const plot = el.querySelector<HTMLElement>('[role="group"]');
+      const measuredChrome =
+        inner && plot && plot.offsetHeight > 0 && inner.offsetHeight > plot.offsetHeight
+          ? Math.ceil(inner.offsetHeight - plot.offsetHeight)
+          : null;
+      const chrome = measuredChrome !== null ? Math.max(chartChromeHeight, measuredChrome) : chartChromeHeight;
+      const nextHeight = Number.isFinite(boxHeight)
+        ? Math.max(CHART_MIN_HEIGHT, Math.floor(boxHeight - chrome))
+        : CHART_MIN_HEIGHT;
+      setChartHeight((prev) => (prev === nextHeight ? prev : nextHeight));
     };
     update();
     if (typeof ResizeObserver === "undefined") {
       return;
     }
-    const ro = new ResizeObserver(update);
+    const ro = new ResizeObserver((entries) => update(entries));
     ro.observe(el);
     return () => {
       ro.disconnect();
     };
-  }, [hasBarChart, widget.variant]);
+  }, [hasCartesianChart, chartChromeHeight, widget.variant]);
 
   useLayoutEffect(() => {
     if (!hasAreaHero) {
@@ -271,11 +367,125 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
     };
   }, [hasAreaHero]);
 
+  const handleDownloadCsv = () => {
+    if (!data || empty) return;
+    const csv = buildChartCsv({
+      data,
+      isDonut,
+      categoryLabel: ctx.text.chartColCategory,
+      shareLabel: ctx.text.chartColShare,
+      locale: ctx.locale,
+    });
+    const suffix = displayedRange || ctx.period?.period || "";
+    const filename = `${widget.id}${suffix ? `-${suffix}` : ""}.csv`;
+    downloadChartCsv(filename, csv);
+  };
+
+  const rangeControl =
+    rangeOptions.length > 0 ? (
+      <Segmented
+        label={ctx.text.chartRangeLabel}
+        value={displayedRange}
+        options={rangeOptions}
+        onChange={handleRangeChange}
+      />
+    ) : null;
+
+  const viewOptions = useMemo<Array<["chart" | "table", string]>>(
+    () => [
+      ["chart", ctx.text.chartViewChart],
+      ["table", ctx.text.chartViewTable],
+    ],
+    [ctx.text.chartViewChart, ctx.text.chartViewTable],
+  );
+
+  const viewControl = widget.table_view ? (
+    <Segmented
+      label={ctx.text.chartViewModeLabel}
+      value={effectiveView}
+      options={viewOptions}
+      onChange={setViewMode}
+    />
+  ) : null;
+
+  const csvControl = widget.csv_download ? (
+    <Button
+      kind="ghost"
+      size="sm"
+      disabled={query.isPending || !data || empty}
+      icon={<Download className="size-4" strokeWidth={2} aria-hidden="true" />}
+      onClick={handleDownloadCsv}
+    >
+      {ctx.text.chartDownloadCsv}
+    </Button>
+  ) : null;
+
+  const tableRows = useMemo<ChartTableRow[]>(() => {
+    if (!data || empty) return [];
+    const shares = isDonut ? allocateShareTenths(data.series[0]?.values ?? []) : [];
+    return data.labels.map((label, i) => ({
+      key: `${i}-${label}`,
+      label,
+      values: data.series.map((s) => s.values[i] ?? 0),
+      share: isDonut ? formatShareTenths(shares[i] ?? 0, ctx.locale) : "",
+    }));
+  }, [data, empty, isDonut, ctx.locale]);
+
+  const tableColumns = useMemo<TableColumn<ChartTableRow>[]>(() => {
+    if (!data) return [];
+    const cols: TableColumn<ChartTableRow>[] = [
+      {
+        key: "label",
+        header: ctx.text.chartColCategory,
+        cell: (row) => row.label,
+      },
+      ...data.series.map(
+        (series, si): TableColumn<ChartTableRow> => ({
+          key: `series-${si}`,
+          header: series.name,
+          numeric: true,
+          align: "right",
+          cell: (row) => formatValue(row.values[si] ?? 0),
+        }),
+      ),
+    ];
+    if (isDonut) {
+      cols.push({
+        key: "share",
+        header: ctx.text.chartColShare,
+        numeric: true,
+        align: "right",
+        cell: (row) => row.share,
+      });
+    }
+    return cols;
+  }, [data, isDonut, ctx.text.chartColCategory, ctx.text.chartColShare, formatValue]);
+
+  const donutSlices = useMemo(
+    () => (isDonut && data && !empty ? buildDonutSlices(data, ctx.text.chartOtherSlice) : []),
+    [isDonut, data, empty, ctx.text.chartOtherSlice],
+  );
+
   if (failed && leavingPage(query.error)) return null;
 
-  if (widget.variant === "area_hero" && data && !isEmptyChart(data)) {
+  const tableMobile = isDonut || (data?.series.length ?? 0) > 1 ? "cards" : "table";
+  const tableElement =
+    data && !empty ? (
+      <DataTable
+        bare
+        embedded
+        mobile={tableMobile}
+        caption={widget.title}
+        rows={tableRows}
+        rowKey={(r) => r.key}
+        columns={tableColumns}
+      />
+    ) : null;
+
+  if (widget.variant === "area_hero" && data && !empty) {
     const primary = data.series[0]!;
     const heroDeltaTone = data.delta_tone;
+    const hasHeroControls = Boolean(rangeControl || viewControl || csvControl);
     return (
       <section
         aria-label={widget.title}
@@ -312,35 +522,44 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
               </p>
             )}
           </div>
-          {rangeControl && (
-            <div data-theme="dark" className="shrink-0">
+          {hasHeroControls && (
+            <div data-theme="dark" className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
               {rangeControl}
+              {viewControl}
+              {csvControl}
             </div>
           )}
         </div>
-        <div ref={heroBoxRef} className="relative mt-3 min-h-[128px] flex-1">
-          <div className="absolute inset-x-0 top-0">
-            <AreaChart
-              values={primary.values}
-              labels={data.labels}
-              label={widget.title}
-              height={heroHeight}
-              tip={(i) => (
-                <>
-                  <b>{data.labels[i]}</b>
-                  <span>{formatValue(primary.values[i] ?? 0)}</span>
-                </>
-              )}
-            />
+        {effectiveView === "table" ? (
+          <div className="mt-3 rounded-tile bg-panel px-4 py-2 text-ink">{tableElement}</div>
+        ) : (
+          <div ref={heroBoxRef} className="relative mt-3 min-h-[128px] flex-1">
+            <div className="absolute inset-x-0 top-0">
+              <AreaChart
+                values={primary.values}
+                labels={data.labels}
+                label={widget.title}
+                height={heroHeight}
+                tip={(i) => (
+                  <>
+                    <b>{data.labels[i]}</b>
+                    <span>{formatValue(primary.values[i] ?? 0)}</span>
+                  </>
+                )}
+              />
+            </div>
           </div>
-        </div>
+        )}
       </section>
     );
   }
 
-  const showSummary = data !== null && !isEmptyChart(data) && Boolean(data.summary || data.delta);
+  const showSummary =
+    data !== null &&
+    !empty &&
+    Boolean(data.delta || (data.summary && (!isDonut || effectiveView === "table")));
   const headerActions =
-    showSummary || rangeControl ? (
+    showSummary || rangeControl || viewControl || csvControl ? (
       <>
         {showSummary && data ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -357,6 +576,8 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
           </div>
         ) : null}
         {rangeControl}
+        {viewControl}
+        {csvControl}
       </>
     ) : undefined;
 
@@ -369,11 +590,23 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
         <WidgetError error={query.error} text={ctx.text} onRetry={() => void query.refetch()} />
       </div>
     );
-  } else if (isEmptyChart(data)) {
+  } else if (empty) {
     body = (
       <div className="flex h-full min-h-0 flex-1 flex-col justify-center">
         <EmptyState icon="bars" title={ctx.text.widgetEmpty} text={ctx.text.chartEmptyText} />
       </div>
+    );
+  } else if (effectiveView === "table") {
+    body = tableElement;
+  } else if (isDonut) {
+    body = (
+      <DonutChart
+        slices={donutSlices}
+        centerValue={data.summary}
+        centerLabel={ctx.text.chartTotalLabel}
+        formatValue={formatValue}
+        ariaLabel={widget.title}
+      />
     );
   } else if (widget.variant === "line") {
     const lineSeries: LineSeries[] = data.series.map((item, idx) => {
@@ -385,7 +618,19 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
         values: item.values,
       };
     });
-    body = <LineChart label={widget.title} labels={data.labels} series={lineSeries} format={formatValue} />;
+    body = (
+      <div ref={chartBoxRef} className="relative min-h-[236px] flex-1">
+        <div className="absolute inset-x-0 top-0">
+          <LineChart
+            label={widget.title}
+            labels={data.labels}
+            series={lineSeries}
+            height={chartHeight}
+            format={formatValue}
+          />
+        </div>
+      </div>
+    );
   } else {
     const barSeries: BarSeries[] = data.series.map((item, idx) => ({
       name: item.name,
@@ -394,17 +639,23 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
     }));
     const every = responsiveEvery(widget.every, data.labels.length, chartWidth);
     body = (
-      <div ref={chartBoxRef}>
-        <BarChart
-          label={widget.title}
-          labels={data.labels}
-          series={barSeries}
-          mode={widget.variant === "grouped_bar" ? "grouped" : "stacked"}
-          yAxis={yAxis}
-          formatValue={formatValue}
-          highlightLast={widget.highlight_last}
-          every={every}
-        />
+      <div
+        ref={chartBoxRef}
+        className={cx("relative flex-1", hasCartesianLegend ? "min-h-[236px]" : "min-h-[206px]")}
+      >
+        <div className="absolute inset-x-0 top-0">
+          <BarChart
+            label={widget.title}
+            labels={data.labels}
+            series={barSeries}
+            mode={widget.variant === "grouped_bar" ? "grouped" : "stacked"}
+            yAxis={yAxis}
+            formatValue={formatValue}
+            highlightLast={widget.highlight_last}
+            height={chartHeight}
+            every={every}
+          />
+        </div>
       </div>
     );
   }

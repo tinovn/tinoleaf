@@ -37,6 +37,8 @@ final readonly class MoneyField implements Field, JsonSerializable
         public ?int $decimals = null,
         public ?int $min = null,
         public ?int $max = null,
+        #[ValueKind('const_true')]
+        public bool $in_words = false,
     ) {
         $this->type = self::TYPE;
     }

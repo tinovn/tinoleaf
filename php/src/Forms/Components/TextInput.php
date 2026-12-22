@@ -7,6 +7,7 @@ namespace Tinoleaf\Forms\Components;
 use InvalidArgumentException;
 use Tinoleaf\Schema\TextField;
 use Tinoleaf\Schema\TextInputType;
+use Tinoleaf\Schema\VnTextFormat;
 
 /**
  * Single-line text form field.
@@ -22,6 +23,10 @@ final class TextInput extends Field
     private ?string $suffix = null;
 
     private ?string $default = null;
+
+    private ?VnTextFormat $vnFormat = null;
+
+    private bool $phoneE164 = false;
 
     public static function make(string $name): self
     {
@@ -80,6 +85,54 @@ final class TextInput extends Field
         return $this;
     }
 
+    /** Validates and normalizes a Vietnamese tax code (10/13-digit enterprise or 12-digit personal ID). */
+    public function vnTaxCode(): self
+    {
+        $this->vnFormat = VnTextFormat::TaxCode;
+
+        return $this;
+    }
+
+    /** Validates and normalizes an enterprise-only Vietnamese tax code (10-digit or 13-digit branch). */
+    public function vnEnterpriseTaxCode(): self
+    {
+        $this->vnFormat = VnTextFormat::EnterpriseTaxCode;
+
+        return $this;
+    }
+
+    /** Validates and normalizes a 12-digit Vietnamese citizen ID (Căn cước / CCCD). */
+    public function vnIdCard(): self
+    {
+        $this->vnFormat = VnTextFormat::Cccd;
+
+        return $this;
+    }
+
+    /** Validates and normalizes a Vietnamese mobile phone number (`0xxxxxxxxx` by default). */
+    public function vnPhone(): self
+    {
+        $this->vnFormat = VnTextFormat::Phone;
+
+        return $this;
+    }
+
+    /** Validates and normalizes a Vietnamese mobile or fixed landline phone number. */
+    public function vnPhoneWithLandline(): self
+    {
+        $this->vnFormat = VnTextFormat::PhoneWithLandline;
+
+        return $this;
+    }
+
+    /** Stores validated phone numbers in international E.164 format (`+84...`); requires `vnPhone()` or `vnPhoneWithLandline()`. */
+    public function vnPhoneE164(bool $e164 = true): self
+    {
+        $this->phoneE164 = $e164;
+
+        return $this;
+    }
+
     public function getInputType(): ?TextInputType
     {
         return $this->input;
@@ -105,6 +158,29 @@ final class TextInput extends Field
         return $this->default;
     }
 
+    public function getVnFormat(): ?VnTextFormat
+    {
+        return $this->vnFormat;
+    }
+
+    public function isPhoneE164(): bool
+    {
+        return $this->phoneE164;
+    }
+
+    public function validate(): void
+    {
+        if (
+            $this->phoneE164
+            && $this->vnFormat !== VnTextFormat::Phone
+            && $this->vnFormat !== VnTextFormat::PhoneWithLandline
+        ) {
+            throw new InvalidArgumentException(
+                "text field `{$this->name}` uses ->vnPhoneE164() without ->vnPhone() or ->vnPhoneWithLandline(); add ->vnPhone() or remove ->vnPhoneE164().",
+            );
+        }
+    }
+
     public function fieldValidationRules(): array
     {
         $rules = ['string'];
@@ -117,6 +193,8 @@ final class TextInput extends Field
 
     public function toSchema(): TextField
     {
+        $this->validate();
+
         return new TextField(
             name: $this->name,
             label: $this->getLabel(),
@@ -132,6 +210,8 @@ final class TextInput extends Field
             max_length: $this->maxLength,
             mono: $this->mono,
             suffix: $this->optionalText($this->suffix),
+            vn_format: $this->vnFormat,
+            phone_e164: $this->phoneE164,
         );
     }
 }

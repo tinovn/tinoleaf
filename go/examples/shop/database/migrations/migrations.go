@@ -25,4 +25,5 @@ var All = []db.Migration{
 	{Name: "2026_12_21_000001_add_v18_fields_to_catalog", Run: addV18FieldsToCatalog},
 	{Name: "2026_12_22_000001_create_tinoleaf_table_preferences_table", Run: createTinoleafTablePreferencesTable},
 	{Name: "2026_12_22_000002_create_tinoleaf_saved_views_table", Run: createTinoleafSavedViewsTable},
+	{Name: "2026_12_22_000012_add_vn_fields_to_customers", Run: addVnFieldsToCustomers},
 }

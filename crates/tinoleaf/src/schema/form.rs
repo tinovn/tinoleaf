@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Number, Value};
 
-use super::common::{Choice, ChoiceWithDescription, Icon, is_false};
+use super::common::{Choice, ChoiceWithDescription, Icon, deserialize_const_true, is_false};
 
 /// One item of a repeater field value: sub-field names (plus optional server-owned `item_key` and
 /// `lock_field`) mapped to scalar, string-list, or nested repeater-item-list JSON values.
@@ -298,6 +298,16 @@ pub enum FieldKind {
         mono: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         suffix: Option<String>,
+        /// Vietnamese identifier format validated and normalized on the server (`schema/v1` 1.19).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        vn_format: Option<VnTextFormat>,
+        /// Normalize validated Vietnamese phone numbers to `+84...` E.164 format (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        phone_e164: bool,
     },
     Textarea {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -339,11 +349,34 @@ pub enum FieldKind {
         min: Option<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         max: Option<i64>,
+        /// Show live money amount in words below the input (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        in_words: bool,
     },
     /// Value `YYYY-MM-DD`.
-    Date,
+    Date {
+        /// Show Vietnamese lunar dates (UTC+7) in the calendar picker and below the input (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        lunar: bool,
+    },
     /// Value RFC 3339 with offset; shown in the panel time zone.
-    Datetime,
+    Datetime {
+        /// Show Vietnamese lunar dates (UTC+7) in the calendar picker and below the input (`schema/v1` 1.19); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        lunar: bool,
+    },
     MultiSelect {
         /// Static choices. `None`: the renderer loads them from `GET {path}/_options/{resource}/{name}`
         /// (or `POST {path}/_options/{resource}/{field_path}` when `options_from_server` is `true`).
@@ -414,4 +447,15 @@ pub enum TextInputType {
     Email,
     Tel,
     Url,
+}
+
+/// Vietnamese business or personal identifier format validated and normalized on the server (`schema/v1` 1.19).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VnTextFormat {
+    TaxCode,
+    EnterpriseTaxCode,
+    Cccd,
+    Phone,
+    PhoneWithLandline,
 }

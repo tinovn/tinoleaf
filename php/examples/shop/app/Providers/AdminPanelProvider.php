@@ -84,6 +84,7 @@ final class AdminPanelProvider extends PanelProvider
             ->widgets([
                 DashboardWidgets::numbers(),
                 DashboardWidgets::revenueChart(),
+                DashboardWidgets::ordersByStatus(),
                 DashboardWidgets::latestOrders(),
                 DashboardWidgets::pendingOrders(),
             ]);

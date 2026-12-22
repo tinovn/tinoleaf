@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::http::{Created, Json, Request, StatusCode};
+use laravel::http::{Created, Json, Request, Response, StatusCode};
 use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::{InvalidInput, ValidationError, invalid};
@@ -21,7 +21,7 @@ use super::options::{self, PendingOptionCheck, extract_option_values};
 use super::support::{
     current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
 };
-use super::{reorder_access, repeater_write, trash, uploads};
+use super::{conflict, reorder_access, repeater_write, trash, uploads};
 use crate::action::ActionContext;
 use crate::field::{FieldSpec, evaluate_field_states, format_json_for_read, parse_json_input};
 use crate::form::Form;
@@ -132,6 +132,11 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
         data.insert(name.to_owned(), value);
     }
     let files = uploads::record_files(&panel.path, R::SLUG, &key, &form.fields, &data);
+    let version = if R::CONFLICT_CHECK {
+        Some(conflict::compute_record_version::<R>(&panel.id, &model).await?)
+    } else {
+        None
+    };
     Ok(Record {
         key,
         data,
@@ -139,12 +144,13 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
         multi_labels,
         files,
         can,
+        version,
     })
 }
 
 /// For a `MultiSelect::belongs_to_many` field: the records joined to `model` that the user may list in the
 /// related resource, in join order, each with its title (`None` when empty). `None` for any other field.
-async fn joined_titles<R: Resource>(
+pub(crate) async fn joined_titles<R: Resource>(
     panel: &Panel<R::User>,
     user: &R::User,
     field: &FieldSpec,
@@ -381,6 +387,42 @@ fn prepare_field_map(
             }
             continue;
         }
+        if let FieldKind::Text {
+            vn_format: Some(fmt),
+            phone_e164,
+            ..
+        } = &field.schema.kind
+            && !hidden_or_locked[idx]
+            && let Some(submitted) = body.get(name).cloned()
+        {
+            match submitted {
+                Value::Null => {}
+                Value::String(raw) => {
+                    if raw.trim().is_empty() {
+                        body.insert(name.clone(), Value::Null);
+                        replaced.insert(name.clone(), Value::Null);
+                    } else {
+                        match crate::vn_rules::normalize_vn_text(*fmt, *phone_e164, &raw) {
+                            Ok(normalized) => {
+                                let val = Value::String(normalized);
+                                body.insert(name.clone(), val.clone());
+                                replaced.insert(name.clone(), val);
+                            }
+                            Err(_) => {
+                                errors.add(
+                                    name.clone(),
+                                    crate::vn_rules::vn_error_message(locale, *fmt, &field.schema.label),
+                                );
+                            }
+                        }
+                    }
+                }
+                _ => {
+                    errors.add(name.clone(), crate::i18n::repeater::expect_string(locale));
+                }
+            }
+            continue;
+        }
         if let FieldKind::Repeater(rep) = &field.schema.kind {
             if hidden_or_locked[idx] {
                 continue;
@@ -539,6 +581,72 @@ pub(crate) async fn update<R: Resource>(
     raw: &str,
     request: &mut Request,
 ) -> laravel::Result<Saved> {
+    if R::CONFLICT_CHECK {
+        if !R::can_view_any(&user) {
+            return Err(forbidden());
+        }
+        let parsed_key = parse_key::<<R::Model as Model>::Key>(raw).ok_or_else(not_found)?;
+        let mut copied_files: Option<uploads::FileChanges> = None;
+        let saved = transaction::<R::Model, _>(async || {
+            let model = R::query(&user)
+                .lock_for_update()
+                .find(parsed_key)
+                .await?
+                .ok_or_else(not_found)?;
+            if !R::can_update(&user, &model) || trash::is_trashed::<R>(&model) {
+                return Err(forbidden());
+            }
+            let mut raw_body: Map<String, Value> = request.json()?;
+            let expected_version =
+                conflict::extract_expected_version(panel.locale, &mut raw_body, "_expected_version")?;
+            request.transform_input(|input| {
+                input.remove("_expected_version");
+            });
+            let form = R::form(Form::new()).into_spec();
+            if let Some(expected) = expected_version {
+                let current_version = conflict::compute_record_version::<R>(&panel.id, &model).await?;
+                if !conflict::versions_match(&expected, &current_version) {
+                    let err = conflict::build_form_conflict_error::<R>(
+                        panel,
+                        &user,
+                        &model,
+                        &form,
+                        current_version,
+                        &expected,
+                        &raw_body,
+                    )
+                    .await?;
+                    return Err(conflict::abort_conflict(err));
+                }
+            }
+            let fields = form.fields;
+            let (held, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
+            let prepared = prepare_write(panel.locale, &fields, request, Some(&held))?;
+            let files = uploads::prepare(panel, user_id, R::SLUG, &fields, request, Some(&held)).await?;
+            let input: R::UpdateInput = request.validate().await?;
+            check_field_relations(panel, &user, &fields, &prepared.body).await?;
+            let form_for_options = merged_context_form(&fields, &prepared.body, &held);
+            options::check_field_options(
+                panel.locale,
+                Arc::clone(&user),
+                Some(raw),
+                &form_for_options,
+                &prepared.option_checks,
+            )
+            .await?;
+            files.copy().await?;
+            copied_files = Some(files);
+            let model = R::update(model, input).await?;
+            save_joins::<R>(panel, &user, &fields, &model, &prepared.body).await?;
+            in_scope::<R>(&user, &model).await
+        })
+        .await;
+        if let Some(files) = copied_files {
+            files.finish(saved.is_ok()).await;
+        }
+        return Ok(Saved { key: saved? });
+    }
+
     let model = find::<R>(&user, raw).await?;
     if !R::can_update(&user, &model) {
         return Err(forbidden());
@@ -715,11 +823,11 @@ pub(crate) async fn edit<U: Authenticatable>(
     panel: Arc<Panel<U>>,
     Params((slug, key)): Params<(String, String)>,
     mut request: Request,
-) -> laravel::Result<Json<Saved>> {
+) -> laravel::Result<Response> {
     let user = Arc::new(current_user(&auth).await?);
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
     let user_id = super::auth::auth_id_text(&*user)?;
-    Ok(Json(resource.update(&panel, user, &user_id, &key, &mut request).await?))
+    conflict::into_json_response(resource.update(&panel, user, &user_id, &key, &mut request).await)
 }
 
 pub(crate) async fn delete<U: Authenticatable>(

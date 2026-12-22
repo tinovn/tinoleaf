@@ -1,0 +1,507 @@
+{
+  "tax_code": [
+    {
+      "name": "enterprise_10_viettel",
+      "raw": "0100109106",
+      "allow_personal_id": true,
+      "valid": true,
+      "normalized": "0100109106"
+    },
+    {
+      "name": "enterprise_10_fpt_trimmed",
+      "raw": "  0101248141  ",
+      "allow_personal_id": false,
+      "valid": true,
+      "normalized": "0101248141"
+    },
+    {
+      "name": "enterprise_10_vingroup_grouped_spaces",
+      "raw": "0101 245 486",
+      "allow_personal_id": false,
+      "valid": true,
+      "normalized": "0101245486"
+    },
+    {
+      "name": "enterprise_10_vinamilk_r1_check9",
+      "raw": "0300588569",
+      "allow_personal_id": true,
+      "valid": true,
+      "normalized": "0300588569"
+    },
+    {
+      "name": "enterprise_10_r10_check0",
+      "raw": "0300588590",
+      "allow_personal_id": false,
+      "valid": true,
+      "normalized": "0300588590"
+    },
+    {
+      "name": "branch_13_valid",
+      "raw": "0100109106-001",
+      "allow_personal_id": false,
+      "valid": true,
+      "normalized": "0100109106-001"
+    },
+    {
+      "name": "branch_13_spaces_around_hyphen",
+      "raw": "  0100109106 - 099  ",
+      "allow_personal_id": true,
+      "valid": true,
+      "normalized": "0100109106-099"
+    },
+    {
+      "name": "branch_13_max_999",
+      "raw": "0300588569-999",
+      "allow_personal_id": false,
+      "valid": true,
+      "normalized": "0300588569-999"
+    },
+    {
+      "name": "personal_12_allowed_in_tax_code",
+      "raw": " 079 201 001234 ",
+      "allow_personal_id": true,
+      "valid": true,
+      "normalized": "079201001234"
+    },
+    {
+      "name": "personal_12_rejected_in_enterprise_tax_code",
+      "raw": "079201001234",
+      "allow_personal_id": false,
+      "valid": false
+    },
+    {
+      "name": "personal_12_bad_century_digit_rejected_in_tax_code",
+      "raw": "079401001234",
+      "allow_personal_id": true,
+      "valid": false
+    },
+    {
+      "name": "enterprise_10_wrong_check_digit",
+      "raw": "0100109105",
+      "allow_personal_id": true,
+      "valid": false
+    },
+    {
+      "name": "enterprise_10_remainder_zero_digit_0_rejected",
+      "raw": "0100000050",
+      "allow_personal_id": true,
+      "valid": false
+    },
+    {
+      "name": "enterprise_10_remainder_zero_digit_1_rejected",
+      "raw": "0100000051",
+      "allow_personal_id": true,
+      "valid": false
+    },
+    {
+      "name": "enterprise_10_zero_province_prefix_rejected",
+      "raw": "0000109102",
+      "allow_personal_id": true,
+      "valid": false
+    },
+    {
+      "name": "enterprise_10_zero_serial_rejected",
+      "raw": "0100000003",
+      "allow_personal_id": true,
+      "valid": false
+    },
+    {
+      "name": "branch_13_suffix_000_rejected",
+      "raw": "0100109106-000",
+      "allow_personal_id": true,
+      "valid": false
+    },
+    {
+      "name": "branch_13_short_suffix_rejected",
+      "raw": "0100109106-01",
+      "allow_personal_id": true,
+      "valid": false
+    },
+    {
+      "name": "branch_13_double_hyphen_rejected",
+      "raw": "0100109106-001-002",
+      "allow_personal_id": true,
+      "valid": false
+    },
+    {
+      "name": "personal_12_with_branch_suffix_rejected",
+      "raw": "079201001234-001",
+      "allow_personal_id": true,
+      "valid": false
+    }
+  ],
+  "id_card": [
+    {
+      "name": "hanoi_20th_century_male",
+      "raw": "001095001234",
+      "valid": true,
+      "normalized": "001095001234"
+    },
+    {
+      "name": "hanoi_20th_century_female",
+      "raw": "001198001234",
+      "valid": true,
+      "normalized": "001198001234"
+    },
+    {
+      "name": "hcm_21st_century_male_grouped_spaces",
+      "raw": "  079 201 001234  ",
+      "valid": true,
+      "normalized": "079201001234"
+    },
+    {
+      "name": "camau_21st_century_female",
+      "raw": "096305001234",
+      "valid": true,
+      "normalized": "096305001234"
+    },
+    {
+      "name": "code_032_not_blocked_by_hardcoded_province_list",
+      "raw": "032201001234",
+      "valid": true,
+      "normalized": "032201001234"
+    },
+    {
+      "name": "future_province_code_097_allowed",
+      "raw": "097201001234",
+      "valid": true,
+      "normalized": "097201001234"
+    },
+    {
+      "name": "overseas_birth_registration_code_105_allowed",
+      "raw": "105201001234",
+      "valid": true,
+      "normalized": "105201001234"
+    },
+    {
+      "name": "prefix_000_rejected",
+      "raw": "000201001234",
+      "valid": false
+    },
+    {
+      "name": "fourth_digit_4_rejected",
+      "raw": "079401001234",
+      "valid": false
+    },
+    {
+      "name": "fourth_digit_9_rejected",
+      "raw": "079901001234",
+      "valid": false
+    },
+    {
+      "name": "legacy_9_digit_cmnd_rejected",
+      "raw": "025123456",
+      "valid": false
+    },
+    {
+      "name": "short_11_digits_rejected",
+      "raw": "07920100123",
+      "valid": false
+    },
+    {
+      "name": "long_13_digits_rejected",
+      "raw": "0792010012345",
+      "valid": false
+    },
+    {
+      "name": "hyphens_rejected",
+      "raw": "079-201-001234",
+      "valid": false
+    },
+    {
+      "name": "letters_rejected",
+      "raw": "07920100123a",
+      "valid": false
+    },
+    {
+      "name": "fullwidth_unicode_digits_rejected",
+      "raw": "０７９２０１００１２３４",
+      "valid": false
+    }
+  ],
+  "phone": [
+    {
+      "name": "mobile_09_local",
+      "raw": "0901234567",
+      "allow_landline": false,
+      "e164": false,
+      "valid": true,
+      "normalized": "0901234567"
+    },
+    {
+      "name": "mobile_09_to_e164",
+      "raw": "0901234567",
+      "allow_landline": false,
+      "e164": true,
+      "valid": true,
+      "normalized": "+84901234567"
+    },
+    {
+      "name": "mobile_plus84_spaces_to_local",
+      "raw": "+84 90 123 4567",
+      "allow_landline": false,
+      "e164": false,
+      "valid": true,
+      "normalized": "0901234567"
+    },
+    {
+      "name": "mobile_plus84_spaces_to_e164",
+      "raw": "+84 90 123 4567",
+      "allow_landline": false,
+      "e164": true,
+      "valid": true,
+      "normalized": "+84901234567"
+    },
+    {
+      "name": "mobile_03_dots",
+      "raw": "038.123.4567",
+      "allow_landline": false,
+      "e164": false,
+      "valid": true,
+      "normalized": "0381234567"
+    },
+    {
+      "name": "mobile_05_hyphens",
+      "raw": "056-123-4567",
+      "allow_landline": false,
+      "e164": false,
+      "valid": true,
+      "normalized": "0561234567"
+    },
+    {
+      "name": "mobile_07_parens",
+      "raw": "(070) 123-4567",
+      "allow_landline": false,
+      "e164": false,
+      "valid": true,
+      "normalized": "0701234567"
+    },
+    {
+      "name": "mobile_08_tabs_to_e164",
+      "raw": "  088\t123 4567  ",
+      "allow_landline": false,
+      "e164": true,
+      "valid": true,
+      "normalized": "+84881234567"
+    },
+    {
+      "name": "landline_hcm_rejected_when_mobile_only",
+      "raw": "028 3822 1234",
+      "allow_landline": false,
+      "e164": false,
+      "valid": false
+    },
+    {
+      "name": "landline_hcm_accepted_when_allowed",
+      "raw": "028 3822 1234",
+      "allow_landline": true,
+      "e164": false,
+      "valid": true,
+      "normalized": "02838221234"
+    },
+    {
+      "name": "landline_hanoi_plus84_to_local",
+      "raw": "+84-24-3822-1234",
+      "allow_landline": true,
+      "e164": false,
+      "valid": true,
+      "normalized": "02438221234"
+    },
+    {
+      "name": "landline_danang_parens_to_e164",
+      "raw": "(0236) 388 1234",
+      "allow_landline": true,
+      "e164": true,
+      "valid": true,
+      "normalized": "+842363881234"
+    },
+    {
+      "name": "landline_10_digits_too_short_rejected",
+      "raw": "0283822123",
+      "allow_landline": true,
+      "e164": false,
+      "valid": false
+    },
+    {
+      "name": "landline_12_digits_too_long_rejected",
+      "raw": "028382212345",
+      "allow_landline": true,
+      "e164": false,
+      "valid": false
+    },
+    {
+      "name": "legacy_01_10_digits_rejected",
+      "raw": "0123456789",
+      "allow_landline": true,
+      "e164": false,
+      "valid": false
+    },
+    {
+      "name": "legacy_016_11_digits_rejected",
+      "raw": "01681234567",
+      "allow_landline": true,
+      "e164": false,
+      "valid": false
+    },
+    {
+      "name": "invalid_04_prefix_rejected",
+      "raw": "0412345678",
+      "allow_landline": true,
+      "e164": false,
+      "valid": false
+    },
+    {
+      "name": "invalid_06_prefix_rejected",
+      "raw": "0612345678",
+      "allow_landline": true,
+      "e164": false,
+      "valid": false
+    },
+    {
+      "name": "bare_84_without_plus_rejected",
+      "raw": "84901234567",
+      "allow_landline": true,
+      "e164": false,
+      "valid": false
+    },
+    {
+      "name": "plus84_with_redundant_zero_rejected",
+      "raw": "+840901234567",
+      "allow_landline": true,
+      "e164": false,
+      "valid": false
+    },
+    {
+      "name": "foreign_country_code_rejected",
+      "raw": "+14155552671",
+      "allow_landline": true,
+      "e164": true,
+      "valid": false
+    },
+    {
+      "name": "extra_plus_sign_rejected",
+      "raw": "+84+901234567",
+      "allow_landline": false,
+      "e164": false,
+      "valid": false
+    },
+    {
+      "name": "alphabetic_characters_rejected",
+      "raw": "09012345ab",
+      "allow_landline": false,
+      "e164": false,
+      "valid": false
+    }
+  ],
+  "mask_vn_id": [
+    {
+      "name": "empty",
+      "raw": "",
+      "masked": ""
+    },
+    {
+      "name": "standard_12_digits",
+      "raw": "079201001234",
+      "masked": "********1234"
+    },
+    {
+      "name": "five_chars",
+      "raw": "12345",
+      "masked": "*2345"
+    },
+    {
+      "name": "four_chars_fully_masked",
+      "raw": "1234",
+      "masked": "****"
+    },
+    {
+      "name": "two_chars_padded_to_four_stars",
+      "raw": "99",
+      "masked": "****"
+    }
+  ],
+  "mask_vn_phone": [
+    {
+      "name": "empty",
+      "raw": "",
+      "masked": ""
+    },
+    {
+      "name": "mobile_local_10_digits",
+      "raw": "0901234567",
+      "masked": "090***4567"
+    },
+    {
+      "name": "landline_local_11_digits",
+      "raw": "02838221234",
+      "masked": "028****1234"
+    },
+    {
+      "name": "mobile_e164_12_chars",
+      "raw": "+84901234567",
+      "masked": "+8490***4567"
+    },
+    {
+      "name": "landline_e164_13_chars",
+      "raw": "+842838221234",
+      "masked": "+8428****1234"
+    },
+    {
+      "name": "abnormal_6_chars_keeps_2_end",
+      "raw": "123456",
+      "masked": "****56"
+    },
+    {
+      "name": "abnormal_4_chars_fully_masked",
+      "raw": "1234",
+      "masked": "****"
+    },
+    {
+      "name": "abnormal_2_chars_fully_masked",
+      "raw": "12",
+      "masked": "****"
+    },
+    {
+      "name": "unprefixed_8_chars_keeps_4_end",
+      "raw": "38221234",
+      "masked": "****1234"
+    }
+  ],
+  "mask": [
+    {
+      "name": "empty",
+      "raw": "",
+      "keep_start": 2,
+      "keep_end": 3,
+      "masked": ""
+    },
+    {
+      "name": "ten_digits_keep_3_3",
+      "raw": "0123456789",
+      "keep_start": 3,
+      "keep_end": 3,
+      "masked": "012****789"
+    },
+    {
+      "name": "vietnamese_utf8_scalar_values",
+      "raw": "Nguyễn Văn An",
+      "keep_start": 2,
+      "keep_end": 2,
+      "masked": "Ng*********An"
+    },
+    {
+      "name": "shorter_than_four_padded_to_four_stars",
+      "raw": "abc",
+      "keep_start": 2,
+      "keep_end": 2,
+      "masked": "****"
+    },
+    {
+      "name": "equal_to_keep_sum_six_stars",
+      "raw": "abcdef",
+      "keep_start": 3,
+      "keep_end": 3,
+      "masked": "******"
+    }
+  ]
+}

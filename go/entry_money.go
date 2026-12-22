@@ -8,6 +8,7 @@ type MoneyEntry struct {
 	entryBase
 	currency string
 	decimals *int
+	inWords  bool
 }
 
 // NewMoneyEntry returns a money entry for an integer model field pointer (VND in dong, other currencies in
@@ -25,6 +26,7 @@ func NewMoneyEntry[T IntegerValue](field *T) *MoneyEntry {
 			Currency: e.currency,
 			Decimals: cloneIntPtr(e.decimals),
 			Span:     e.span,
+			InWords:  e.inWords,
 		}
 	}
 	return e
@@ -53,5 +55,11 @@ func (e *MoneyEntry) Currency(currency string) *MoneyEntry {
 func (e *MoneyEntry) Decimals(decimals uint8) *MoneyEntry {
 	d := int(decimals)
 	e.decimals = &d
+	return e
+}
+
+// InWords displays the amount written out in words beneath the formatted number.
+func (e *MoneyEntry) InWords() *MoneyEntry {
+	e.inWords = true
 	return e
 }

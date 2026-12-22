@@ -8,15 +8,14 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::http::{Json, Request};
+use laravel::http::{IntoResponse, Json, Request, Response};
 use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::{InvalidInput, ValidationError, invalid};
 
-use super::options;
 use super::records::{check_field_relations, prepare_action_data};
 use super::support::{current_user, forbidden, not_found, parse_key, transaction};
-use super::trash;
+use super::{conflict, options, trash};
 use crate::action::{ActionContext, ResolvedAction, resolve_resource_action};
 use crate::form::Form;
 use crate::i18n::{Text, action_skipped_body, deleted_body, deleted_title, reason_too_short, trashed_title};
@@ -119,32 +118,62 @@ pub(crate) async fn custom<R: Resource>(
         return Err(forbidden());
     }
     // `ActionRequest` keeps `data` as free JSON, which request input cannot read: decode it by hand.
-    let raw: RecordInput = request.json()?;
+    // Pull `expected_version` aside first so a bad token never answers `422` before `404` / `403`.
+    let mut raw: RecordInput = request.json()?;
+    let raw_expected_version = raw.remove("expected_version");
     let body: ActionRequest = serde_json::from_value(serde_json::Value::Object(raw))
         .map_err(|err| ValidationError::Invalid(InvalidInput::new().with("body", err.to_string())))?;
     let data = body.data.unwrap_or_default();
     match action {
         ResolvedAction::Record(action) => {
-            let raw = body.key.as_deref().ok_or_else(not_found)?;
-            let key = parse_key::<<R::Model as Model>::Key>(raw).ok_or_else(not_found)?;
-            let model = trash::live::<R>(&user).find(key.clone()).await?.ok_or_else(not_found)?;
-            if !action.can_run(&user, &model) {
-                return Err(forbidden());
-            }
-            let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
-            let prepared = prepare_action_data(panel.locale, action.fields(), data)?;
-            let input = action.validate_input(Some(request), Some(&prepared.body)).await?;
-            check_field_relations(panel, &*user, action.fields(), &prepared.body).await?;
-            options::check_field_options(
-                panel.locale,
-                Arc::clone(&user),
-                Some(raw),
-                &prepared.body,
-                &prepared.option_checks,
-            )
-            .await?;
-            let ctx = context(panel, &user, reason);
-            transaction::<R::Model, _>(async move || {
+            let raw_key = body.key.as_deref().ok_or_else(not_found)?;
+            let key = parse_key::<<R::Model as Model>::Key>(raw_key).ok_or_else(not_found)?;
+            transaction::<R::Model, _>(async || {
+                let query = trash::live::<R>(&user);
+                let query = if R::CONFLICT_CHECK {
+                    query.lock_for_update()
+                } else {
+                    query
+                };
+                let model = query.find(key.clone()).await?.ok_or_else(not_found)?;
+                if !action.can_run(&user, &model) {
+                    return Err(forbidden());
+                }
+                let mut version_holder = serde_json::Map::new();
+                if let Some(val) = raw_expected_version {
+                    version_holder.insert("expected_version".to_owned(), val);
+                }
+                let expected_version =
+                    conflict::extract_expected_version(panel.locale, &mut version_holder, "expected_version")?;
+                if R::CONFLICT_CHECK
+                    && let Some(expected) = expected_version
+                {
+                    let current_version = conflict::compute_record_version::<R>(&panel.id, &model).await?;
+                    if !conflict::versions_match(&expected, &current_version) {
+                        let err = conflict::build_action_conflict_error::<R>(
+                            panel,
+                            &user,
+                            &model,
+                            current_version,
+                            &expected,
+                        )
+                        .await?;
+                        return Err(conflict::abort_conflict(err));
+                    }
+                }
+                let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
+                let prepared = prepare_action_data(panel.locale, action.fields(), data)?;
+                let input = action.validate_input(Some(request), Some(&prepared.body)).await?;
+                check_field_relations(panel, &*user, action.fields(), &prepared.body).await?;
+                options::check_field_options(
+                    panel.locale,
+                    Arc::clone(&user),
+                    Some(raw_key),
+                    &prepared.body,
+                    &prepared.option_checks,
+                )
+                .await?;
+                let ctx = context(panel, &user, reason);
                 let outcome = action.run(ctx, model, input).await?;
                 if R::query(&user).find(key).await?.is_none() {
                     return Err(forbidden());
@@ -290,20 +319,14 @@ pub(crate) async fn run<U: Authenticatable>(
     panel: Arc<Panel<U>>,
     Params((slug, action)): Params<(String, String)>,
     request: Request,
-) -> laravel::Result<Json<ActionResult>> {
+) -> laravel::Result<Response> {
     let user = current_user(&auth).await?;
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
     if action == "bulk_delete" {
-        return Ok(Json(resource.bulk_delete(&user, panel.locale, &request).await?));
+        return Ok(Json(resource.bulk_delete(&user, panel.locale, &request).await?).into_response());
     }
     if trash::is_trash_action(&action) {
-        return Ok(Json(
-            resource.trash_action(&user, panel.locale, &action, &request).await?,
-        ));
+        return Ok(Json(resource.trash_action(&user, panel.locale, &action, &request).await?).into_response());
     }
-    Ok(Json(
-        resource
-            .custom_action(&panel, Arc::new(user), &action, &request)
-            .await?,
-    ))
+    conflict::into_json_response(resource.custom_action(&panel, Arc::new(user), &action, &request).await)
 }

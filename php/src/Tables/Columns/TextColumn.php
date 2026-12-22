@@ -12,6 +12,7 @@ use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Schema\TextLink;
 use Tinoleaf\Support\BelongsToSpec;
 use Tinoleaf\Support\UrlRule;
+use Tinoleaf\Support\VnRules;
 
 /** Displays a model attribute (or related record title) as text in a table cell. */
 final class TextColumn extends Column
@@ -29,6 +30,13 @@ final class TextColumn extends Column
     private ?Closure $urlResolver = null;
 
     private bool $download = false;
+
+    /** @var 'none'|'custom'|'vn_id'|'vn_phone' */
+    private string $maskMode = 'none';
+
+    private int $maskKeepStart = 0;
+
+    private int $maskKeepEnd = 0;
 
     public static function make(string $column): self
     {
@@ -112,6 +120,39 @@ final class TextColumn extends Column
         return $this;
     }
 
+    /** Masks the cell value on the server, keeping $keepStart leading and $keepEnd trailing characters. */
+    public function mask(int $keepStart, int $keepEnd): self
+    {
+        if ($keepStart < 0 || $keepEnd < 0) {
+            throw new InvalidArgumentException("TextColumn `{$this->column}` mask({$keepStart}, {$keepEnd}) lengths must be non-negative.");
+        }
+        $this->maskMode = 'custom';
+        $this->maskKeepStart = $keepStart;
+        $this->maskKeepEnd = $keepEnd;
+
+        return $this;
+    }
+
+    /** Masks a Vietnamese citizen ID on the server, keeping only the last 4 digits (`********1234`). */
+    public function maskVnId(): self
+    {
+        $this->maskMode = 'vn_id';
+        $this->maskKeepStart = 0;
+        $this->maskKeepEnd = 4;
+
+        return $this;
+    }
+
+    /** Masks a Vietnamese phone number on the server (`090***4567` / `+8490***4567`). */
+    public function maskVnPhone(): self
+    {
+        $this->maskMode = 'vn_phone';
+        $this->maskKeepStart = 0;
+        $this->maskKeepEnd = 0;
+
+        return $this;
+    }
+
     public function name(): string
     {
         return $this->relationship !== null
@@ -152,6 +193,26 @@ final class TextColumn extends Column
     public function isDownload(): bool
     {
         return $this->download;
+    }
+
+    public function isMasked(): bool
+    {
+        return $this->maskMode !== 'none';
+    }
+
+    public function isMaskVnId(): bool
+    {
+        return $this->maskMode === 'vn_id';
+    }
+
+    public function applyMask(string $raw): string
+    {
+        return match ($this->maskMode) {
+            'custom' => VnRules::maskText($raw, $this->maskKeepStart, $this->maskKeepEnd),
+            'vn_id' => VnRules::maskVnId($raw),
+            'vn_phone' => VnRules::maskVnPhone($raw),
+            default => $raw,
+        };
     }
 
     /** Evaluates the URL callback for $record without safety filtering; returns null when unset or empty. */
@@ -204,6 +265,7 @@ final class TextColumn extends Column
             editable: $this->resolvedEditable ?? ($this->editable
                 ? new EditableCellSpec(kind: EditableCellKind::Text)
                 : null),
+            masked: $this->isMasked(),
         );
     }
 }

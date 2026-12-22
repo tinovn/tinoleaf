@@ -32,6 +32,7 @@ pub struct CsvExport<U> {
     filename: Option<String>,
     max_rows: u32,
     can_export: Option<UserPolicyFn<U>>,
+    can_export_unmasked: Option<UserPolicyFn<U>>,
 }
 
 impl<U> Clone for CsvExport<U> {
@@ -40,6 +41,7 @@ impl<U> Clone for CsvExport<U> {
             filename: self.filename.clone(),
             max_rows: self.max_rows,
             can_export: self.can_export.clone(),
+            can_export_unmasked: self.can_export_unmasked.clone(),
         }
     }
 }
@@ -56,6 +58,7 @@ impl<U> fmt::Debug for CsvExport<U> {
             .field("filename", &self.filename)
             .field("max_rows", &self.max_rows)
             .field("has_can_export", &self.can_export.is_some())
+            .field("has_can_export_unmasked", &self.can_export_unmasked.is_some())
             .finish()
     }
 }
@@ -67,6 +70,7 @@ impl<U> CsvExport<U> {
             filename: None,
             max_rows: DEFAULT_CSV_EXPORT_MAX_ROWS,
             can_export: None,
+            can_export_unmasked: None,
         }
     }
 
@@ -95,12 +99,24 @@ impl<U> CsvExport<U> {
         self
     }
 
+    /// Optional policy deciding whether `user` may export unmasked values (`GET /_export/{resource}?unmasked=1`)
+    /// when the table declares masked columns. Denies by default when omitted.
+    #[must_use]
+    pub fn can_export_unmasked<F>(mut self, f: F) -> Self
+    where
+        F: Fn(&U) -> bool + Send + Sync + 'static,
+    {
+        self.can_export_unmasked = Some(Arc::new(f));
+        self
+    }
+
     /// Builds the static schema v1 `CsvExportSpec`.
     /// The server emits it on `Table.csv_export` only when `can_export(user)` allows the user.
     pub fn to_spec(&self) -> CsvExportSpec {
         CsvExportSpec {
             filename: self.filename.clone(),
             max_rows: self.max_rows,
+            can_export_unmasked: false,
         }
     }
 }
@@ -212,6 +228,7 @@ pub(crate) struct ErasedCsvExport {
     pub(crate) has_can_export: bool,
     pub(crate) user_type: (TypeId, &'static str),
     can_export: Option<Arc<dyn Any + Send + Sync>>,
+    can_export_unmasked: Option<Arc<dyn Any + Send + Sync>>,
 }
 
 impl fmt::Debug for ErasedCsvExport {
@@ -229,11 +246,15 @@ impl ErasedCsvExport {
         let spec = export.to_spec();
         let has_can_export = export.can_export.is_some();
         let can_export = export.can_export.map(|cb| Arc::new(cb) as Arc<dyn Any + Send + Sync>);
+        let can_export_unmasked = export
+            .can_export_unmasked
+            .map(|cb| Arc::new(cb) as Arc<dyn Any + Send + Sync>);
         Self {
             spec,
             has_can_export,
             user_type: (TypeId::of::<U>(), std::any::type_name::<U>()),
             can_export,
+            can_export_unmasked,
         }
     }
 
@@ -245,6 +266,14 @@ impl ErasedCsvExport {
     /// Evaluates the configured `can_export` policy for `user`; denies by default if missing or mismatched.
     pub(crate) fn can_export<U: 'static>(&self, user: &U) -> bool {
         self.can_export
+            .as_ref()
+            .and_then(|cb| cb.downcast_ref::<UserPolicyFn<U>>())
+            .is_some_and(|cb| cb(user))
+    }
+
+    /// Evaluates the optional `can_export_unmasked` policy for `user`; denies by default if omitted.
+    pub(crate) fn can_export_unmasked<U: 'static>(&self, user: &U) -> bool {
+        self.can_export_unmasked
             .as_ref()
             .and_then(|cb| cb.downcast_ref::<UserPolicyFn<U>>())
             .is_some_and(|cb| cb(user))
@@ -318,6 +347,7 @@ mod tests {
             CsvExportSpec {
                 filename: Some("don-hang.csv".into()),
                 max_rows: 5_000,
+                can_export_unmasked: false,
             }
         );
 

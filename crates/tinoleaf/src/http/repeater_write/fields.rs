@@ -23,7 +23,45 @@ pub(super) fn validate_sub_field(
     let name = &sub.schema.name;
     let required = sub.schema.required;
     match &sub.schema.kind {
-        FieldKind::Text { max_length, .. } | FieldKind::Textarea { max_length, .. } => {
+        FieldKind::Text {
+            max_length,
+            vn_format,
+            phone_e164,
+            ..
+        } => {
+            if let Some(fmt) = vn_format
+                && let Some(val @ Value::String(s)) = submitted
+                && !is_blank(val)
+            {
+                match crate::vn_rules::normalize_vn_text(*fmt, *phone_e164, s) {
+                    Ok(normalized) => {
+                        if let Some(max) = max_length
+                            && normalized.chars().count() > *max as usize
+                        {
+                            errors.add(sub_path.to_owned(), i18n::repeater::max_length(locale, *max));
+                        }
+                        out.insert(name.clone(), Value::String(normalized));
+                    }
+                    Err(_) => {
+                        errors.add(
+                            sub_path.to_owned(),
+                            crate::vn_rules::vn_error_message(locale, *fmt, &sub.schema.label),
+                        );
+                        out.insert(name.clone(), val.clone());
+                    }
+                }
+                return;
+            }
+            validate_string_sub(locale, sub_path, name, required, submitted, out, errors, |s| {
+                if let Some(max) = max_length
+                    && s.chars().count() > *max as usize
+                {
+                    return Err(i18n::repeater::max_length(locale, *max));
+                }
+                Ok(())
+            });
+        }
+        FieldKind::Textarea { max_length, .. } => {
             validate_string_sub(locale, sub_path, name, required, submitted, out, errors, |s| {
                 if let Some(max) = max_length
                     && s.chars().count() > *max as usize
@@ -51,7 +89,7 @@ pub(super) fn validate_sub_field(
                 Ok(())
             });
         }
-        FieldKind::Date => {
+        FieldKind::Date { .. } => {
             validate_string_sub(locale, sub_path, name, required, submitted, out, errors, |s| {
                 let bytes = s.as_bytes();
                 let valid = bytes.len() == 10 && bytes[4] == b'-' && bytes[7] == b'-' && s.parse::<Date>().is_ok();
@@ -61,7 +99,7 @@ pub(super) fn validate_sub_field(
                 Ok(())
             });
         }
-        FieldKind::Datetime => {
+        FieldKind::Datetime { .. } => {
             validate_string_sub(locale, sub_path, name, required, submitted, out, errors, |s| {
                 if s.parse::<Timestamp>().is_err() {
                     return Err(i18n::repeater::expect_datetime(locale).to_owned());

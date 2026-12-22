@@ -27,4 +27,5 @@ In Tinoleaf for PHP, `Resource::form(Form $form)` describes how the create and e
 - forms/sections-and-layout | Sections and layout | Configure 1–4 column grids, `Section`, `Tab`, `Fieldset`, `->aside()` panels, and full-width spans.
 - forms/fields | Fields | Reference all fifteen PHP field builders, shared options, `Condition`, and relationship selects.
 - forms/validation | Validation | Write `Resource::rules()`, partial `PATCH` updates, and unique checks.
+- forms/optimistic-locking | Optimistic locking | Prevent concurrent lost updates with `Resource::$conflictCheck` and `409` comparison dialogs.
 :::

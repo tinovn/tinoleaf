@@ -73,6 +73,13 @@
         "link": "page"
       },
       {
+        "type": "text",
+        "name": "phone",
+        "label": "Phone",
+        "mono": true,
+        "masked": true
+      },
+      {
         "type": "number",
         "name": "weight",
         "label": "Weight",
@@ -104,7 +111,8 @@
         "summaries": [
           "sum",
           "avg"
-        ]
+        ],
+        "in_words": true
       },
       {
         "type": "badge",
@@ -137,7 +145,8 @@
         "type": "date",
         "name": "due_on",
         "label": "Due",
-        "format": "date"
+        "format": "date",
+        "lunar": true
       },
       {
         "type": "image",
@@ -284,7 +293,8 @@
     "soft_deletes": true,
     "csv_export": {
       "filename": "items.csv",
-      "max_rows": 10000
+      "max_rows": 10000,
+      "can_export_unmasked": true
     },
     "csv_import": {
       "max_rows": 1000,
@@ -387,6 +397,13 @@
             "suffix": "@"
           },
           {
+            "type": "text",
+            "name": "phone",
+            "label": "Phone",
+            "vn_format": "phone",
+            "phone_e164": true
+          },
+          {
             "type": "textarea",
             "name": "notes",
             "label": "Notes",
@@ -453,7 +470,8 @@
             "currency": "USD",
             "decimals": 2,
             "min": 0,
-            "max": 100000
+            "max": 100000,
+            "in_words": true
           },
           {
             "type": "date",
@@ -465,7 +483,8 @@
               "values": [
                 "on"
               ]
-            }
+            },
+            "lunar": true
           },
           {
             "type": "datetime",
@@ -474,7 +493,8 @@
             "disabled_when": {
               "field": "notes",
               "op": "blank"
-            }
+            },
+            "lunar": true
           },
           {
             "type": "json",
@@ -783,7 +803,8 @@
             "name": "amount",
             "label": "Amount",
             "currency": "USD",
-            "decimals": 2
+            "decimals": 2,
+            "in_words": true
           },
           {
             "type": "badge",
@@ -809,7 +830,8 @@
             "name": "due_on",
             "label": "Due",
             "format": "date",
-            "span": "full"
+            "span": "full",
+            "lunar": true
           },
           {
             "type": "image",
@@ -910,7 +932,19 @@
           "label": "14 days"
         }
       ],
-      "default_range": "14d"
+      "default_range": "14d",
+      "table_view": true,
+      "csv_download": true
+    },
+    {
+      "type": "chart",
+      "id": "orders-by-status",
+      "title": "Orders by status",
+      "span": "side",
+      "variant": "donut",
+      "format": "number",
+      "table_view": true,
+      "csv_download": true
     }
   ],
   "relations": [

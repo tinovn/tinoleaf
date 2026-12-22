@@ -1,11 +1,17 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.3.1 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.3.2 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.3.1` (đồng bộ với Rust `v0.3.1` và PHP `v0.3.1`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.3.2` (đồng bộ với Rust `v0.3.2` và PHP `v0.3.2`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở go/v0.3.2 {#da-phat-hanh-0-3-2}
+
+- **Cảnh báo khi hai người cùng sửa một bản ghi:** `Resource.ConflictCheck` bật kiểm phiên bản cho form, hộp thoại quan hệ, ô sửa nhanh và thao tác trên một bản ghi. Người lưu sau thấy bảng đối chiếu hai bên thay vì ghi đè lặng lẽ; chọn giữ bản của mình thì chỉ gửi những trường mình đã sửa. Không cần thêm cột trong cơ sở dữ liệu. (`CHANGELOG.md`)
+- **Dữ liệu kinh doanh Việt Nam:** tiền bằng chữ (`.InWords()`), kiểm mã số thuế, căn cước 12 số và số điện thoại trên máy chủ (`.VNTaxCode()`, `.VNIDCard()`, `.VNPhone()`), che dữ liệu cá nhân ở mọi đường danh sách, tìm kiếm và CSV (`.MaskVNID()`, `.MaskVNPhone()`, `.Mask(..)`) kèm quyền riêng để xuất dữ liệu gốc (`CanExportUnmasked(..)`), và ngày âm lịch tính theo `UTC+7` (`.Lunar()`). (`CHANGELOG.md`)
+- **Biểu đồ:** biểu đồ tròn (`ChartWidget.Donut()`), chuyển biểu đồ / bảng số (`.TableView(true)`), tải CSV (`.CSVDownload(true)`) và đường xu hướng nhỏ trên thẻ số liệu (`StatValue.Sparkline(..)`). (`CHANGELOG.md`)
 
 ## Đã phát hành ở go/v0.3.1 {#da-phat-hanh-0-3-1}
 
@@ -15,7 +21,7 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.
 
 - **Trang tuỳ biến, bộ chọn kỳ Tổng quan và sắp xếp/tìm theo cột quan hệ `belongs_to`:** `Panel.CustomPage(NewCustomPage[U](..))` ghép trang độc lập từ khối widget, bảng tài nguyên thu hẹp (`NewPageTable`) và biểu mẫu tuỳ biến (`NewPageForm`); `Panel.DashboardPeriod(StandardDashboardPeriod() | NewDashboardPeriod())` bổ sung mốc kỳ và khoảng tuỳ chọn kèm so sánh kỳ trước (`PeriodFromContext`, `StatValue.PreviousValue`, `ComparePrevious`); `TextColumn.Relationship` / `BelongsTo` hỗ trợ `.Sortable()` và tìm không dấu `.Searchable()` theo đúng `Query` đích trên SQLite, PostgreSQL và MySQL. Schema `v1.14` (`CHANGELOG.md`).
 - **Lọc khoảng ngày, câu điều kiện nâng cao, tuỳ chỉnh bảng và sửa trực tiếp trong ô:** `NewDateRangeFilter` có mốc nhanh theo múi giờ panel, `Table.AdvancedFilters()` / `New*FilterField` ghép điều kiện `all`/`any` (`?rules=`), `Table.Customizable()` đổi thứ tự/ẩn hiện cột và mật độ dòng (`Panel.TablePreferences()` + `CreateTablePreferencesTable`), cùng `.Editable()` sửa nhanh qua popover trên `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
-- **Dải lối tắt (tab có số đếm & góc nhìn đã lưu), quên mật khẩu và thanh tổng cột:** `Table.Tab(NewAllTableTab|NewTableTab)` kèm `_tab-counts` bất đồng bộ và `Panel.SavedViews(NewSavedViews())` cá nhân/nhóm (`CreateSavedViewsTable`); `Panel.PasswordReset(NewPasswordReset())` với liên kết ký HMAC chống dò tài khoản; và `.Sum()` / `.Avg()` / `.Min()` / `.Max()` trên `MoneyColumn` / `NumberColumn` kèm thanh tổng tức thì theo dòng đang chọn (có nút chuyển qua lại tổng toàn bảng mà không bỏ tick). Renderer lên tino-ui `2.21.0`. Schema `v1.16`–`v1.18` (`CHANGELOG.md`).
+- **Dải lối tắt (tab có số đếm & góc nhìn đã lưu), quên mật khẩu và thanh tổng cột:** `Table.Tab(NewAllTableTab|NewTableTab)` kèm `_tab-counts` bất đồng bộ và `Panel.SavedViews(NewSavedViews())` cá nhân/nhóm (`CreateSavedViewsTable`); `Panel.PasswordReset(NewPasswordReset())` với liên kết ký HMAC chống dò tài khoản; và `.Sum()` / `.Avg()` / `.Min()` / `.Max()` trên `MoneyColumn` / `NumberColumn` kèm thanh tổng tức thì theo dòng đang chọn (có nút chuyển qua lại tổng toàn bảng mà không bỏ tick). Renderer lên tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Đã phát hành ở go/v0.2.13 {#da-phat-hanh-0-2-13}
 
@@ -79,10 +85,10 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.
 
 ## Kế hoạch sau go/v0.3 {#ke-hoach-sau-0-3-0}
 
-- **Hạng mục tiếp theo và đồng bộ bản Go:** phân trang rút gọn, gộp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, khoá dòng `SELECT ... FOR UPDATE` khi cập nhật, chặn trần `2^53 - 1` ở Go và Rust, cookie thiết bị đã biết hoặc lệnh mở khoá tài khoản, và giữ đồng bộ bản Go với các phiên bản `go.laravel.com`, Rust và PHP kế tiếp (`README.md` mục Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md`).
+- **Hạng mục tiếp theo và đồng bộ bản Go:** phân trang rút gọn, gộp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, chặn trần `2^53 - 1` ở Go và Rust, cookie thiết bị đã biết hoặc lệnh mở khoá tài khoản, và giữ đồng bộ bản Go với các phiên bản `go.laravel.com`, Rust và PHP kế tiếp (`README.md` mục Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.3.1` và `v0.3.1`.
-- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `go/v0.3.1`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.3.2` và `v0.3.2`.
+- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `go/v0.3.2`.
 :::

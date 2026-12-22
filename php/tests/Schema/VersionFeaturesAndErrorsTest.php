@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Tinoleaf\Tests\Schema;
 
 use PHPUnit\Framework\TestCase;
+use Tinoleaf\Schema\ActionRequest;
 use Tinoleaf\Schema\ActionResult;
 use Tinoleaf\Schema\AttachRequest;
 use Tinoleaf\Schema\Brand;
 use Tinoleaf\Schema\BulkAction;
 use Tinoleaf\Schema\BulkActionRequest;
+use Tinoleaf\Schema\CellUpdateRequest;
+use Tinoleaf\Schema\ChartVariant;
+use Tinoleaf\Schema\ChartWidget;
 use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\ClusterNav;
 use Tinoleaf\Schema\ClusterSection;
@@ -36,6 +40,7 @@ use Tinoleaf\Schema\FilterQuery;
 use Tinoleaf\Schema\FilterRule;
 use Tinoleaf\Schema\FilterRuleOp;
 use Tinoleaf\Schema\Icon;
+use Tinoleaf\Schema\InfolistRecord;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\Schema\LoginHero;
 use Tinoleaf\Schema\Me;
@@ -45,6 +50,7 @@ use Tinoleaf\Schema\NotificationStatus;
 use Tinoleaf\Schema\Options;
 use Tinoleaf\Schema\OptionsRequest;
 use Tinoleaf\Schema\Record;
+use Tinoleaf\Schema\RecordConflictError;
 use Tinoleaf\Schema\RecordInput;
 use Tinoleaf\Schema\ReorderRequest;
 use Tinoleaf\Schema\RepeaterField;
@@ -56,12 +62,15 @@ use Tinoleaf\Schema\Saved;
 use Tinoleaf\Schema\SchemaException;
 use Tinoleaf\Schema\SectionItem;
 use Tinoleaf\Schema\SelectFilter;
+use Tinoleaf\Schema\Stat;
+use Tinoleaf\Schema\StatFormat;
 use Tinoleaf\Schema\Table;
 use Tinoleaf\Schema\TernaryFilter;
 use Tinoleaf\Schema\TextColumn;
 use Tinoleaf\Schema\TextEntry;
 use Tinoleaf\Schema\TextField;
 use Tinoleaf\Schema\TextLink;
+use Tinoleaf\Schema\VnTextFormat;
 use Tinoleaf\Schema\Widget;
 use Tinoleaf\Tests\Support\JsonSchema;
 
@@ -271,6 +280,57 @@ final class VersionFeaturesAndErrorsTest extends TestCase
             ['ActionResult', new ActionResult(
                 notification: new Notification(NotificationStatus::Success, 'Đã điền'),
                 fill_form: ['big_id' => 9007199254740993, 'tags' => ['a', 'b']],
+            )],
+            ['RecordConflictError', new RecordConflictError(
+                message: 'Bản ghi đã thay đổi.',
+                current_version: 'v1:8f3c1e09b2a44d719c6e5a013b8f24d9',
+            )],
+            ['Record', new Record(
+                key: '1',
+                data: ['name' => 'Cà phê'],
+                can: new RowCan(update: true, delete: false),
+                version: 'v1:8f3c1e09b2a44d719c6e5a013b8f24d9',
+            )],
+            ['InfolistRecord', new InfolistRecord(
+                key: '1',
+                data: ['name' => 'Cà phê'],
+                can: new RowCan(view: true, update: true, delete: false),
+                version: 'v1:8f3c1e09b2a44d719c6e5a013b8f24d9',
+            )],
+            ['Row', new Row(
+                _key: '1',
+                _can: new RowCan(update: true, delete: false),
+                values: ['name' => 'Cà phê'],
+                _version: 'v1:8f3c1e09b2a44d719c6e5a013b8f24d9',
+            )],
+            ['CellUpdateRequest', new CellUpdateRequest(
+                column: 'price',
+                value: 195000,
+                expected_version: 'v1:8f3c1e09b2a44d719c6e5a013b8f24d9',
+            )],
+            ['ActionRequest', new ActionRequest(
+                key: '1',
+                expected_version: 'v1:8f3c1e09b2a44d719c6e5a013b8f24d9',
+            )],
+            ['TextField', new TextField(
+                name: 'phone',
+                label: 'SĐT',
+                vn_format: VnTextFormat::Phone,
+                phone_e164: true,
+            )],
+            ['ChartWidget', new ChartWidget(
+                id: 'orders-by-status',
+                title: 'Tỷ trọng đơn',
+                variant: ChartVariant::Donut,
+                table_view: true,
+                csv_download: true,
+            )],
+            ['Stat', new Stat(
+                label: 'Doanh thu',
+                value: 140570000,
+                format: StatFormat::Money,
+                currency: 'VND',
+                sparkline: [12500000, 18400000, 28000000],
             )],
         ];
 

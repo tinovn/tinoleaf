@@ -2,20 +2,20 @@
 title: Dự án
 navTitle: Tổng quan
 sectionTitle: Dự án
-description: Cấu trúc kho mã nguồn mở, trạng thái phát hành, giấy phép MIT và nguyên tắc kỹ thuật của Tinoleaf bản Laravel Go (go/v0.3.1).
+description: Cấu trúc kho mã nguồn mở, trạng thái phát hành, giấy phép MIT và nguyên tắc kỹ thuật của Tinoleaf bản Laravel Go (go/v0.3.2).
 order: 130
 ---
 
-Tinoleaf được phát triển mã nguồn mở tại `https://github.com/tinovn/tinoleaf` theo giấy phép MIT (`LICENSE`). Cả ba bản — Laravel Go (`go/v0.3.1`, module `github.com/tinovn/tinoleaf/go`), Laravel for Rust (`v0.3.1`) và Laravel PHP (`tinovn/tinoleaf`, `v0.3.1`) — đều nằm chung trong một kho mã, dùng chung hợp đồng `schema/v1` (`1.18`) và gói giao diện React nhúng khớp từng byte (`go/dist`, `crates/tinoleaf-react/dist` và `php/dist`).
+Tinoleaf được phát triển mã nguồn mở tại `https://github.com/tinovn/tinoleaf` theo giấy phép MIT (`LICENSE`). Cả ba bản — Laravel Go (`go/v0.3.2`, module `github.com/tinovn/tinoleaf/go`), Laravel for Rust (`v0.3.2`) và Laravel PHP (`tinovn/tinoleaf`, `v0.3.2`) — đều nằm chung trong một kho mã, dùng chung hợp đồng `schema/v1` (`1.19`) và gói giao diện React nhúng khớp từng byte (`go/dist`, `crates/tinoleaf-react/dist` và `php/dist`).
 
 ## Trạng thái phát hành và tương thích {#trang-thai}
 
 | Bản | Phiên bản / thẻ | Framework & công cụ | Cơ sở dữ liệu hỗ trợ |
 | --- | --- | --- | --- |
-| Laravel Go | `go/v0.3.1` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
-| Laravel for Rust | `v0.3.1` (cài qua git; chưa phát hành lên `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (tìm tiếng Việt không dấu trên cả ba) |
-| Laravel PHP | `v0.3.1` (`tinovn/tinoleaf`) | Laravel `^13.0`, PHP `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`) | SQLite (`SqliteFold`, CI), PostgreSQL 18, MySQL 8.4 |
-| Schema & bộ hiển thị | `schema/v1` (`SchemaVersion = 1`, `1.18`) | React 19, Tailwind CSS v4, Tino Design System v2 | Hợp đồng HTTP & JSON độc lập ngôn ngữ |
+| Laravel Go | `go/v0.3.2` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
+| Laravel for Rust | `v0.3.2` (cài qua git; chưa phát hành lên `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (tìm tiếng Việt không dấu trên cả ba) |
+| Laravel PHP | `v0.3.2` (`tinovn/tinoleaf`) | Laravel `^13.0`, PHP `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`) | SQLite (`SqliteFold`, CI), PostgreSQL 18, MySQL 8.4 |
+| Schema & bộ hiển thị | `schema/v1` (`SchemaVersion = 1`, `1.19`) | React 19, Tailwind CSS v4, Tino Design System v2 | Hợp đồng HTTP & JSON độc lập ngôn ngữ |
 
 ## Cấu trúc thư mục kho mã {#cau-truc-kho-ma}
 
@@ -36,5 +36,5 @@ Vui lòng báo riêng lỗ hổng bảo mật cho nhóm phát triển thay vì m
 
 :::cards
 - project/limitations | Giới hạn đã biết ở 0.3 | Các đánh đổi phạm vi và ràng buộc kỹ thuật ghi trong `CHANGELOG.md` và `docs/quyet-dinh.md`.
-- project/roadmap | Lộ trình | Các tính năng đã ra mắt ở `go/v0.3.1` và hạng mục dự kiến cho `0.4+` kèm nguồn trích dẫn trong kho mã.
+- project/roadmap | Lộ trình | Các tính năng đã ra mắt ở `go/v0.3.2` và hạng mục dự kiến cho `0.4+` kèm nguồn trích dẫn trong kho mã.
 :::

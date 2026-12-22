@@ -1,11 +1,17 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf go/v0.2.0 to go/v0.3.1 milestones and planned capabilities after go/v0.3.1, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf go/v0.2.0 to go/v0.3.2 milestones and planned capabilities after go/v0.3.2, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.3.1` (synchronized with Rust `v0.3.1` and PHP `v0.3.1`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.3.2` (synchronized with Rust `v0.3.2` and PHP `v0.3.2`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.3.2 {#shipped-in-0-3-2}
+
+- **Warning when two people edit the same record:** `Resource.ConflictCheck` turns on version checks for forms, relation dialogs, inline cells, and single-record actions. The second save opens a comparison of both sides instead of overwriting; keeping your version sends only the fields you changed. No extra database column. (`CHANGELOG.md`)
+- **Vietnamese business data:** money in words (`.InWords()`), server-side checks for tax codes, 12-digit citizen IDs, and phone numbers (`.VNTaxCode()`, `.VNIDCard()`, `.VNPhone()`), masked columns on every list, search, and CSV path (`.MaskVNID()`, `.MaskVNPhone()`, `.Mask(..)`) with a separate permission for original values (`CanExportUnmasked(..)`), and lunar dates computed at `UTC+7` (`.Lunar()`). (`CHANGELOG.md`)
+- **Charts:** ring charts (`ChartWidget.Donut()`), a chart / table switch (`.TableView(true)`), CSV download (`.CSVDownload(true)`), and small trend lines on stat cards (`StatValue.Sparkline(..)`). (`CHANGELOG.md`)
 
 ## Shipped in go/v0.3.1 {#shipped-in-0-3-1}
 
@@ -15,7 +21,7 @@ This page tracks what shipped in `go/v0.2.0` to `go/v0.3.1` (synchronized with R
 
 - **Custom pages, dashboard period selector, and `belongs_to` sort & search:** `Panel.CustomPage(NewCustomPage[U](..))` composes standalone pages from widget groups, narrowed resource tables (`NewPageTable`), and custom forms (`NewPageForm`); `Panel.DashboardPeriod(StandardDashboardPeriod() | NewDashboardPeriod())` adds preset and custom ranges with previous-period comparison (`PeriodFromContext`, `StatValue.PreviousValue`, `ComparePrevious`); `TextColumn.Relationship` / `BelongsTo` supports `.Sortable()` and accent-insensitive `.Searchable()` scoped by target `Query` across SQLite, PostgreSQL, and MySQL. Schema `v1.14` (`CHANGELOG.md`).
 - **Date-range filters, sentence advanced filters, customizable tables, and inline cell editing:** `NewDateRangeFilter` with presets and timezone-aware ranges, `Table.AdvancedFilters()` / `New*FilterField` composable `all`/`any` rules (`?rules=`), `Table.Customizable()` with column order/visibility/density (`Panel.TablePreferences()` + `CreateTablePreferencesTable`), and `.Editable()` popover editing on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
-- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table.Tab(NewAllTableTab|NewTableTab)` with async `_tab-counts` and personal/team-shared `Panel.SavedViews(NewSavedViews())` (`CreateSavedViewsTable`); `Panel.PasswordReset(NewPasswordReset())` with enumeration-safe HMAC-signed reset links; and `MoneyColumn` / `NumberColumn` `.Sum()` / `.Avg()` / `.Min()` / `.Max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.18` (`CHANGELOG.md`).
+- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table.Tab(NewAllTableTab|NewTableTab)` with async `_tab-counts` and personal/team-shared `Panel.SavedViews(NewSavedViews())` (`CreateSavedViewsTable`); `Panel.PasswordReset(NewPasswordReset())` with enumeration-safe HMAC-signed reset links; and `MoneyColumn` / `NumberColumn` `.Sum()` / `.Avg()` / `.Min()` / `.Max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Shipped in go/v0.2.13 {#shipped-in-0-2-13}
 
@@ -79,10 +85,10 @@ This page tracks what shipped in `go/v0.2.0` to `go/v0.3.1` (synchronized with R
 
 ## Planned after go/v0.3 {#planned-after-0-3-0}
 
-- **Later and cross-edition parity:** simple pagination, accent folding beyond Vietnamese letters, per-row relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, `SELECT ... FOR UPDATE` row locking on updates, safe integer caps in Go and Rust, known-device cookie or account-unlock command, and keeping Go parity with future `go.laravel.com`, Rust, and PHP releases (`README.md` §Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md`).
+- **Later and cross-edition parity:** simple pagination, accent folding beyond Vietnamese letters, per-row relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, safe integer caps in Go and Rust, known-device cookie or account-unlock command, and keeping Go parity with future `go.laravel.com`, Rust, and PHP releases (`README.md` §Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.3.1` and `v0.3.1` compatibility.
-- project/limitations | Known limitations in 0.3 | Review current `go/v0.3.1` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.3.2` and `v0.3.2` compatibility.
+- project/limitations | Known limitations in 0.3 | Review current `go/v0.3.2` boundaries and workarounds.
 :::

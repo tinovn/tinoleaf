@@ -93,110 +93,141 @@ func (c *compiledResource[M, U]) updateCell(r *web.Request, p *Panel[U], user *U
 	if ok, err := c.canViewAny(r, user); err != nil || !ok {
 		return web.Fail(forbiddenOr(err))
 	}
-	record, err := c.findIn(r, user, rawKey, scopeLive)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if ok, err := allowed(r, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil || c.m.form == nil {
-		return web.Fail(forbiddenOr(err))
+	parsedKey, ok := parseKey(c.m.model.Key.Type, rawKey)
+	if !ok {
+		return web.Fail(errNotFound)
 	}
 
-	var rawBytes []byte
-	if r.Request != nil && r.Request.Body != nil {
-		rawBytes, err = io.ReadAll(io.LimitReader(r.Request.Body, maxPageFormBodyBytes+1))
-		if err != nil {
-			return web.Fail(err)
-		}
-		if len(rawBytes) > maxPageFormBodyBytes {
-			return web.Fail(&web.Error{Status: http.StatusRequestEntityTooLarge, Message: "Payload too large."})
-		}
-		r.Request.Body = io.NopCloser(bytes.NewReader(rawBytes))
-	}
-	if len(bytes.TrimSpace(rawBytes)) == 0 {
-		return web.Fail(&web.Error{Status: http.StatusBadRequest, Message: "Invalid JSON payload."})
-	}
-	var rawObj map[string]jsontext.Value
-	if err := json.Unmarshal(rawBytes, &rawObj); err != nil || rawObj == nil {
-		return web.Fail(&web.Error{Status: http.StatusBadRequest, Message: "Invalid JSON payload."})
-	}
-
-	locale := p.locale
-	for k := range rawObj {
-		if k != "column" && k != "value" {
-			return web.Fail(cellSingleFieldError("column", textCellRequestInvalid.in(locale)))
-		}
-	}
-
-	rawColVal, hasCol := rawObj["column"]
-	if !hasCol || rawColVal.Kind() != '"' {
-		return web.Fail(cellSingleFieldError("column", textCellColumnNotEditable.in(locale)))
-	}
-	var requestedCol string
-	if err := json.Unmarshal(rawColVal, &requestedCol); err != nil {
-		return web.Fail(cellSingleFieldError("column", textCellColumnNotEditable.in(locale)))
-	}
-
-	var colSpec *compiledColumn
-	for i := range c.m.table.columns {
-		cc := &c.m.table.columns[i]
-		if cc.editable && cc.relation == nil && cc.url == nil && cc.name == requestedCol {
-			colSpec = cc
-			break
-		}
-	}
-	if colSpec == nil {
-		return web.Fail(cellSingleFieldError("column", textCellColumnNotEditable.in(locale)))
-	}
-	// Always take the field name from the server's column declaration, never the client string.
-	colName := colSpec.source.Name
-	editableSpec := columnEditableSpec(colSpec.node)
-	if editableSpec == nil {
-		return web.Fail(cellSingleFieldError("column", textCellColumnNotEditable.in(locale)))
-	}
-
-	var field *compiledField
-	for i := range c.m.form.fields {
-		if c.m.form.fields[i].name == colName {
-			field = &c.m.form.fields[i]
-			break
-		}
-	}
-	if field == nil {
-		return web.Fail(cellSingleFieldError("column", textCellColumnNotEditable.in(locale)))
-	}
-	if field.disabled || field.relation != nil || field.manyToMany != "" || field.joinIndex != nil {
-		return web.Fail(cellSingleFieldError(colName, textCellFieldLocked.in(locale)))
-	}
-
-	rawValue, hasValue := rawObj["value"]
-	if !hasValue || len(rawValue) == 0 || rawValue.Kind() == '[' || rawValue.Kind() == '{' {
-		return web.Fail(cellSingleFieldError(colName, textCellRequestInvalid.in(locale)))
-	}
-
-	hidden, locked := evaluateStoredFieldConditions(record, c.m.form.fields)
-	if hidden[colName] || locked[colName] {
-		return web.Fail(cellSingleFieldError(colName, textCellFieldLocked.in(locale)))
-	}
-
-	normalized, err := validateCellScalar(locale, colName, field.label, editableSpec, rawValue)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	singleBody := map[string]jsontext.Value{colName: normalized}
-	nr, err := rewriteJSONRequest(r, singleBody)
-	if err != nil {
-		return web.Fail(err)
-	}
-	input := c.def.Update.newInput()
-	if err := nr.ValidateInto(input); err != nil {
-		return web.Fail(err)
-	}
-
-	// Single-column update inside a transaction: never runs saveJoins or upload sync, and rolls back
-	// with 403 if the updated record leaves live Query(user).
 	var savedKey string
-	err = db.Transaction(r, func(ctx context.Context) error {
+	err := db.Transaction(r, func(ctx context.Context) error {
+		q := c.query(ctx, user, scopeLive)
+		if c.m.conflictCheck {
+			q = q.LockForUpdate()
+		}
+		found, err := q.Find(ctx, parsedKey)
+		if db.IsNotFound(err) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		record := &found
+		if ok, err := allowed(ctx, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil || c.m.form == nil {
+			return forbiddenOr(err)
+		}
+
+		var rawBytes []byte
+		if r.Request != nil && r.Request.Body != nil {
+			rawBytes, err = io.ReadAll(io.LimitReader(r.Request.Body, maxPageFormBodyBytes+1))
+			if err != nil {
+				return err
+			}
+			if len(rawBytes) > maxPageFormBodyBytes {
+				return &web.Error{Status: http.StatusRequestEntityTooLarge, Message: "Payload too large."}
+			}
+			r.Request.Body = io.NopCloser(bytes.NewReader(rawBytes))
+		}
+		if len(bytes.TrimSpace(rawBytes)) == 0 {
+			return &web.Error{Status: http.StatusBadRequest, Message: "Invalid JSON payload."}
+		}
+		var rawObj map[string]jsontext.Value
+		if err := json.Unmarshal(rawBytes, &rawObj); err != nil || rawObj == nil {
+			return &web.Error{Status: http.StatusBadRequest, Message: "Invalid JSON payload."}
+		}
+
+		locale := p.locale
+		for k := range rawObj {
+			if k != "column" && k != "value" && k != "expected_version" {
+				return cellSingleFieldError("column", textCellRequestInvalid.in(locale))
+			}
+		}
+
+		rawColVal, hasCol := rawObj["column"]
+		if !hasCol || rawColVal.Kind() != '"' {
+			return cellSingleFieldError("column", textCellColumnNotEditable.in(locale))
+		}
+		var requestedCol string
+		if err := json.Unmarshal(rawColVal, &requestedCol); err != nil {
+			return cellSingleFieldError("column", textCellColumnNotEditable.in(locale))
+		}
+
+		var colSpec *compiledColumn
+		for i := range c.m.table.columns {
+			cc := &c.m.table.columns[i]
+			if cc.editable && cc.relation == nil && cc.url == nil && cc.name == requestedCol {
+				colSpec = cc
+				break
+			}
+		}
+		if colSpec == nil {
+			return cellSingleFieldError("column", textCellColumnNotEditable.in(locale))
+		}
+		// Always take the field name from the server's column declaration, never the client string.
+		colName := colSpec.source.Name
+		editableSpec := columnEditableSpec(colSpec.node)
+		if editableSpec == nil {
+			return cellSingleFieldError("column", textCellColumnNotEditable.in(locale))
+		}
+
+		var field *compiledField
+		for i := range c.m.form.fields {
+			if c.m.form.fields[i].name == colName {
+				field = &c.m.form.fields[i]
+				break
+			}
+		}
+		if field == nil {
+			return cellSingleFieldError("column", textCellColumnNotEditable.in(locale))
+		}
+		if field.disabled || field.relation != nil || field.manyToMany != "" || field.joinIndex != nil {
+			return cellSingleFieldError(colName, textCellFieldLocked.in(locale))
+		}
+
+		expected, hasExpected, err := extractExpectedVersion(locale, rawObj, "expected_version")
+		if err != nil {
+			return err
+		}
+		if c.m.conflictCheck && hasExpected {
+			currentVersion, err := c.computeRecordVersion(ctx, p.id, record)
+			if err != nil {
+				return err
+			}
+			if !versionsMatch(expected, currentVersion) {
+				conflictErr, err := c.buildCellConflictError(ctx, p, record, colSpec, currentVersion)
+				if err != nil {
+					return err
+				}
+				return &conflictAbortError{err: conflictErr}
+			}
+		}
+
+		rawValue, hasValue := rawObj["value"]
+		if !hasValue || len(rawValue) == 0 || rawValue.Kind() == '[' || rawValue.Kind() == '{' {
+			return cellSingleFieldError(colName, textCellRequestInvalid.in(locale))
+		}
+
+		hidden, locked := evaluateStoredFieldConditions(record, c.m.form.fields)
+		if hidden[colName] || locked[colName] {
+			return cellSingleFieldError(colName, textCellFieldLocked.in(locale))
+		}
+
+		normalized, err := validateCellScalar(locale, colName, field.label, field.vnFormat, field.phoneE164, editableSpec, rawValue)
+		if err != nil {
+			return err
+		}
+
+		singleBody := map[string]jsontext.Value{colName: normalized}
+		nr, err := rewriteJSONRequest(r.WithContext(ctx), singleBody)
+		if err != nil {
+			return err
+		}
+		input := c.def.Update.newInput()
+		if err := nr.ValidateInto(input); err != nil {
+			return err
+		}
+
+		// Single-column update inside the same transaction: never runs saveJoins or upload sync, and rolls
+		// back with 403 if the updated record leaves live Query(user).
 		if err := c.def.Update.update(ctx, user, record, input); err != nil {
 			return err
 		}
@@ -213,10 +244,7 @@ func (c *compiledResource[M, U]) updateCell(r *web.Request, p *Panel[U], user *U
 		savedKey = key
 		return nil
 	})
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(schema.Saved{Key: savedKey})
+	return respondOrFail(err, schema.Saved{Key: savedKey})
 }
 
 func cellSingleFieldError(field, message string) error {
@@ -236,6 +264,8 @@ func validateCellScalar(
 	locale Locale,
 	colName string,
 	label string,
+	vnFormat schema.VNTextFormat,
+	phoneE164 bool,
 	spec *schema.EditableCellSpec,
 	raw jsontext.Value,
 ) (jsontext.Value, error) {
@@ -259,10 +289,18 @@ func validateCellScalar(
 				}
 				return jsontext.Value("null"), nil
 			}
-			if spec.MaxLength > 0 && utf8.RuneCountInString(trimmed) > spec.MaxLength {
+			effective := trimmed
+			if vnFormat != "" {
+				norm, err := normalizeVNText(vnFormat, phoneE164, trimmed)
+				if err != nil {
+					return nil, cellSingleFieldError(colName, vnErrorMessage(locale, vnFormat, label))
+				}
+				effective = norm
+			}
+			if spec.MaxLength > 0 && utf8.RuneCountInString(effective) > spec.MaxLength {
 				return nil, cellSingleFieldError(colName, repeaterMaxLength(locale, spec.MaxLength))
 			}
-			b, err := json.Marshal(trimmed)
+			b, err := json.Marshal(effective)
 			if err != nil {
 				return nil, err
 			}

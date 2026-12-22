@@ -40,6 +40,7 @@ pub struct Item {
     pub id: u64,
     pub title: String,
     pub subtitle: String,
+    pub phone: String,
     pub weight: f64,
     pub amount: i64,
     pub state: String,
@@ -706,6 +707,7 @@ fn every_kind_equals_the_all_kinds_fixture() {
                 .limit(60)
                 .url(|item: &Item| Some(format!("/admin/items/{}", item.id))),
         )
+        .column(TextColumn::make(Item::phone).mono().mask_vn_phone())
         .column(
             NumberColumn::make(Item::weight)
                 .decimals(2)
@@ -714,10 +716,17 @@ fn every_kind_equals_the_all_kinds_fixture() {
                 .min()
                 .max(),
         )
-        .column(MoneyColumn::make(Item::amount).currency("USD").decimals(2).sum().avg())
+        .column(
+            MoneyColumn::make(Item::amount)
+                .currency("USD")
+                .decimals(2)
+                .sum()
+                .avg()
+                .in_words(),
+        )
         .column(BadgeColumn::make(Item::state).option("on", "On", Color::Success))
         .column(ToggleColumn::make(Item::enabled))
-        .column(DateColumn::make(Item::due_on).label("Due"))
+        .column(DateColumn::make(Item::due_on).label("Due").lunar())
         .filter(
             SelectFilter::make(Item::state)
                 .options([("on", "On"), ("off", "Off")])
@@ -765,6 +774,7 @@ fn every_kind_equals_the_all_kinds_fixture() {
                         .mono()
                         .suffix("@"),
                 )
+                .field(TextInput::make(Item::phone).vn_phone().vn_phone_e164())
                 .field(
                     Textarea::make(Item::notes)
                         .disabled_when(When::eq(Item::enabled, false))
@@ -788,17 +798,20 @@ fn every_kind_equals_the_all_kinds_fixture() {
                         .currency("USD")
                         .decimals(2)
                         .min(0)
-                        .max(100_000),
+                        .max(100_000)
+                        .in_words(),
                 )
                 .field(
                     DatePicker::make(Item::due_on)
                         .label("Due")
-                        .disabled_when(When::not_in(Item::state, ["on"])),
+                        .disabled_when(When::not_in(Item::state, ["on"]))
+                        .lunar(),
                 )
                 .field(
                     DateTimePicker::make(Item::starts_at)
                         .label("Starts")
-                        .disabled_when(When::blank(Item::notes)),
+                        .disabled_when(When::blank(Item::notes))
+                        .lunar(),
                 )
                 .field(
                     JsonInput::make(Item::metadata)

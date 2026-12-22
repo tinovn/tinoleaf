@@ -66,6 +66,24 @@ func (p *Panel[U]) importCSV(r *web.Request) *web.Response {
 	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response { return res.importCSV(r, p, user) })
 }
 
+func classifyUnmaskedQuery(query url.Values) (wantUnmasked bool, valid bool) {
+	vals, exists := query["unmasked"]
+	if !exists || len(vals) == 0 {
+		return false, true
+	}
+	if len(vals) > 1 {
+		return false, false
+	}
+	switch strings.TrimSpace(vals[0]) {
+	case "", "0", "false":
+		return false, true
+	case "1", "true":
+		return true, true
+	default:
+		return false, false
+	}
+}
+
 // exportCSV answers GET _export/{resource}: the rows the list query matches (or the ids[] it selects), at
 // most max_rows, as a CSV file of the table's declared columns.
 func (c *compiledResource[M, U]) exportCSV(r *web.Request, p *Panel[U], user *U) *web.Response {
@@ -79,8 +97,26 @@ func (c *compiledResource[M, U]) exportCSV(r *web.Request, p *Panel[U], user *U)
 	if ok, err := export.canExport(r, user); err != nil || !ok {
 		return web.Fail(forbiddenOr(err))
 	}
+	qParams := r.URL.Query()
+	// Check both `unmasked` and array-style `unmasked[]` so 403 always beats 429 and 422 for unauthorized users.
+	wantUnmasked, validUnmasked := classifyUnmaskedQuery(qParams)
+	if _, hasArray := qParams["unmasked[]"]; hasArray {
+		validUnmasked = false
+	}
+	if wantUnmasked || !validUnmasked {
+		ok, err := false, error(nil)
+		if export.canExportUnmasked != nil {
+			ok, err = export.canExportUnmasked(r, user)
+		}
+		if err != nil || !ok {
+			return web.Fail(forbiddenOr(err))
+		}
+	}
 	if err := p.csvAttempt(r, user); err != nil {
 		return web.Fail(err)
+	}
+	if !validUnmasked {
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "unmasked", Messages: []string{invalidUnmaskedMessage(p.locale)}}}})
 	}
 	var narrow func(*model.Builder[M]) *model.Builder[M]
 	if ids, ok := r.URL.Query()["ids[]"]; ok {
@@ -112,7 +148,7 @@ func (c *compiledResource[M, U]) exportCSV(r *web.Request, p *Panel[U], user *U)
 		if err != nil {
 			return web.Fail(err)
 		}
-		rows, err := c.project(r, p, user, columns, records)
+		rows, err := c.projectWithMask(r, p, user, columns, records, !wantUnmasked)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -203,6 +239,14 @@ func (c *compiledResource[M, U]) csvOffers(ctx context.Context, user *U) (*schem
 		}
 		if ok {
 			spec := e.spec
+			hasMasked := slices.ContainsFunc(c.m.table.columns, func(col compiledColumn) bool { return col.mask.enabled() })
+			if hasMasked && e.canExportUnmasked != nil {
+				unmaskedOK, err := e.canExportUnmasked(ctx, user)
+				if err != nil {
+					return nil, nil, err
+				}
+				spec.CanExportUnmasked = unmaskedOK
+			}
 			export = &spec
 		}
 	}
@@ -310,6 +354,25 @@ func (c *compiledResource[M, U]) importCSV(r *web.Request, p *Panel[U], user *U)
 // create input as a form of its own (each cell as a form field), so the input reads it exactly as it reads
 // a submitted form; it runs on ctx, inside the import's transaction.
 func (c *compiledResource[M, U]) importRow(ctx context.Context, r *web.Request, p *Panel[U], user *U, cells map[string]string) (*web.InputError, error) {
+	var vnErrs validation.Errors
+	for _, f := range c.m.form.fields {
+		if f.disabled || f.vnFormat == "" {
+			continue
+		}
+		rawVal, ok := cells[f.name]
+		if !ok || strings.TrimSpace(rawVal) == "" {
+			continue
+		}
+		norm, err := normalizeVNText(f.vnFormat, f.phoneE164, rawVal)
+		if err != nil {
+			vnErrs.Add(f.name, vnErrorMessage(p.locale, f.vnFormat, f.label))
+			continue
+		}
+		cells[f.name] = norm
+	}
+	if len(vnErrs) > 0 {
+		return &web.InputError{Fields: vnErrs}, nil
+	}
 	form := url.Values{}
 	body := map[string]jsontext.Value{}
 	for name, value := range cells {

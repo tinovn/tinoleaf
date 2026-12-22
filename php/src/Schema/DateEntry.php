@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tinoleaf\Schema;
 
 use JsonSerializable;
+use Tinoleaf\Schema\Attributes\ValueKind;
 
 /** Read-only date or datetime infolist entry ($defs/DateEntry). */
 final readonly class DateEntry implements Entry, JsonSerializable
@@ -20,6 +21,8 @@ final readonly class DateEntry implements Entry, JsonSerializable
         public string $label,
         public DateFormat $format,
         public ?EntrySpan $span = null,
+        #[ValueKind('const_true')]
+        public bool $lunar = false,
     ) {
         $this->type = self::TYPE;
     }

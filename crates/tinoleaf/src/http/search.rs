@@ -83,11 +83,18 @@ pub(crate) async fn hits<R: Resource>(path: &str, user: &R::User, q: &str) -> la
         .limit(PER_RESOURCE)
         .get()
         .await?;
+    let table_spec = R::table(crate::table::Table::new()).into_spec();
+    let masked_columns: Vec<(&'static str, crate::vn_rules::MaskMode)> = table_spec
+        .columns
+        .iter()
+        .filter(|col| col.relation.is_none())
+        .filter_map(|col| Some((col.source, col.mask?)))
+        .collect();
     let has_view_page = !R::infolist(crate::infolist::Infolist::new()).into_spec().is_empty();
     models
         .iter()
         .map(|model| {
-            let (_, key) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
+            let (fields, key) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
             let viewable = R::can_view(user, model);
             let segment = encode_query(&key);
             let href = if viewable && has_view_page {
@@ -97,13 +104,30 @@ pub(crate) async fn hits<R: Resource>(path: &str, user: &R::User, q: &str) -> la
             } else {
                 format!("{path}/{}?q={}", R::SLUG, encode_query(q))
             };
+            let mut hit_title = title::<R>(model)?;
+            let mut hit_subtitle = R::global_search_subtitle(model).filter(|subtitle| !subtitle.is_empty());
+            for (source, mode) in &masked_columns {
+                if let Some(serde_json::Value::String(raw)) = fields.get(*source)
+                    && !raw.is_empty()
+                {
+                    let masked = mode.apply(raw);
+                    if hit_title.contains(raw.as_str()) {
+                        hit_title = hit_title.replace(raw.as_str(), &masked);
+                    }
+                    if let Some(sub) = &mut hit_subtitle
+                        && sub.contains(raw.as_str())
+                    {
+                        *sub = sub.replace(raw.as_str(), &masked);
+                    }
+                }
+            }
             Ok(GlobalSearchHit {
                 resource: R::SLUG.to_owned(),
                 resource_label: R::plural_label().to_owned(),
                 icon: Some(R::ICON),
                 key,
-                title: title::<R>(model)?,
-                subtitle: R::global_search_subtitle(model).filter(|subtitle| !subtitle.is_empty()),
+                title: hit_title,
+                subtitle: hit_subtitle,
                 href,
             })
         })

@@ -1,10 +1,17 @@
-// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
 // Nội dung lớp chọn ngày/giờ và khoảng ngày (tải lười qua datetime-panels-loader.ts khi người dùng mở lịch).
 // Tách khỏi datetime-input.tsx để react-day-picker và date-fns không lọt vào chunk khởi tạo của trang.
 import { useLayoutEffect, useMemo, useState } from "react";
 import { DayPicker, type DateRange, type Matcher } from "react-day-picker";
 import type { Labels } from "../labels/types";
-import { CALENDAR_COMPONENTS, TimePickerPanel, useCalendarConfig } from "./datetime-calendar";
+import {
+  CALENDAR_COMPONENTS,
+  CALENDAR_COMPONENTS_WITH_SUB,
+  DaySubContext,
+  TimePickerPanel,
+  useCalendarConfig,
+  type DaySubResolver,
+} from "./datetime-calendar";
 import {
   clampTimeToBounds,
   formatDateTimeToIso,
@@ -47,6 +54,7 @@ export interface DateTimePopoverProps {
   min?: string;
   max?: string;
   step?: number | string;
+  daySub?: DaySubResolver;
   onEmit: (iso: string) => void;
   onClose: (returnFocus: boolean) => void;
   onReady?: () => void;
@@ -60,6 +68,7 @@ export function DateTimePopoverContent({
   min,
   max,
   step,
+  daySub,
   onEmit,
   onClose,
   onReady,
@@ -68,7 +77,8 @@ export function DateTimePopoverContent({
     onReady?.();
   }, [onReady]);
 
-  const { locale, formatters, rdpLabels, classNames } = useCalendarConfig(labels, false);
+  const hasDaySub = Boolean(daySub);
+  const { locale, formatters, rdpLabels, classNames } = useCalendarConfig(labels, false, hasDaySub);
   const now = new Date();
   const today = makeLocalDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
   const minDate = type === "time" ? undefined : parseIsoDatePart(min);
@@ -145,26 +155,28 @@ export function DateTimePopoverContent({
     <div className="flex flex-col gap-3">
       <div className={type === "datetime-local" ? "flex flex-col gap-3 sm:flex-row" : undefined}>
         {type !== "time" && (
-          <DayPicker
-            mode="single"
-            required
-            locale={locale}
-            weekStartsOn={1}
-            captionLayout="dropdown"
-            navLayout="around"
-            autoFocus
-            selected={parsedDate}
-            month={displayMonth}
-            onMonthChange={setDisplayMonth}
-            startMonth={startMonth}
-            endMonth={endMonth}
-            disabled={disabledMatchers}
-            formatters={formatters}
-            labels={rdpLabels}
-            classNames={classNames}
-            components={CALENDAR_COMPONENTS}
-            onSelect={(_, triggerDate) => handleSelectDate(triggerDate)}
-          />
+          <DaySubContext.Provider value={daySub}>
+            <DayPicker
+              mode="single"
+              required
+              locale={locale}
+              weekStartsOn={1}
+              captionLayout="dropdown"
+              navLayout="around"
+              autoFocus
+              selected={parsedDate}
+              month={displayMonth}
+              onMonthChange={setDisplayMonth}
+              startMonth={startMonth}
+              endMonth={endMonth}
+              disabled={disabledMatchers}
+              formatters={formatters}
+              labels={rdpLabels}
+              classNames={classNames}
+              components={hasDaySub ? CALENDAR_COMPONENTS_WITH_SUB : CALENDAR_COMPONENTS}
+              onSelect={(_, triggerDate) => handleSelectDate(triggerDate)}
+            />
+          </DaySubContext.Provider>
         )}
         {type !== "date" && (
           <TimePickerPanel

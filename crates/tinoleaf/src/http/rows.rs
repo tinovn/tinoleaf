@@ -20,7 +20,7 @@ use crate::column::{ColumnSpec, Relation};
 use crate::commands::sensitive_fields;
 use crate::form::{Form, FormSpec};
 use crate::i18n::Text;
-use crate::link_url::{checked_link_url, checked_optional_url};
+use crate::link_url::checked_optional_url;
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{ColumnKind, ColumnSummaryValue, Row, RowAction, RowCan, SortDirection, SummaryKind};
@@ -78,7 +78,7 @@ pub(crate) async fn rows<R: Resource>(
     let mut table = R::table(Table::new()).into_spec();
     let form = R::form(Form::new()).into_spec();
     table.resolve_editable_columns(&form);
-    rows_of_inner::<R>(panel, user, query, table, Some(&form), R::query(user)).await
+    rows_of_inner::<R>(panel, user, query, table, Some(&form), false, R::query(user)).await
 }
 
 /// One page of `builder` (a narrowing of `R::query(user)`) as rows of `table`: `_rows`, and the rows of a
@@ -90,7 +90,20 @@ pub(crate) async fn rows_of<R: Resource>(
     table: TableSpec,
     builder: Builder<R::Model>,
 ) -> laravel::Result<Value> {
-    rows_of_inner::<R>(panel, user, query, table, None, builder).await
+    rows_of_inner::<R>(panel, user, query, table, None, false, builder).await
+}
+
+/// One page of `builder` for a relation manager; emits `_version` on updatable rows when `has_edit_form`
+/// is true and `R::CONFLICT_CHECK` is enabled.
+pub(crate) async fn rows_of_relation<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    query: RowsQuery,
+    table: TableSpec,
+    has_edit_form: bool,
+    builder: Builder<R::Model>,
+) -> laravel::Result<Value> {
+    rows_of_inner::<R>(panel, user, query, table, None, has_edit_form, builder).await
 }
 
 async fn rows_of_inner<R: Resource>(
@@ -99,6 +112,7 @@ async fn rows_of_inner<R: Resource>(
     query: RowsQuery,
     table: TableSpec,
     editable_form: Option<&FormSpec>,
+    emit_version_on_update: bool,
     builder: Builder<R::Model>,
 ) -> laravel::Result<Value> {
     let builder = filtered::<R>(panel, user, &query, &table, builder)?;
@@ -111,7 +125,16 @@ async fn rows_of_inner<R: Resource>(
     } else {
         BTreeMap::new()
     };
-    let rows = project_inner::<R>(panel, user, &table.columns, editable_form, page.items()).await?;
+    let rows = project_inner::<R>(
+        panel,
+        user,
+        &table.columns,
+        editable_form,
+        emit_version_on_update,
+        page.items(),
+        true,
+    )
+    .await?;
     let mut rows = rows.into_iter();
     let page = page.map(|_| rows.next().expect("one row for each model of the page"));
     let mut payload = serde_json::to_value(page)?;
@@ -436,7 +459,17 @@ pub(crate) async fn project<R: Resource>(
     columns: &[ColumnSpec],
     models: &[R::Model],
 ) -> laravel::Result<Vec<Row>> {
-    project_inner::<R>(panel, user, columns, None, models).await
+    project_inner::<R>(panel, user, columns, None, false, models, true).await
+}
+
+pub(crate) async fn project_with_mask<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    columns: &[ColumnSpec],
+    models: &[R::Model],
+    apply_mask: bool,
+) -> laravel::Result<Vec<Row>> {
+    project_inner::<R>(panel, user, columns, None, false, models, apply_mask).await
 }
 
 async fn project_inner<R: Resource>(
@@ -444,7 +477,9 @@ async fn project_inner<R: Resource>(
     user: &R::User,
     columns: &[ColumnSpec],
     editable_form: Option<&FormSpec>,
+    emit_version_on_update: bool,
     models: &[R::Model],
+    apply_mask: bool,
 ) -> laravel::Result<Vec<Row>> {
     let key = <R::Model as Model>::META.key.name();
     // `_can.view` only when the table offers the view action: asked of the policy for each row; and
@@ -519,6 +554,32 @@ async fn project_inner<R: Resource>(
         );
     }
 
+    let row_versions = if R::CONFLICT_CHECK {
+        let versioned: Vec<R::Model> = models
+            .iter()
+            .zip(&rows)
+            .filter(|(_, (_, _, can, _))| {
+                !can.trashed
+                    && ((emit_version_on_update && can.update)
+                        || !can.editable_columns.is_empty()
+                        || can.actions.values().any(|&ok| ok))
+            })
+            .map(|(m, _)| m.clone())
+            .collect();
+        super::conflict::compute_row_versions::<R>(&panel.id, &versioned).await?
+    } else {
+        HashMap::new()
+    };
+
+    let mask_by_source: HashMap<&'static str, crate::vn_rules::MaskMode> = if apply_mask {
+        columns
+            .iter()
+            .filter(|c| c.relation.is_none())
+            .filter_map(|c| Some((c.source, c.mask?)))
+            .collect()
+    } else {
+        HashMap::new()
+    };
     let mut warned_url_columns: HashSet<&str> = HashSet::new();
     Ok(models
         .iter()
@@ -527,6 +588,15 @@ async fn project_inner<R: Resource>(
             let mut values = Map::new();
             let mut media = BTreeMap::new();
             let mut urls = BTreeMap::new();
+            let masked_row_raws: Vec<&str> = if apply_mask && !mask_by_source.is_empty() {
+                mask_by_source
+                    .keys()
+                    .filter_map(|src| fields.get(*src).and_then(Value::as_str))
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            } else {
+                Vec::new()
+            };
             for column in columns {
                 let mut value = match &column.relation {
                     Some(relation) => fields
@@ -536,6 +606,15 @@ async fn project_inner<R: Resource>(
                         .unwrap_or(Value::Null),
                     None => fields.get(column.source).cloned().unwrap_or(Value::Null),
                 };
+                let mut raw_masked_col: Option<String> = None;
+                if apply_mask
+                    && let Some(mode) = column.mask
+                    && let Value::String(raw) = &value
+                    && !raw.is_empty()
+                {
+                    raw_masked_col = Some(raw.clone());
+                    value = Value::String(mode.apply(raw));
+                }
                 if matches!(column.schema.kind, ColumnKind::Image { .. }) {
                     value = uploads::first_path(&value);
                     if !value.is_null() {
@@ -544,9 +623,25 @@ async fn project_inner<R: Resource>(
                     }
                 }
                 if let Some(resolver) = &column.url
-                    && let Some(url) = checked_link_url(resolver, model, &column.schema.name, &mut warned_url_columns)
+                    && let Some(candidate) = resolver.resolve(model)
                 {
-                    urls.insert(column.schema.name.clone(), url);
+                    let leaks = apply_mask
+                        && (raw_masked_col
+                            .as_deref()
+                            .is_some_and(|raw| crate::vn_rules::masked_url_leaks_raw(&candidate, raw))
+                            || masked_row_raws
+                                .iter()
+                                .any(|raw| crate::vn_rules::masked_url_leaks_raw(&candidate, raw)));
+                    if !leaks
+                        && let Some(url) = checked_optional_url(
+                            Some(candidate),
+                            "column",
+                            &column.schema.name,
+                            &mut warned_url_columns,
+                        )
+                    {
+                        urls.insert(column.schema.name.clone(), url);
+                    }
                 }
                 values.insert(column.schema.name.clone(), value);
                 if let ColumnKind::Text {
@@ -554,18 +649,25 @@ async fn project_inner<R: Resource>(
                     ..
                 } = &column.schema.kind
                 {
-                    values.insert(
-                        description.clone(),
-                        fields.get(description).cloned().unwrap_or(Value::Null),
-                    );
+                    let mut desc_val = fields.get(description).cloned().unwrap_or(Value::Null);
+                    if apply_mask
+                        && let Some(mode) = mask_by_source.get(description.as_str())
+                        && let Value::String(raw) = &desc_val
+                        && !raw.is_empty()
+                    {
+                        desc_val = Value::String(mode.apply(raw));
+                    }
+                    values.insert(description.clone(), desc_val);
                 }
             }
+            let version = row_versions.get(&key).cloned();
             Row {
                 key,
                 can,
                 media,
                 urls,
                 action_urls,
+                version,
                 values,
             }
         })

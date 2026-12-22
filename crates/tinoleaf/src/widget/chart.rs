@@ -58,6 +58,8 @@ pub struct ChartWidget<U> {
     every: Option<u8>,
     ranges: Vec<ChartRangeOption>,
     default_range: Option<String>,
+    table_view: bool,
+    csv_download: bool,
     fetch: Option<ChartFetch<U>>,
 }
 
@@ -78,6 +80,8 @@ impl<U: Send + Sync + 'static> ChartWidget<U> {
             every: None,
             ranges: Vec::new(),
             default_range: None,
+            table_view: false,
+            csv_download: false,
             fetch: None,
         }
     }
@@ -135,6 +139,27 @@ impl<U: Send + Sync + 'static> ChartWidget<U> {
     #[must_use]
     pub fn area_hero(mut self) -> Self {
         self.variant = ChartVariant::AreaHero;
+        self
+    }
+
+    /// Proportional ring chart (`DonutChart`): single non-negative series, up to 6 slices + "Khác".
+    #[must_use]
+    pub fn donut(mut self) -> Self {
+        self.variant = ChartVariant::Donut;
+        self
+    }
+
+    /// Enables the "Biểu đồ | Bảng số" toggle in the card header. Default: `false` (off).
+    #[must_use]
+    pub fn table_view(mut self, enabled: bool) -> Self {
+        self.table_view = enabled;
+        self
+    }
+
+    /// Enables the client-side CSV download button in the card header. Default: `false` (off).
+    #[must_use]
+    pub fn csv_download(mut self, enabled: bool) -> Self {
+        self.csv_download = enabled;
         self
     }
 
@@ -297,6 +322,8 @@ impl<U: Send + Sync + 'static> ChartWidget<U> {
             every: self.every,
             ranges: self.ranges.clone(),
             default_range: self.default_range.clone(),
+            table_view: self.table_view,
+            csv_download: self.csv_download,
         })
     }
 
@@ -579,6 +606,15 @@ fn validate_chart_data(id: &str, variant: ChartVariant, raw: ChartData) -> larav
             ),
         ));
     }
+    if variant == ChartVariant::Donut && raw.series.len() > 1 {
+        return Err(laravel::abort_with(
+            500,
+            format!(
+                "chart widget `{id}` with variant `donut` returned {} series; at most 1 is allowed",
+                raw.series.len()
+            ),
+        ));
+    }
 
     let expected_len = raw.labels.len();
     let mut series = Vec::with_capacity(raw.series.len());
@@ -610,6 +646,15 @@ fn validate_chart_data(id: &str, variant: ChartVariant, raw: ChartData) -> larav
                     ),
                 ));
             };
+            if variant == ChartVariant::Donut && number.as_f64().is_some_and(|n| n < 0.0) {
+                return Err(laravel::abort_with(
+                    500,
+                    format!(
+                        "chart widget `{id}` with variant `donut` series `{}` has a negative value at index {point_index}",
+                        entry.name
+                    ),
+                ));
+            }
             values.push(number);
         }
         series.push(ChartSeriesData {

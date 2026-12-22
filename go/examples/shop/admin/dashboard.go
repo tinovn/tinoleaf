@@ -97,19 +97,25 @@ func PendingOrders(orders orderResource) *tinoleaf.TableWidget[models.Order, mod
 func revenue(orders orderResource) func(widgetContext) (tinoleaf.StatValue, error) {
 	return func(ctx widgetContext) (tinoleaf.StatValue, error) {
 		current, previous := activeWindows(ctx)
-		sum := func(p period) (int64, error) {
-			return orders.Query(ctx, ctx.User).
-				Where("placed_at", ">=", p.from).Where("placed_at", "<", p.to).
-				WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid}).
-				Sum[int64](ctx, "total")
-		}
-		now, err := sum(current)
+		rows, err := orders.Query(ctx, ctx.User).
+			Where("placed_at", ">=", current.from).Where("placed_at", "<", current.to).
+			WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid}).
+			Get(ctx)
 		if err != nil {
 			return tinoleaf.StatValue{}, err
 		}
-		val := tinoleaf.Value(now)
+		var now int64
+		points := make([]timedValue, len(rows))
+		for i, item := range rows {
+			now += item.Total
+			points[i] = timedValue{at: item.PlacedAt, value: item.Total}
+		}
+		val := tinoleaf.Value(now).Sparkline(bucketSparkline(current, ctx.Timezone, points))
 		if previous != nil {
-			before, err := sum(*previous)
+			before, err := orders.Query(ctx, ctx.User).
+				Where("placed_at", ">=", previous.from).Where("placed_at", "<", previous.to).
+				WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid}).
+				Sum[int64](ctx, "total")
 			if err != nil {
 				return tinoleaf.StatValue{}, err
 			}
@@ -151,32 +157,42 @@ func orderCount(orders orderResource) func(widgetContext) (tinoleaf.StatValue, e
 func averageOrderValue(orders orderResource) func(widgetContext) (tinoleaf.StatValue, error) {
 	return func(ctx widgetContext) (tinoleaf.StatValue, error) {
 		current, previous := activeWindows(ctx)
-		avg := func(p period) (int64, error) {
-			q := orders.Query(ctx, ctx.User).
-				Where("placed_at", ">=", p.from).Where("placed_at", "<", p.to).
-				WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid})
-			n, err := q.Count(ctx)
-			if err != nil || n == 0 {
-				return 0, err
-			}
-			sum, err := orders.Query(ctx, ctx.User).
-				Where("placed_at", ">=", p.from).Where("placed_at", "<", p.to).
-				WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid}).
-				Sum[int64](ctx, "total")
-			if err != nil {
-				return 0, err
-			}
-			return sum / int64(n), nil
-		}
-		now, err := avg(current)
+		rows, err := orders.Query(ctx, ctx.User).
+			Where("placed_at", ">=", current.from).Where("placed_at", "<", current.to).
+			WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid}).
+			Get(ctx)
 		if err != nil {
 			return tinoleaf.StatValue{}, err
 		}
-		val := tinoleaf.Value(now)
+		var sum int64
+		points := make([]timedValue, len(rows))
+		for i, item := range rows {
+			sum += item.Total
+			points[i] = timedValue{at: item.PlacedAt, value: item.Total}
+		}
+		var now int64
+		if len(rows) > 0 {
+			now = sum / int64(len(rows))
+		}
+		val := tinoleaf.Value(now).Sparkline(bucketAverageSparkline(current, ctx.Timezone, points))
 		if previous != nil {
-			before, err := avg(*previous)
+			q := orders.Query(ctx, ctx.User).
+				Where("placed_at", ">=", previous.from).Where("placed_at", "<", previous.to).
+				WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid})
+			n, err := q.Count(ctx)
 			if err != nil {
 				return tinoleaf.StatValue{}, err
+			}
+			var before int64
+			if n > 0 {
+				prevSum, err := orders.Query(ctx, ctx.User).
+					Where("placed_at", ">=", previous.from).Where("placed_at", "<", previous.to).
+					WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid}).
+					Sum[int64](ctx, "total")
+				if err != nil {
+					return tinoleaf.StatValue{}, err
+				}
+				before = prevSum / int64(n)
 			}
 			val = val.ComparePrevious(float64(now), float64(before))
 		}
@@ -211,13 +227,67 @@ func RevenueChart(orders orderResource) *tinoleaf.ChartWidget[models.User] {
 	return tinoleaf.NewChartWidget[models.User]("revenue-chart", "Doanh thu theo ngày").
 		Subtitle("Đơn đã thanh toán theo múi giờ cửa hàng").
 		Bar().
-		Span(schema.WidgetSpanFull).
+		Span(schema.WidgetSpanMain).
 		Money("VND").
 		YAxis(true).
 		HighlightLast(true).
 		Every(2).
+		TableView(true).
+		CSVDownload(true).
 		CanView(orders.CanViewAny).
 		Load(dailyRevenue(orders))
+}
+
+// OrdersByStatus is the order-status donut chart for the active dashboard period with table view and CSV download.
+func OrdersByStatus(orders orderResource) *tinoleaf.ChartWidget[models.User] {
+	return tinoleaf.NewChartWidget[models.User]("orders-by-status", "Tỷ trọng đơn theo trạng thái").
+		Donut().
+		Span(schema.WidgetSpanSide).
+		Number().
+		TableView(true).
+		CSVDownload(true).
+		CanView(orders.CanViewAny).
+		Load(statusBreakdown(orders))
+}
+
+func statusBreakdown(orders orderResource) func(widgetContext) (tinoleaf.ChartData, error) {
+	return func(ctx widgetContext) (tinoleaf.ChartData, error) {
+		current, _ := activeWindows(ctx)
+		rows, err := orders.Query(ctx, ctx.User).
+			Where("placed_at", ">=", current.from).Where("placed_at", "<", current.to).
+			Get(ctx)
+		if err != nil {
+			return tinoleaf.ChartData{}, err
+		}
+		orderStatuses := []struct {
+			status models.OrderStatus
+			label  string
+		}{
+			{models.OrderStatusPaid, "Đã thanh toán"},
+			{models.OrderStatusShip, "Đang giao"},
+			{models.OrderStatusNew, "Chờ xử lý"},
+			{models.OrderStatusCancel, "Đã huỷ"},
+			{models.OrderStatusRefund, "Hoàn tiền"},
+		}
+		counts := make([]float64, len(orderStatuses))
+		var total int64
+		for _, item := range rows {
+			for idx, entry := range orderStatuses {
+				if entry.status == item.Status {
+					counts[idx]++
+					total++
+					break
+				}
+			}
+		}
+		labels := make([]string, len(orderStatuses))
+		for idx, entry := range orderStatuses {
+			labels[idx] = entry.label
+		}
+		return tinoleaf.NewChartData(labels).
+			Summary(formatGrouped(total)).
+			Series(tinoleaf.NewChartSeries("Số đơn", counts)), nil
+	}
 }
 
 func dailyRevenue(orders orderResource) func(widgetContext) (tinoleaf.ChartData, error) {
@@ -296,7 +366,7 @@ func dailyRevenue(orders orderResource) func(widgetContext) (tinoleaf.ChartData,
 
 // docs:end
 
-func formatVND(amount int64) string {
+func formatGrouped(amount int64) string {
 	negative := amount < 0
 	var digits string
 	if negative {
@@ -314,8 +384,85 @@ func formatVND(amount int64) string {
 		}
 		b.WriteByte(digits[i])
 	}
-	b.WriteString(" đ")
 	return b.String()
+}
+
+func formatVND(amount int64) string {
+	return formatGrouped(amount) + " đ"
+}
+
+type timedValue struct {
+	at    time.Time
+	value int64
+}
+
+func bucketSparkline(window period, zone *time.Location, items []timedValue) []float64 {
+	startLocal := window.from.In(zone)
+	endLocal := window.to.In(zone)
+	endDate := endLocal.Format("2006-01-02")
+	indexByDate := map[string]int{}
+	cursor := time.Date(startLocal.Year(), startLocal.Month(), startLocal.Day(), 0, 0, 0, 0, zone)
+	days := 0
+	for cursor.Format("2006-01-02") < endDate && days < 732 {
+		indexByDate[cursor.Format("2006-01-02")] = days
+		days++
+		cursor = cursor.AddDate(0, 0, 1)
+	}
+	if days < 2 {
+		return nil
+	}
+	bucketSize := (days + 59) / 60
+	if bucketSize < 1 {
+		bucketSize = 1
+	}
+	bucketCount := (days + bucketSize - 1) / bucketSize
+	buckets := make([]float64, bucketCount)
+	for _, item := range items {
+		key := item.at.In(zone).Format("2006-01-02")
+		if dayIdx, ok := indexByDate[key]; ok {
+			buckets[dayIdx/bucketSize] += float64(item.value)
+		}
+	}
+	return buckets
+}
+
+func bucketAverageSparkline(window period, zone *time.Location, items []timedValue) []float64 {
+	startLocal := window.from.In(zone)
+	endLocal := window.to.In(zone)
+	endDate := endLocal.Format("2006-01-02")
+	indexByDate := map[string]int{}
+	cursor := time.Date(startLocal.Year(), startLocal.Month(), startLocal.Day(), 0, 0, 0, 0, zone)
+	days := 0
+	for cursor.Format("2006-01-02") < endDate && days < 732 {
+		indexByDate[cursor.Format("2006-01-02")] = days
+		days++
+		cursor = cursor.AddDate(0, 0, 1)
+	}
+	if days < 2 {
+		return nil
+	}
+	bucketSize := (days + 59) / 60
+	if bucketSize < 1 {
+		bucketSize = 1
+	}
+	bucketCount := (days + bucketSize - 1) / bucketSize
+	sums := make([]int64, bucketCount)
+	counts := make([]int64, bucketCount)
+	for _, item := range items {
+		key := item.at.In(zone).Format("2006-01-02")
+		if dayIdx, ok := indexByDate[key]; ok {
+			bucket := dayIdx / bucketSize
+			sums[bucket] += item.value
+			counts[bucket]++
+		}
+	}
+	points := make([]float64, 0, bucketCount)
+	for i := range bucketCount {
+		if counts[i] > 0 {
+			points = append(points, float64(sums[i]/counts[i]))
+		}
+	}
+	return points
 }
 
 func formatDelta(now, before int64) (string, schema.Color, bool) {

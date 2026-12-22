@@ -5,15 +5,20 @@ import {
   AreaChart,
   BarChart,
   Card,
+  DataTable,
   DateRangeInput,
+  DonutChart,
   DuoIcon,
   Kpi,
   KpiGrid,
   LineChart,
   Segmented,
+  Sparkline,
   StatusBadge,
   Switch,
   type BarSeries,
+  type Column as TableColumn,
+  type DonutSlice,
   type LineSeries,
 } from "@tino/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -68,6 +73,7 @@ export function ChartWidgetShowcase() {
   const en = lang === "en";
   const [variant, setVariant] = useState<ChartVariant>("bar");
   const [range, setRange] = useState<RangeKey>("14d");
+  const [view, setView] = useState<"chart" | "table">("chart");
   const barBoxRef = useRef<HTMLDivElement>(null);
   const [barWidth, setBarWidth] = useState(0);
   const isBar = variant === "bar" || variant === "grouped_bar";
@@ -109,12 +115,14 @@ export function ChartWidgetShowcase() {
         ["grouped_bar", "Grouped bar"],
         ["line", "Line"],
         ["area_hero", "Hero area"],
+        ["donut", "Donut"],
       ]
     : [
         ["bar", "Cột chồng"],
         ["grouped_bar", "Cột nhóm"],
         ["line", "Đường"],
         ["area_hero", "Vùng hero"],
+        ["donut", "Biểu đồ tròn"],
       ];
 
   const rangeOptions: Array<[RangeKey, string]> = en
@@ -155,10 +163,46 @@ export function ChartWidgetShowcase() {
     { name: storeLabel, color: "stroke-hue-blue", dot: "bg-hue-blue", values: dataset.store },
   ];
 
+  const donutSlices: DonutSlice[] = en
+    ? [
+        { label: "Paid", value: 64, strokeClass: "stroke-hue-blue", swatchClass: "bg-hue-blue" },
+        { label: "Shipping", value: 18, strokeClass: "stroke-warn-bar", swatchClass: "bg-warn-bar" },
+        { label: "Pending", value: 12, strokeClass: "stroke-hue-teal", swatchClass: "bg-hue-teal" },
+        { label: "Cancelled", value: 4, strokeClass: "stroke-hue-violet", swatchClass: "bg-hue-violet" },
+        { label: "Refunded", value: 2, strokeClass: "stroke-hue-green", swatchClass: "bg-hue-green" },
+      ]
+    : [
+        { label: "Đã thanh toán", value: 64, strokeClass: "stroke-hue-blue", swatchClass: "bg-hue-blue" },
+        { label: "Đang giao", value: 18, strokeClass: "stroke-warn-bar", swatchClass: "bg-warn-bar" },
+        { label: "Chờ xử lý", value: 12, strokeClass: "stroke-hue-teal", swatchClass: "bg-hue-teal" },
+        { label: "Đã huỷ", value: 4, strokeClass: "stroke-hue-violet", swatchClass: "bg-hue-violet" },
+        { label: "Hoàn tiền", value: 2, strokeClass: "stroke-hue-green", swatchClass: "bg-hue-green" },
+      ];
+
   const reset = () => {
     setVariant("bar");
     setRange("14d");
+    setView("chart");
   };
+
+  const viewOptions: Array<["chart" | "table", string]> = en
+    ? [
+        ["chart", "Chart"],
+        ["table", "Table"],
+      ]
+    : [
+        ["chart", "Biểu đồ"],
+        ["table", "Bảng số"],
+      ];
+
+  const viewControl = (
+    <Segmented
+      label={en ? "Chart display mode" : "Chế độ hiển thị biểu đồ"}
+      value={view}
+      options={viewOptions}
+      onChange={setView}
+    />
+  );
 
   const rangeControl = (
     <Segmented
@@ -168,6 +212,34 @@ export function ChartWidgetShowcase() {
       onChange={setRange}
     />
   );
+
+  const tableRows =
+    variant === "donut"
+      ? donutSlices.map((s, i) => ({
+          key: `${i}-${s.label}`,
+          label: s.label,
+          a: `${s.value}`,
+          b: en ? `${s.value}.0%` : `${s.value},0%`,
+        }))
+      : dataset.labels.map((label, i) => ({
+          key: `${i}-${label}`,
+          label,
+          a: formatVal(dataset.online[i] ?? 0),
+          b: formatVal(dataset.store[i] ?? 0),
+        }));
+
+  const tableColumns: TableColumn<{ key: string; label: string; a: string; b: string }>[] =
+    variant === "donut"
+      ? [
+          { key: "label", header: en ? "Item" : "Mục", cell: (r) => r.label },
+          { key: "a", header: en ? "Orders" : "Số đơn", numeric: true, align: "right", cell: (r) => r.a },
+          { key: "b", header: en ? "Share" : "Tỷ trọng", numeric: true, align: "right", cell: (r) => r.b },
+        ]
+      : [
+          { key: "label", header: en ? "Item" : "Mục", cell: (r) => r.label },
+          { key: "a", header: onlineLabel, numeric: true, align: "right", cell: (r) => r.a },
+          { key: "b", header: storeLabel, numeric: true, align: "right", cell: (r) => r.b },
+        ];
 
   return (
     <ShowcaseFrame
@@ -206,43 +278,62 @@ export function ChartWidgetShowcase() {
                   </span>
                 </p>
               </div>
-              <div data-theme="dark" className="shrink-0">
+              <div data-theme="dark" className="flex flex-wrap items-center gap-2 shrink-0">
                 {rangeControl}
+                {viewControl}
               </div>
             </div>
-            <div className="mt-3">
-              <AreaChart
-                values={dataset.total}
-                labels={dataset.labels}
-                label={title}
-                tip={(i) => (
-                  <>
-                    <b>{dataset.labels[i]}</b>
-                    <span>{formatVal(dataset.total[i] ?? 0)}</span>
-                  </>
-                )}
-              />
-            </div>
+            {view === "table" ? (
+              <div className="mt-3 rounded-tile bg-panel px-4 py-2 text-ink">
+                <DataTable bare embedded caption={title} rows={tableRows} rowKey={(r) => r.key} columns={tableColumns} />
+              </div>
+            ) : (
+              <div className="mt-3">
+                <AreaChart
+                  values={dataset.total}
+                  labels={dataset.labels}
+                  label={title}
+                  tip={(i) => (
+                    <>
+                      <b>{dataset.labels[i]}</b>
+                      <span>{formatVal(dataset.total[i] ?? 0)}</span>
+                    </>
+                  )}
+                />
+              </div>
+            )}
           </section>
         ) : (
           <Card
-            title={title}
-            sub={subtitle}
+            title={variant === "donut" ? (en ? "Orders by status" : "Tỷ trọng đơn theo trạng thái") : title}
+            sub={variant === "donut" ? undefined : subtitle}
             actions={
               <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-base font-[650] tracking-[-0.02em] text-ink tabular-nums">
-                    {summaryText}
-                  </span>
-                  <StatusBadge tone="ok" dot={false}>
-                    {dataset.delta}
-                  </StatusBadge>
-                </div>
-                {rangeControl}
+                {variant !== "donut" && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-base font-[650] tracking-[-0.02em] text-ink tabular-nums">
+                      {summaryText}
+                    </span>
+                    <StatusBadge tone="ok" dot={false}>
+                      {dataset.delta}
+                    </StatusBadge>
+                  </div>
+                )}
+                {variant !== "donut" && rangeControl}
+                {viewControl}
               </>
             }
           >
-            {variant === "line" ? (
+            {view === "table" ? (
+              <DataTable bare embedded caption={title} rows={tableRows} rowKey={(r) => r.key} columns={tableColumns} />
+            ) : variant === "donut" ? (
+              <DonutChart
+                slices={donutSlices}
+                centerValue="100"
+                centerLabel={en ? "Total" : "Tổng cộng"}
+                ariaLabel={en ? "Orders by status" : "Tỷ trọng đơn theo trạng thái"}
+              />
+            ) : variant === "line" ? (
               <LineChart label={title} labels={dataset.labels} series={lineSeries} format={formatVal} />
             ) : (
               <div ref={barBoxRef}>
@@ -408,6 +499,7 @@ export function DashboardPeriodShowcase() {
             chip={compare ? fmtDelta(metrics.deltaRev) : undefined}
             tone={compare ? "ok" : undefined}
             note={compare ? prevLabel(fmtMoney(metrics.prevRevenue)) : undefined}
+            sparkline={<Sparkline values={[12, 18, 15, 22, 19, 25, 28]} color="stroke-hue-green" />}
           />
           <Kpi
             label={en ? "Orders" : "Đơn hàng"}
@@ -417,6 +509,7 @@ export function DashboardPeriodShowcase() {
             chip={compare ? fmtDelta(metrics.deltaOrders) : undefined}
             tone={compare ? "ok" : undefined}
             note={compare ? prevLabel(metrics.prevOrders.toLocaleString(en ? "en-US" : "vi-VN")) : undefined}
+            sparkline={<Sparkline values={[14, 18, 16, 21, 17, 19, 22]} color="stroke-hue-blue" />}
           />
           <Kpi
             label={en ? "Average order value" : "Giá trị đơn trung bình"}

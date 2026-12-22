@@ -141,7 +141,7 @@ func (c *compiledResource[M, U]) relationChild(r *web.Request, p *Panel[U], user
 	}
 	switch op.name {
 	case "rows":
-		return c.rowsIn(r, p, user, rel.table, ofParent)
+		return c.rowsInRelation(r, p, user, rel.table, ofParent, rel.form != nil)
 	case "create":
 		return c.storeChild(r, p, user, rel, fk)
 	case "update":
@@ -300,6 +300,84 @@ func (c *compiledResource[M, U]) storeChild(r *web.Request, p *Panel[U], user *U
 func (c *compiledResource[M, U]) updateChild(r *web.Request, p *Panel[U], user *U, rel *compiledRelationManager, fk any, raw string, ofParent func(*model.Builder[M]) *model.Builder[M]) *web.Response {
 	if rel.form == nil {
 		return web.Fail(errNotFound)
+	}
+	if c.m.conflictCheck {
+		parsedKey, ok := parseKey(c.m.model.Key.Type, raw)
+		if !ok {
+			return web.Fail(errNotFound)
+		}
+		var key string
+		err := db.Transaction(r, func(ctx context.Context) error {
+			found, err := ofParent(c.query(ctx, user, scopeAny)).LockForUpdate().Find(ctx, parsedKey)
+			if db.IsNotFound(err) {
+				return errNotFound
+			}
+			if err != nil {
+				return err
+			}
+			record := &found
+			if ok, err := allowed(ctx, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil || c.trashed(record) {
+				return forbiddenOr(err)
+			}
+			txReq := r.WithContext(ctx)
+			rawBody, err := txReq.JSON[map[string]jsontext.Value]()
+			if err != nil {
+				return err
+			}
+			if rawBody == nil {
+				rawBody = map[string]jsontext.Value{}
+			}
+			expected, hasExpected, err := extractExpectedVersion(p.locale, rawBody, "_expected_version")
+			if err != nil {
+				return err
+			}
+			if hasExpected {
+				currentVersion, err := c.computeRecordVersion(ctx, p.id, record)
+				if err != nil {
+					return err
+				}
+				if !versionsMatch(expected, currentVersion) {
+					conflictErr, err := c.buildFormConflictError(ctx, p, user, record, rel.form, currentVersion, expected, rawBody)
+					if err != nil {
+						return err
+					}
+					return &conflictAbortError{err: conflictErr}
+				}
+				txReq, err = rewriteJSONRequest(txReq, rawBody)
+				if err != nil {
+					return err
+				}
+			}
+			prep, err := prepareWrite(txReq, p.locale, rel.form.fields, record)
+			if err != nil {
+				return err
+			}
+			nr, body := prep.req, prep.body
+			input := c.def.Update.newInput()
+			if err := validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
+				return validateChild(req, dst, rel.foreignKey, fk)
+			}); err != nil {
+				return err
+			}
+			if body == nil {
+				body, err = nr.JSON[map[string]jsontext.Value]()
+				if err != nil {
+					return err
+				}
+			}
+			if err := p.checkFieldRelations(nr, user, rel.form.fields, body); err != nil {
+				return err
+			}
+			if err := c.def.Update.update(ctx, user, record, input); err != nil {
+				return err
+			}
+			if err := model.Update(ctx, record, db.Values{rel.foreignKey.Name: fk}); err != nil {
+				return err
+			}
+			key, err = c.inScope(ctx, user, record)
+			return err
+		})
+		return respondOrFail(err, schema.Saved{Key: key})
 	}
 	record, err := c.findAmong(r, user, raw, scopeAny, ofParent)
 	if err != nil {

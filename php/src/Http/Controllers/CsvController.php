@@ -52,6 +52,7 @@ use Tinoleaf\Schema\RepeaterItem;
 use Tinoleaf\Support\I18n;
 use Tinoleaf\Support\ValidationText;
 use Tinoleaf\Support\Values;
+use Tinoleaf\Support\VnRules;
 use Tinoleaf\Tables\Columns\Column as BuilderColumn;
 use Tinoleaf\Tables\CsvFormulaGuard;
 use Tinoleaf\Tables\CsvImport;
@@ -95,12 +96,25 @@ final class CsvController
             return self::errorResponse(403, 'This action is unauthorized.');
         }
 
+        [$wantUnmasked, $validUnmasked] = self::classifyUnmaskedQuery($request);
+        if ($wantUnmasked || ! $validUnmasked) {
+            $canExportUnmasked = $export->getCanExportUnmasked();
+            if ($canExportUnmasked === null || ! RecordScope::evalAbility($canExportUnmasked, $user)) {
+                return self::errorResponse(403, 'This action is unauthorized.');
+            }
+        }
+
         $rateLimited = self::attemptCsvRateLimit($panel, $user);
         if ($rateLimited !== null) {
             return $rateLimited;
         }
 
         $locale = $panel->getLocale();
+        if (! $validUnmasked) {
+            return ValidationText::response($locale, [
+                'unmasked' => [VnRules::invalidUnmaskedMessage($locale)],
+            ]);
+        }
         $narrow = null;
 
         if ($request->query->has('ids') || $request->query->has('ids[]')) {
@@ -179,7 +193,15 @@ final class CsvController
                 break;
             }
 
-            $rows = RowProjector::project($panel, $user, $resourceClass, $records, $table, $columns);
+            $rows = RowProjector::project(
+                $panel,
+                $user,
+                $resourceClass,
+                $records,
+                $table,
+                $columns,
+                applyMask: ! $wantUnmasked,
+            );
             foreach ($rows as $row) {
                 $cells = [];
                 foreach ($schemaColumns as $idx => $schemaCol) {
@@ -201,6 +223,35 @@ final class CsvController
             : ($resourceClass::slug().'.csv');
 
         return self::csvDownloadResponse($filename, $buffer);
+    }
+
+    /**
+     * Classifies `?unmasked=` into `[bool $wantUnmasked, bool $valid]`.
+     *
+     * @return array{0: bool, 1: bool}
+     */
+    private static function classifyUnmaskedQuery(Request $request): array
+    {
+        if ($request->query->has('unmasked[]')) {
+            return [false, false];
+        }
+        if (! $request->query->has('unmasked')) {
+            return [false, true];
+        }
+
+        $raw = $request->query('unmasked');
+        if ($raw === null) {
+            return [false, true];
+        }
+        if (! is_string($raw)) {
+            return [false, false];
+        }
+
+        return match (trim($raw)) {
+            '', '0', 'false' => [false, true],
+            '1', 'true' => [true, true],
+            default => [false, false],
+        };
     }
 
     /**

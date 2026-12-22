@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        },
+        {
+          "label": "Khách hàng",
+          "page": "customers",
+          "icon": "users"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Khách hàng",
+    "resource": {
+      "slug": "customers",
+      "label": "Khách hàng",
+      "singular_label": "khách hàng"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "name",
+        "label": "Khách",
+        "description": "email",
+        "searchable": true,
+        "sortable": true
+      },
+      {
+        "type": "text",
+        "name": "phone",
+        "label": "Điện thoại",
+        "mono": true,
+        "masked": true
+      },
+      {
+        "type": "text",
+        "name": "id_card",
+        "label": "Số căn cước",
+        "mono": true,
+        "masked": true
+      },
+      {
+        "type": "badge",
+        "name": "tier",
+        "label": "Hạng",
+        "options": [
+          {
+            "value": "vip",
+            "label": "Thân thiết",
+            "color": "success"
+          },
+          {
+            "value": "new",
+            "label": "Mới",
+            "color": "info"
+          },
+          {
+            "value": "regular",
+            "label": "Thường",
+            "color": "neutral"
+          }
+        ]
+      }
+    ],
+    "filters": [
+      {
+        "type": "select",
+        "name": "tier",
+        "label": "Hạng",
+        "options": [
+          {
+            "value": "vip",
+            "label": "Thân thiết"
+          },
+          {
+            "value": "new",
+            "label": "Mới"
+          },
+          {
+            "value": "regular",
+            "label": "Thường"
+          }
+        ],
+        "display": "chips"
+      }
+    ],
+    "actions": [
+      {
+        "type": "view"
+      },
+      {
+        "type": "edit"
+      },
+      {
+        "type": "delete"
+      }
+    ],
+    "bulk_actions": [
+      {
+        "type": "bulk_delete"
+      }
+    ],
+    "default_sort": {
+      "column": "name",
+      "direction": "asc"
+    },
+    "csv_export": {
+      "filename": "khach-hang.csv",
+      "max_rows": 10000,
+      "can_export_unmasked": true
+    }
+  }
+}

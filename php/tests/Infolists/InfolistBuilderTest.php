@@ -48,10 +48,10 @@ final class InfolistBuilderTest extends TestCase
                             ->download(),
                     )
                     ->entry(NumberEntry::make('weight')->decimals(2)->suffix('kg'))
-                    ->entry(MoneyEntry::make('amount')->currency('USD')->decimals(2))
+                    ->entry(MoneyEntry::make('amount')->currency('USD')->decimals(2)->inWords())
                     ->entry(BadgeEntry::make('state')->option('on', 'On', Color::Success))
                     ->entry(BooleanEntry::make('enabled')->trueLabel('Yes')->falseLabel('No'))
-                    ->entry(DateEntry::make('due_on')->label('Due')->date()->columnSpanFull())
+                    ->entry(DateEntry::make('due_on')->label('Due')->date()->columnSpanFull()->lunar())
                     ->entry(ImageEntry::make('photo')->multiple()->columnSpanFull())
                     ->entry(JsonEntry::make('metadata')->columnSpanFull()->placeholder('Empty')),
             )

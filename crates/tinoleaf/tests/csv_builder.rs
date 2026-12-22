@@ -407,6 +407,7 @@ fn csv_builders_produce_valid_schema_specs() {
         schema::CsvExportSpec {
             filename: Some("don-hang.csv".into()),
             max_rows: 10_000,
+            can_export_unmasked: false,
         }
     );
     assert_schema("CsvExportSpec", &serde_json::to_value(&export_spec).unwrap());

@@ -25,6 +25,8 @@ final class MoneyInput extends Field
 
     private ?int $default = null;
 
+    private bool $inWords = false;
+
     public static function make(string $name): self
     {
         return new self($name);
@@ -96,6 +98,19 @@ final class MoneyInput extends Field
         return $this->default;
     }
 
+    /** Renders the live Vietnamese (or English) amount in words below the input (`schema/v1` 1.19). */
+    public function inWords(bool $inWords = true): self
+    {
+        $this->inWords = $inWords;
+
+        return $this;
+    }
+
+    public function isInWords(): bool
+    {
+        return $this->inWords;
+    }
+
     public function fieldValidationRules(): array
     {
         $minBound = max(-Values::MAX_SAFE_INTEGER, $this->min);
@@ -127,6 +142,7 @@ final class MoneyInput extends Field
             decimals: $this->decimals,
             min: $this->min,
             max: $this->max,
+            in_words: $this->inWords,
         );
     }
 }

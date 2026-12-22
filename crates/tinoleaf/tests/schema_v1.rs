@@ -61,6 +61,7 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "Me" => round_trip::<Me>(name, value),
         "Error" => round_trip::<ErrorBody>(name, value),
         "ValidationError" => round_trip::<ValidationError>(name, value),
+        "RecordConflictError" => round_trip::<RecordConflictError>(name, value),
         "StatsData" => round_trip::<StatsData>(name, value),
         "TableWidgetData" => round_trip::<TableWidgetData>(name, value),
         "ChartWidgetData" => round_trip::<ChartWidgetData>(name, value),
@@ -112,6 +113,9 @@ fn def_of(file_stem: &str) -> String {
     if file_stem.starts_with("tab-counts.") {
         return "TabCountsResponse".to_owned();
     }
+    if file_stem == "error.record-conflict" {
+        return "RecordConflictError".to_owned();
+    }
     let prefix = file_stem.split('.').next().unwrap();
     prefix
         .split('-')
@@ -129,7 +133,10 @@ fn fixtures() -> Vec<(String, Value)> {
     let mut files: Vec<PathBuf> = fs::read_dir(schema_dir().join("fixtures"))
         .unwrap()
         .map(|entry| entry.unwrap().path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .filter(|path| {
+            path.extension().is_some_and(|ext| ext == "json")
+                && path.file_name().is_none_or(|n| n != "vn-validation-vectors.json")
+        })
         .collect();
     files.sort();
     files
@@ -453,6 +460,73 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
                 .iter()
                 .any(|col| col["type"] == "number" && col["summaries"] == json!(["sum", "min", "max"])),
         "page.all-kinds.json must cover column summaries on money and number columns (v1.17)"
+    );
+    assert!(
+        page["table"]["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|col| col["type"] == "text" && col.get("masked") == Some(&json!(true)))
+            && page["table"]["columns"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|col| col["type"] == "money" && col.get("in_words") == Some(&json!(true)))
+            && page["table"]["columns"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|col| col["type"] == "date" && col.get("lunar") == Some(&json!(true)))
+            && page["table"]["csv_export"].get("can_export_unmasked") == Some(&json!(true))
+            && page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["fields"].as_array().unwrap().iter().any(|f| {
+                    f["type"] == "text"
+                        && f.get("vn_format") == Some(&json!("phone"))
+                        && f.get("phone_e164") == Some(&json!(true))
+                })
+            })
+            && page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["fields"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["type"] == "money" && f.get("in_words") == Some(&json!(true)))
+            })
+            && page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["fields"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["type"] == "date" && f.get("lunar") == Some(&json!(true)))
+            })
+            && page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["fields"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["type"] == "datetime" && f.get("lunar") == Some(&json!(true)))
+            })
+            && page["infolist"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["entries"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|e| e["type"] == "money" && e.get("in_words") == Some(&json!(true)))
+            })
+            && page["infolist"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["entries"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|e| e["type"] == "date" && e.get("lunar") == Some(&json!(true)))
+            })
+            && page["widgets"].as_array().unwrap().iter().any(|w| {
+                w["type"] == "chart"
+                    && w["variant"] == json!("donut")
+                    && w.get("table_view") == Some(&json!(true))
+                    && w.get("csv_download") == Some(&json!(true))
+            }),
+        "page.all-kinds.json must cover v1.19 Vietnam localization and chart extensions"
     );
     assert_eq!(
         used,
@@ -1061,6 +1135,8 @@ fn section_and_form_emit_expected_json_shapes() {
             max_length: None,
             mono: false,
             suffix: None,
+            vn_format: None,
+            phone_e164: false,
         },
     };
 
@@ -1211,6 +1287,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
     let export = CsvExportSpec {
         filename: None,
         max_rows: 10_000,
+        can_export_unmasked: false,
     };
     let export_json = serde_json::to_value(&export).unwrap();
     assert!(export_json.get("filename").is_none());
@@ -1294,6 +1371,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
                     limit: None,
                     link: None,
                     editable: None,
+                    masked: false,
                 },
             }],
             filters: Vec::new(),
@@ -1447,6 +1525,7 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         media: BTreeMap::new(),
         urls: BTreeMap::new(),
         action_urls: BTreeMap::new(),
+        version: None,
         values: serde_json::Map::new(),
     };
     let row_no_media_json = serde_json::to_value(&row_without_media).unwrap();
@@ -1469,6 +1548,7 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         )]),
         urls: BTreeMap::new(),
         action_urls: BTreeMap::new(),
+        version: None,
         values: serde_json::Map::from_iter([("name".to_owned(), json!("Bánh kem"))]),
     };
     let row_media_json = serde_json::to_value(&row_with_media).unwrap();
@@ -1490,6 +1570,7 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
             delete: false,
             ..RowCan::default()
         },
+        version: None,
     };
     let rec_no_files_json = serde_json::to_value(&record_without_files).unwrap();
     assert!(rec_no_files_json.get("files").is_none());
@@ -1559,6 +1640,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             limit: None,
             link: None,
             editable: None,
+            masked: false,
         },
     };
     let col_no_limit_json = serde_json::to_value(&text_col_no_limit).unwrap();
@@ -1580,6 +1662,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             limit: Some(40),
             link: None,
             editable: None,
+            masked: false,
         },
     };
     let col_limit_json = serde_json::to_value(&text_col_limit).unwrap();
@@ -1757,6 +1840,8 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             max_length: Some(40),
             mono: false,
             suffix: None,
+            vn_format: None,
+            phone_e164: false,
         },
     };
 
@@ -1868,6 +1953,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             limit: None,
             link: None,
             editable: None,
+            masked: false,
         },
     };
     let plain_table = Table {
@@ -2266,6 +2352,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
                 limit: None,
                 link: Some(link),
                 editable: None,
+                masked: false,
             },
         };
         let col_val = serde_json::to_value(&col).unwrap();
@@ -2324,6 +2411,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             ("long_url".to_owned(), max_url.clone()),
         ]),
         action_urls: BTreeMap::new(),
+        version: None,
         values: serde_json::Map::from_iter([("code".to_owned(), json!("10482"))]),
     };
     let row_urls_val = serde_json::to_value(&row_with_urls).unwrap();
@@ -2341,6 +2429,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             delete: false,
             ..RowCan::default()
         },
+        version: None,
     };
     let info_no_urls_val = serde_json::to_value(&info_no_urls).unwrap();
     assert!(info_no_urls_val.get("_urls").is_none());
@@ -2363,6 +2452,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             delete: false,
             ..RowCan::default()
         },
+        version: None,
     };
     let info_urls_val = serde_json::to_value(&info_with_urls).unwrap();
     assert!(errors(&validator(&root, "InfolistRecord"), &info_urls_val).is_empty());
@@ -2600,6 +2690,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             ("root".to_owned(), "/".to_owned()),
             ("long-link".to_owned(), max_url.clone()),
         ]),
+        version: None,
         values: serde_json::Map::from_iter([("code".to_owned(), json!("10482"))]),
     };
     let row_action_urls_val = serde_json::to_value(&row_with_action_urls).unwrap();
@@ -3332,6 +3423,8 @@ fn v1_14_custom_page_blocks_round_trip_and_reject_invalid_shapes() {
                         max_length: None,
                         mono: false,
                         suffix: None,
+                        vn_format: None,
+                        phone_e164: false,
                     },
                 }],
                 items: vec![],
@@ -3396,6 +3489,7 @@ fn v1_15_inline_cell_edit_round_trips_and_rejects_invalid_shapes() {
     let req_null = CellUpdateRequest {
         column: "note".to_owned(),
         value: Value::Null,
+        expected_version: None,
     };
     let req_null_val = serde_json::to_value(&req_null).unwrap();
     assert_eq!(req_null_val, json!({"column": "note", "value": null}));
@@ -3629,4 +3723,242 @@ fn v1_18_appearance_round_trip_and_rejects_invalid_shapes() {
             "expected $defs/{def} to reject {why}: {body}"
         );
     }
+}
+
+#[test]
+fn v1_19_contract_round_trips_and_rejects_invalid_shapes() {
+    let root = root_schema();
+    let version = "v1:8f3c1e09b2a44d719c6e5a013b8f24d9".to_owned();
+
+    // P10: RecordConflictError fixture and minimal shape (message + current_version only).
+    let conflict = read_json(&schema_dir().join("fixtures/error.record-conflict.json"));
+    assert!(errors(&validator(&root, "RecordConflictError"), &conflict).is_empty());
+    round_trip::<RecordConflictError>("error.record-conflict", &conflict);
+
+    let minimal_conflict = RecordConflictError {
+        message: "Bản ghi đã thay đổi.".to_owned(),
+        current_version: version.clone(),
+        current_data: serde_json::Map::new(),
+        current_labels: BTreeMap::new(),
+        current_multi_labels: BTreeMap::new(),
+        changed_fields: Vec::new(),
+    };
+    let minimal_val = serde_json::to_value(&minimal_conflict).unwrap();
+    assert_eq!(
+        minimal_val,
+        json!({"message": "Bản ghi đã thay đổi.", "current_version": version})
+    );
+    assert!(errors(&validator(&root, "RecordConflictError"), &minimal_val).is_empty());
+    round_trip::<RecordConflictError>("minimal_record_conflict", &minimal_val);
+
+    // P10: optional version / _version / expected_version on Record, InfolistRecord, Row, CellUpdateRequest, ActionRequest.
+    let versioned_record = Record {
+        key: "1".to_owned(),
+        data: serde_json::Map::from_iter([("name".to_owned(), json!("Cà phê"))]),
+        labels: BTreeMap::new(),
+        multi_labels: BTreeMap::new(),
+        files: BTreeMap::new(),
+        can: RowCan {
+            update: true,
+            delete: false,
+            ..RowCan::default()
+        },
+        version: Some(version.clone()),
+    };
+    let vr_val = serde_json::to_value(&versioned_record).unwrap();
+    assert_eq!(vr_val["version"], json!(version));
+    assert!(errors(&validator(&root, "Record"), &vr_val).is_empty());
+    round_trip::<Record>("versioned_record", &vr_val);
+
+    let versioned_infolist = InfolistRecord {
+        key: "1".to_owned(),
+        data: serde_json::Map::from_iter([("name".to_owned(), json!("Cà phê"))]),
+        urls: BTreeMap::new(),
+        can: RowCan {
+            view: true,
+            update: true,
+            delete: false,
+            ..RowCan::default()
+        },
+        version: Some(version.clone()),
+    };
+    let vi_val = serde_json::to_value(&versioned_infolist).unwrap();
+    assert_eq!(vi_val["version"], json!(version));
+    assert!(errors(&validator(&root, "InfolistRecord"), &vi_val).is_empty());
+    round_trip::<InfolistRecord>("versioned_infolist", &vi_val);
+
+    let versioned_row = Row {
+        key: "1".to_owned(),
+        can: RowCan {
+            update: true,
+            delete: false,
+            ..RowCan::default()
+        },
+        media: BTreeMap::new(),
+        urls: BTreeMap::new(),
+        action_urls: BTreeMap::new(),
+        version: Some(version.clone()),
+        values: serde_json::Map::from_iter([("name".to_owned(), json!("Cà phê"))]),
+    };
+    let vrow_val = serde_json::to_value(&versioned_row).unwrap();
+    assert_eq!(vrow_val["_version"], json!(version));
+    assert!(errors(&validator(&root, "Row"), &vrow_val).is_empty());
+    round_trip::<Row>("versioned_row", &vrow_val);
+
+    let cell_req = CellUpdateRequest {
+        column: "price".to_owned(),
+        value: json!(195000),
+        expected_version: Some(version.clone()),
+    };
+    let cell_val = serde_json::to_value(&cell_req).unwrap();
+    assert_eq!(cell_val["expected_version"], json!(version));
+    assert!(errors(&validator(&root, "CellUpdateRequest"), &cell_val).is_empty());
+    round_trip::<CellUpdateRequest>("versioned_cell_update", &cell_val);
+
+    let action_req = ActionRequest {
+        key: Some("1".to_owned()),
+        expected_version: Some(version.clone()),
+        ..ActionRequest::default()
+    };
+    let action_val = serde_json::to_value(&action_req).unwrap();
+    assert_eq!(action_val["expected_version"], json!(version));
+    assert!(errors(&validator(&root, "ActionRequest"), &action_val).is_empty());
+    round_trip::<ActionRequest>("versioned_action_request", &action_val);
+
+    // P12: VnTextFormat enum values all round-trip.
+    for fmt in [
+        VnTextFormat::TaxCode,
+        VnTextFormat::EnterpriseTaxCode,
+        VnTextFormat::Cccd,
+        VnTextFormat::Phone,
+        VnTextFormat::PhoneWithLandline,
+    ] {
+        let val = serde_json::to_value(fmt).unwrap();
+        assert!(errors(&validator(&root, "VnTextFormat"), &val).is_empty());
+        round_trip::<VnTextFormat>("vn_text_format", &val);
+    }
+
+    // P13: ChartVariant::Donut, table_view, csv_download, and Stat.sparkline.
+    let donut = Widget {
+        id: "orders-by-status".to_owned(),
+        title: Some("Tỷ trọng đơn".to_owned()),
+        span: Some(WidgetSpan::Side),
+        kind: WidgetKind::Chart {
+            subtitle: None,
+            variant: ChartVariant::Donut,
+            format: Some(ChartValueFormat::Number),
+            currency: None,
+            y_axis: false,
+            highlight_last: false,
+            every: None,
+            ranges: Vec::new(),
+            default_range: None,
+            table_view: true,
+            csv_download: true,
+        },
+    };
+    let donut_val = serde_json::to_value(&donut).unwrap();
+    assert_eq!(donut_val["variant"], json!("donut"));
+    assert_eq!(donut_val["table_view"], json!(true));
+    assert_eq!(donut_val["csv_download"], json!(true));
+    assert!(errors(&validator(&root, "ChartWidget"), &donut_val).is_empty());
+    round_trip::<Widget>("chart_donut_v19", &donut_val);
+
+    let stat = Stat {
+        label: "Doanh thu".to_owned(),
+        value: serde_json::Number::from(140_570_000),
+        format: StatFormat::Money,
+        currency: Some("VND".to_owned()),
+        decimals: None,
+        description: None,
+        badge: None,
+        icon: Some(Icon::Coins),
+        color: Some(Color::Success),
+        previous_value: None,
+        sparkline: vec![
+            serde_json::Number::from(12_500_000),
+            serde_json::Number::from(18_400_000),
+            serde_json::Number::from(28_000_000),
+        ],
+    };
+    let stat_val = serde_json::to_value(&stat).unwrap();
+    assert_eq!(stat_val["sparkline"], json!([12_500_000, 18_400_000, 28_000_000]));
+    assert!(errors(&validator(&root, "Stat"), &stat_val).is_empty());
+    round_trip::<Stat>("stat_sparkline_v19", &stat_val);
+
+    // Invalid shapes rejected by JSON Schema.
+    for (def, body, why) in [
+        (
+            "RecordVersion",
+            json!("v2:8f3c1e09b2a44d719c6e5a013b8f24d9"),
+            "wrong version prefix",
+        ),
+        ("RecordVersion", json!("v1:8f3c1e09"), "short hex"),
+        (
+            "RecordVersion",
+            json!("v1:8F3C1E09B2A44D719C6E5A013B8F24D9"),
+            "uppercase hex",
+        ),
+        (
+            "RecordConflictError",
+            json!({"current_version": version}),
+            "missing required message",
+        ),
+        (
+            "RecordConflictError",
+            json!({"message": "Conflict", "current_version": version, "extra": true}),
+            "additionalProperties on RecordConflictError",
+        ),
+        ("VnTextFormat", json!("cmnd"), "unknown VnTextFormat"),
+        (
+            "MoneyColumn",
+            json!({"type": "money", "name": "price", "label": "Giá", "currency": "VND", "in_words": false}),
+            "in_words false instead of const true",
+        ),
+        (
+            "DateField",
+            json!({"type": "date", "name": "due_on", "label": "Ngày", "lunar": false}),
+            "lunar false instead of const true",
+        ),
+        (
+            "TextColumn",
+            json!({"type": "text", "name": "phone", "label": "SĐT", "masked": false}),
+            "masked false instead of const true",
+        ),
+        (
+            "CsvExportSpec",
+            json!({"max_rows": 1000, "can_export_unmasked": false}),
+            "can_export_unmasked false instead of const true",
+        ),
+        (
+            "ChartWidget",
+            json!({"type": "chart", "id": "c1", "title": "C", "variant": "donut", "table_view": false}),
+            "table_view false instead of const true",
+        ),
+        (
+            "Stat",
+            json!({"label": "A", "value": 1, "format": "number", "sparkline": [1]}),
+            "sparkline with < 2 items",
+        ),
+        (
+            "Stat",
+            json!({"label": "A", "value": 1, "format": "number", "sparkline": vec![1; 61]}),
+            "sparkline with > 60 items",
+        ),
+    ] {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+
+    // Const-true fields rejected by Rust deserialization when explicitly false.
+    assert!(
+        serde_json::from_value::<Column>(json!({"type": "text", "name": "phone", "label": "SĐT", "masked": false}))
+            .is_err()
+    );
+    assert!(
+        serde_json::from_value::<CellUpdateRequest>(json!({"column": "price", "value": 100, "expected_version": 123}))
+            .is_err()
+    );
 }

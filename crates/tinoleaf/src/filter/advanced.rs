@@ -193,8 +193,13 @@ pub(crate) fn resolve_advanced_filters(
 ) -> Vec<AdvancedFilterSpec> {
     let mut out: Vec<AdvancedFilterSpec> = Vec::new();
     if auto_derive {
+        let masked_vn_id_sources: Vec<&'static str> = columns
+            .iter()
+            .filter(|col| col.mask == Some(crate::vn_rules::MaskMode::VnId))
+            .map(|col| col.source)
+            .collect();
         for col in columns {
-            if is_blocked_advanced_column(col.source) {
+            if is_blocked_advanced_column(col.source) || masked_vn_id_sources.contains(&col.source) {
                 continue;
             }
             if out.iter().any(|item| item.column == col.source) {
@@ -205,7 +210,7 @@ pub(crate) fn resolve_advanced_filters(
             }
         }
         for filter in filters {
-            if is_blocked_advanced_column(filter.column) {
+            if is_blocked_advanced_column(filter.column) || masked_vn_id_sources.contains(&filter.column) {
                 continue;
             }
             if out.iter().any(|item| item.column == filter.column) {
@@ -347,7 +352,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
             temporal_format: None,
             select_matcher: None,
         }),
-        ColumnKind::Date { format } => {
+        ColumnKind::Date { format, .. } => {
             let label = match matching_filter {
                 Some(f) if matches!(f.schema.kind, FilterKind::DateRange { .. }) => f.schema.label.clone(),
                 _ => col.schema.label.clone(),

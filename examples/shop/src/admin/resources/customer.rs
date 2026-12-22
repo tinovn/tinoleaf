@@ -59,6 +59,18 @@ impl Resource for CustomerResource {
                     .searchable()
                     .sortable(),
             )
+            .column(
+                TextColumn::make(Customer::phone)
+                    .label("Điện thoại")
+                    .mono()
+                    .mask_vn_phone(),
+            )
+            .column(
+                TextColumn::make(Customer::id_card)
+                    .label("Số căn cước")
+                    .mono()
+                    .mask_vn_id(),
+            )
             .column(tier)
             .filter(
                 SelectFilter::make(Customer::tier)
@@ -74,7 +86,8 @@ impl Resource for CustomerResource {
             .export_csv(
                 CsvExport::make()
                     .filename("khach-hang.csv")
-                    .can_export(CustomerPolicy::view_any),
+                    .can_export(CustomerPolicy::view_any)
+                    .can_export_unmasked(|u: &User| u.is_admin),
             )
     }
     // docs:end
@@ -82,7 +95,19 @@ impl Resource for CustomerResource {
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.field(TextInput::make(Customer::name).label("Tên").required())
             .field(TextInput::make(Customer::email).label("Email").email().required())
-            .field(TextInput::make(Customer::phone).label("Điện thoại").tel())
+            .field(TextInput::make(Customer::phone).label("Điện thoại").vn_phone())
+            .field(
+                TextInput::make(Customer::tax_code)
+                    .label("Mã số thuế")
+                    .mono()
+                    .vn_tax_code(),
+            )
+            .field(
+                TextInput::make(Customer::id_card)
+                    .label("Số căn cước")
+                    .mono()
+                    .vn_id_card(),
+            )
             .field(
                 Radio::make(Customer::tier)
                     .label("Hạng khách hàng")
@@ -111,6 +136,12 @@ impl Resource for CustomerResource {
                     .entry(
                         TextEntry::make(Customer::phone)
                             .label("Điện thoại")
+                            .mono()
+                            .placeholder("Chưa có"),
+                    )
+                    .entry(
+                        TextEntry::make(Customer::tax_code)
+                            .label("Mã số thuế")
                             .mono()
                             .placeholder("Chưa có"),
                     )
@@ -195,6 +226,10 @@ pub struct CustomerCreateInput {
     pub email: String,
     #[validate(max_length(255))]
     pub phone: Option<String>,
+    #[validate(max_length(255))]
+    pub tax_code: Option<String>,
+    #[validate(max_length(255))]
+    pub id_card: Option<String>,
     #[validate(required, one_of("vip", "new", "regular"))]
     pub tier: String,
 }
@@ -209,6 +244,10 @@ pub struct CustomerUpdateInput {
     pub email: Sometimes<String>,
     #[validate(max_length(255))]
     pub phone: Sometimes<Option<String>>,
+    #[validate(max_length(255))]
+    pub tax_code: Sometimes<Option<String>>,
+    #[validate(max_length(255))]
+    pub id_card: Sometimes<Option<String>>,
     #[validate(required, one_of("vip", "new", "regular"))]
     pub tier: Sometimes<String>,
 }

@@ -10,6 +10,7 @@ type MoneyInput struct {
 	decimals *int
 	min      *int64
 	max      *int64
+	inWords  bool
 }
 
 // NewMoneyInput returns a money field for an integer model field pointer (VND in dong, other currencies in
@@ -47,6 +48,7 @@ func buildMoneyInput(base fieldBase) *MoneyInput {
 			Decimals:     cloneIntPtr(f.decimals),
 			Min:          cloneInt64Ptr(f.min),
 			Max:          cloneInt64Ptr(f.max),
+			InWords:      f.inWords,
 		}
 	}
 	return f
@@ -140,6 +142,12 @@ func (f *MoneyInput) Max(max int64) *MoneyInput {
 // Default sets the initial value on the create form, in the stored minor unit.
 func (f *MoneyInput) Default(value int64) *MoneyInput {
 	f.defaultVal = schema.Int(value)
+	return f
+}
+
+// InWords displays the live amount written out in words underneath the input as the user types.
+func (f *MoneyInput) InWords() *MoneyInput {
+	f.inWords = true
 	return f
 }
 

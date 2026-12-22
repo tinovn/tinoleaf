@@ -74,12 +74,14 @@ Stat::<User>::money("Revenue", |_ctx| async { Ok(StatValue::new(128_400_000)) })
     .description("Compared to last month")
 ```
 
-### `StatValue::new`, `trend`, `badge`, `description` {#stat-value}
+### `StatValue::new`, `trend`, `badge`, `description`, `sparkline` {#stat-value}
 
-`StatValue::new` accepts finite numbers (`NaN` or `Infinity` causes that widget alone to answer `500` rather than emitting broken JSON). `.trend(f64)` adds a signed percent chip (`+12.1%` green, negative red, `0.0%` neutral; non-finite trends omit the chip); `.badge(label, Color)` takes precedence over `.trend(..)`; `.description(..)` overrides `Stat::description`.
+`StatValue::new` accepts finite numbers (`NaN` or `Infinity` causes that widget alone to answer `500` rather than emitting broken JSON). `.trend(f64)` adds a signed percent chip (`+12.1%` green, negative red, `0.0%` neutral; non-finite trends omit the chip); `.badge(label, Color)` takes precedence over `.trend(..)`; `.description(..)` overrides `Stat::description`; `.sparkline(points)` attaches `2..=60` finite trend points drawn inside the KPI card (fewer than `2` points are omitted; `> 60` points or `NaN`/`Inf` fails that widget alone with `500`).
 
-```rust check="StatValue,Color,new,trend,badge,description,Warning"
-let growing = StatValue::new(128_400_000).trend(12.1);
+```rust check="StatValue,Color,new,trend,badge,description,sparkline,Warning"
+let growing = StatValue::new(128_400_000)
+    .trend(12.1)
+    .sparkline([12_500_000_i64, 18_400_000, 15_200_000, 22_100_000]);
 let alert = StatValue::new(3)
     .badge("Low stock", Color::Warning)
     .description("Items below threshold");

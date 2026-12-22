@@ -46,6 +46,19 @@ var designCustomers = [4]struct {
 	{"Phương Thảo", "thao.p@example.vn"},
 }
 
+var customerMobilePrefixes = [8]string{"090", "091", "093", "097", "098", "038", "070", "088"}
+
+var customerTaxCodes = [6]string{
+	"0100109106",
+	"0101248141",
+	"0300588569",
+	"0301448733",
+	"0400101556",
+	"1800155847",
+}
+
+var customerIDProvinces = [6]string{"079", "001", "048", "092", "031", "075"}
+
 func foldASCII(name string) string {
 	var out strings.Builder
 	out.Grow(len(name))
@@ -107,7 +120,23 @@ func customers(ctx context.Context) error {
 			email = fmt.Sprintf("%s.%d@example.vn", strings.Join(parts, "."), i)
 		}
 
-		phone := fmt.Sprintf("09%02d *** %03d", (i*7)%100, (i*37)%1000)
+		phone := fmt.Sprintf("%s%07d", customerMobilePrefixes[i%len(customerMobilePrefixes)], 1_234_500+i*7919)
+		var taxCode *string
+		if i%3 == 0 {
+			tc := customerTaxCodes[(i/3)%len(customerTaxCodes)]
+			taxCode = &tc
+		}
+		var idCard *string
+		if i%5 != 4 {
+			cccd := fmt.Sprintf(
+				"%s%d%02d%06d",
+				customerIDProvinces[i%len(customerIDProvinces)],
+				2+(i%2),
+				85+(i%15),
+				100_234+i*137,
+			)
+			idCard = &cccd
+		}
 		tier := "regular"
 		switch i % 10 {
 		case 0, 1:
@@ -121,6 +150,8 @@ func customers(ctx context.Context) error {
 			Name:      name,
 			Email:     email,
 			Phone:     new(phone),
+			TaxCode:   taxCode,
+			IDCard:    idCard,
 			Tier:      tier,
 			CreatedAt: createdAt,
 			UpdatedAt: createdAt,

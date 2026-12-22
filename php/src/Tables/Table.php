@@ -330,6 +330,7 @@ final class Table
                     limit: $column->limit,
                     link: $column->link,
                     editable: null,
+                    masked: $column->masked,
                 );
             } elseif ($column instanceof SchemaNumberColumn && $column->editable !== null) {
                 $stripped[] = new SchemaNumberColumn(
@@ -354,6 +355,7 @@ final class Table
                     decimals: $column->decimals,
                     editable: null,
                     summaries: $column->summaries,
+                    in_words: $column->in_words,
                 );
             } elseif ($column instanceof SchemaBadgeColumn && $column->editable !== null) {
                 $stripped[] = new SchemaBadgeColumn(
@@ -770,6 +772,20 @@ final class Table
         return $this->csvExport;
     }
 
+    public function hasMaskedColumn(): bool
+    {
+        foreach ($this->columns as $column) {
+            if ($column instanceof TextColumn && $column->isMasked()) {
+                return true;
+            }
+            if ($column instanceof SchemaTextColumn && $column->masked) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function getCsvImport(): ?CsvImport
     {
         return $this->csvImport;
@@ -1119,6 +1135,14 @@ final class Table
             ? new SavedViewsCapability(can_share: $panel->canShareViews($user))
             : null;
 
+        $canExportUnmasked = false;
+        if ($includeCsvExport && $this->csvExport !== null && $user !== null && $this->hasMaskedColumn()) {
+            $unmaskedCallback = $this->csvExport->getCanExportUnmasked();
+            if ($unmaskedCallback !== null) {
+                $canExportUnmasked = RecordScope::evalAbility($unmaskedCallback, $user);
+            }
+        }
+
         return new SchemaTable(
             columns: $schemaColumns,
             filters: $schemaFilters,
@@ -1129,7 +1153,7 @@ final class Table
             per_page: $this->perPage,
             empty_state: $emptyState,
             soft_deletes: $softDeletes,
-            csv_export: $includeCsvExport ? $this->csvExport?->toSchema() : null,
+            csv_export: $includeCsvExport ? $this->csvExport?->toSchema($canExportUnmasked) : null,
             csv_import: $includeCsvImport ? $this->csvImport?->toSchema() : null,
             reorderable: $this->reorderColumn !== null,
             advanced_filters: FilterQueryEvaluator::resolveSchemaSpecs($this, $panel, $user, $ownerModelClass),

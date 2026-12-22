@@ -21,6 +21,9 @@ use Tinoleaf\Actions\BulkAction;
 use Tinoleaf\Actions\HeaderAction;
 use Tinoleaf\Check\ResourceInspector;
 use Tinoleaf\Database\OutOfScopeException;
+use Tinoleaf\Database\RecordConflict;
+use Tinoleaf\Database\RecordConflictBuilder;
+use Tinoleaf\Database\RecordConflictException;
 use Tinoleaf\Database\RecordScope;
 use Tinoleaf\Database\RecordWriter;
 use Tinoleaf\Forms\Components\Field;
@@ -123,11 +126,65 @@ final class CustomActionController
             return self::errorResponse(400, 'Invalid JSON payload.');
         }
 
-        $found = RecordScope::find($resourceClass, $user, $raw['key'], RecordScope::SCOPE_LIVE);
-        if ($found === null) {
+        $modelClass = $resourceClass::modelClass();
+        if ($modelClass === '' || ! class_exists($modelClass)) {
             return self::errorResponse(404, 'Not Found');
         }
 
+        if (! $resourceClass::conflictCheck()) {
+            $found = RecordScope::find($resourceClass, $user, $raw['key'], RecordScope::SCOPE_LIVE);
+            if ($found === null) {
+                return self::errorResponse(404, 'Not Found');
+            }
+
+            return self::runAuthorizedRecordAction($panel, $user, $resourceClass, $action, $found, $raw, inOpenTransaction: false);
+        }
+
+        $conn = (new $modelClass)->getConnectionName();
+
+        try {
+            /** @var Response $response */
+            $response = DB::connection($conn)->transaction(
+                static function () use ($panel, $user, $resourceClass, $action, $raw): Response {
+                    $locked = RecordScope::find(
+                        $resourceClass,
+                        $user,
+                        $raw['key'],
+                        RecordScope::SCOPE_LIVE,
+                        lockForUpdate: true,
+                    );
+                    if ($locked === null) {
+                        throw RecordConflictException::abort(self::errorResponse(404, 'Not Found'));
+                    }
+
+                    $res = self::runAuthorizedRecordAction($panel, $user, $resourceClass, $action, $locked, $raw, inOpenTransaction: true);
+                    if ($res->getStatusCode() >= 400) {
+                        throw RecordConflictException::abort($res);
+                    }
+
+                    return $res;
+                },
+            );
+
+            return $response;
+        } catch (RecordConflictException $e) {
+            return $e->response;
+        }
+    }
+
+    /**
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     * @param  array<string, mixed>  $raw
+     */
+    private static function runAuthorizedRecordAction(
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        Action $action,
+        Model $found,
+        array $raw,
+        bool $inOpenTransaction,
+    ): Response {
         $canRun = $action->getCanRun();
         if ($canRun === null || ! RecordScope::evalAbility($canRun, $user, $found)) {
             return self::errorResponse(403, 'This action is unauthorized.');
@@ -136,6 +193,27 @@ final class CustomActionController
         $handler = $action->getHandle();
         if ($handler === null) {
             return self::errorResponse(404, 'Not Found');
+        }
+
+        $locale = $panel->getLocale();
+        $actionLabels = ValidationText::fieldLabels($action->getFields());
+        $verRes = RecordConflict::extractExpectedVersion($locale, $raw, 'expected_version', $actionLabels);
+        if ($verRes['error'] !== null) {
+            return $verRes['error'];
+        }
+        if ($resourceClass::conflictCheck() && $verRes['token'] !== null) {
+            $currentVersion = RecordConflict::computeVersion($panel->getId(), $resourceClass, $found);
+            if (! RecordConflict::versionsMatch($verRes['token'], $currentVersion)) {
+                $conflict = RecordConflictBuilder::buildActionConflictError(
+                    panel: $panel,
+                    user: $user,
+                    resourceClass: $resourceClass,
+                    record: $found,
+                    currentVersion: $currentVersion,
+                    expectedVersion: $verRes['token'],
+                );
+                throw RecordConflictException::conflict($conflict);
+            }
         }
 
         $payload = self::extractReasonAndData($raw);
@@ -159,7 +237,6 @@ final class CustomActionController
             return $validated;
         }
 
-        $locale = $panel->getLocale();
         $ctx = new ActionContext(
             user: $user,
             locale: $locale,
@@ -169,20 +246,28 @@ final class CustomActionController
         $conn = $found->getConnectionName();
 
         try {
-            $outcome = self::runSingleTransaction(
-                conn: $conn,
-                handler: $handler,
-                ctx: $ctx,
-                record: $found,
-                data: $validated['data'],
-                resourceClass: $resourceClass,
-                user: $user,
-            );
+            if ($inOpenTransaction) {
+                /** @var ActionOutcome $outcome */
+                $outcome = $handler($ctx, $found, $validated['data']);
+                if (! RecordScope::isInScope($resourceClass, $user, $found, RecordScope::SCOPE_ANY)) {
+                    throw new OutOfScopeException;
+                }
+            } else {
+                $outcome = self::runSingleTransaction(
+                    conn: $conn,
+                    handler: $handler,
+                    ctx: $ctx,
+                    record: $found,
+                    data: $validated['data'],
+                    resourceClass: $resourceClass,
+                    user: $user,
+                );
+            }
         } catch (ValidationException $e) {
             return ValidationText::response(
                 $locale,
                 $e->errors(),
-                ValidationText::fieldLabels($action->getFields()),
+                $actionLabels,
                 stripDataPrefix: true,
             );
         } catch (OutOfScopeException) {

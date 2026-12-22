@@ -1,0 +1,48 @@
+{
+  "stats": [
+    {
+      "label": "Doanh thu kỳ này",
+      "value": 140570000,
+      "format": "money",
+      "currency": "VND",
+      "badge": {
+        "label": "+14,2%",
+        "color": "success"
+      },
+      "icon": "coins",
+      "color": "success",
+      "previous_value": "123.090.000 đ",
+      "sparkline": [
+        12500000,
+        18400000,
+        15200000,
+        22100000,
+        19800000,
+        24570000,
+        28000000
+      ]
+    },
+    {
+      "label": "Đơn hàng",
+      "value": 124,
+      "format": "number",
+      "description": "12 chờ xử lý",
+      "badge": {
+        "label": "+8,4%",
+        "color": "success"
+      },
+      "icon": "clipboard",
+      "color": "info",
+      "previous_value": "114",
+      "sparkline": [
+        14,
+        18,
+        16,
+        21,
+        17,
+        19,
+        19
+      ]
+    }
+  ]
+}

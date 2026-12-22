@@ -208,7 +208,7 @@ final class OrderResource extends Resource
                             ->hint('Để trống nếu là khách vãng lai.'),
                     )
                     ->field($statusSelect->required())
-                    ->field(DateTimePicker::make('placed_at')->label('Đặt lúc')->required())
+                    ->field(DateTimePicker::make('placed_at')->label('Đặt lúc')->lunar()->required())
                     ->field(Textarea::make('note')->label('Ghi chú')->rows(3)),
             )
             ->section(
@@ -218,6 +218,7 @@ final class OrderResource extends Resource
                     ->field(
                         MoneyInput::make('total')
                             ->label('Tổng')
+                            ->inWords()
                             ->required()
                             ->disabledWhen(Condition::in('status', [
                                 Order::STATUS_CANCEL,
@@ -267,7 +268,7 @@ final class OrderResource extends Resource
                             ->placeholder('Khách vãng lai'),
                     )
                     ->entry($statusEntry)
-                    ->entry(DateEntry::make('placed_at')->label('Đặt lúc'))
+                    ->entry(DateEntry::make('placed_at')->label('Đặt lúc')->lunar())
                     ->entry(
                         TextEntry::make('note')
                             ->label('Ghi chú')
@@ -279,7 +280,7 @@ final class OrderResource extends Resource
                 InfolistSection::make('Giá trị đơn')
                     ->aside()
                     ->entry(NumberEntry::make('items_count')->label('Số món')->suffix('món'))
-                    ->entry(MoneyEntry::make('total')->label('Tổng cộng')),
+                    ->entry(MoneyEntry::make('total')->label('Tổng cộng')->inWords()),
             );
     }
 

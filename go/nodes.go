@@ -62,6 +62,8 @@ type columnDef struct {
 	editableOptionsSet bool
 	editableOptions    []schema.Choice
 	summaries          []schema.SummaryKind
+	copyable           bool
+	mask               maskSpec
 	build              func(n nodeName) schema.Column
 }
 
@@ -91,7 +93,9 @@ type fieldDef struct {
 	// upload is the disk and folder of a NewFileUpload field, nil for any other field.
 	upload *uploadSpec
 	// repeater holds the sub-field configuration of a Repeater field, nil for any other field.
-	repeater *repeaterDef
+	repeater  *repeaterDef
+	vnFormat  schema.VNTextFormat
+	phoneE164 bool
 }
 
 type repeaterDef struct {

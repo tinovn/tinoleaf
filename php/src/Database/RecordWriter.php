@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
 use stdClass;
@@ -36,6 +37,7 @@ use Tinoleaf\Forms\Components\Radio;
 use Tinoleaf\Forms\Components\Repeater;
 use Tinoleaf\Forms\Components\Select;
 use Tinoleaf\Forms\Components\TagsInput;
+use Tinoleaf\Forms\Components\TextInput;
 use Tinoleaf\Forms\Components\Toggle;
 use Tinoleaf\Forms\ConditionEvaluator;
 use Tinoleaf\Forms\Form;
@@ -53,9 +55,11 @@ use Tinoleaf\Schema\Locale;
 use Tinoleaf\Schema\Record as SchemaRecord;
 use Tinoleaf\Schema\RepeaterItem;
 use Tinoleaf\Schema\Saved;
+use Tinoleaf\Schema\VnTextFormat;
 use Tinoleaf\Support\I18n;
 use Tinoleaf\Support\ValidationText;
 use Tinoleaf\Support\Values;
+use Tinoleaf\Support\VnRules;
 use Tinoleaf\Tables\Columns\Column;
 use Tinoleaf\Tables\Table;
 
@@ -232,6 +236,10 @@ final class RecordWriter
                 : self::readFieldScalar($field, $rawAttr);
         }
 
+        $version = $resourceClass::conflictCheck()
+            ? RecordConflict::computeVersion($panel->getId(), $resourceClass, $record)
+            : null;
+
         return new SchemaRecord(
             key: $recordKey,
             data: $data,
@@ -239,6 +247,7 @@ final class RecordWriter
             labels: $labels,
             multi_labels: $multiLabels,
             files: $files,
+            version: $version,
         );
     }
 
@@ -279,23 +288,75 @@ final class RecordWriter
         string $resourceClass,
         string $rawKey,
     ): Response {
-        $record = RecordScope::find($resourceClass, $user, $rawKey, RecordScope::SCOPE_ANY);
-        if ($record === null) {
+        if (! $resourceClass::conflictCheck()) {
+            $record = RecordScope::find($resourceClass, $user, $rawKey, RecordScope::SCOPE_ANY);
+            if ($record === null) {
+                return self::errorResponse(404, 'Not Found');
+            }
+
+            if (! $resourceClass::canUpdate($user, $record) || ! ResourceInspector::hasDeclaredForm($resourceClass)) {
+                return self::errorResponse(403, 'This action is unauthorized.');
+            }
+
+            return self::updateWithForm(
+                $request,
+                $panel,
+                $user,
+                $resourceClass,
+                $record,
+                $resourceClass::form(Form::make()),
+            );
+        }
+
+        $modelClass = $resourceClass::modelClass();
+        if ($modelClass === '' || ! class_exists($modelClass)) {
             return self::errorResponse(404, 'Not Found');
         }
 
-        if (! $resourceClass::canUpdate($user, $record) || ! ResourceInspector::hasDeclaredForm($resourceClass)) {
-            return self::errorResponse(403, 'This action is unauthorized.');
+        $conn = (new $modelClass)->getConnectionName();
+
+        try {
+            /** @var array{response: Response, commitHooks: list<Closure(): void>} $txOut */
+            $txOut = DB::connection($conn)->transaction(
+                static function () use ($request, $panel, $user, $resourceClass, $rawKey): array {
+                    $locked = RecordScope::find(
+                        $resourceClass,
+                        $user,
+                        $rawKey,
+                        RecordScope::SCOPE_ANY,
+                        lockForUpdate: true,
+                    );
+                    if ($locked === null) {
+                        throw RecordConflictException::abort(self::errorResponse(404, 'Not Found'));
+                    }
+
+                    if (
+                        ! $resourceClass::canUpdate($user, $locked)
+                        || ! ResourceInspector::hasDeclaredForm($resourceClass)
+                        || RecordScope::isTrashed($resourceClass, $locked)
+                    ) {
+                        throw RecordConflictException::abort(
+                            self::errorResponse(403, 'This action is unauthorized.'),
+                        );
+                    }
+
+                    return self::updateWithFormInTransaction(
+                        request: $request,
+                        panel: $panel,
+                        user: $user,
+                        resourceClass: $resourceClass,
+                        record: $locked,
+                        form: $resourceClass::form(Form::make()),
+                    );
+                },
+            );
+        } catch (RecordConflictException $e) {
+            return $e->response;
         }
 
-        return self::updateWithForm(
-            $request,
-            $panel,
-            $user,
-            $resourceClass,
-            $record,
-            $resourceClass::form(Form::make()),
-        );
+        self::runHooks($txOut['commitHooks']);
+
+        return $txOut['response'];
     }
 
     /**
@@ -368,18 +429,67 @@ final class RecordWriter
             return self::errorResponse(403, 'This action is unauthorized.');
         }
 
-        $record = RecordScope::find($resourceClass, $user, $rawKey, RecordScope::SCOPE_LIVE);
-        if ($record === null) {
-            return self::errorResponse(404, 'Not Found');
-        }
-
-        if (! $resourceClass::canUpdate($user, $record) || ! ResourceInspector::hasDeclaredForm($resourceClass)) {
-            return self::errorResponse(403, 'This action is unauthorized.');
-        }
-
         $modelClass = $resourceClass::modelClass();
         if ($modelClass === '' || ! class_exists($modelClass)) {
             return self::errorResponse(404, 'Not Found');
+        }
+
+        if (! $resourceClass::conflictCheck()) {
+            $record = RecordScope::find($resourceClass, $user, $rawKey, RecordScope::SCOPE_LIVE);
+            if ($record === null) {
+                return self::errorResponse(404, 'Not Found');
+            }
+
+            return self::executeCellWrite($request, $panel, $user, $resourceClass, $modelClass, $record, inOpenTransaction: false);
+        }
+
+        $conn = (new $modelClass)->getConnectionName();
+
+        try {
+            /** @var Response $response */
+            $response = DB::connection($conn)->transaction(
+                static function () use ($request, $panel, $user, $resourceClass, $modelClass, $rawKey): Response {
+                    $locked = RecordScope::find(
+                        $resourceClass,
+                        $user,
+                        $rawKey,
+                        RecordScope::SCOPE_LIVE,
+                        lockForUpdate: true,
+                    );
+                    if ($locked === null) {
+                        throw RecordConflictException::abort(self::errorResponse(404, 'Not Found'));
+                    }
+
+                    $res = self::executeCellWrite($request, $panel, $user, $resourceClass, $modelClass, $locked, inOpenTransaction: true);
+                    if ($res->getStatusCode() >= 400) {
+                        throw RecordConflictException::abort($res);
+                    }
+
+                    return $res;
+                },
+            );
+
+            return $response;
+        } catch (RecordConflictException $e) {
+            return $e->response;
+        }
+    }
+
+    /**
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     * @param  class-string<Model>  $modelClass
+     */
+    private static function executeCellWrite(
+        Request $request,
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        string $modelClass,
+        Model $record,
+        bool $inOpenTransaction,
+    ): Response {
+        if (! $resourceClass::canUpdate($user, $record) || ! ResourceInspector::hasDeclaredForm($resourceClass)) {
+            return self::errorResponse(403, 'This action is unauthorized.');
         }
 
         if (trim($request->getContent()) === '') {
@@ -397,7 +507,7 @@ final class RecordWriter
         $labels = ValidationText::fieldLabels($fields);
 
         foreach (array_keys($rawBody) as $key) {
-            if ($key !== 'column' && $key !== 'value') {
+            if ($key !== 'column' && $key !== 'value' && $key !== 'expected_version') {
                 return ValidationText::response(
                     $locale,
                     ['column' => [I18n::get('cell_request_invalid', $locale)]],
@@ -476,6 +586,25 @@ final class RecordWriter
             );
         }
 
+        $verRes = RecordConflict::extractExpectedVersion($locale, $rawBody, 'expected_version', $labels);
+        if ($verRes['error'] !== null) {
+            return $verRes['error'];
+        }
+        if ($resourceClass::conflictCheck() && $verRes['token'] !== null) {
+            $currentVersion = RecordConflict::computeVersion($panel->getId(), $resourceClass, $record);
+            if (! RecordConflict::versionsMatch($verRes['token'], $currentVersion)) {
+                $conflict = RecordConflictBuilder::buildCellConflictError(
+                    panel: $panel,
+                    resourceClass: $resourceClass,
+                    record: $record,
+                    column: $matchedColumn,
+                    fields: $fields,
+                    currentVersion: $currentVersion,
+                );
+                throw RecordConflictException::conflict($conflict);
+            }
+        }
+
         if (
             ! array_key_exists('value', $rawBody)
             || is_array($rawBody['value'])
@@ -503,6 +632,8 @@ final class RecordWriter
             $targetField->getLabel(),
             $editableSpec,
             $rawBody['value'],
+            $targetField instanceof TextInput ? $targetField->getVnFormat() : null,
+            $targetField instanceof TextInput && $targetField->isPhoneE164(),
         );
         if ($scalarError !== null) {
             return ValidationText::response(
@@ -544,20 +675,22 @@ final class RecordWriter
         $writeData = [$colName => $normalized];
         $conn = $prototype->getConnectionName();
 
+        $persist = static function () use ($resourceClass, $user, $record, $writeData): Model {
+            $mutated = $resourceClass::mutateFormDataBeforeSave($record, $writeData, $user);
+            $saved = $resourceClass::updateRecord($record, $mutated, $user);
+
+            if (! RecordScope::isInScope($resourceClass, $user, $saved, RecordScope::SCOPE_LIVE)) {
+                throw new OutOfScopeException;
+            }
+
+            return $saved;
+        };
+
         try {
             /** @var Model $savedRecord */
-            $savedRecord = DB::connection($conn)->transaction(
-                static function () use ($resourceClass, $user, $record, $writeData): Model {
-                    $mutated = $resourceClass::mutateFormDataBeforeSave($record, $writeData, $user);
-                    $saved = $resourceClass::updateRecord($record, $mutated, $user);
-
-                    if (! RecordScope::isInScope($resourceClass, $user, $saved, RecordScope::SCOPE_LIVE)) {
-                        throw new OutOfScopeException;
-                    }
-
-                    return $saved;
-                },
-            );
+            $savedRecord = $inOpenTransaction
+                ? $persist()
+                : DB::connection($conn)->transaction($persist);
         } catch (OutOfScopeException) {
             return self::errorResponse(403, 'This action is unauthorized.');
         }
@@ -610,6 +743,8 @@ final class RecordWriter
         string $label,
         EditableCellSpec $spec,
         mixed $rawValue,
+        ?VnTextFormat $vnFormat = null,
+        bool $phoneE164 = false,
     ): array {
         $requiredMsg = static fn (): string => ValidationText::message(
             $locale,
@@ -628,6 +763,13 @@ final class RecordWriter
                 $trimmed = trim($rawValue);
                 if ($trimmed === '') {
                     return $spec->required ? [null, $requiredMsg()] : [null, null];
+                }
+                if ($vnFormat !== null) {
+                    try {
+                        $trimmed = VnRules::normalize($vnFormat, $phoneE164, $trimmed);
+                    } catch (InvalidArgumentException) {
+                        return [null, VnRules::errorMessage($locale, $vnFormat, $label)];
+                    }
                 }
                 if ($spec->max_length !== null && mb_strlen($trimmed, 'UTF-8') > $spec->max_length) {
                     return [null, I18n::repeaterMaxLength($locale, $spec->max_length)];
@@ -770,7 +912,7 @@ final class RecordWriter
         array $forcedAttributes = [],
         ?array $rulesOverride = null,
     ): Response {
-        return self::executeWrite(
+        $result = self::executeWrite(
             request: $request,
             panel: $panel,
             user: $user,
@@ -779,7 +921,11 @@ final class RecordWriter
             form: $form,
             forcedAttributes: $forcedAttributes,
             rulesOverride: $rulesOverride,
+            inOpenTransaction: false,
         );
+        self::runHooks($result['commitHooks']);
+
+        return $result['response'];
     }
 
     /**
@@ -800,7 +946,47 @@ final class RecordWriter
         array $forcedAttributes = [],
         ?array $rulesOverride = null,
     ): Response {
-        return self::executeWrite(
+        try {
+            $result = self::executeWrite(
+                request: $request,
+                panel: $panel,
+                user: $user,
+                resourceClass: $resourceClass,
+                existingRecord: $record,
+                form: $form,
+                forcedAttributes: $forcedAttributes,
+                rulesOverride: $rulesOverride,
+                inOpenTransaction: false,
+            );
+        } catch (RecordConflictException $e) {
+            return $e->response;
+        }
+
+        self::runHooks($result['commitHooks']);
+
+        return $result['response'];
+    }
+
+    /**
+     * Runs `updateWithForm` inside an already-open `SELECT ... FOR UPDATE` transaction, rolling back
+     * on any non-2xx response via `RecordConflictException` and deferring `$commitHooks` to the caller.
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     * @param  array<string, mixed>  $forcedAttributes
+     * @param  array<string, mixed>|null  $rulesOverride
+     * @return array{response: Response, commitHooks: list<Closure(): void>}
+     */
+    public static function updateWithFormInTransaction(
+        Request $request,
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        Model $record,
+        Form $form,
+        array $forcedAttributes = [],
+        ?array $rulesOverride = null,
+    ): array {
+        $result = self::executeWrite(
             request: $request,
             panel: $panel,
             user: $user,
@@ -809,7 +995,13 @@ final class RecordWriter
             form: $form,
             forcedAttributes: $forcedAttributes,
             rulesOverride: $rulesOverride,
+            inOpenTransaction: true,
         );
+        if ($result['response']->getStatusCode() >= 400) {
+            throw RecordConflictException::abort($result['response']);
+        }
+
+        return $result;
     }
 
     /**
@@ -840,6 +1032,33 @@ final class RecordWriter
         $hidden = $condRes['hidden'];
         /** @var array<string, list<string>> $errors */
         $errors = [];
+
+        foreach ($fields as $field) {
+            $name = $field->getName();
+            if (! ($field instanceof TextInput) || $field->getVnFormat() === null || isset($skipped[$name])) {
+                continue;
+            }
+            if (! array_key_exists($name, $body) || $body[$name] === null) {
+                continue;
+            }
+            $rawText = $body[$name];
+            if (! is_string($rawText)) {
+                $errors[$errorPrefix.$name][] = I18n::get('repeater_expected_string', $locale);
+
+                continue;
+            }
+            if (mb_trim($rawText) === '') {
+                $body[$name] = null;
+
+                continue;
+            }
+            $vnFmt = $field->getVnFormat();
+            try {
+                $body[$name] = VnRules::normalize($vnFmt, $field->isPhoneE164(), $rawText);
+            } catch (InvalidArgumentException) {
+                $errors[$errorPrefix.$name][] = VnRules::errorMessage($locale, $vnFmt, $field->getLabel());
+            }
+        }
 
         foreach ($fields as $field) {
             $name = $field->getName();
@@ -1256,6 +1475,7 @@ final class RecordWriter
      * @param  class-string<\Tinoleaf\Resource>  $resourceClass
      * @param  array<string, mixed>  $forcedAttributes
      * @param  array<string, mixed>|null  $rulesOverride
+     * @return array{response: Response, commitHooks: list<Closure(): void>}
      */
     private static function executeWrite(
         Request $request,
@@ -1266,7 +1486,8 @@ final class RecordWriter
         Form $form,
         array $forcedAttributes,
         ?array $rulesOverride,
-    ): Response {
+        bool $inOpenTransaction,
+    ): array {
         $locale = $panel->getLocale();
         $isUpdate = $existingRecord !== null;
         $fields = $form->allFields();
@@ -1274,7 +1495,7 @@ final class RecordWriter
         $slug = $resourceClass::slug();
         $modelClass = $resourceClass::modelClass();
         if ($modelClass === '' || ! class_exists($modelClass)) {
-            return self::errorResponse(404, 'Not Found');
+            return ['response' => self::errorResponse(404, 'Not Found'), 'commitHooks' => []];
         }
 
         /** @var Model $prototype */
@@ -1282,13 +1503,36 @@ final class RecordWriter
 
         $rawBody = self::decodeJsonObjectBody($request);
         if ($rawBody === null) {
-            return self::errorResponse(400, 'Invalid JSON payload.');
+            return ['response' => self::errorResponse(400, 'Invalid JSON payload.'), 'commitHooks' => []];
+        }
+
+        if ($isUpdate) {
+            $verRes = RecordConflict::extractExpectedVersion($locale, $rawBody, '_expected_version', $labels);
+            if ($verRes['error'] !== null) {
+                return ['response' => $verRes['error'], 'commitHooks' => []];
+            }
+            if ($resourceClass::conflictCheck() && $verRes['token'] !== null) {
+                $currentVersion = RecordConflict::computeVersion($panel->getId(), $resourceClass, $existingRecord);
+                if (! RecordConflict::versionsMatch($verRes['token'], $currentVersion)) {
+                    $conflict = RecordConflictBuilder::buildFormConflictError(
+                        panel: $panel,
+                        user: $user,
+                        resourceClass: $resourceClass,
+                        record: $existingRecord,
+                        form: $form,
+                        currentVersion: $currentVersion,
+                        expectedVersion: $verRes['token'],
+                        submittedBody: $rawBody,
+                    );
+                    throw RecordConflictException::conflict($conflict);
+                }
+            }
         }
 
         $heldState = $isUpdate ? self::buildHeldState($existingRecord, $fields) : null;
         $prep = self::prepareFields($locale, $fields, $rawBody, $heldState, $isUpdate);
         if ($prep['errors'] !== []) {
-            return ValidationText::response($locale, $prep['errors'], $labels);
+            return ['response' => ValidationText::response($locale, $prep['errors'], $labels), 'commitHooks' => []];
         }
 
         $body = $prep['body'];
@@ -1341,7 +1585,7 @@ final class RecordWriter
         if ($uploadErrors !== []) {
             self::runHooks($rollbackHooks);
 
-            return ValidationText::response($locale, $uploadErrors, $labels);
+            return ['response' => ValidationText::response($locale, $uploadErrors, $labels), 'commitHooks' => []];
         }
 
         // Normalize strings (TrimStrings + ConvertEmptyStringsToNull) and run Laravel Validator.
@@ -1353,7 +1597,7 @@ final class RecordWriter
         if ($validatorErrors !== []) {
             self::runHooks($rollbackHooks);
 
-            return ValidationText::response($locale, $validatorErrors, $labels);
+            return ['response' => ValidationText::response($locale, $validatorErrors, $labels), 'commitHooks' => []];
         }
 
         // BelongsTo / MultiSelect::relationship scope check.
@@ -1411,7 +1655,7 @@ final class RecordWriter
         if ($relErrors !== []) {
             self::runHooks($rollbackHooks);
 
-            return ValidationText::response($locale, $relErrors, $labels);
+            return ['response' => ValidationText::response($locale, $relErrors, $labels), 'commitHooks' => []];
         }
 
         // optionsUsing server re-validation.
@@ -1445,12 +1689,12 @@ final class RecordWriter
             if ($optCheck['serverError'] !== null) {
                 self::runHooks($rollbackHooks);
 
-                return $optCheck['serverError'];
+                return ['response' => $optCheck['serverError'], 'commitHooks' => []];
             }
             if ($optCheck['errors'] !== []) {
                 self::runHooks($rollbackHooks);
 
-                return ValidationText::response($locale, $optCheck['errors'], $labels);
+                return ['response' => ValidationText::response($locale, $optCheck['errors'], $labels), 'commitHooks' => []];
             }
         }
 
@@ -1461,67 +1705,69 @@ final class RecordWriter
         }
 
         $conn = $prototype->getConnectionName();
+        $persist = static function () use (
+            $resourceClass,
+            $user,
+            $panel,
+            $isUpdate,
+            $existingRecord,
+            $writeData,
+            $validatedPivots,
+            $pivotStorage,
+        ): Model {
+            if ($isUpdate) {
+                $mutated = $resourceClass::mutateFormDataBeforeSave($existingRecord, $writeData, $user);
+                $saved = $resourceClass::updateRecord($existingRecord, $mutated, $user);
+            } else {
+                $mutated = $resourceClass::mutateFormDataBeforeCreate($writeData, $user);
+                $saved = $resourceClass::createRecord($mutated, $user);
+            }
+
+            foreach ($validatedPivots as $pivotInfo) {
+                if ($pivotStorage !== null) {
+                    $pivotStorage->sync($panel, $user, $saved, $pivotInfo['relation'], $pivotInfo['keys']);
+                } else {
+                    self::fallbackSyncBelongsToMany($panel, $user, $saved, $pivotInfo['relation'], $pivotInfo['keys']);
+                }
+            }
+
+            if (! RecordScope::isInScope($resourceClass, $user, $saved, RecordScope::SCOPE_ANY)) {
+                throw new OutOfScopeException;
+            }
+
+            return $saved;
+        };
 
         try {
             /** @var Model $savedRecord */
-            $savedRecord = DB::connection($conn)->transaction(
-                static function () use (
-                    $resourceClass,
-                    $user,
-                    $panel,
-                    $isUpdate,
-                    $existingRecord,
-                    $writeData,
-                    $validatedPivots,
-                    $pivotStorage,
-                ): Model {
-                    if ($isUpdate) {
-                        $mutated = $resourceClass::mutateFormDataBeforeSave($existingRecord, $writeData, $user);
-                        $saved = $resourceClass::updateRecord($existingRecord, $mutated, $user);
-                    } else {
-                        $mutated = $resourceClass::mutateFormDataBeforeCreate($writeData, $user);
-                        $saved = $resourceClass::createRecord($mutated, $user);
-                    }
-
-                    foreach ($validatedPivots as $pivotInfo) {
-                        if ($pivotStorage !== null) {
-                            $pivotStorage->sync($panel, $user, $saved, $pivotInfo['relation'], $pivotInfo['keys']);
-                        } else {
-                            self::fallbackSyncBelongsToMany($panel, $user, $saved, $pivotInfo['relation'], $pivotInfo['keys']);
-                        }
-                    }
-
-                    if (! RecordScope::isInScope($resourceClass, $user, $saved, RecordScope::SCOPE_ANY)) {
-                        throw new OutOfScopeException;
-                    }
-
-                    return $saved;
-                },
-            );
+            $savedRecord = $inOpenTransaction
+                ? $persist()
+                : DB::connection($conn)->transaction($persist);
         } catch (Throwable $e) {
             self::runHooks($rollbackHooks);
 
             if ($e instanceof OutOfScopeException) {
-                return self::errorResponse(403, 'This action is unauthorized.');
+                return ['response' => self::errorResponse(403, 'This action is unauthorized.'), 'commitHooks' => []];
             }
 
             throw $e;
         }
 
-        self::runHooks($commitHooks);
-
-        return new Response(
-            Json::encode(new Saved(key: Values::key($savedRecord->getKey()))),
-            $isUpdate ? 200 : 201,
-            ['Content-Type' => 'application/json'],
-        );
+        return [
+            'response' => new Response(
+                Json::encode(new Saved(key: Values::key($savedRecord->getKey()))),
+                $isUpdate ? 200 : 201,
+                ['Content-Type' => 'application/json'],
+            ),
+            'commitHooks' => $commitHooks,
+        ];
     }
 
     /**
      * @param  list<Field>  $fields
      * @return array<string, mixed>
      */
-    private static function buildHeldState(Model $record, array $fields): array
+    public static function buildHeldState(Model $record, array $fields): array
     {
         $held = [];
         foreach ($fields as $field) {
@@ -2067,7 +2313,7 @@ final class RecordWriter
         return $writeData;
     }
 
-    private static function readFieldScalar(
+    public static function readFieldScalar(
         Field $field,
         mixed $raw,
     ): string|int|float|bool|null {

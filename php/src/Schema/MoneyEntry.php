@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tinoleaf\Schema;
 
 use JsonSerializable;
+use Tinoleaf\Schema\Attributes\ValueKind;
 
 /** Read-only minor-unit integer money infolist entry formatted with its ISO 4217 currency ($defs/MoneyEntry). */
 final readonly class MoneyEntry implements Entry, JsonSerializable
@@ -21,6 +22,8 @@ final readonly class MoneyEntry implements Entry, JsonSerializable
         public string $currency,
         public ?int $decimals = null,
         public ?EntrySpan $span = null,
+        #[ValueKind('const_true')]
+        public bool $in_words = false,
     ) {
         $this->type = self::TYPE;
     }

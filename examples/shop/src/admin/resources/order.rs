@@ -317,7 +317,12 @@ impl Resource for OrderResource {
                         .options(status_choices())
                         .required(),
                 )
-                .field(DateTimePicker::make(Order::placed_at).label("Đặt lúc").required())
+                .field(
+                    DateTimePicker::make(Order::placed_at)
+                        .label("Đặt lúc")
+                        .lunar()
+                        .required(),
+                )
                 .field(Textarea::make(Order::note).label("Ghi chú").rows(3)),
         )
         .section(
@@ -327,6 +332,7 @@ impl Resource for OrderResource {
                 .field(
                     MoneyInput::make(Order::total)
                         .label("Tổng")
+                        .in_words()
                         .required()
                         .disabled_when(When::is_in(Order::status, ["cancel", "refund"])),
                 ),
@@ -348,7 +354,7 @@ impl Resource for OrderResource {
                             .placeholder("Khách vãng lai"),
                     )
                     .entry(status_entry())
-                    .entry(DateEntry::make(Order::placed_at).label("Đặt lúc"))
+                    .entry(DateEntry::make(Order::placed_at).label("Đặt lúc").lunar())
                     .entry(
                         TextEntry::make(Order::note)
                             .label("Ghi chú")
@@ -360,7 +366,7 @@ impl Resource for OrderResource {
                 InfolistSection::make("Giá trị đơn")
                     .aside()
                     .entry(NumberEntry::make(Order::items_count).label("Số món").suffix("món"))
-                    .entry(MoneyEntry::make(Order::total).label("Tổng cộng")),
+                    .entry(MoneyEntry::make(Order::total).label("Tổng cộng").in_words()),
             )
     }
     // docs:end

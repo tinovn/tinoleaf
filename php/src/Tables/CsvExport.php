@@ -24,6 +24,9 @@ final class CsvExport
     /** @var Closure|array{0: class-string|object, 1: string}|null */
     private Closure|array|null $canExport = null;
 
+    /** @var Closure|array{0: class-string|object, 1: string}|null */
+    private Closure|array|null $canExportUnmasked = null;
+
     private function __construct() {}
 
     public static function make(): self
@@ -54,6 +57,19 @@ final class CsvExport
         return $this;
     }
 
+    /**
+     * Authorizes `?unmasked=1` exports of raw values on masked columns (`schema/v1` 1.19).
+     * Denied by default when omitted.
+     *
+     * @param  Closure|array{0: class-string|object, 1: string}  $callback
+     */
+    public function canExportUnmasked(Closure|array $callback): self
+    {
+        $this->canExportUnmasked = $callback;
+
+        return $this;
+    }
+
     public function getFilename(): ?string
     {
         return $this->filename;
@@ -80,6 +96,17 @@ final class CsvExport
         return $this->canExport;
     }
 
+    public function hasCanExportUnmasked(): bool
+    {
+        return $this->canExportUnmasked !== null;
+    }
+
+    /** @return Closure|array{0: class-string|object, 1: string}|null */
+    public function getCanExportUnmasked(): Closure|array|null
+    {
+        return $this->canExportUnmasked;
+    }
+
     public function validate(string $where = ''): void
     {
         $prefix = $where !== '' ? "{$where}: " : '';
@@ -104,11 +131,12 @@ final class CsvExport
         }
     }
 
-    public function toSchema(): CsvExportSpec
+    public function toSchema(bool $canExportUnmasked = false): CsvExportSpec
     {
         return new CsvExportSpec(
             max_rows: $this->maxRows,
             filename: ($this->filename !== null && $this->filename !== '') ? $this->filename : null,
+            can_export_unmasked: $canExportUnmasked,
         );
     }
 
