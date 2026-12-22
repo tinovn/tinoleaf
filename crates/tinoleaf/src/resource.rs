@@ -346,15 +346,7 @@ pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Resolves the authorized record-level header actions of `R` for `(user, model)` with link URLs validated.
 /// Shared by `ViewPage` (`GET /_schema?page={slug}/{key}`) and quick-view `InfolistRecord` (`GET /_infolist/{slug}/{key}`).
-/// Trashed records cannot run custom actions, so an empty list is returned when `trashed` is true.
-pub(crate) fn resolve_header_actions<R: Resource>(
-    user: &R::User,
-    model: &R::Model,
-    trashed: bool,
-) -> Vec<CustomAction> {
-    if trashed {
-        return Vec::new();
-    }
+pub(crate) fn resolve_header_actions<R: Resource>(user: &R::User, model: &R::Model) -> Vec<CustomAction> {
     let header_actions = R::header_actions();
     let mut warned_action_urls: HashSet<&str> = HashSet::new();
     let mut actions = Vec::new();
@@ -549,7 +541,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
                 return Err(forbidden());
             }
             let title = records::title::<R>(&model)?;
-            let actions = resolve_header_actions::<R>(user, &model, can.trashed);
+            let actions = resolve_header_actions::<R>(user, &model);
             let relations = R::relations()
                 .into_iter()
                 .filter(|relation| (on_view || !relation.hidden_on_edit()) && relation.0.child_can_view_any(user))

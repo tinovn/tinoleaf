@@ -389,7 +389,11 @@ pub(crate) async fn project_record<R: Resource>(
         }
         (
             Some(infolist_title::<R>(&table, &spec.entries, &data, &key)),
-            resolve_header_actions::<R>(user, model, can.trashed),
+            if can.trashed {
+                Vec::new()
+            } else {
+                resolve_header_actions::<R>(user, model)
+            },
         )
     } else {
         (None, Vec::new())

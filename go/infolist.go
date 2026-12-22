@@ -229,11 +229,13 @@ func (c *compiledResource[M, U]) projectInfolistRecord(
 			}
 		}
 		out.Title = c.infolistTitle(data, key)
-		actions, err := c.pageActionsFor(ctx, user, record, out.Can.Trashed)
-		if err != nil {
-			return schema.InfolistRecord{}, err
+		if !out.Can.Trashed {
+			actions, err := c.pageActionsFor(ctx, user, record)
+			if err != nil {
+				return schema.InfolistRecord{}, err
+			}
+			out.Actions = actions
 		}
-		out.Actions = actions
 	}
 	return out, nil
 }
