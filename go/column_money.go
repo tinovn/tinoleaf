@@ -12,6 +12,7 @@ type MoneyColumn struct {
 	columnBase
 	currency string
 	decimals *int
+	inWords  bool
 }
 
 // NewMoneyColumn returns a money column for an integer model field pointer (VND in dong, other currencies in
@@ -36,6 +37,7 @@ func NewMoneyColumn[T IntegerValue](field *T) *MoneyColumn {
 			Decimals:  cloneIntPtr(c.decimals),
 			Editable:  editable,
 			Summaries: slices.Clone(c.def.summaries),
+			InWords:   c.inWords,
 		}
 	}
 	return c
@@ -115,4 +117,10 @@ func (c *MoneyColumn) Min() *MoneyColumn {
 // Max summarizes the maximum value across all filtered records (and selected rows).
 func (c *MoneyColumn) Max() *MoneyColumn {
 	return c.Summarize(schema.SummaryMax)
+}
+
+// InWords displays the amount written out in words beneath the formatted number (or as a tooltip in compact density).
+func (c *MoneyColumn) InWords() *MoneyColumn {
+	c.inWords = true
+	return c
 }

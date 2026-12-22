@@ -11,6 +11,7 @@ import (
 type DateColumn struct {
 	columnBase
 	format schema.DateFormat
+	lunar  bool
 }
 
 // NewDateColumn returns a date column for a date.Date, *date.Date, time.Time or *time.Time model field
@@ -32,6 +33,7 @@ func NewDateColumn[T TemporalValue](field *T) *DateColumn {
 			Sortable:  c.def.sortable,
 			HideBelow: c.hideBelow,
 			Format:    c.format,
+			Lunar:     c.lunar,
 		}
 	}
 	return c
@@ -52,5 +54,11 @@ func (c *DateColumn) Sortable() *DateColumn {
 // HideBelow hides the column on viewports narrower than breakpoint.
 func (c *DateColumn) HideBelow(breakpoint schema.Breakpoint) *DateColumn {
 	c.setHideBelow(breakpoint)
+	return c
+}
+
+// Lunar appends the corresponding Vietnamese lunar date (UTC+7) beneath the Gregorian date.
+func (c *DateColumn) Lunar() *DateColumn {
+	c.lunar = true
 	return c
 }

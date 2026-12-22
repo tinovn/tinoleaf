@@ -5,6 +5,7 @@ import "github.com/tinovn/tinoleaf/go/schema"
 // DatePicker is a calendar date form field exchanging YYYY-MM-DD values: NewDatePicker(&o.DueOn).
 type DatePicker struct {
 	fieldBase
+	lunar bool
 }
 
 // NewDatePicker returns a calendar date field for a date.Date or *date.Date model field pointer.
@@ -32,6 +33,7 @@ func buildDatePicker(base fieldBase) *DatePicker {
 			Placeholder:  f.placeholder,
 			Span:         f.span,
 			Default:      f.defaultVal,
+			Lunar:        f.lunar,
 		}
 	}
 	return f
@@ -93,10 +95,18 @@ func (f *DatePicker) ColumnSpan(n int) *DatePicker {
 	return f
 }
 
+// Lunar annotates calendar day cells with Vietnamese lunar dates (UTC+7) and displays the full lunar
+// caption below the input when a date is selected.
+func (f *DatePicker) Lunar() *DatePicker {
+	f.lunar = true
+	return f
+}
+
 // DateTimePicker is a date and time form field in the panel time zone, exchanging RFC 3339 timestamps:
 // NewDateTimePicker(&p.PublishedAt).
 type DateTimePicker struct {
 	fieldBase
+	lunar bool
 }
 
 // NewDateTimePicker returns a timestamp field for a time.Time or *time.Time model field pointer.
@@ -124,6 +134,7 @@ func buildDateTimePicker(base fieldBase) *DateTimePicker {
 			Placeholder:  f.placeholder,
 			Span:         f.span,
 			Default:      f.defaultVal,
+			Lunar:        f.lunar,
 		}
 	}
 	return f
@@ -182,5 +193,12 @@ func (f *DateTimePicker) ColumnSpanFull() *DateTimePicker {
 // ColumnSpan stretches the field across n columns (1..4) of a multi-column form, section or fieldset.
 func (f *DateTimePicker) ColumnSpan(n int) *DateTimePicker {
 	f.setColumnSpan(n)
+	return f
+}
+
+// Lunar annotates calendar day cells with Vietnamese lunar dates (UTC+7) and displays the full lunar
+// caption below the input when a timestamp is selected.
+func (f *DateTimePicker) Lunar() *DateTimePicker {
+	f.lunar = true
 	return f
 }

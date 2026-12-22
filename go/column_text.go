@@ -87,6 +87,7 @@ func NewTextColumn[T any](field *T) *TextColumn {
 			Limit:       c.limit,
 			Link:        link,
 			Editable:    editable,
+			Masked:      c.def.mask.enabled(),
 		}
 	}
 	return c
@@ -132,6 +133,7 @@ func (c *TextColumn) Mono() *TextColumn {
 // Copyable adds a copy button beside the cell value.
 func (c *TextColumn) Copyable() *TextColumn {
 	c.copyable = true
+	c.def.copyable = true
 	return c
 }
 
@@ -188,5 +190,24 @@ func (c *TextColumn) Download() *TextColumn {
 // VisibleWhen from the matching field in Resource.Form.
 func (c *TextColumn) Editable() *TextColumn {
 	c.def.editable = true
+	return c
+}
+
+// Mask masks cell values on the server across _rows, table widgets, custom page tables, relation tables,
+// global search, and default CSV exports, keeping keepStart leading and keepEnd trailing characters.
+func (c *TextColumn) Mask(keepStart, keepEnd int) *TextColumn {
+	c.def.mask = maskSpec{kind: maskCustom, keepStart: max(keepStart, 0), keepEnd: max(keepEnd, 0)}
+	return c
+}
+
+// MaskVNID masks 12-digit Vietnamese citizen IDs on the server (********1234), keeping only the last 4 characters.
+func (c *TextColumn) MaskVNID() *TextColumn {
+	c.def.mask = maskSpec{kind: maskVNID}
+	return c
+}
+
+// MaskVNPhone masks Vietnamese phone numbers on the server (090***4567 or +8490***4567).
+func (c *TextColumn) MaskVNPhone() *TextColumn {
+	c.def.mask = maskSpec{kind: maskVNPhone}
 	return c
 }

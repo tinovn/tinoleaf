@@ -72,7 +72,7 @@ func (c *compiledResource[M, U]) rowsInInner(r *web.Request, p *Panel[U], user *
 	if includeEditable && c.m.updates {
 		editableForm = c.m.form
 	}
-	projected, err := c.projectInner(r, p, user, table.columns, editableForm, page.Items())
+	projected, err := c.projectInner(r, p, user, table.columns, editableForm, page.Items(), true)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -549,10 +549,29 @@ func filterParams(params map[string][]string) map[string][]string {
 // (and descriptions). Titles through a relationship are read through the target resource (its
 // CanViewAny and Query(user), one query per relationship column); without permission the cell is empty.
 func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, records []M) ([]schema.Row, error) {
-	return c.projectInner(ctx, p, user, columns, nil, records)
+	return c.projectInner(ctx, p, user, columns, nil, records, true)
 }
 
-func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, editableForm *compiledForm, records []M) ([]schema.Row, error) {
+func (c *compiledResource[M, U]) projectWithMask(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, records []M, applyMask bool) ([]schema.Row, error) {
+	return c.projectInner(ctx, p, user, columns, nil, records, applyMask)
+}
+
+func maskScalar(v schema.Scalar, mode maskSpec) schema.Scalar {
+	if !mode.enabled() || v.IsNull() {
+		return v
+	}
+	raw := v.Raw()
+	if len(raw) < 2 || raw[0] != '"' {
+		return v
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil || s == "" {
+		return v
+	}
+	return schema.String(mode.apply(s))
+}
+
+func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, editableForm *compiledForm, records []M, applyMask bool) ([]schema.Row, error) {
 	rows := make([]schema.Row, len(records))
 	// _can.view only when the table offers the view action: asked of the policy for each row.
 	hasView := slices.Contains(c.m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView})
@@ -611,6 +630,17 @@ func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], 
 			Values:     map[string]schema.Scalar{},
 		}
 	}
+	var maskBySource map[string]maskSpec
+	if applyMask {
+		for _, col := range columns {
+			if col.relation == nil && col.mask.enabled() {
+				if maskBySource == nil {
+					maskBySource = map[string]maskSpec{}
+				}
+				maskBySource[col.source.Name] = col.mask
+			}
+		}
+	}
 	for _, col := range columns {
 		var titles map[string]schema.Scalar
 		if col.relation != nil {
@@ -650,9 +680,18 @@ func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], 
 				}
 				value = title
 			}
+			if applyMask && col.mask.enabled() {
+				value = maskScalar(value, col.mask)
+			}
 			rows[i].Values[col.name] = value
 			if col.desc != nil {
-				rows[i].Values[col.desc.Name] = cell(v.FieldByIndex(col.desc.Index))
+				descVal := cell(v.FieldByIndex(col.desc.Index))
+				if applyMask && maskBySource != nil {
+					if mode, hasMask := maskBySource[col.desc.Name]; hasMask {
+						descVal = maskScalar(descVal, mode)
+					}
+				}
+				rows[i].Values[col.desc.Name] = descVal
 			}
 			if col.url != nil {
 				if rawURL := col.url.eval(&records[i]); rawURL != "" {

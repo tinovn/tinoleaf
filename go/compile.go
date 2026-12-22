@@ -34,6 +34,8 @@ type compiledColumn struct {
 	editableOptionsSet bool
 	editableOptions    []schema.Choice
 	summaries          []schema.SummaryKind
+	copyable           bool
+	mask               maskSpec
 }
 
 type compiledFilter struct {
@@ -76,6 +78,8 @@ type compiledField struct {
 	validate             func(name string) error
 	upload               *uploadSpec
 	repeater             *compiledRepeater
+	vnFormat             schema.VNTextFormat
+	phoneE164            bool
 }
 
 type compiledRepeater struct {
@@ -329,6 +333,8 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			editableOptionsSet: def.editableOptionsSet,
 			editableOptions:    slices.Clone(def.editableOptions),
 			summaries:          slices.Clone(def.summaries),
+			copyable:           def.copyable,
+			mask:               def.mask,
 		}
 		if def.description.valid() {
 			desc, err := r.field(def.description)
@@ -608,6 +614,8 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 		validate:             def.validate,
 		upload:               def.upload,
 		repeater:             compiledRep,
+		vnFormat:             def.vnFormat,
+		phoneE164:            def.phoneE164,
 		node:                 def.build(n),
 	}, nil
 }

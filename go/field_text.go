@@ -40,6 +40,8 @@ func buildTextInput(base fieldBase) *TextInput {
 			MaxLength:    int(f.maxLength),
 			Mono:         f.mono,
 			Suffix:       f.suffix,
+			VNFormat:     f.def.vnFormat,
+			PhoneE164:    f.def.phoneE164,
 		}
 	}
 	return f
@@ -140,5 +142,44 @@ func (f *TextInput) Suffix(suffix string) *TextInput {
 // Default sets the initial value on the create form.
 func (f *TextInput) Default(value string) *TextInput {
 	f.defaultVal = schema.String(value)
+	return f
+}
+
+// VNTaxCode validates and normalizes a Vietnamese tax identification number (10-digit enterprise,
+// 13-digit branch, or 12-digit personal ID under Circular 86/2024/TT-BTC) on the server before saving.
+func (f *TextInput) VNTaxCode() *TextInput {
+	f.def.vnFormat = schema.VNTextFormatTaxCode
+	return f
+}
+
+// VNEnterpriseTaxCode validates and normalizes an enterprise-only Vietnamese tax identification number
+// (10-digit or 13-digit NNNNNNNNNN-MMM, rejecting 12-digit personal IDs).
+func (f *TextInput) VNEnterpriseTaxCode() *TextInput {
+	f.def.vnFormat = schema.VNTextFormatEnterpriseTaxCode
+	return f
+}
+
+// VNIDCard validates and normalizes a 12-digit Vietnamese citizen ID (Căn cước / CCCD) on the server.
+func (f *TextInput) VNIDCard() *TextInput {
+	f.def.vnFormat = schema.VNTextFormatCCCD
+	return f
+}
+
+// VNPhone validates and normalizes a Vietnamese mobile phone number (03/05/07/08/09, 10 local digits).
+func (f *TextInput) VNPhone() *TextInput {
+	f.def.vnFormat = schema.VNTextFormatPhone
+	return f
+}
+
+// VNPhoneWithLandline validates and normalizes a Vietnamese mobile or fixed landline (02..., 11 local digits) phone number.
+func (f *TextInput) VNPhoneWithLandline() *TextInput {
+	f.def.vnFormat = schema.VNTextFormatPhoneWithLandline
+	return f
+}
+
+// VNPhoneE164 stores validated Vietnamese phone numbers in E.164 format (+84901234567) instead of local 0901234567.
+// Requires VNPhone() or VNPhoneWithLandline() (enforced by Panel.Register).
+func (f *TextInput) VNPhoneE164() *TextInput {
+	f.def.phoneE164 = true
 	return f
 }

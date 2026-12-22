@@ -1,7 +1,6 @@
 package tinoleaf
 
 import (
-	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -54,10 +53,10 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 				Columns(2).
 				Entry(NewTextEntry(&proto.Title).Mono().Copyable().Placeholder("Untitled").URL(func(*builderItem) string { return "/admin/items/1/download" }).Download()).
 				Entry(NewNumberEntry(&proto.Weight).Decimals(2).Suffix("kg")).
-				Entry(NewMoneyEntry(&proto.Amount).Currency("USD").Decimals(2)).
+				Entry(NewMoneyEntry(&proto.Amount).Currency("USD").Decimals(2).InWords()).
 				Entry(NewBadgeEntry(&proto.State).Option("on", "On", schema.ColorSuccess)).
 				Entry(NewBooleanEntry(&proto.Enabled).TrueLabel("Yes").FalseLabel("No")).
-				Entry(NewDateEntry(&proto.DueOn).Label("Due").ColumnSpanFull()).
+				Entry(NewDateEntry(&proto.DueOn).Label("Due").ColumnSpanFull().Lunar()).
 				Entry(NewJSONEntry(&proto.Metadata).ColumnSpanFull().Placeholder("Empty")),
 		).
 		Section(
@@ -71,16 +70,14 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileInfolist: %v", err)
 	}
 	raw, got := marshalAndCheck(t, "Infolist", compiled.schema)
-	// page.all-kinds.json also carries v1.5 image entry and v1.19 P12 schema flags whose builders land in P12.
+	// page.all-kinds.json also carries v1.5 image entry whose builder is tested separately.
 	want := fixture["infolist"].(map[string]any)
 	for _, secAny := range want["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, entAny := range sec["entries"].([]any) {
-			m := maps.Clone(entAny.(map[string]any))
+			m := entAny.(map[string]any)
 			if m["type"] != "image" {
-				delete(m, "in_words")
-				delete(m, "lunar")
 				kept = append(kept, m)
 			}
 		}
