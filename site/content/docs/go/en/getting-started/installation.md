@@ -84,7 +84,7 @@ go run . serve
 
 ## Optional package migrations {#optional-migrations}
 
-When enabling database notifications (`.DatabaseNotifications()`), two-step sign-in (`Profile.TwoFactor`), or server-persisted table customization (`.TablePreferences()`), register the built-in helpers in `database/migrations/migrations.go`: `tinoleaf.CreateNotificationsTable`, `tinoleaf.CreateTwoFactorTable`, and `tinoleaf.CreateTablePreferencesTable` (table `tinoleaf_table_preferences`).
+When enabling database notifications (`.DatabaseNotifications()`), two-step sign-in (`Profile.TwoFactor`), server-persisted table customization (`.TablePreferences()`), or saved filter shortcuts (`.SavedViews(..)`), register the built-in helpers in `database/migrations/migrations.go`: `tinoleaf.CreateNotificationsTable`, `tinoleaf.CreateTwoFactorTable`, `tinoleaf.CreateTablePreferencesTable` (table `tinoleaf_table_preferences`), and `tinoleaf.CreateSavedViewsTable` (table `tinoleaf_saved_views`).
 
 ## Idiomatic Go design notes {#go-design-notes}
 

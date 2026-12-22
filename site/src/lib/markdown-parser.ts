@@ -44,6 +44,7 @@ const SHOWCASE_KINDS = new Set<DocShowcaseKind>([
   "field-repeater",
   "table-reorderable",
   "table-inline-edit",
+  "table-shortcuts",
   "widget-period",
 ]);
 const GALLERY_SCOPES = new Set<DocGalleryScope>([

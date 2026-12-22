@@ -40,4 +40,5 @@ tinoleaf.NewTable().
 :::cards
 - tables/columns | Các loại cột | Xem sáu builder cột Go và cách ẩn cột trên màn hình hẹp.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Cấu hình tìm tiếng Việt `sqlitefold`, chip lọc và bộ lọc ba trạng thái.
+- tables/shortcuts-and-tabs | Dải lối tắt và góc nhìn đã lưu | Khai báo tab định sẵn có huy hiệu đếm bất đồng bộ và lưu lối tắt cá nhân hoặc chia sẻ nhóm.
 :::

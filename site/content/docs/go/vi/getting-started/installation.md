@@ -84,7 +84,7 @@ Lệnh `make:tinoleaf-user` hỏi tên, email và mật khẩu tối thiểu 12 
 
 ## Bảng migration tuỳ chọn {#bang-migration-tuy-chon}
 
-Khi bật thông báo cơ sở dữ liệu (`.DatabaseNotifications()`), xác thực hai bước (`Profile.TwoFactor`) hoặc lưu tuỳ chỉnh bảng theo người dùng (`.TablePreferences()`), đăng ký các migration dựng sẵn trong `database/migrations/migrations.go`: `tinoleaf.CreateNotificationsTable`, `tinoleaf.CreateTwoFactorTable` và `tinoleaf.CreateTablePreferencesTable` (bảng `tinoleaf_table_preferences`).
+Khi bật thông báo cơ sở dữ liệu (`.DatabaseNotifications()`), xác thực hai bước (`Profile.TwoFactor`), lưu tuỳ chỉnh bảng theo người dùng (`.TablePreferences()`) hoặc góc nhìn lối tắt đã lưu (`.SavedViews(..)`), đăng ký các migration dựng sẵn trong `database/migrations/migrations.go`: `tinoleaf.CreateNotificationsTable`, `tinoleaf.CreateTwoFactorTable`, `tinoleaf.CreateTablePreferencesTable` (bảng `tinoleaf_table_preferences`) và `tinoleaf.CreateSavedViewsTable` (bảng `tinoleaf_saved_views`).
 
 ## Đặc điểm thiết kế theo phong cách Go {#dac-diem-ban-go}
 

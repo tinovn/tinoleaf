@@ -23,6 +23,8 @@ order: 50
 | `.Column(..)` | Appends `NewTextColumn`, `NewMoneyColumn`, `NewNumberColumn`, `NewBadgeColumn`, `NewToggleColumn`, or `NewDateColumn` |
 | `.Filter(..)` | Adds `NewSelectFilter` (dropdown or `.Chips()`), `NewTernaryFilter`, or `NewDateRangeFilter` above the table |
 | `.AdvancedFilters()` | Enables the sentence-based advanced filter builder (`?rules=`, up to 10 `all`/`any` rules) derived from non-sensitive columns; extend or override via `.AdvancedFilterField(..)` / `.AdvancedFilterFields(..)` |
+| `.Tab(..)`, `.Tabs(..)`, `.DefaultTab(..)` | Declares up to 12 `TableTab` preset tabs on the unified `PageTabs` shortcuts strip with optional async scoped `.Badge()` counts |
+| `.SavedViews()` | Lets users save, rename, update, and delete personal or team-shared filter shortcuts on the same `PageTabs` strip (requires `Panel.SavedViews`) |
 | `.DefaultSort(&p.Col, dir)` | Initial sort column and `tinoleaf.Asc` / `tinoleaf.Desc` (defaults to primary key descending) |
 | `.Reorderable(&c.Position)` | Enables drag-and-drop and keyboard row reordering, writing `1..n` to an integer column and sorting by it by default |
 | `.BeforeReorder(fn)` | Hook called inside the `_reorder` transaction with records in the requested order; return `*web.InputError` for `422` |
@@ -90,6 +92,7 @@ tinoleaf.NewTable().
 :::cards
 - tables/columns | Columns | Configure all six Go column types, secondary `.Description(..)` lines, badges, and breakpoints.
 - tables/search-and-filters | Search and filters | Enable accent-insensitive Vietnamese search across SQLite, PostgreSQL, and MySQL, plus relationship filters, chips, and sorting.
+- tables/shortcuts-and-tabs | Shortcuts bar and saved views | Combine preset filter tabs with async scoped badge counts and personal or team-shared shortcuts on one PageTabs strip.
 - guides/databases-and-search | Databases and search | Inspect dialect-specific folding SQL and add indexes for large tables.
 - tables/sqlitefold | SQLite accent folding | Learn how `go/sqlitefold` and `go/fold` accelerate Vietnamese search on SQLite.
 - actions | Actions | Understand row `_can` flags and transactional `bulk_delete`.

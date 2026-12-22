@@ -40,4 +40,5 @@ Table::make()
 :::cards
 - tables/columns | Columns | Explore all seven PHP column builders and responsive hiding.
 - tables/search-and-filters | Search and filters | Configure accent-insensitive search, filter chips, and ternary filters.
+- tables/shortcuts-and-tabs | Shortcuts bar and saved views | Add preset filter tabs with async scoped badge counts and personal or team-shared saved shortcuts.
 :::

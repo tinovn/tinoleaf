@@ -32,6 +32,7 @@ export type DocShowcaseKind =
   | "column-image"
   | "table-reorderable"
   | "table-inline-edit"
+  | "table-shortcuts"
   | "filter-select"
   | "filter-ternary"
   | "filter-date-range"
