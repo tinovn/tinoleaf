@@ -459,7 +459,13 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     hasRules ||
     narrowedByTab ||
     Boolean(state.view);
-  const sub = rows.data && !filtering ? t.listTotal(formatNumber(rows.data.total, locale), label) : undefined;
+  const sub = page.list_kpis
+    ? rows.data
+      ? t.listTotal(formatNumber(rows.data.total, locale), label)
+      : <span aria-hidden="true">{"\u00a0"}</span>
+    : rows.data && !filtering
+      ? t.listTotal(formatNumber(rows.data.total, locale), label)
+      : undefined;
   const icon = resourceNavIcon(page, resource.slug);
   const createButton = can.create ? (
     <Button

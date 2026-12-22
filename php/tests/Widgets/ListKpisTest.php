@@ -526,7 +526,7 @@ final class LkOrderResource extends Resource
                     ->icon(Icon::Send)
                     ->color(Color::Info)
                     ->filterTab('shipping'),
-                ListKpi::money('paid-revenue', 'Doanh thu đã thanh toán', 'VND')
+                ListKpi::money('paid-revenue', 'Tiền đã thu', 'VND')
                     ->icon(Icon::Coins)
                     ->color(Color::Success),
                 ListKpi::number('cancelled', 'Đã huỷ')

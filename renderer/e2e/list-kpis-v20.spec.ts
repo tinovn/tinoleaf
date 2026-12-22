@@ -37,24 +37,47 @@ test("list KPI strip counts match filtered rows, stays cached on browsing, refre
     if (pathname === "/admin/_widgets/orders-list-trend") chartRequests += 1;
   });
 
+  // Hold the very first /_rows/orders response briefly so we can assert the strip's y position
+  // while rows are still loading (PageHeader sub placeholder reserves the exact same height).
+  let releaseInitialRows!: () => void;
+  const initialRowsGate = new Promise<void>((resolve) => {
+    releaseInitialRows = resolve;
+  });
+  await page.route(
+    "**/admin/_rows/orders*",
+    async (route) => {
+      await initialRowsGate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+
   await page.goto("/admin/orders");
 
   const strip = page.getByRole("region", { name: "Chỉ số vận hành" });
   await expect(strip).toBeVisible();
+  const yLoading = (await strip.boundingBox())?.y;
+  expect(typeof yLoading).toBe("number");
+
+  releaseInitialRows();
 
   const pendingBtn = strip.getByRole("button", { name: /Chờ xử lý/ });
   const shippingBtn = strip.getByRole("button", { name: /Đang giao/ });
   const cancelledBtn = strip.getByRole("button", { name: /Đã huỷ/ });
   await expect(pendingBtn).toBeVisible();
   await expect(shippingBtn).toBeVisible();
-  await expect(strip.getByText("Doanh thu đã thanh toán")).toBeVisible();
+  await expect(strip.getByText("Tiền đã thu")).toBeVisible();
   await expect(cancelledBtn).toBeVisible();
 
-  // Wait for KPI values to finish loading (skeleton gone, numeric text visible).
+  // Wait for KPI values and initial table rows to finish loading.
   await expect(pendingBtn).toContainText(/\d+/);
   await expect(shippingBtn).toContainText(/\d+/);
+  await expect(page.getByRole("table", { name: "Danh sách đơn hàng" }).locator("tbody tr").first()).toBeVisible();
   expect(kpiRequests).toBe(1);
   expect(chartRequests).toBe(0);
+
+  const yLoaded = (await strip.boundingBox())?.y;
+  expect(yLoaded).toBe(yLoading);
 
   const initialPendingText = (await pendingBtn.innerText()).replace("Chờ xử lý", "").trim();
   const initialShippingText = (await shippingBtn.innerText()).replace("Đang giao", "").trim();
@@ -84,12 +107,16 @@ test("list KPI strip counts match filtered rows, stays cached on browsing, refre
       initialPending,
     );
   }
+  const yFiltered = (await strip.boundingBox())?.y;
+  expect(yFiltered).toBe(yLoaded);
   const firstPendingKey = pendingRowsBody.data[0]?._key;
   expect(firstPendingKey).toBeTruthy();
 
-  // Clicking the active tile again clears back to the all tab.
+  // Clicking the active tile again clears back to the all tab without vertical shift.
   await pendingBtn.click();
   await expect(pendingBtn).toHaveAttribute("aria-pressed", "false");
+  const yCleared = (await strip.boundingBox())?.y;
+  expect(yCleared).toBe(yLoaded);
 
   // Paging, sorting, and searching must NOT re-fetch /_list-kpis/orders or /_widgets/orders-list-trend.
   const table = page.getByRole("table", { name: "Danh sách đơn hàng" });

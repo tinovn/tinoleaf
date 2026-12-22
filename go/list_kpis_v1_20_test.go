@@ -171,7 +171,7 @@ func newListKPIsApp(t *testing.T) kpiFixture {
 						Icon(tinoschema.IconSend).
 						Color(tinoschema.ColorInfo).
 						FilterTab("shipping"),
-					tinoleaf.NewMoneyKPI[User]("paid-revenue", "Doanh thu đã thanh toán", "VND").
+					tinoleaf.NewMoneyKPI[User]("paid-revenue", "Tiền đã thu", "VND").
 						Icon(tinoschema.IconCoins).
 						Color(tinoschema.ColorSuccess),
 					tinoleaf.NewNumberKPI[User]("cancelled", "Đã huỷ").

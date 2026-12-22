@@ -72,7 +72,8 @@ function setup(opts: SetupOpts = {}) {
     }
     if (url.pathname === "/admin/_rows/orders") {
       const current = Number(url.searchParams.get("page") ?? "1");
-      return new Response(JSON.stringify({ ...sampleRows, current_page: current }), { status: 200 });
+      const total = url.searchParams.get("tab") === "pending" ? 12 : sampleRows.total;
+      return new Response(JSON.stringify({ ...sampleRows, total, current_page: current }), { status: 200 });
     }
     return new Response(JSON.stringify({ message: "Not found" }), { status: 404 });
   };
@@ -139,12 +140,14 @@ describe("ListKpiHeader", () => {
     const pendingBtn = within(strip).getByRole("button", { name: /Chờ xử lý/ });
     expect(pendingBtn.getAttribute("aria-pressed")).toBe("false");
 
-    // Click pending tile -> activates ?tab=pending, resets page=1, and does NOT re-fetch _list-kpis.
+    // Click pending tile -> activates ?tab=pending, resets page=1, keeps PageHeader sub with filtered total, and does NOT re-fetch _list-kpis.
+    expect(await screen.findByText("30 đơn hàng")).toBeTruthy();
     await user.click(pendingBtn);
     await waitFor(() => {
       expect(pendingBtn.getAttribute("aria-pressed")).toBe("true");
       expect(window.location.search).toContain("tab=pending");
       expect(window.location.search).not.toContain("page=2");
+      expect(screen.getByText("12 đơn hàng")).toBeTruthy();
     });
 
     // Click again -> toggles back to all tab.

@@ -506,7 +506,7 @@ func orderListKPIs() *tinoleaf.ListKPIs[models.User] {
 				Icon(schema.IconSend).
 				Color(schema.ColorInfo).
 				FilterTab("shipping"),
-			tinoleaf.NewMoneyKPI[models.User]("paid-revenue", "Doanh thu đã thanh toán", "VND").
+			tinoleaf.NewMoneyKPI[models.User]("paid-revenue", "Tiền đã thu", "VND").
 				Icon(schema.IconCoins).
 				Color(schema.ColorSuccess),
 			tinoleaf.NewNumberKPI[models.User]("cancelled", "Đã huỷ").

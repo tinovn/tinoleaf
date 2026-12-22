@@ -457,7 +457,7 @@ impl Resource for OrderResource {
                         .filter_tab("shipping"),
                 )
                 .kpi(
-                    ListKpi::money("paid-revenue", "Doanh thu đã thanh toán", "VND")
+                    ListKpi::money("paid-revenue", "Tiền đã thu", "VND")
                         .icon(Icon::Coins)
                         .color(Color::Success),
                 )
