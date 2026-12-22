@@ -20,7 +20,6 @@ import { ActionDialog, actionIcon } from "../../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
 import { ConfirmForceDelete, type ForceDeleteTarget } from "../../actions/confirm-force-delete";
 import { useCsvExport } from "../../actions/export-csv";
-import { ImportCsvDialog } from "../../actions/import-csv-dialog";
 import { buildRowLinkMenuItem, EmptyStateActionButton } from "../../actions/link-action";
 import { BULK_MAX, redirectHref } from "../../actions/run-bulk-delete";
 import {
@@ -48,10 +47,11 @@ import { isSafeLinkUrl, pageHref, useRouter } from "../../router";
 import type { Page, Row, Table } from "../../schema";
 import { clusterBreadcrumb, resourceNavIcon } from "../../shell/cluster-nav";
 import { ApiErrorView } from "../../states/api-error-view";
+import { LazyOverlay } from "../../lazy/lazy-boundary";
+import { listOverlaysLoader } from "../../lazy/loaders";
 import { ListFilters } from "./list-filters";
 import { buildSummaryTableFooter, hasSummaryColumns, summaryTableClassName } from "./selection-summary-bar";
 import { ShortcutsBar, useSavedViews } from "./shortcuts-bar";
-import { TableCustomizerDrawer } from "./table-customizer-drawer";
 import {
   PER_PAGE,
   resetListFilters,
@@ -696,38 +696,60 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         onCompleted={custom.handleDialogCompleted}
       />
       {table.csv_import && (
-        <ImportCsvDialog
+        <LazyOverlay
           open={importOpen}
           onClose={() => setImportOpen(false)}
-          resource={resource.slug}
-          singular={resource.singular_label}
-          panelPath={path}
-          spec={table.csv_import}
+          kind="dialog"
+          closeOnBackdrop={false}
+          dialogClassName="max-w-[520px]"
+          title={t.csvImportTitle(resource.singular_label)}
+          loader={listOverlaysLoader}
+          render={({ ImportCsvDialog }) => (
+            <ImportCsvDialog
+              open={importOpen}
+              onClose={() => setImportOpen(false)}
+              resource={resource.slug}
+              singular={resource.singular_label}
+              panelPath={path}
+              spec={table.csv_import!}
+            />
+          )}
         />
       )}
       {prefs.enabled && (
-        <TableCustomizerDrawer
+        <LazyOverlay
           open={customizerOpen}
           onClose={() => setCustomizerOpen(false)}
-          columns={prefs.orderedColumns}
-          hiddenSet={prefs.hiddenSet}
-          lockedSet={prefs.lockedSet}
-          density={prefs.density}
-          isCustomized={prefs.isCustomized}
-          resetting={prefs.resetting}
-          onDensityChange={prefs.setDensity}
-          onToggleColumn={(name, visible) => {
-            if (activeView) setEditedColumnsViewId(activeView.id);
-            prefs.toggleColumn(name, visible);
-          }}
-          onReorderColumn={(from, to) => {
-            if (activeView) setEditedColumnsViewId(activeView.id);
-            prefs.reorderColumn(from, to);
-          }}
-          onReset={() => {
-            if (activeView) setEditedColumnsViewId(activeView.id);
-            void prefs.reset();
-          }}
+          kind="drawer"
+          size="md"
+          title={t.tableCustomize}
+          sub={t.tableCustomizeSub}
+          loader={listOverlaysLoader}
+          render={({ TableCustomizerDrawer }) => (
+            <TableCustomizerDrawer
+              open={customizerOpen}
+              onClose={() => setCustomizerOpen(false)}
+              columns={prefs.orderedColumns}
+              hiddenSet={prefs.hiddenSet}
+              lockedSet={prefs.lockedSet}
+              density={prefs.density}
+              isCustomized={prefs.isCustomized}
+              resetting={prefs.resetting}
+              onDensityChange={prefs.setDensity}
+              onToggleColumn={(name, visible) => {
+                if (activeView) setEditedColumnsViewId(activeView.id);
+                prefs.toggleColumn(name, visible);
+              }}
+              onReorderColumn={(from, to) => {
+                if (activeView) setEditedColumnsViewId(activeView.id);
+                prefs.reorderColumn(from, to);
+              }}
+              onReset={() => {
+                if (activeView) setEditedColumnsViewId(activeView.id);
+                void prefs.reset();
+              }}
+            />
+          )}
         />
       )}
     </>

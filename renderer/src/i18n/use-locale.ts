@@ -31,7 +31,15 @@ export function useLocaleChoice(
   const desiredInitial = readStoredLocale() ?? panelLocale;
   const [locale, setLocale] = useState<Locale>(() => (isLocaleLoaded(desiredInitial) ? desiredInitial : "vi"));
   const requestSeq = useRef(0);
+  const mountedRef = useRef(true);
   const onLoadErrorRef = useRef(onLoadError);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     onLoadErrorRef.current = onLoadError;
@@ -66,12 +74,12 @@ export function useLocaleChoice(
     }
     void ensureLocaleLoaded(next).then(
       () => {
-        if (requestSeq.current !== seq) return;
+        if (!mountedRef.current || requestSeq.current !== seq) return;
         setLocale(next);
         persistLocale(next);
       },
       () => {
-        if (requestSeq.current !== seq) return;
+        if (!mountedRef.current || requestSeq.current !== seq) return;
         onLoadErrorRef.current?.();
       },
     );

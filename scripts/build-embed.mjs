@@ -270,7 +270,7 @@ export function buildInto(outDir) {
     cwd: rendererDir,
     stdio: ["ignore", "inherit", "inherit"],
   });
-  validateBundleGraph(outDir, JS_GZIP_BUDGET);
+  const summary = validateBundleGraph(outDir, JS_GZIP_BUDGET);
   const workspace = readFileSync(join(root, "Cargo.toml"), "utf8");
   const tinoUi = readFileSync(join(rendererDir, "src/tino-ui/index.ts"), "utf8");
   const schema = readFileSync(join(rendererDir, "src/schema.ts"), "utf8");
@@ -285,6 +285,7 @@ export function buildInto(outDir) {
     }),
   ];
   writeFileSync(join(outDir, "BUILD.txt"), `${lines.join("\n")}\n`);
+  return summary;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

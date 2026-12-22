@@ -107,12 +107,15 @@ describe("Vietnam localization UI (schema v1.19)", () => {
     expect(picker.container.textContent).toContain("Âm lịch: Ngày 01 tháng 01 năm Ất Tỵ");
     const openBtn = picker.container.querySelector("button")!;
     await user.click(openBtn);
-    await waitFor(() => {
-      const subs = document.body.querySelectorAll('[data-day-sub="true"]');
-      expect(subs.length).toBeGreaterThan(20);
-      const texts = Array.from(subs, (el) => el.textContent);
-      expect(texts).toContain("1/1");
-    });
+    await waitFor(
+      () => {
+        const subs = document.body.querySelectorAll('[data-day-sub="true"]');
+        expect(subs.length).toBeGreaterThan(20);
+        const texts = Array.from(subs, (el) => el.textContent);
+        expect(texts).toContain("1/1");
+      },
+      { timeout: 15_000 },
+    );
     picker.unmount();
   });
 

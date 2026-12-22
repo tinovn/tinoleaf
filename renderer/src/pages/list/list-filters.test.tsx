@@ -356,7 +356,7 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
     // Open "Bộ lọc" popover containing the sentence filter builder.
     await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
     const dialog = screen.getByRole("dialog", { name: "Bộ lọc" });
-    expect(within(dialog).getByText("Đơn hàng khớp")).toBeTruthy();
+    expect(await within(dialog).findByText("Đơn hàng khớp")).toBeTruthy();
 
     // Add condition 1: pick "Ghi chú" + "chứa", then switch field to "Tổng tiền" -> operator resets to valid money op ("eq").
     await user.click(within(dialog).getByRole("button", { name: "Thêm điều kiện" }));

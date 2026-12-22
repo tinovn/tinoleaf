@@ -224,7 +224,7 @@ describe("menu cluster navigation", () => {
     // Switching to English updates the accessible label without reload.
     const langGroup = screen.getByRole("tablist", { name: "Ngôn ngữ" });
     await user.click(within(langGroup).getByRole("tab", { name: "English" }));
-    expect(screen.getByRole("combobox", { name: "Items in Cài đặt" })).toBeTruthy();
+    expect(await screen.findByRole("combobox", { name: "Items in Cài đặt" })).toBeTruthy();
   });
 
   it("prepends the cluster item to breadcrumbs on list, edit, and view pages", async () => {

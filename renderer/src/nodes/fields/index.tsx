@@ -1,12 +1,15 @@
 // Schema field → its component. A `select` or `multi_select` without static options is a relationship (`_options`).
 import type { Field, FieldValue, Scalar } from "../../schema";
 import { asRepeaterItems } from "../../form/repeater-utils";
+import { LazySection } from "../../lazy/lazy-boundary";
+import { formExtrasLoader } from "../../lazy/loaders";
+import { Skeleton } from "../../tino-ui";
 import { CheckboxListField } from "./checkbox-list-field";
 import { DateField } from "./date-field";
 import { DatetimeField } from "./datetime-field";
 import { DependentSelectField } from "./dependent-select-field";
 import type { FieldContext, FieldIds } from "./field-props";
-import { FileUploadField } from "./file-upload-field";
+import { FieldShell } from "./field-shell";
 import { JsonField } from "./json-field";
 import { MoneyField } from "./money-field";
 import {
@@ -17,7 +20,6 @@ import {
 import { NumberField } from "./number-field";
 import { RadioField } from "./radio-field";
 import { RelationshipField } from "./relationship-field";
-import { RepeaterField } from "./repeater-field";
 import { SelectField } from "./select-field";
 import { TagsField } from "./tags-field";
 import { TextField } from "./text-field";
@@ -78,21 +80,73 @@ export function FieldNode({ field, value, onChange, onBlur, error, disabled, ids
       return <RadioField field={resolved} {...scalar} />;
     case "tags":
       return <TagsField field={resolved} {...list} />;
-    case "file_upload":
-      return <FileUploadField field={resolved} value={value} onChange={onChange} onBlur={onBlur} error={error} ids={ids} ctx={ctx} />;
-    case "json":
-      return <JsonField field={resolved} {...scalar} />;
-    case "repeater":
+    case "file_upload": {
+      const fileField = resolved;
       return (
-        <RepeaterField
-          field={resolved}
-          value={asRepeaterItems(value)}
-          onChange={(next) => onChange(next)}
-          onBlur={onBlur}
-          error={error}
-          ids={ids}
-          ctx={ctx}
+        <LazySection
+          loader={formExtrasLoader}
+          fallback={
+            <FieldShell field={fileField} ids={ids} error={error}>
+              <div id={ids.control} tabIndex={-1} role="status" aria-busy="true" aria-label={ctx.text.loading}>
+                <Skeleton className="h-24 w-full rounded-tile" />
+              </div>
+            </FieldShell>
+          }
+          renderError={(banner) => (
+            <FieldShell field={fileField} ids={ids} error={error}>
+              <div id={ids.control} tabIndex={-1}>
+                {banner}
+              </div>
+            </FieldShell>
+          )}
+          render={({ FileUploadField }) => (
+            <FileUploadField
+              field={fileField}
+              value={value}
+              onChange={onChange}
+              onBlur={onBlur}
+              error={error}
+              ids={ids}
+              ctx={ctx}
+            />
+          )}
         />
       );
+    }
+    case "json":
+      return <JsonField field={resolved} {...scalar} />;
+    case "repeater": {
+      const repeaterField = resolved;
+      return (
+        <LazySection
+          loader={formExtrasLoader}
+          fallback={
+            <FieldShell field={repeaterField} ids={ids} error={error}>
+              <div id={ids.control} tabIndex={-1} role="status" aria-busy="true" aria-label={ctx.text.loading}>
+                <Skeleton className="h-28 w-full rounded-tile" />
+              </div>
+            </FieldShell>
+          }
+          renderError={(banner) => (
+            <FieldShell field={repeaterField} ids={ids} error={error}>
+              <div id={ids.control} tabIndex={-1}>
+                {banner}
+              </div>
+            </FieldShell>
+          )}
+          render={({ RepeaterField }) => (
+            <RepeaterField
+              field={repeaterField}
+              value={asRepeaterItems(value)}
+              onChange={(next) => onChange(next)}
+              onBlur={onBlur}
+              error={error}
+              ids={ids}
+              ctx={ctx}
+            />
+          )}
+        />
+      );
+    }
   }
 }
