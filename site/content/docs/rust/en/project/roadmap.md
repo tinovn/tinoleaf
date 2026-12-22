@@ -1,17 +1,21 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf 0.2.0 to 0.3.0 milestones and planned capabilities after 0.3.0, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf 0.2.0 to 0.3.1 milestones and planned capabilities after 0.3.1, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.3.0` (`v0.3.0` and `go/v0.3.0`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.3.1` (`v0.3.1` and `go/v0.3.1`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.3.1 {#shipped-in-0-3-1}
+
+- **Panel appearance:** `Panel::appearance(Appearance::make().palette(..).font(..).corners(..).user_choice())` sets one of eight colour palettes, a self-hosted Vietnamese-ready font, and a corner style per panel; with user choice on, the account menu opens an **Appearance** drawer that saves each choice in the browser. Dark surfaces follow the palette. (`CHANGELOG.md`)
 
 ## Shipped in 0.3.0 {#shipped-in-0-3-0}
 
 - **Custom pages, dashboard period selector, and `belongs_to` sort & search:** `Panel::custom_page(CustomPage::make(..))` composes standalone pages from widget groups, narrowed resource tables (`PageTable`), and custom forms (`PageForm`); `Panel::dashboard_period(DashboardPeriod::standard() | new())` adds preset and custom time ranges with previous-period comparison (`StatValue::previous_value`, `compare_previous`); `TextColumn::relationship` / `belongs_to` supports `.sortable()` and accent-insensitive `.searchable()` scoped by target `query(user)` across SQLite, PostgreSQL, and MySQL. Schema `v1.14` (`CHANGELOG.md`).
 - **Date-range filters, sentence advanced filters, customizable tables, and inline cell editing:** `DateRangeFilter` with presets and timezone-aware ranges, `Table::advanced_filters()` / `FilterField` composable `all`/`any` rules (`?rules=`), `Table::customizable()` with column order/visibility/density (`Panel::table_preferences()` + `tinoleaf::table_preferences::create_table`), and `.editable()` popover editing on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
-- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table::tab(TableTab::all|make)` with async `_tab-counts` and personal/team-shared `Panel::saved_views(SavedViews::make())` (`tinoleaf::saved_views::create_table`); `Panel::password_reset(PasswordReset::make())` with enumeration-safe HMAC-signed reset links; and `MoneyColumn` / `NumberColumn` `.sum()` / `.avg()` / `.min()` / `.max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
+- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table::tab(TableTab::all|make)` with async `_tab-counts` and personal/team-shared `Panel::saved_views(SavedViews::make())` (`tinoleaf::saved_views::create_table`); `Panel::password_reset(PasswordReset::make())` with enumeration-safe HMAC-signed reset links; and `MoneyColumn` / `NumberColumn` `.sum()` / `.avg()` / `.min()` / `.max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.18` (`CHANGELOG.md`).
 
 ## Shipped in 0.2.13 {#shipped-in-0-2-13}
 
@@ -79,6 +83,6 @@ This page tracks what shipped in `0.2.0` to `0.3.0` (`v0.3.0` and `go/v0.3.0`) a
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `v0.3.0` and `go/v0.3.0` compatibility.
-- project/limitations | Known limitations in 0.3 | Review current `0.3.0` boundaries and workarounds.
+- project | Project overview | Check current `v0.3.1` and `go/v0.3.1` compatibility.
+- project/limitations | Known limitations in 0.3 | Review current `0.3.1` boundaries and workarounds.
 :::

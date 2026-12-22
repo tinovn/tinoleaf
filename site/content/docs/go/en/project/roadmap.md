@@ -1,17 +1,21 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf go/v0.2.0 to go/v0.3.0 milestones and planned capabilities after go/v0.3.0, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf go/v0.2.0 to go/v0.3.1 milestones and planned capabilities after go/v0.3.1, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.3.0` (synchronized with Rust `v0.3.0` and PHP `v0.3.0`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.3.1` (synchronized with Rust `v0.3.1` and PHP `v0.3.1`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.3.1 {#shipped-in-0-3-1}
+
+- **Panel appearance:** `Panel.Appearance(NewAppearance().Palette(..).Font(..).Corners(..).UserChoice())` sets one of eight colour palettes, a self-hosted Vietnamese-ready font, and a corner style per panel; with user choice on, the account menu opens an **Appearance** drawer that saves each choice in the browser. Dark surfaces follow the palette. (`CHANGELOG.md`)
 
 ## Shipped in go/v0.3.0 {#shipped-in-0-3-0}
 
 - **Custom pages, dashboard period selector, and `belongs_to` sort & search:** `Panel.CustomPage(NewCustomPage[U](..))` composes standalone pages from widget groups, narrowed resource tables (`NewPageTable`), and custom forms (`NewPageForm`); `Panel.DashboardPeriod(StandardDashboardPeriod() | NewDashboardPeriod())` adds preset and custom ranges with previous-period comparison (`PeriodFromContext`, `StatValue.PreviousValue`, `ComparePrevious`); `TextColumn.Relationship` / `BelongsTo` supports `.Sortable()` and accent-insensitive `.Searchable()` scoped by target `Query` across SQLite, PostgreSQL, and MySQL. Schema `v1.14` (`CHANGELOG.md`).
 - **Date-range filters, sentence advanced filters, customizable tables, and inline cell editing:** `NewDateRangeFilter` with presets and timezone-aware ranges, `Table.AdvancedFilters()` / `New*FilterField` composable `all`/`any` rules (`?rules=`), `Table.Customizable()` with column order/visibility/density (`Panel.TablePreferences()` + `CreateTablePreferencesTable`), and `.Editable()` popover editing on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
-- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table.Tab(NewAllTableTab|NewTableTab)` with async `_tab-counts` and personal/team-shared `Panel.SavedViews(NewSavedViews())` (`CreateSavedViewsTable`); `Panel.PasswordReset(NewPasswordReset())` with enumeration-safe HMAC-signed reset links; and `MoneyColumn` / `NumberColumn` `.Sum()` / `.Avg()` / `.Min()` / `.Max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
+- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table.Tab(NewAllTableTab|NewTableTab)` with async `_tab-counts` and personal/team-shared `Panel.SavedViews(NewSavedViews())` (`CreateSavedViewsTable`); `Panel.PasswordReset(NewPasswordReset())` with enumeration-safe HMAC-signed reset links; and `MoneyColumn` / `NumberColumn` `.Sum()` / `.Avg()` / `.Min()` / `.Max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.18` (`CHANGELOG.md`).
 
 ## Shipped in go/v0.2.13 {#shipped-in-0-2-13}
 
@@ -79,6 +83,6 @@ This page tracks what shipped in `go/v0.2.0` to `go/v0.3.0` (synchronized with R
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.3.0` and `v0.3.0` compatibility.
-- project/limitations | Known limitations in 0.3 | Review current `go/v0.3.0` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.3.1` and `v0.3.1` compatibility.
+- project/limitations | Known limitations in 0.3 | Review current `go/v0.3.1` boundaries and workarounds.
 :::

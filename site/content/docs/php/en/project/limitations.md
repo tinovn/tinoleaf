@@ -1,11 +1,11 @@
 ---
 title: Known limitations in 0.3
 navTitle: Known limitations
-description: Accepted scope boundaries and engineering trade-offs in Tinoleaf PHP 0.3.0, sourced from CHANGELOG.md and docs/quyet-dinh.md.
+description: Accepted scope boundaries and engineering trade-offs in Tinoleaf PHP 0.3.1, sourced from CHANGELOG.md and docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf PHP (`0.3.0`) shares `schema/v1` (`1.17`) and feature scope with the Rust and Go editions. The boundaries below are enforced by `Panel::check()`, `php artisan tinoleaf:check`, or documented in `CHANGELOG.md`.
+Tinoleaf PHP (`0.3.1`) shares `schema/v1` (`1.18`) and feature scope with the Rust and Go editions. The boundaries below are enforced by `Panel::check()`, `php artisan tinoleaf:check`, or documented in `CHANGELOG.md`.
 
 ## Framework and database {#db-and-framework}
 
@@ -28,5 +28,5 @@ Tinoleaf PHP (`0.3.0`) shares `schema/v1` (`1.17`) and feature scope with the Ru
 - guides/databases-and-search | Databases and search | Configure SQLite, PostgreSQL, MySQL, and Vietnamese search indexes.
 - panels/multiple-panels | Multiple panels | Mount multiple `PanelProvider` classes side by side.
 - access/profile-and-two-factor | Profile and two-factor auth | Enable password change, TOTP 2FA, and session management.
-- project/roadmap | Roadmap | Review `0.3.0` scope and upcoming work.
+- project/roadmap | Roadmap | Review `0.3.1` scope and upcoming work.
 :::

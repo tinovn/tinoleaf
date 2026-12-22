@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-22
+
+Panel appearance: colour palettes, fonts, corner styles, and an optional Appearance drawer (`schema/v1` `1.18`, additive). Panels that do not call `appearance` keep the exact `0.3.0` look and JSON.
+
 ### Added
 
 - Panel appearance presets, UI fonts, corner styles, dark-surface palette tinting, and user customization drawer (schema v1.18):
@@ -13,6 +17,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Eight non-red WCAG 2.1 AA colour palettes (`leaf`, `ocean`, `indigo`, `violet`, `lotus`, `amber`, `teal`, `slate`) routed through the existing `applyBrandColor`, `applyChromeColor`, and `applyHeroColor` CSSOM generators without altering semantic status tokens (`ok`, `warn`, `bad`, `info`). In dark mode, the seven non-`leaf` palettes also subtly tint dark content surfaces (`canvas`, `panel`, `panel-2`, `panel-3`, borders, and shadows) to match the palette hue while keeping light mode, `leaf`, and `brand_color`/`chrome_color`-only panels unchanged.
   - Self-hosted variable `.woff2` subsets (latin + latin-ext + Vietnamese + `₫`, `wght` 400–700, verified equal-width tabular digits) for `Nunito`, `IBM Plex Sans` (`wdth` axis stripped), and `Source Sans 3`, plus `Inter` (default) and `system`, loaded lazily via `<html data-font="…">` under CSP `font-src 'self'`, alongside `round` / `soft` (`data-corner="soft"`) corner styles and `light` / `dark` / `system` mode (deleting `tinoleaf.theme` and reacting live to OS colour-scheme changes).
   - When `user_choice` is enabled, an **Appearance** (`Giao diện`) item next to Profile opens a live-preview `Drawer` persisting only changed keys per panel in `localStorage` (`tinoleaf.appearance.<panel id>`), applied before first paint in `main.tsx` while keeping login, forgot-password, and reset-password screens on panel defaults. Enabled on Shop `/admin` across Rust, Go, and PHP (`/warehouse` unchanged).
+
+## [go/v0.3.1] - 2026-12-22
+
+The Laravel Go version, same scope as `0.3.1` (`schema/v1` `1.18`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- Same as `0.3.1`: `Panel.Appearance(tinoleaf.NewAppearance().Palette(..).Font(..).Corners(..).UserChoice())`.
 
 ## [0.3.0] - 2026-12-22
 

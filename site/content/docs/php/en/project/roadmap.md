@@ -1,17 +1,21 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Full feature scope of Tinoleaf PHP 0.3.0 (schema 1.17) and planned follow-up work.
+description: Full feature scope of Tinoleaf PHP 0.3.1 (schema 1.18) and planned follow-up work.
 order: 132
 ---
 
-This page summarizes what shipped in Tinoleaf PHP `0.3.0` (`v0.3.0`, `schema/v1` `1.17`, aligned with Rust `v0.3.0` and Go `go/v0.3.0`) alongside planned next steps.
+This page summarizes what shipped in Tinoleaf PHP `0.3.1` (`v0.3.1`, `schema/v1` `1.18`, aligned with Rust `v0.3.1` and Go `go/v0.3.1`) alongside planned next steps.
+
+## Shipped in 0.3.1 {#shipped-in-0-3-1}
+
+- **Panel appearance:** `Panel::appearance(Appearance::make()->palette(..)->font(..)->corners(..)->userChoice())` sets one of eight colour palettes, a self-hosted Vietnamese-ready font, and a corner style per panel; with user choice on, the account menu opens an **Appearance** drawer that saves each choice in the browser. Dark surfaces follow the palette. (`CHANGELOG.md`)
 
 ## Shipped in 0.3.0 {#shipped-in-0-3-0}
 
 - **Custom pages, dashboard period selector, and `belongs_to` sort & search:** `Panel::customPage(CustomPage::make(..))` composes standalone pages from widget groups, narrowed resource tables (`PageTable`), and custom forms (`PageForm`); `Panel::dashboardPeriod(DashboardPeriod::standard() | make())` adds preset and custom ranges with previous-period comparison (`ResolvedPeriod`, `StatValue::previousValue`, `comparePrevious`); `TextColumn::relationship` / `belongsTo` supports `->sortable()` and accent-insensitive `->searchable()` scoped by target `Resource::query($user)` across SQLite, PostgreSQL, and MySQL. Schema `v1.14` (`CHANGELOG.md`).
 - **Date-range filters, sentence advanced filters, customizable tables, and inline cell editing:** `DateRangeFilter` with presets and timezone-aware ranges, `Table::advancedFilters()` / `AdvancedFilterField` composable `all`/`any` rules (`?rules=`), `Table::customizable()` with column order/visibility/density (`Panel::tablePreferences()` + auto-registered `tinoleaf_table_preferences` migration), and `->editable()` popover editing on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
-- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table::tab(TableTab::all|make)` with async `_tab-counts` and personal/team-shared `Panel::savedViews(SavedViews::make())` (`tinoleaf_saved_views` migration); `Panel::passwordReset(PasswordReset::make())` with enumeration-safe HMAC-signed reset links (`PasswordResetMail`); and `MoneyColumn` / `NumberColumn` `->sum()` / `->avg()` / `->min()` / `->max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
+- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table::tab(TableTab::all|make)` with async `_tab-counts` and personal/team-shared `Panel::savedViews(SavedViews::make())` (`tinoleaf_saved_views` migration); `Panel::passwordReset(PasswordReset::make())` with enumeration-safe HMAC-signed reset links (`PasswordResetMail`); and `MoneyColumn` / `NumberColumn` `->sum()` / `->avg()` / `->min()` / `->max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.18` (`CHANGELOG.md`).
 
 ## Shipped in 0.2.13 {#shipped-in-0-2-13}
 
@@ -29,5 +33,5 @@ This page summarizes what shipped in Tinoleaf PHP `0.3.0` (`v0.3.0`, `schema/v1`
 
 :::cards
 - project | Project overview | Review the current compatibility matrix across PHP, Go, and Rust.
-- project/limitations | Known limitations in 0.3 | Current accepted boundaries in `0.3.0`.
+- project/limitations | Known limitations in 0.3 | Current accepted boundaries in `0.3.1`.
 :::
