@@ -36,7 +36,7 @@ impl ServiceProvider for ShopAdminProvider {
                     admin.asset_prefix.as_deref(),
                     admin.demo_logins.as_deref(),
                 );
-                with_profile(panel, &admin)
+                with_password_reset(with_profile(panel, &admin), &admin)
             })
             .panel(move || {
                 let panel = configured(
@@ -64,6 +64,14 @@ fn with_profile(panel: Panel<User>, admin: &Admin) -> Panel<User> {
     match admin.public_demo() {
         true => panel,
         false => panel.profile(crate::admin::profile()),
+    }
+}
+
+/// "Forgot password?" on the admin panel, except on a public demo (see [`crate::admin::password_reset`]).
+fn with_password_reset(panel: Panel<User>, admin: &Admin) -> Panel<User> {
+    match admin.public_demo() {
+        true => panel,
+        false => panel.password_reset(crate::admin::password_reset()),
     }
 }
 

@@ -3,6 +3,7 @@ package tinoleaf
 import (
 	"fmt"
 	"log/slog"
+	"unicode/utf8"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -25,6 +26,11 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 	case "memory":
 		slog.Warn("tinoleaf: the cache store is memory; sign-in counters are lost on restart and not shared between servers. Use database or redis in production.", "panel", p.id)
 	}
+	// Reset links are signed with APP_KEY: a short one would let anybody forge them. A missing key does not
+	// stop the start, so that key:generate can run on a fresh install; the reset endpoints then answer 500.
+	if length := utf8.RuneCountInString(app.Config().App.Key); p.passwordReset != nil && length > 0 && length < 32 {
+		return fmt.Errorf("Tinoleaf panel `%s`: PasswordReset signs its links with APP_KEY, which is shorter than 32 characters; run key:generate --force.", p.id)
+	}
 	p.runtime = cp.resources
 	p.customPages = cp.customPages
 	p.clusters = cp.clusters
@@ -44,6 +50,9 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 					api.Post("/_login/2fa", p.loginTwoFactor).Name(name + "sign-in.two-factor")
 				}
 				api.Post("/_logout", p.logout).Name(name + "sign-out")
+				// Always routed, so that a panel without it answers 404 rather than the shell's 405.
+				api.Post("/_forgot-password", p.forgotPassword).Name(name + "password.forgot")
+				api.Post("/_reset-password", p.resetPassword).Name(name + "password.reset")
 				api.Middleware(panelAccess[U]{panel: p}).Group(func(api *routing.Router) {
 					api.Get("/_me", p.me).Name(name + "me")
 					if p.profile != nil {

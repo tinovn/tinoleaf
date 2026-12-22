@@ -83,6 +83,19 @@ final class I18n
             'The new password is too long: at most 72 bytes.',
         ],
         'password_confirmation_mismatch' => ['Mật khẩu nhập lại không khớp.', 'The passwords do not match.'],
+        'email_invalid' => ['Email không đúng định dạng.', 'Enter a valid email address.'],
+        'reset_link_sent' => [
+            'Nếu email có tài khoản, liên kết đặt lại mật khẩu đã được gửi.',
+            'If an account has this email, a password reset link has been sent.',
+        ],
+        'reset_link_invalid' => [
+            'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.',
+            'This password reset link is invalid or has expired.',
+        ],
+        'password_reset_done' => [
+            'Đã đặt lại mật khẩu. Đăng nhập bằng mật khẩu mới.',
+            'Your password has been reset. Sign in with the new password.',
+        ],
         'profile_title' => ['Hồ sơ và bảo mật', 'Profile and security'],
         'unknown_browser' => ['Trình duyệt không rõ', 'Unknown browser'],
         'on' => ['trên', 'on'],
@@ -237,6 +250,30 @@ final class I18n
         return $locale === Locale::En
             ? sprintf('The new password needs at least %d characters.', $minLength)
             : sprintf('Mật khẩu mới cần ít nhất %d ký tự.', $minLength);
+    }
+
+    /**
+     * Subject and plain-text body of the default "reset your password" email.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function passwordResetMail(Locale $locale, string $brand, string $email, int $minutes, string $url): array
+    {
+        if ($locale === Locale::En) {
+            return [
+                "Reset your {$brand} password",
+                "Hello,\n\nSomeone asked to reset the password of the account {$email} at {$brand}.\n\n"
+                ."Open this link to choose a new password. It expires in {$minutes} minutes and works once:\n{$url}\n\n"
+                ."If you did not ask for this, ignore this email; your current password stays the same.\n",
+            ];
+        }
+
+        return [
+            "Đặt lại mật khẩu {$brand}",
+            "Xin chào,\n\nCó yêu cầu đặt lại mật khẩu cho tài khoản {$email} tại {$brand}.\n\n"
+            ."Mở liên kết sau để đặt mật khẩu mới. Liên kết hết hạn sau {$minutes} phút và chỉ dùng được một lần:\n{$url}\n\n"
+            ."Nếu bạn không yêu cầu, hãy bỏ qua thư này; mật khẩu hiện tại không đổi.\n",
+        ];
     }
 
     public static function attachedTitle(Locale $locale, string $singular): string

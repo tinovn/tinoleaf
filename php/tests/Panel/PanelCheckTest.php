@@ -40,6 +40,7 @@ use Tinoleaf\Infolists\Infolist;
 use Tinoleaf\Infolists\InfolistSection;
 use Tinoleaf\LoginHero;
 use Tinoleaf\Panel;
+use Tinoleaf\PasswordReset;
 use Tinoleaf\Profile;
 use Tinoleaf\Relations\BelongsToManyRelation;
 use Tinoleaf\Relations\HasManyRelation;
@@ -1065,6 +1066,46 @@ final class PanelCheckTest extends TestCase
                 "demoLogin({$label}, {$email})",
             );
         }
+    }
+
+    public function test_password_reset_boot_checks(): void
+    {
+        $cases = [
+            'ttl' => [
+                self::basePanel()->passwordReset(PasswordReset::make()->ttlMinutes(10)),
+                'PasswordReset TTLMinutes(10) must be 15 to 120',
+            ],
+            'length' => [
+                self::basePanel()->passwordReset(PasswordReset::make()->minPasswordLength(6)),
+                'PasswordReset MinPasswordLength(6) must be 8 to 128',
+            ],
+            'weaker than the profile' => [
+                self::basePanel()->profile(Profile::make()->passwordMinLength(14))->passwordReset(PasswordReset::make()->minPasswordLength(10)),
+                "below the profile's PasswordMinLength(14)",
+            ],
+            'base url' => [
+                self::basePanel()->passwordReset(PasswordReset::make()->baseUrl('shop.example.com')),
+                'must be an absolute http(s) URL',
+            ],
+            'cluster slug' => [
+                self::basePanel()->passwordReset(PasswordReset::make())->cluster('reset-password', 'Đặt lại', Icon::Gear)->resource(CheckCategoryResource::class),
+                'the slug `reset-password` is the password reset page\'s',
+            ],
+        ];
+        foreach ($cases as $name => [$panel, $expected]) {
+            self::assertPanelFails($panel, $expected, $name);
+        }
+
+        config()->set('app.key', 'base64:short');
+        self::assertPanelFails(self::basePanel()->passwordReset(PasswordReset::make()), 'shorter than 32 characters', 'short APP_KEY');
+        config()->set('app.key', str_repeat('k', 32));
+        self::basePanel()->passwordReset(PasswordReset::make())->check();
+        // A fresh install has no key yet: the boot goes on so that key:generate can run.
+        config()->set('app.key', '');
+        self::basePanel()->passwordReset(PasswordReset::make())->check();
+        $this->assertTrue(PasswordReset::validBaseUrl('https://shop.example.com/base'));
+        $this->assertFalse(PasswordReset::validBaseUrl('https://user@shop.example.com'));
+        $this->assertFalse(PasswordReset::validBaseUrl('https://shop.example.com/?a=1'));
     }
 
     public function test_v112_cluster_boot_checks(): void

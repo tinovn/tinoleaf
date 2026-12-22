@@ -6,6 +6,7 @@ use laravel::model::Model;
 use serde_json::Value;
 
 use crate::custom_page::CustomPage;
+use crate::password_reset::{PasswordReset, PasswordResetSetup, ResetUsers};
 use crate::profile::Profile;
 use crate::resource::BoxFuture;
 pub(crate) use crate::resource::ErasedResource;
@@ -54,6 +55,7 @@ pub struct Panel<U> {
     pub(crate) user_roles: Option<fn(&U) -> Option<String>>,
     pub(crate) profile: Option<Profile>,
     pub(crate) find_user: Option<FindUser<U>>,
+    pub(crate) password_reset: Option<PasswordResetSetup<U>>,
     /// The app's cipher for TOTP secrets, set on every panel by the service provider; `None` uses `APP_KEY`.
     pub(crate) totp_cipher: Option<Arc<dyn TotpSecretCipher>>,
 }
@@ -244,6 +246,7 @@ impl<U> Clone for Panel<U> {
             user_roles: self.user_roles,
             profile: self.profile.clone(),
             find_user: self.find_user,
+            password_reset: self.password_reset.clone(),
             totp_cipher: self.totp_cipher.clone(),
         }
     }
@@ -285,6 +288,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             user_roles: None,
             profile: None,
             find_user: None,
+            password_reset: None,
             totp_cipher: None,
         }
     }
@@ -683,6 +687,24 @@ where
     }
 }
 
+impl<U> Panel<U>
+where
+    U: Model + Authenticatable<Id = <U as Model>::Key> + laravel::auth::__private::DerivedAuthenticatable,
+{
+    /// "Forgot password?" on the login page: a one-time link by email that sets a new password, then the user
+    /// signs in again (two-step sign-in still applies). Off by default; see [`PasswordReset`]. The user type
+    /// derives `Authenticatable` on a model, as for the framework's `model::Users`: users are found by their
+    /// username column (`email`).
+    #[must_use]
+    pub fn password_reset(mut self, config: PasswordReset<U>) -> Self {
+        self.password_reset = Some(PasswordResetSetup {
+            config,
+            users: ResetUsers::new(),
+        });
+        self
+    }
+}
+
 /// The query `model::Users::find` runs. Who may sign in is then checked again (`access`, `login_guard`), and
 /// later requests load the user through the app's own provider.
 fn find_user<U: Model + Authenticatable<Id = <U as Model>::Key>>(
@@ -715,6 +737,16 @@ impl Panels {
                     .is_some_and(|profile| profile.two_factor_issuer.is_some())
             })
             .find_map(|panel| panel.find_user)
+    }
+
+    /// Whether the panel `id` is the first panel of user type `U` that offers "Forgot password?": that one adds
+    /// the user lookup to the container, once for all of them.
+    pub(crate) fn first_password_reset<U: Send + Sync + 'static>(&self, id: &str) -> bool {
+        self.0
+            .iter()
+            .filter_map(|panel| panel.downcast_ref::<Panel<U>>())
+            .find(|panel| panel.password_reset.is_some())
+            .is_some_and(|panel| panel.id == id)
     }
 
     /// The panels of user type `U` that `user` may open, `current` marked, when there are at least two;

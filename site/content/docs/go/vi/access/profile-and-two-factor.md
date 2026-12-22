@@ -20,7 +20,7 @@ Lúc khởi động, Tinoleaf từ chối cấu hình sai (độ dài ngoài kho
 
 ## Đổi mật khẩu {#doi-mat-khau}
 
-`POST {path}/_profile/password` nhận mật khẩu hiện tại, mật khẩu mới và mật khẩu nhập lại. Sai mật khẩu hiện tại quá 5 lần trong 15 phút thì trả `429`. Đổi xong, phiên đang dùng nhận mã mới; các phiên khác và cookie ghi nhớ của người dùng bị đăng xuất.
+`POST {path}/_profile/password` nhận mật khẩu hiện tại, mật khẩu mới và mật khẩu nhập lại. Sai mật khẩu hiện tại quá 5 lần trong 15 phút thì trả `429`. Đổi xong, phiên đang dùng nhận mã mới; các phiên khác và cookie ghi nhớ của người dùng bị đăng xuất. Người quên mật khẩu tự đặt lại từ trang đăng nhập khi panel bật quên mật khẩu (trang "Quên mật khẩu"); độ dài tối thiểu ở đó không thấp hơn ở đây.
 
 ## Xác thực hai bước {#xac-thuc-hai-buoc}
 

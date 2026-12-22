@@ -386,7 +386,7 @@ final class AuthController
     }
 
     /** @param  array<string, list<string>>  $errors */
-    private static function validationErrorResponse(string $message, array $errors): Response
+    public static function validationErrorResponse(string $message, array $errors): Response
     {
         return new Response(
             Json::encode(new ValidationError(message: $message, errors: $errors)),
@@ -395,7 +395,7 @@ final class AuthController
         );
     }
 
-    private static function tooManyRequestsResponse(int $retryAfter): Response
+    public static function tooManyRequestsResponse(int $retryAfter): Response
     {
         return new Response(
             Json::encode(new SchemaError(message: 'Too Many Requests')),
@@ -407,7 +407,7 @@ final class AuthController
         );
     }
 
-    private static function errorResponse(int $status, string $message): Response
+    public static function errorResponse(int $status, string $message): Response
     {
         return new Response(
             Json::encode(new SchemaError(message: $message)),

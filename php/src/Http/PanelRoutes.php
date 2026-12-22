@@ -10,6 +10,7 @@ use Tinoleaf\Http\Controllers\AuthController;
 use Tinoleaf\Http\Controllers\CellEditController;
 use Tinoleaf\Http\Controllers\MeController;
 use Tinoleaf\Http\Controllers\OptionsController;
+use Tinoleaf\Http\Controllers\PasswordResetController;
 use Tinoleaf\Http\Controllers\ProfileController;
 use Tinoleaf\Http\Controllers\RecordsController;
 use Tinoleaf\Http\Controllers\RowsController;
@@ -93,6 +94,15 @@ final class PanelRoutes
         $router->post('/_logout', [AuthController::class, 'logout'])
             ->defaults(self::ROUTE_PANEL_KEY, $panelId)
             ->name($namePrefix.'sign-out');
+
+        // Always routed, so that a panel without password reset answers 404 rather than the shell's 405.
+        $router->post('/_forgot-password', [PasswordResetController::class, 'forgot'])
+            ->defaults(self::ROUTE_PANEL_KEY, $panelId)
+            ->name($namePrefix.'password.forgot');
+
+        $router->post('/_reset-password', [PasswordResetController::class, 'reset'])
+            ->defaults(self::ROUTE_PANEL_KEY, $panelId)
+            ->name($namePrefix.'password.reset');
 
         if ($panel->getProfile() !== null) {
             $router->middleware(PanelAccess::class.':'.$panelId)

@@ -123,6 +123,40 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 			return fail("TwoFactor(issuer) needs 1 to 60 characters without `:`.")
 		}
 	}
+	if reset := p.passwordReset; reset != nil {
+		if reset.ttlMinutes < 15 || reset.ttlMinutes > 120 {
+			return fail("PasswordReset TTLMinutes(%d) must be 15 to 120.", reset.ttlMinutes)
+		}
+		minLength := reset.minLength(p.profile)
+		if minLength < 8 || minLength > 128 {
+			return fail("PasswordReset MinPasswordLength(%d) must be 8 to 128.", minLength)
+		}
+		if p.profile != nil && minLength < p.profile.passwordMinLength {
+			return fail("PasswordReset MinPasswordLength(%d) is below the profile's PasswordMinLength(%d); a reset must not allow a weaker password than the profile page.", minLength, p.profile.passwordMinLength)
+		}
+		if reset.baseURL != "" && !validBaseURL(reset.baseURL) {
+			return fail("PasswordReset BaseURL `%s` must be an absolute http(s) URL without query or fragment.", reset.baseURL)
+		}
+		var slugs []string
+		for _, r := range p.resources() {
+			slugs = append(slugs, r.slug())
+		}
+		for _, cp := range p.declaredCustomPages() {
+			if cp != nil {
+				slugs = append(slugs, cp.slug)
+			}
+		}
+		for _, entry := range p.nav {
+			if entry.kind == navEntryCluster {
+				slugs = append(slugs, entry.clusterSlug)
+			}
+		}
+		for _, slug := range slugs {
+			if slug == "forgot-password" || slug == "reset-password" {
+				return fail("the slug `%s` is the password reset page's; give the page another slug.", slug)
+			}
+		}
+	}
 	if len(p.demoLogins) > 5 {
 		return fail("%d demo logins; at most 5.", len(p.demoLogins))
 	}

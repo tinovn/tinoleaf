@@ -39,6 +39,14 @@ final class LoginRateLimiter
 
     public const int CURRENT_PASSWORD_DECAY_SECONDS = 900;
 
+    public const int FORGOT_PASSWORD_IP_MAX = 10;
+
+    public const int FORGOT_PASSWORD_EMAIL_MAX = 3;
+
+    public const int RESET_PASSWORD_MAX = 5;
+
+    public const int PASSWORD_RESET_DECAY_SECONDS = 900;
+
     private readonly RateLimiter $limiter;
 
     public function __construct(?RateLimiter $limiter = null)
@@ -212,6 +220,51 @@ final class LoginRateLimiter
     public function clearTwoFactorConfirm(string $panelId, string $userId): void
     {
         $this->limiter->clear(self::twoFactorConfirmCounter($panelId, $userId));
+    }
+
+    public static function forgotPasswordIpCounter(string $panelId, string $ip): string
+    {
+        return sprintf('tinoleaf:%s:pwd_forgot:ip:%s', $panelId, self::ipKey($ip));
+    }
+
+    public static function forgotPasswordEmailCounter(string $panelId, string $email): string
+    {
+        return sprintf('tinoleaf:%s:pwd_forgot:email:%s', $panelId, self::accountKey($email));
+    }
+
+    public static function resetPasswordIpCounter(string $panelId, string $ip): string
+    {
+        return sprintf('tinoleaf:%s:pwd_reset:ip:%s', $panelId, self::ipKey($ip));
+    }
+
+    public static function resetPasswordEmailCounter(string $panelId, string $email): string
+    {
+        return sprintf('tinoleaf:%s:pwd_reset:email:%s', $panelId, self::accountKey($email));
+    }
+
+    /**
+     * Takes one `_forgot-password` attempt for the IP (10 per 15 minutes), then for the email (3 per 15
+     * minutes), whether or not the email has an account.
+     */
+    public function attemptForgotPassword(string $panelId, string $email, string $ip): ?int
+    {
+        return $this->take(self::forgotPasswordIpCounter($panelId, $ip), self::FORGOT_PASSWORD_IP_MAX, self::PASSWORD_RESET_DECAY_SECONDS)
+            ?? $this->take(self::forgotPasswordEmailCounter($panelId, $email), self::FORGOT_PASSWORD_EMAIL_MAX, self::PASSWORD_RESET_DECAY_SECONDS);
+    }
+
+    /**
+     * Takes one `_reset-password` attempt for the IP and for the email (5 each per 15 minutes) before the token
+     * is checked, so parallel guesses cannot all pass.
+     */
+    public function attemptResetPassword(string $panelId, string $email, string $ip): ?int
+    {
+        return $this->take(self::resetPasswordIpCounter($panelId, $ip), self::RESET_PASSWORD_MAX, self::PASSWORD_RESET_DECAY_SECONDS)
+            ?? $this->take(self::resetPasswordEmailCounter($panelId, $email), self::RESET_PASSWORD_MAX, self::PASSWORD_RESET_DECAY_SECONDS);
+    }
+
+    public function clearResetPasswordEmail(string $panelId, string $email): void
+    {
+        $this->limiter->clear(self::resetPasswordEmailCounter($panelId, $email));
     }
 
     private function take(string $key, int $maxAttempts, int $decaySeconds): ?int

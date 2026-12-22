@@ -4,32 +4,16 @@
 // code (design system docs/dung-trong-app.md §6): the 6-digit code of the app, or one recovery code, sent to
 // _login/2fa. The steps indicator shows only then, never before the server said there is a code step. 429 on the
 // code drops the waiting sign-in on the server, so the page goes back to the password.
+// With Boot.password_reset, "Forgot password?" next to "Remember me" opens {path}/forgot-password.
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
-import {
-  AuthHero,
-  AuthLayout,
-  Banner,
-  Button,
-  Checkbox,
-  cx,
-  DuoIcon,
-  FOCUS_RING,
-  IconButton,
-  LoginSteps,
-  OtpInput,
-  TextInput,
-} from "../tino-ui";
+import { Banner, Button, Checkbox, cx, FOCUS_RING, LoginSteps, OtpInput, TextInput, useTinoLink } from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { retryAfterText, useText, type Text } from "../i18n";
-import { isSafeLinkUrl, pageHref, safeNext, type Router } from "../router";
-import type { Boot, Locale } from "../schema";
-import { LeafScene } from "../brand/leaf-scene";
-import { LoginHeroLogo, PanelLogo, sameOriginLogo } from "../brand/tinoleaf-logo";
-import { LangSwitch } from "../shell/lang-switch";
-import type { Theme } from "../shell/use-theme";
+import { normalizeBase, pageHref, safeNext, type Router } from "../router";
+import { AuthPageLayout, type AuthPageProps } from "./auth-page-layout";
 
 function loginError(t: Text, error: unknown): string {
   if (isApiError(error, "validation")) return Object.values(error.fieldErrors).flat()[0] ?? t.loginFailed;
@@ -39,33 +23,16 @@ function loginError(t: Text, error: unknown): string {
   return t.serverErrorText;
 }
 
-export interface LoginPageProps {
-  boot: Boot;
+export interface LoginPageProps extends AuthPageProps {
   router: Router;
   next: string | null;
-  theme: Theme;
-  onToggleTheme: () => void;
-  onLocale: (locale: Locale) => void;
 }
 
 type Step = "password" | "app" | "recovery";
 
-function LoginHeroImage({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed || !isSafeLinkUrl(src)) return null;
-  return (
-    <img
-      src={src}
-      alt=""
-      aria-hidden="true"
-      onError={() => setFailed(true)}
-      className="size-full object-cover select-none"
-    />
-  );
-}
-
-export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }: LoginPageProps) {
+export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
   const t = useText();
+  const { Link } = useTinoLink();
   const api = useApi();
   const queryClient = useQueryClient();
   const id = useId();
@@ -82,8 +49,6 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
   const [code, setCode] = useState("");
   const [codeInvalid, setCodeInvalid] = useState(false);
   const base = boot.panel.path;
-  const loginHero = boot.panel.brand.login_hero;
-  const heroLogo = loginHero || boot.panel.brand.login_scene ? null : sameOriginLogo(boot.panel.brand);
 
   const signedIn = async () => {
     // Nothing cached from before the sign-in may be shown to this session.
@@ -166,41 +131,7 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
   };
 
   return (
-    <AuthLayout
-      area={boot.panel.area === "staff" ? "nhan-vien" : "khach"}
-      brand={{ logo: <PanelLogo brand={boot.panel.brand} />, name: boot.panel.brand.name }}
-      hero={
-        <AuthHero
-          canvas={
-            loginHero ? (
-              <LoginHeroImage key={loginHero.image_url} src={loginHero.image_url} />
-            ) : heroLogo ? (
-              <LoginHeroLogo src={heroLogo} name={boot.panel.brand.name} />
-            ) : (
-              <LeafScene chromeColor={boot.panel.brand.chrome_color} />
-            )
-          }
-          label={
-            loginHero
-              ? loginHero.label || t.loginHeroLabel
-              : heroLogo
-                ? boot.panel.brand.name
-                : t.loginHeroLabel
-          }
-          title={loginHero ? loginHero.title || t.loginHeroTitle : t.loginHeroTitle}
-          text={loginHero ? loginHero.text || t.loginHeroText : t.loginHeroText}
-        />
-      }
-      actions={
-        <>
-          <LangSwitch onChange={onLocale} className="max-sm:hidden" />
-          <IconButton label={t.themeToggle} onClick={onToggleTheme}>
-            <DuoIcon name={theme === "dark" ? "sun" : "moon"} className="size-5" />
-          </IconButton>
-        </>
-      }
-      foot={t.loginFoot}
-    >
+    <AuthPageLayout boot={boot} {...frame}>
       {step !== "password" ? (
         <>
           <LoginSteps steps={[t.loginStepPassword, t.loginStepCode]} current={1} />
@@ -299,7 +230,19 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
-        <Checkbox checked={remember} onChange={setRemember} label={t.loginRemember} />
+        {boot.password_reset ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <Checkbox checked={remember} onChange={setRemember} label={t.loginRemember} />
+            <Link
+              href={`${normalizeBase(base)}/forgot-password`}
+              className={cx("rounded-tile text-sm font-semibold text-brand-ink hover:underline", FOCUS_RING)}
+            >
+              {t.forgotPasswordLink}
+            </Link>
+          </div>
+        ) : (
+          <Checkbox checked={remember} onChange={setRemember} label={t.loginRemember} />
+        )}
         <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
           {t.loginSubmit}
         </Button>
@@ -350,6 +293,6 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
       )}
         </>
       )}
-    </AuthLayout>
+    </AuthPageLayout>
   );
 }

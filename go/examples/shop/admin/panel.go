@@ -80,3 +80,13 @@ func Profile() *tinoleaf.Profile {
 }
 
 // docs:end
+
+// PasswordReset is "Forgot password?" on the login page: a reset link by email, built from APP_URL. While
+// testing, MAIL_MAILER=log writes the email to the log instead of sending it. Not on a public demo, as the
+// profile page.
+// docs:start shop-password-reset
+func PasswordReset() *tinoleaf.PasswordReset[models.User] {
+	return tinoleaf.NewPasswordReset[models.User]().TTLMinutes(60)
+}
+
+// docs:end

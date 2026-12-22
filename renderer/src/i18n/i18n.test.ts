@@ -16,6 +16,7 @@ type Args<K extends FnKey> = Text[K] extends (...args: infer P) => string ? P : 
 const samples: { [K in FnKey]: Args<K>[] } = {
   retryAfterSeconds: [[1], [30]],
   newPasswordHint: [[8], [12]],
+  resetSub: [["minhanh@example.com"]],
   twoFactorCodesCount: [[0], [1], [8]],
   retryAfterMinutes: [[1], [14]],
   schemaMismatch: [[1, "2"]],

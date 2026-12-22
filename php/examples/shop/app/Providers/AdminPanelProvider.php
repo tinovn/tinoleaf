@@ -18,6 +18,7 @@ use Tinoleaf\ContextPicker;
 use Tinoleaf\LoginHero;
 use Tinoleaf\Panel;
 use Tinoleaf\PanelProvider;
+use Tinoleaf\PasswordReset;
 use Tinoleaf\Profile;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\Locale;
@@ -85,7 +86,17 @@ final class AdminPanelProvider extends PanelProvider
                 DashboardWidgets::pendingOrders(),
             ]);
 
-        return self::applyEnvConfig($panel, 'ADMIN_PATH', 'DEMO_LOGINS');
+        $panel = self::applyEnvConfig($panel, 'ADMIN_PATH', 'DEMO_LOGINS');
+
+        // "Forgot password?": a reset link by email, built from APP_URL. While testing, MAIL_MAILER=log writes
+        // the email to the log instead of sending it. Not on a public demo, as the profile page.
+        if (! self::isPublicDemo()) {
+            // docs:start shop-password-reset
+            $panel->passwordReset(PasswordReset::make()->ttlMinutes(60));
+            // docs:end
+        }
+
+        return $panel;
     }
 
     // docs:end

@@ -36,6 +36,7 @@ go run . make:tinoleaf-user
 The command trims the email, requires `@`, enforces at least 12 Unicode characters (`utf8.RuneCountInString`) for the password, hashes it with `hash.Make`, sets `IsAdmin: true` and `EmailVerifiedAt`, and creates the user.
 
 :::cards
+- access/password-reset | Forgot password | A one-time reset link by email that never tells which emails have an account, with rate limits.
 - access/security-headers-and-csrf | Security headers and CSRF | Inspect the CSP, framing headers, and encrypted CSRF cookie handling.
 - production | Production | Configure `m.Proxies` and shared `CACHE_STORE` in production.
 :::

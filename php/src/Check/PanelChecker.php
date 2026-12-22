@@ -11,6 +11,8 @@ use InvalidArgumentException;
 use LogicException;
 use Tinoleaf\Exceptions\PanelConfigurationException;
 use Tinoleaf\Panel;
+use Tinoleaf\PasswordReset;
+use Tinoleaf\Profile;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Support\UrlRule;
 use Tinoleaf\Widgets\TableWidget;
@@ -171,6 +173,18 @@ final class PanelChecker
 
         [$clusters, $resourceClusterMap] = self::validateClusters($panel, $slugs, $customPageSlugs);
         $panel->setCompiledClusters($clusters, $resourceClusterMap);
+
+        if ($panel->getPasswordReset() !== null) {
+            $taken = [...array_keys($slugs), ...array_keys($customPageSlugs), ...array_column($clusters, 'slug')];
+            foreach (['forgot-password', 'reset-password'] as $reserved) {
+                if (in_array($reserved, $taken, true)) {
+                    throw PanelConfigurationException::forPanel(
+                        $id,
+                        "the slug `{$reserved}` is the password reset page's; give the page another slug.",
+                    );
+                }
+            }
+        }
 
         /**
          * @var array<class-string<\Tinoleaf\Resource>, array{
@@ -518,6 +532,8 @@ final class PanelChecker
             }
         }
 
+        self::checkPasswordReset($panel);
+
         $demoLogins = $panel->getDemoLogins();
         if (count($demoLogins) > 5) {
             $count = count($demoLogins);
@@ -545,6 +561,51 @@ final class PanelChecker
             throw PanelConfigurationException::forPanel(
                 $id,
                 "time zone `{$timezone}` is not an IANA name such as Asia/Ho_Chi_Minh.",
+            );
+        }
+    }
+
+    private static function checkPasswordReset(Panel $panel): void
+    {
+        $reset = $panel->getPasswordReset();
+        if ($reset === null) {
+            return;
+        }
+        $id = $panel->getId();
+
+        $ttl = $reset->getTtlMinutes();
+        if ($ttl < 15 || $ttl > 120) {
+            throw PanelConfigurationException::forPanel($id, "PasswordReset TTLMinutes({$ttl}) must be 15 to 120.");
+        }
+
+        $profile = $panel->getProfile();
+        $minLength = $reset->minLength($profile);
+        if ($minLength < Profile::MIN_PASSWORD_LENGTH || $minLength > Profile::MAX_PASSWORD_LENGTH) {
+            throw PanelConfigurationException::forPanel($id, "PasswordReset MinPasswordLength({$minLength}) must be 8 to 128.");
+        }
+        if ($profile !== null && $minLength < $profile->getPasswordMinLength()) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                "PasswordReset MinPasswordLength({$minLength}) is below the profile's PasswordMinLength({$profile->getPasswordMinLength()}); a reset must not allow a weaker password than the profile page.",
+            );
+        }
+
+        $baseUrl = $reset->getBaseUrl();
+        if ($baseUrl !== null && ! PasswordReset::validBaseUrl($baseUrl)) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                "PasswordReset BaseURL `{$baseUrl}` must be an absolute http(s) URL without query or fragment.",
+            );
+        }
+
+        // Reset links are signed with APP_KEY: a short one would let anybody forge them. A missing key does not
+        // stop the boot, so that key:generate can run on a fresh install; the reset endpoints then answer 500.
+        $appKey = config('app.key');
+        $length = is_string($appKey) ? mb_strlen($appKey, 'UTF-8') : 0;
+        if ($length > 0 && $length < 32) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                'PasswordReset signs its links with APP_KEY, which is shorter than 32 characters; run key:generate --force.',
             );
         }
     }

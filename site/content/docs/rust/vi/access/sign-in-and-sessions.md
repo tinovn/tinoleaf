@@ -36,6 +36,7 @@ cargo run -- make:tinoleaf-user
 Lệnh tự cắt khoảng trắng email, yêu cầu có ký tự `@`, bắt buộc mật khẩu dài ít nhất 12 ký tự, gắn `is_admin: true` cùng `email_verified_at: laravel::now()` và lưu mật khẩu đã băm.
 
 :::cards
+- access/password-reset | Quên mật khẩu | Link đặt lại mật khẩu dùng một lần qua email, không lộ email nào có tài khoản, có giới hạn lượt.
 - access/security-headers-and-csrf | Header bảo mật và CSRF | Xem chi tiết CSP, header chống nhúng khung và cơ chế CSRF của panel.
 - production | Triển khai production | Cấu hình `trust_proxies` và `CACHE_STORE` dùng chung trên máy chủ.
 :::

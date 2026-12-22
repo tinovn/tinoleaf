@@ -36,6 +36,7 @@ cargo run -- make:tinoleaf-user
 The command trims the email, requires `@`, enforces a minimum password length of 12 characters, sets `is_admin: true` and `email_verified_at: laravel::now()`, and hashes the password via your model.
 
 :::cards
+- access/password-reset | Forgot password | A one-time reset link by email that never tells which emails have an account, with rate limits.
 - access/security-headers-and-csrf | Security headers and CSRF | Inspect the CSP, framing headers, and CSRF rules protecting panel sessions.
 - production | Production | Configure `trust_proxies` and shared `CACHE_STORE` in production.
 :::

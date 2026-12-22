@@ -173,6 +173,47 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 return fail("two_factor(issuer) needs 1 to 60 characters without `:`.".into());
             }
         }
+        if let Some(setup) = &self.password_reset {
+            let reset = &setup.config;
+            if !(15..=120).contains(&reset.ttl_minutes) {
+                return fail(format!(
+                    "password_reset ttl_minutes({}) must be 15 to 120.",
+                    reset.ttl_minutes
+                ));
+            }
+            let min = reset.min_length(self.profile.as_ref());
+            if !(8..=128).contains(&min) {
+                return fail(format!("password_reset min_password_length({min}) must be 8 to 128."));
+            }
+            if let Some(profile) = &self.profile
+                && min < profile.password_min_length
+            {
+                return fail(format!(
+                    "password_reset min_password_length({min}) is below the profile's password_min_length({}); \
+                     a reset must not allow a weaker password than the profile page.",
+                    profile.password_min_length
+                ));
+            }
+            if let Some(url) = &reset.base_url
+                && !crate::password_reset::valid_base_url(url)
+            {
+                return fail(format!(
+                    "password_reset base_url `{url}` must be an absolute http(s) URL without query or fragment."
+                ));
+            }
+            let pages = self
+                .resources()
+                .map(|resource| resource.slug())
+                .chain(self.clusters().map(|cluster| cluster.slug.as_str()))
+                .chain(self.custom_pages().map(|page| page.slug.as_str()));
+            for slug in pages {
+                if matches!(slug, "forgot-password" | "reset-password") {
+                    return fail(format!(
+                        "the slug `{slug}` is the password reset page's; give the page another slug."
+                    ));
+                }
+            }
+        }
         if self.demo_logins.len() > 5 {
             return fail(format!("{} demo logins; at most 5.", self.demo_logins.len()));
         }

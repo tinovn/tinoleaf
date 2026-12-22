@@ -12,6 +12,7 @@ mod infolist;
 mod notifications;
 pub(crate) mod options;
 pub(crate) mod options_access;
+mod password_reset;
 mod profile;
 pub(crate) mod records;
 pub(crate) mod relations;
@@ -72,6 +73,11 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
     });
     let find_user = panels.two_factor::<U>();
     let two_factor = find_user.is_some();
+    if let Some(setup) = &panel.password_reset
+        && panels.first_password_reset::<U>(&panel.id)
+    {
+        (setup.users.register)(app);
+    }
     app.routing().web(move |route| {
         route.prefix(&path).group(|route| {
             route.post(
@@ -91,6 +97,15 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                 );
             }
             route.post("/_logout", auth::logout::<U>);
+            // Always routed, so that a panel without it answers `404` rather than the shell's `405`.
+            route.post(
+                "/_forgot-password",
+                on_panel!(panel, |request: Request| password_reset::forgot(panel, request).await),
+            );
+            route.post(
+                "/_reset-password",
+                on_panel!(panel, |request: Request| password_reset::reset(panel, request).await),
+            );
             route.middleware(PanelAccess::new(panel.clone())).group(|route| {
                 route.get("/_me", on_panel!(panel, |auth: Auth<U>| auth::me(auth, panel).await));
                 if panel.profile.is_some() {

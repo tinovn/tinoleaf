@@ -43,6 +43,9 @@ export SESSION_DRIVER=database
 export CACHE_STORE=database
 export QUEUE_CONNECTION=sync
 export FILESYSTEM_DISK=local
+# Emails (the password reset link) go to storage/logs/laravel.log, where the e2e reads them.
+export MAIL_MAILER=log
+export LOG_CHANNEL=single
 
 APP_KEY="$(php artisan key:generate --show --no-ansi)"
 export APP_KEY

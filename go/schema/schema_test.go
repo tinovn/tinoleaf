@@ -218,6 +218,10 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.ChartWidgetData](t, def, raw)
 			case "LoginRequest":
 				roundTripFixture[schema.LoginRequest](t, def, raw)
+			case "ForgotPasswordRequest":
+				roundTripFixture[schema.ForgotPasswordRequest](t, def, raw)
+			case "ResetPasswordRequest":
+				roundTripFixture[schema.ResetPasswordRequest](t, def, raw)
 			case "BulkActionRequest":
 				roundTripFixture[schema.BulkActionRequest](t, def, raw)
 			case "ReorderRequest":

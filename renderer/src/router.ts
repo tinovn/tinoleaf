@@ -1,9 +1,12 @@
-// History API router of the panel (5 routes, no react-router). The panel prefix comes from Boot.panel.path.
+// History API router of the panel (no react-router). The panel prefix comes from Boot.panel.path.
 // Routes and page ids: schema/v1/http-contract.md §2. Segments starting with "_" belong to the API.
+// "forgot-password" and "reset-password" are pages only with Boot.password_reset; otherwise they stay resource slugs.
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 
 export type Route =
   | { name: "login" }
+  | { name: "forgot-password" }
+  | { name: "reset-password" }
   | { name: "dashboard" }
   | { name: "list"; resource: string }
   | { name: "create"; resource: string }
@@ -22,7 +25,7 @@ const decode = (segment: string): string | null => {
   }
 };
 
-export function parseRoute(pathname: string, rawBase: string): Route {
+export function parseRoute(pathname: string, rawBase: string, passwordReset = false): Route {
   const base = normalizeBase(rawBase);
   if (pathname !== base && !pathname.startsWith(`${base}/`)) return { name: "not-found" };
   const rest = pathname.slice(base.length).replace(/^\//, "").replace(/\/$/, "");
@@ -30,7 +33,11 @@ export function parseRoute(pathname: string, rawBase: string): Route {
   const parts = rest.split("/").map(decode);
   if (parts.some((p) => p === null || p === "" || p.startsWith("_"))) return { name: "not-found" };
   const [first, second, third] = parts as string[];
-  if (parts.length === 1) return first === "login" ? { name: "login" } : { name: "list", resource: first! };
+  if (parts.length === 1) {
+    if (first === "login") return { name: "login" };
+    if (passwordReset && (first === "forgot-password" || first === "reset-password")) return { name: first };
+    return { name: "list", resource: first! };
+  }
   if (first === "login") return { name: "not-found" };
   if (parts.length === 2) {
     return second === "create"

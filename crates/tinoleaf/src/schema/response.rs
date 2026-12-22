@@ -181,6 +181,21 @@ pub struct LoginRequest {
     pub remember: bool,
 }
 
+/// Body of `POST {path}/_forgot-password`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForgotPasswordRequest {
+    pub email: String,
+}
+
+/// Body of `POST {path}/_reset-password`: the email and token of the reset link, and the new password twice.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResetPasswordRequest {
+    pub email: String,
+    pub token: String,
+    pub password: String,
+    pub password_confirmation: String,
+}
+
 /// Body of `POST {path}/_action/{resource}/bulk_delete`: 1 to 100 keys.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BulkActionRequest {

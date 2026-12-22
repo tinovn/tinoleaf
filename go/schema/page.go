@@ -59,6 +59,8 @@ type Boot struct {
 	Panel  PanelInfo `json:"panel"`
 	// DemoLogins is for a public demo only: accounts shown on the login page, the first filling the form.
 	DemoLogins []DemoLogin `json:"demo_logins,omitempty"`
+	// PasswordReset: the panel offers "Forgot password?" (Panel.PasswordReset); left out when it does not.
+	PasswordReset bool `json:"password_reset,omitzero"`
 }
 
 // DemoLogin is one demo account on the login page of a public demo.

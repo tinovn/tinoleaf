@@ -45,6 +45,7 @@ final class ShellController
             schema: Tinoleaf::SCHEMA_VERSION,
             panel: $panel->toPanelInfo(),
             demo_logins: $panel->getDemoLogins(),
+            password_reset: $panel->getPasswordReset() !== null,
         );
 
         $bootJson = str_replace('</', '<\/', Json::encode($boot));

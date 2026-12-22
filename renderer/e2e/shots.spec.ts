@@ -31,6 +31,11 @@ for (const mode of MODES) {
     const page = await context.newPage();
     await page.goto("/admin/login");
     await shoot(page, `dang-nhap-${mode.name}`);
+    await page.goto("/admin/forgot-password");
+    await shoot(page, `quen-mat-khau-${mode.name}`);
+    await page.goto(`/admin/reset-password?token=${"a".repeat(43)}&email=admin%40example.com`);
+    await shoot(page, `dat-lai-mat-khau-${mode.name}`);
+    await page.goto("/admin/login");
     await signIn(page, ADMIN);
     await shoot(page, `tong-quan-${mode.name}`);
     await page.goto("/admin/products");
