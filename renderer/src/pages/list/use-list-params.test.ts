@@ -11,6 +11,7 @@ import {
   resetListFilters,
   selectPresetTab,
   setFilterRules,
+  setPreviewKey,
   setTrashed,
   toRowsParams,
   writeListState,
@@ -341,5 +342,40 @@ describe("preset tabs & saved views URL + baseline helpers (schema 1.16)", () =>
     expect(backToAll.q).toBe("");
     expect(backToAll.rules).toBeUndefined();
     expect(isListStateDirtyFromBaseline(backToAll, shortcutsTable, undefined)).toBe(false);
+  });
+});
+
+describe("quick-view URL parameter (?preview=)", () => {
+  const quickTable: Table = { ...table, quick_view: true, soft_deletes: true };
+
+  it("ignores ?preview= when table.quick_view is off and rejects empty or overly long keys", () => {
+    expect(read("preview=12", table).preview).toBeUndefined();
+    expect(read("preview=", quickTable).preview).toBeUndefined();
+    expect(read("preview=%20%20", quickTable).preview).toBeUndefined();
+    expect(read(`preview=${"a".repeat(129)}`, quickTable).preview).toBeUndefined();
+    expect(read(`preview=${"a".repeat(128)}`, quickTable).preview).toBe("a".repeat(128));
+  });
+
+  it("reads, writes, updates, and clears ?preview= while never forwarding it to _rows", () => {
+    const opened = read("q=lan&page=2&preview=42", quickTable);
+    expect(opened.preview).toBe("42");
+    expect(writeListState(opened, quickTable).toString()).toBe("q=lan&preview=42&page=2");
+    expect(toRowsParams(opened, quickTable)).not.toHaveProperty("preview");
+
+    const next = setPreviewKey(opened, "43");
+    expect(next.preview).toBe("43");
+    expect(writeListState(next, quickTable).toString()).toBe("q=lan&preview=43&page=2");
+
+    const closed = setPreviewKey(next, null);
+    expect(closed.preview).toBeUndefined();
+    expect(writeListState(closed, quickTable, new URLSearchParams("preview=43&page=2")).toString()).toBe(
+      "q=lan&page=2",
+    );
+
+    expect(resetListFilters(opened, quickTable).preview).toBeUndefined();
+    expect(setTrashed(opened, "only").preview).toBeUndefined();
+    expect(
+      setFilterRules(opened, { match: "all", rules: [{ field: "price", op: "gte", value: 100 }] }).preview,
+    ).toBeUndefined();
   });
 });

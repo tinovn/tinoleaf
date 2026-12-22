@@ -30,6 +30,17 @@ export interface ListState extends TableState {
   tab?: string;
   /** Active saved shortcut ID (`?view=`, schema v1.16); defined when a saved shortcut is selected. */
   view?: string;
+  /** Active quick-view record key (`?preview=`, schema v1.20); defined only when `table.quick_view` is true. */
+  preview?: string;
+}
+
+const MAX_PREVIEW_KEY_LENGTH = 128;
+
+function sanitizePreviewKey(raw: string | null | undefined): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_PREVIEW_KEY_LENGTH) return undefined;
+  return trimmed;
 }
 
 /** Page sizes the server accepts (§5); any other value falls back to the table's own size. */
@@ -80,6 +91,7 @@ export function resetListFilters(state: ListState, table: Table): ListState {
   delete next.trashed;
   delete next.rules;
   delete next.view;
+  delete next.preview;
   return next;
 }
 
@@ -104,6 +116,7 @@ export function selectPresetTab(state: ListState, table: Table, slug: string): L
     delete next.rules;
   }
   delete next.view;
+  delete next.preview;
   if ((table.tabs?.length ?? 0) > 0) {
     next.tab = table.tabs!.some((t) => t.slug === slug) ? slug : resolvedDefaultTab(table);
   } else {
@@ -291,6 +304,7 @@ export function setTrashed(state: ListState, value: string): ListState {
   const next: ListState = { ...state, page: 1, cursor: null };
   if (value === "with" || value === "only") next.trashed = value;
   else delete next.trashed;
+  delete next.preview;
   return next;
 }
 
@@ -298,6 +312,15 @@ export function setFilterRules(state: ListState, rules: FilterQuery | undefined)
   const next: ListState = { ...state, page: 1, cursor: null };
   if (rules && rules.rules.length > 0) next.rules = rules;
   else delete next.rules;
+  delete next.preview;
+  return next;
+}
+
+export function setPreviewKey(state: ListState, key: string | null | undefined): ListState {
+  const next: ListState = { ...state };
+  const clean = sanitizePreviewKey(key);
+  if (clean) next.preview = clean;
+  else delete next.preview;
   return next;
 }
 
@@ -343,6 +366,10 @@ export function readListState(params: URLSearchParams, table: Table): ListState 
     const rawView = params.get("view")?.trim();
     if (rawView) state.view = rawView;
   }
+  if (table.quick_view) {
+    const preview = sanitizePreviewKey(params.get("preview"));
+    if (preview) state.preview = preview;
+  }
   return state;
 }
 
@@ -351,11 +378,13 @@ export function writeListState(state: ListState, table: Table, keep?: URLSearchP
   const next = new URLSearchParams();
   const hasTabs = (table.tabs?.length ?? 0) > 0;
   const hasSavedViews = Boolean(table.saved_views);
+  const hasQuickView = Boolean(table.quick_view);
   for (const [key, value] of keep ?? []) {
     if (
       !/^(q|sort|dir|page|per_page|trashed|rules|filter\[.*\])$/.test(key) &&
       !(hasTabs && key === "tab") &&
-      !(hasSavedViews && key === "view")
+      !(hasSavedViews && key === "view") &&
+      !(hasQuickView && key === "preview")
     ) {
       next.append(key, value);
     }
@@ -394,6 +423,10 @@ export function writeListState(state: ListState, table: Table, keep?: URLSearchP
   }
   if (hasSavedViews && state.view) {
     next.set("view", state.view);
+  }
+  if (hasQuickView) {
+    const preview = sanitizePreviewKey(state.preview);
+    if (preview) next.set("preview", preview);
   }
   if (state.pageSize !== defaultPerPage(table)) next.set("per_page", String(state.pageSize));
   if (state.page > 1) next.set("page", String(state.page));
@@ -435,11 +468,28 @@ export function useListParams(table: Table): [ListState, SetListState] {
   }, [params, setParams, state, table]);
   const setState = useCallback<SetListState>(
     (next, options) => {
+      // Automatically clear `?preview=` when the user changes list query state (filters, search, tab, sort, page)
+      // without explicitly changing `preview`.
+      const listQueryChanged =
+        next.q !== state.q ||
+        next.page !== state.page ||
+        next.pageSize !== state.pageSize ||
+        next.tab !== state.tab ||
+        next.view !== state.view ||
+        next.trashed !== state.trashed ||
+        next.sort?.key !== state.sort?.key ||
+        next.sort?.dir !== state.sort?.dir ||
+        !sameFilters(next.filters, state.filters, table) ||
+        (serializeFilterQuery(next.rules) ?? "") !== (serializeFilterQuery(state.rules) ?? "");
+      const effective: ListState =
+        listQueryChanged && next.preview === state.preview && next.preview !== undefined
+          ? setPreviewKey(next, null)
+          : next;
       // Typing in search replaces the entry (no history step per word); sort, filter and page add one, so the back
       // button returns to the previous view.
-      setParams(writeListState(next, table, params), { replace: options?.replace ?? next.q !== state.q });
+      setParams(writeListState(effective, table, params), { replace: options?.replace ?? effective.q !== state.q });
     },
-    [params, setParams, state.q, table],
+    [params, setParams, state, table],
   );
   return [state, setState];
 }
