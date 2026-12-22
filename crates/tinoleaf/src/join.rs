@@ -3,12 +3,13 @@
 //! Nothing here checks who may see what: callers intersect with the related resource's `query(user)`.
 
 use std::any::{Any, TypeId};
+use std::collections::HashMap;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::db::{Condition, Expr, col, expr};
-use laravel::model::{IntoKeys, JoinItem, ManyToMany, Model};
+use laravel::db::{Condition, Expr, col, expr, table};
+use laravel::model::{AnyRelation, IntoKeys, JoinItem, ManyToMany, Model};
 
 use crate::column::Relation;
 use crate::http::support::parse_key;
@@ -20,6 +21,9 @@ use crate::search::qualified;
 pub(crate) trait JoinTable<M>: Send + Sync {
     /// Keys of every record joined to `parent`, whatever the user may see.
     fn keys<'a>(&'a self, parent: &'a M) -> BoxFuture<'a, laravel::Result<Vec<String>>>;
+    /// Keys of every record joined to each model in `parents` (`parent_key -> related_keys`), loaded in a
+    /// single batch query when the underlying join table is directly addressable.
+    fn keys_many<'a>(&'a self, parents: &'a [M]) -> BoxFuture<'a, laravel::Result<HashMap<String, Vec<String>>>>;
     /// Joins `keys` to `parent`. Keys that do not parse are skipped.
     fn attach<'a>(&'a self, parent: &'a M, keys: Vec<String>) -> BoxFuture<'a, laravel::Result<()>>;
     /// Removes the join rows of `keys` from `parent`. Keys that do not parse are skipped.
@@ -55,6 +59,54 @@ where
         Box::pin(async move {
             let related = (self.method)(parent).query().get().await?;
             Ok(related.iter().map(|model| R::META.key.get(model).to_string()).collect())
+        })
+    }
+
+    fn keys_many<'a>(&'a self, parents: &'a [M]) -> BoxFuture<'a, laravel::Result<HashMap<String, Vec<String>>>> {
+        Box::pin(async move {
+            if parents.is_empty() {
+                return Ok(HashMap::new());
+            }
+            let relation = M::__relation(TypeId::of::<F>())
+                .and_then(|rel| rel.downcast_ref::<&'static dyn AnyRelation<M, R>>())
+                .copied();
+            if let Some(rel) = relation
+                && let Some(jt) = rel.join_table()
+            {
+                let parent_keys: Vec<M::Key> = parents.iter().map(|p| M::META.key.get(p).clone()).collect();
+                let mut query = table(jt.table)
+                    .join(
+                        R::META.table,
+                        col(qualified(R::META.table, R::META.key.name()))
+                            .eq(col(qualified(jt.table, jt.related_column))),
+                    )
+                    .select((
+                        col(qualified(jt.table, jt.parent_column)),
+                        col(qualified(R::META.table, R::META.key.name())),
+                    ))
+                    .filter(col(qualified(jt.table, jt.parent_column)).is_in(parent_keys));
+                if let Some(conn) = R::META.connection.or(M::META.connection) {
+                    query = query.connection(conn);
+                }
+                if let Some(morph) = &jt.morph {
+                    query = query.filter(col(qualified(jt.table, morph.column)).eq(morph.name));
+                }
+                if let Some(cond) = rel.condition() {
+                    query = query.filter(cond);
+                }
+                let pairs: Vec<(M::Key, R::Key)> = query.get().await?;
+                let mut grouped: HashMap<String, Vec<String>> = HashMap::with_capacity(parents.len());
+                for (p_key, r_key) in pairs {
+                    grouped.entry(p_key.to_string()).or_default().push(r_key.to_string());
+                }
+                return Ok(grouped);
+            }
+            let mut fallback = HashMap::with_capacity(parents.len());
+            for parent in parents {
+                let p_key = M::META.key.get(parent).to_string();
+                fallback.insert(p_key, self.keys(parent).await?);
+            }
+            Ok(fallback)
         })
     }
 
@@ -123,6 +175,11 @@ impl Join {
     /// The join table, when `M` is the model it was made for.
     pub(crate) fn table<M: 'static>(&self) -> Option<Arc<dyn JoinTable<M>>> {
         self.table.downcast_ref::<Arc<dyn JoinTable<M>>>().cloned()
+    }
+
+    /// Unique `TypeId` of the relation method, for deduplicating batch join reads across fields and relations.
+    pub(crate) fn method_id(&self) -> TypeId {
+        self.method
     }
 }
 

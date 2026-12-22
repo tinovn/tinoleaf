@@ -28,6 +28,7 @@ impl Resource for ProductResource {
 
     const SLUG: &'static str = "products";
     const ICON: Icon = Icon::Cube;
+    const CONFLICT_CHECK: bool = true;
 
     fn label() -> &'static str {
         "sản phẩm"
