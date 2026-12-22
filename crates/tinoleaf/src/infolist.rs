@@ -332,12 +332,17 @@ pub(crate) async fn project_record<R: Resource>(
             urls.insert(entry.schema.name.clone(), url);
         }
     }
+    let version = if R::CONFLICT_CHECK {
+        Some(crate::http::conflict::compute_record_version::<R>(&panel.id, model).await?)
+    } else {
+        None
+    };
     Ok(InfolistRecord {
         key,
         data,
         urls,
         can,
-        version: None,
+        version,
     })
 }
 

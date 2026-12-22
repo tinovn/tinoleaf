@@ -27,4 +27,5 @@ Trong Tinoleaf bản PHP, `Resource::form(Form $form)` mô tả cách trang tạ
 - forms/sections-and-layout | Khối và bố cục form | Cấu hình lưới 1 đến 4 cột, khối `Section`, `Tab`, `Fieldset`, cột bên `->aside()` và trường trải rộng.
 - forms/fields | Các loại trường | Tra cứu đủ mười lăm lớp trường nhập liệu PHP, tuỳ chọn chung, `Condition` và ô chọn quan hệ.
 - forms/validation | Kiểm tra dữ liệu | Viết quy tắc `Resource::rules()`, cập nhật một phần `PATCH` và kiểm tra trùng khoá.
+- forms/optimistic-locking | Khoá lạc quan | Ngăn ghi đè nhầm khi sửa trùng bản ghi với `Resource::$conflictCheck` và hộp thoại đối chiếu `409`.
 :::

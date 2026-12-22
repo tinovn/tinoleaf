@@ -66,6 +66,7 @@ final class RowProjector
         ?Table $table = null,
         ?array $columns = null,
         bool $includeEditable = false,
+        bool $emitVersionOnUpdate = false,
     ): array {
         $recordList = [];
         foreach ($records as $record) {
@@ -238,6 +239,36 @@ final class RowProjector
             }
         }
 
+        /** @var array<int, string> $versionsByIndex */
+        $versionsByIndex = [];
+        if ($resourceClass::conflictCheck()) {
+            $versionIndices = [];
+            $versionRecords = [];
+            foreach ($recordList as $i => $record) {
+                $can = $cans[$i];
+                if ($can->trashed) {
+                    continue;
+                }
+                $hasRunnableServerAction = false;
+                foreach ($can->actions as $actName => $allowed) {
+                    if ($allowed && ! isset($actionUrlsList[$i][$actName])) {
+                        $hasRunnableServerAction = true;
+                        break;
+                    }
+                }
+                if ($can->editable_columns !== [] || $hasRunnableServerAction || ($emitVersionOnUpdate && $can->update)) {
+                    $versionIndices[] = $i;
+                    $versionRecords[] = $record;
+                }
+            }
+            if ($versionRecords !== []) {
+                $computed = RecordConflict::computeVersionsBatch($panel->getId(), $resourceClass, $versionRecords);
+                foreach ($versionIndices as $pos => $origIdx) {
+                    $versionsByIndex[$origIdx] = $computed[$pos];
+                }
+            }
+        }
+
         $rows = [];
         foreach ($recordList as $i => $_) {
             $rows[] = new Row(
@@ -247,6 +278,7 @@ final class RowProjector
                 media: $mediaList[$i],
                 _urls: $urlsList[$i],
                 _action_urls: $actionUrlsList[$i],
+                _version: $versionsByIndex[$i] ?? null,
             );
         }
 
@@ -495,7 +527,7 @@ final class RowProjector
         return null;
     }
 
-    private static function formatCellScalar(
+    public static function formatCellScalar(
         object $column,
         Model $record,
         string $sourceCol,

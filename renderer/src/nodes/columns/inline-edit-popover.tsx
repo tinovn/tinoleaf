@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
+  Banner,
   Button,
   CopyButton,
   cx,
@@ -152,9 +153,19 @@ export interface InlineEditPopoverProps {
 interface InlineEditPopoverControlProps extends InlineEditPopoverProps {
   onSave: (nextValue: Scalar) => Promise<void>;
   onNotFound?: () => void;
+  onConflictVersion?: (currentVersion: string) => void;
+  onCancelAfterConflict?: () => void;
 }
 
-function InlineEditPopoverControl({ column, value, ctx, onSave, onNotFound }: InlineEditPopoverControlProps) {
+function InlineEditPopoverControl({
+  column,
+  value,
+  ctx,
+  onSave,
+  onNotFound,
+  onConflictVersion,
+  onCancelAfterConflict,
+}: InlineEditPopoverControlProps) {
   const toast = useToast();
   const controlId = useId();
   const errorId = `${controlId}-error`;
@@ -164,6 +175,8 @@ function InlineEditPopoverControl({ column, value, ctx, onSave, onNotFound }: In
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(() => initialDraft(column, value, locale));
   const [error, setError] = useState<string | null>(null);
+  const [conflictNotice, setConflictNotice] = useState<string | null>(null);
+  const [hadConflict, setHadConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const caret = useRef<number | null>(null);
 
@@ -171,6 +184,12 @@ function InlineEditPopoverControl({ column, value, ctx, onSave, onNotFound }: In
     if (next) {
       setDraft(initialDraft(column, value, locale));
       setError(null);
+      setConflictNotice(null);
+      setHadConflict(false);
+    } else if (hadConflict) {
+      setConflictNotice(null);
+      setHadConflict(false);
+      onCancelAfterConflict?.();
     }
     setOpen(next);
   };
@@ -220,11 +239,22 @@ function InlineEditPopoverControl({ column, value, ctx, onSave, onNotFound }: In
     setError(null);
     try {
       await onSave(toSubmittedScalar());
+      setConflictNotice(null);
+      setHadConflict(false);
       setOpen(false);
       toast({ tone: "ok", title: t.inlineEditSaved(column.label) });
     } catch (err) {
       if (isApiError(err, "unauthenticated") || isApiError(err, "user-changed")) return;
-      if (isApiError(err, "validation")) {
+      if (isApiError(err, "conflict") && err.conflict) {
+        onConflictVersion?.(err.conflict.current_version);
+        const curData = err.conflict.current_data;
+        const hasCol = Boolean(curData && Object.prototype.hasOwnProperty.call(curData, column.name));
+        const serverDisplay = hasCol
+          ? visibleSummary(column, curData![column.name] as Scalar | undefined, locale) || "\u2014"
+          : t.conflictOutOfScope;
+        setConflictNotice(t.conflictCellChanged(serverDisplay));
+        setHadConflict(true);
+      } else if (isApiError(err, "validation")) {
         const msg =
           err.fieldErrors[column.name]?.[0] ??
           err.fieldErrors.column?.[0] ??
@@ -402,6 +432,7 @@ function InlineEditPopoverControl({ column, value, ctx, onSave, onNotFound }: In
         }}
         className="flex flex-col gap-3"
       >
+        {conflictNotice && <Banner tone="warn" role="alert" title={conflictNotice} />}
         <div className="flex flex-col gap-1.5">
           <label htmlFor={controlId} className="block text-[13px] font-semibold text-ink">
             {column.label}
@@ -447,12 +478,27 @@ function ServerInlineEditPopover(props: InlineEditPopoverProps) {
   const api = useApi();
   const queryClient = useQueryClient();
   const resourceSlug = props.ctx.resourceSlug!;
+  const [conflictOverride, setConflictOverride] = useState<{
+    baseVersion: string | undefined;
+    token: string;
+  } | null>(null);
+  const expectedVersion =
+    conflictOverride && conflictOverride.baseVersion === props.row._version
+      ? conflictOverride.token
+      : props.row._version;
+
+  const invalidateRows = () => {
+    setConflictOverride(null);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resourceSlug) });
+  };
 
   const handleSave = async (nextValue: Scalar) => {
     await api.updateCell(resourceSlug, props.row._key, {
       column: props.column.name,
       value: nextValue,
+      ...(expectedVersion ? { expected_version: expectedVersion } : {}),
     });
+    setConflictOverride(null);
     await queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resourceSlug) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.schemas() });
   };
@@ -461,7 +507,9 @@ function ServerInlineEditPopover(props: InlineEditPopoverProps) {
     <InlineEditPopoverControl
       {...props}
       onSave={handleSave}
-      onNotFound={() => void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resourceSlug) })}
+      onNotFound={invalidateRows}
+      onConflictVersion={(token) => setConflictOverride({ baseVersion: props.row._version, token })}
+      onCancelAfterConflict={invalidateRows}
     />
   );
 }

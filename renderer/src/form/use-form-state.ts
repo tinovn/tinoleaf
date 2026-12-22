@@ -8,7 +8,15 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { isApiError, type ApiError } from "../api/errors";
 import { useText } from "../i18n";
-import type { Field, FieldValue, Locale, RecordData, RecordInput, RepeaterItem } from "../schema";
+import type {
+  Field,
+  FieldValue,
+  Locale,
+  RecordConflictError,
+  RecordData,
+  RecordInput,
+  RepeaterItem,
+} from "../schema";
 import { checkField, isBlank } from "./client-rules";
 import { resolveFieldStates } from "./field-condition";
 import { mapErrors } from "./map-errors";
@@ -162,6 +170,16 @@ function pruneRepeaterServerErrors(
 
 export interface FormState {
   values: Values;
+  baseline: Values;
+  loadedVersion: string | undefined;
+  labels: Readonly<Record<string, string>>;
+  multiLabels: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  conflict: RecordConflictError | null;
+  conflictDialogOpen: boolean;
+  openConflictDialog: () => void;
+  dismissConflictDialog: () => void;
+  reloadFromConflict: () => void;
+  overwriteConflict: <T>(send: (input: RecordInput) => Promise<T>) => Promise<T | undefined>;
   setValue: (name: string, value: FieldValue) => void;
   blur: (path: string) => void;
   errorOf: (path: string) => string | undefined;
@@ -187,11 +205,20 @@ export function useFormState(
   locale: Locale,
   focusField: (path: string) => void,
   editing = false,
+  initialRecord?: Pick<RecordData, "version" | "labels" | "multi_labels">,
 ): FormState {
   const t = useText();
   const [values, setValues] = useState(initial);
   const valuesRef = useRef(initial);
   const [baseline, setBaseline] = useState(() => cloneValues(initial, true));
+  const [loadedVersion, setLoadedVersion] = useState<string | undefined>(initialRecord?.version);
+  const loadedVersionRef = useRef<string | undefined>(initialRecord?.version);
+  const [labels, setLabels] = useState<Readonly<Record<string, string>>>(() => initialRecord?.labels ?? {});
+  const [multiLabels, setMultiLabels] = useState<Readonly<Record<string, Readonly<Record<string, string>>>>>(
+    () => initialRecord?.multi_labels ?? {},
+  );
+  const [conflict, setConflict] = useState<RecordConflictError | null>(null);
+  const [conflictDialogOpen, setConflictDialogOpen] = useState(false);
   const [undoSnapshot, setUndoSnapshot] = useState<Values | null>(null);
   const undoRef = useRef<Values | null>(null);
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
@@ -333,31 +360,22 @@ export function useFormState(
     setBanner(null);
   }, []);
 
-  const submit = async <T,>(send: (input: RecordInput) => Promise<T>): Promise<T | undefined> => {
-    if (inFlight.current) return undefined;
-    const activePaths = collectActiveFieldPaths(fields, values);
-    setShown(new Set(activePaths));
-    const pendingClientErrors: Record<string, string> = {};
-    for (const [path, msg] of Object.entries(clientErrors)) {
-      if (!serverErrors[path]) pendingClientErrors[path] = msg;
-    }
-    const firstInvalidPath = findFirstErrorPath(fields, values, pendingClientErrors);
-    if (firstInvalidPath) {
-      setErrorRevision((n) => n + 1);
-      setBanner({ kind: "invalid", other: [] });
-      focusField(firstInvalidPath);
-      return undefined;
-    }
+  const executeSend = async <T,>(
+    payload: RecordInput,
+    nextValuesForBaseline: Values,
+    send: (input: RecordInput) => Promise<T>,
+  ): Promise<T | undefined> => {
     inFlight.current = true;
     setSubmitting(true);
     setBanner(null);
     try {
-      const result = await send(payloadOf(fields, values, editing ? baseline : undefined));
+      const result = await send(payload);
+      const { visible: nextVis, disabled: nextDis } = resolveFieldStates(fields, nextValuesForBaseline);
       setBaseline((prev) => {
         const next = { ...prev };
         for (const f of fields) {
-          if (visibleFields.has(f.name) && !disabledFields.has(f.name)) {
-            next[f.name] = deepCloneFieldValue(values[f.name] ?? (isArrayField(f) ? [] : null), true);
+          if (nextVis.has(f.name) && !nextDis.has(f.name)) {
+            next[f.name] = deepCloneFieldValue(nextValuesForBaseline[f.name] ?? (isArrayField(f) ? [] : null), true);
           }
         }
         return next;
@@ -366,9 +384,14 @@ export function useFormState(
       setUndoSnapshot(null);
       setServerErrors({});
       setShown(new Set());
+      setConflict(null);
+      setConflictDialogOpen(false);
       return result;
     } catch (err) {
-      if (isApiError(err, "validation")) {
+      if (isApiError(err, "conflict") && err.conflict) {
+        setConflict(err.conflict);
+        setConflictDialogOpen(true);
+      } else if (isApiError(err, "validation")) {
         const mapped = mapErrors(err.fieldErrors, fields.map((f) => f.name));
         const nextErrors: Record<string, string> = { ...mapped.byPath };
         for (const f of fields) {
@@ -379,7 +402,7 @@ export function useFormState(
         setServerErrors(nextErrors);
         setErrorRevision((n) => n + 1);
         setBanner({ kind: "invalid", other: mapped.other });
-        const first = findFirstErrorPath(fields, values, nextErrors);
+        const first = findFirstErrorPath(fields, nextValuesForBaseline, nextErrors);
         if (first) focusField(first);
       } else if (isApiError(err, "user-changed")) {
         // The session guard is reloading the page.
@@ -392,6 +415,154 @@ export function useFormState(
       inFlight.current = false;
       setSubmitting(false);
     }
+  };
+
+  const validateBeforeSend = (): boolean => {
+    const activePaths = collectActiveFieldPaths(fields, values);
+    setShown(new Set(activePaths));
+    const pendingClientErrors: Record<string, string> = {};
+    for (const [path, msg] of Object.entries(clientErrors)) {
+      if (!serverErrors[path]) pendingClientErrors[path] = msg;
+    }
+    const firstInvalidPath = findFirstErrorPath(fields, values, pendingClientErrors);
+    if (firstInvalidPath) {
+      setErrorRevision((n) => n + 1);
+      setBanner({ kind: "invalid", other: [] });
+      focusField(firstInvalidPath);
+      return false;
+    }
+    return true;
+  };
+
+  const submit = async <T,>(send: (input: RecordInput) => Promise<T>): Promise<T | undefined> => {
+    if (inFlight.current) return undefined;
+    if (!validateBeforeSend()) return undefined;
+    const payload = payloadOf(fields, values, editing ? baseline : undefined);
+    if (editing && loadedVersionRef.current) {
+      payload._expected_version = loadedVersionRef.current;
+    }
+    return executeSend(payload, values, send);
+  };
+
+  const openConflictDialog = useCallback(() => {
+    if (conflict) setConflictDialogOpen(true);
+  }, [conflict]);
+
+  const dismissConflictDialog = useCallback(() => {
+    setConflictDialogOpen(false);
+  }, []);
+
+  const reloadFromConflict = useCallback(() => {
+    if (!conflict) return;
+    loadedVersionRef.current = conflict.current_version;
+    setLoadedVersion(conflict.current_version);
+    if (conflict.current_data) {
+      const serverData = conflict.current_data;
+      const nextValues: Values = {};
+      for (const f of fields) {
+        if (Object.prototype.hasOwnProperty.call(serverData, f.name)) {
+          nextValues[f.name] = normalizeFieldValue(f, deepCloneFieldValue(serverData[f.name] ?? null));
+        } else {
+          nextValues[f.name] = deepCloneFieldValue(baseline[f.name] ?? defaultFieldValue(f), true);
+        }
+      }
+      valuesRef.current = nextValues;
+      setValues(nextValues);
+      setBaseline(cloneValues(nextValues, true));
+      setLabels(conflict.current_labels ?? {});
+      setMultiLabels(conflict.current_multi_labels ?? {});
+    }
+    undoRef.current = null;
+    setUndoSnapshot(null);
+    setServerErrors({});
+    setShown(new Set());
+    setBanner(null);
+    setConflict(null);
+    setConflictDialogOpen(false);
+  }, [baseline, conflict, fields]);
+
+  const overwriteConflict = async <T,>(send: (input: RecordInput) => Promise<T>): Promise<T | undefined> => {
+    if (inFlight.current || !conflict) return undefined;
+    if (!validateBeforeSend()) {
+      setConflictDialogOpen(false);
+      return undefined;
+    }
+
+    const userDirty = new Set<string>();
+    for (const f of fields) {
+      if (f.type === "repeater") {
+        const cur = serializeRepeaterItems(f, asRepeaterItems(values[f.name]));
+        const base = serializeRepeaterItems(f, asRepeaterItems(baseline[f.name]));
+        if (!equalFieldValue(cur, base)) userDirty.add(f.name);
+      } else {
+        const empty: FieldValue = isArrayField(f) ? [] : null;
+        if (!equalFieldValue(values[f.name] ?? empty, baseline[f.name] ?? empty)) {
+          userDirty.add(f.name);
+        }
+      }
+    }
+
+    const mergedValues = cloneValues(values, true);
+    const mergedBaseline = cloneValues(baseline, true);
+    if (conflict.current_data) {
+      const serverData = conflict.current_data;
+      const serverLabels = conflict.current_labels;
+      const serverMultiLabels = conflict.current_multi_labels;
+      for (const f of fields) {
+        if (userDirty.has(f.name)) continue;
+        if (Object.prototype.hasOwnProperty.call(serverData, f.name)) {
+          const synced = normalizeFieldValue(f, deepCloneFieldValue(serverData[f.name] ?? null));
+          mergedValues[f.name] = synced;
+          mergedBaseline[f.name] = deepCloneFieldValue(synced, true);
+        }
+      }
+      setLabels((prev) => {
+        const next = { ...prev };
+        for (const f of fields) {
+          if (userDirty.has(f.name)) continue;
+          const lbl = serverLabels?.[f.name];
+          if (lbl !== undefined) next[f.name] = lbl;
+          else delete next[f.name];
+        }
+        return next;
+      });
+      setMultiLabels((prev) => {
+        const next = { ...prev };
+        for (const f of fields) {
+          if (userDirty.has(f.name)) continue;
+          const mLbl = serverMultiLabels?.[f.name];
+          if (mLbl !== undefined) next[f.name] = mLbl;
+          else delete next[f.name];
+        }
+        return next;
+      });
+    }
+
+    valuesRef.current = mergedValues;
+    setValues(mergedValues);
+    setBaseline(mergedBaseline);
+    loadedVersionRef.current = conflict.current_version;
+    setLoadedVersion(conflict.current_version);
+
+    const { visible: nextVis, disabled: nextDis } = resolveFieldStates(fields, mergedValues);
+    const payload: RecordInput = {};
+    for (const f of fields) {
+      if (!userDirty.has(f.name) || !nextVis.has(f.name) || nextDis.has(f.name)) continue;
+      if (f.type === "repeater") {
+        payload[f.name] = serializeRepeaterItems(f, asRepeaterItems(mergedValues[f.name]));
+        continue;
+      }
+      const empty: FieldValue = isArrayField(f) ? [] : null;
+      const value = mergedValues[f.name] ?? empty;
+      if (Array.isArray(value)) {
+        payload[f.name] = deepCloneFieldValue(value);
+      } else {
+        payload[f.name] = typeof value === "string" && isBlank(value) ? null : value;
+      }
+    }
+    payload._expected_version = conflict.current_version;
+
+    return executeSend(payload, mergedValues, send);
   };
 
   const dirty =
@@ -416,10 +587,22 @@ export function useFormState(
     setServerErrors({});
     setShown(new Set());
     setBanner(null);
+    setConflict(null);
+    setConflictDialogOpen(false);
   }, [baseline]);
 
   return {
     values,
+    baseline,
+    loadedVersion,
+    labels,
+    multiLabels,
+    conflict,
+    conflictDialogOpen,
+    openConflictDialog,
+    dismissConflictDialog,
+    reloadFromConflict,
+    overwriteConflict,
     setValue,
     blur,
     errorOf,

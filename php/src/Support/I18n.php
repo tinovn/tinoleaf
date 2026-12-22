@@ -211,6 +211,14 @@ final class I18n
             'Dòng này tạo ra bản ghi nằm ngoài phạm vi bạn được xem.',
             'This row would create a record outside what you may see.',
         ],
+        'record_conflict' => [
+            'Bản ghi này vừa được cập nhật ở phiên khác. Vui lòng kiểm tra trước khi lưu.',
+            'This record was updated in another session. Please review the latest values before saving.',
+        ],
+        'invalid_expected_version' => [
+            'Mã phiên bản bản ghi không hợp lệ.',
+            'The record version token is invalid.',
+        ],
     ];
 
     public static function get(string $key, Locale $locale): string

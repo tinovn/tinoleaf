@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::db::{Builder, Condition, col};
-use laravel::http::{Created, Json, Request, StatusCode};
+use laravel::http::{Created, Json, Request, Response, StatusCode};
 use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::invalid;
@@ -20,7 +20,7 @@ use super::actions::{BulkInput, MAX_IDS};
 use super::records::{apply_reorder, check_field_relations, find, in_scope, parse_reorder_keys, prepare_write};
 use super::rows::{self, RowsQuery};
 use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, transaction};
-use super::{reorder_access, trash};
+use super::{conflict, reorder_access, trash};
 use crate::form::FormSpec;
 use crate::i18n::{self, Text};
 use crate::join::JoinTable;
@@ -124,7 +124,7 @@ pub(crate) async fn has_many<R: Resource>(
         RelationOp::Rows(query) => {
             let builder = R::query(&user).filter(of_parent);
             Ok(RelationReply::Rows(
-                rows::rows_of::<R>(panel, &user, *query, table, builder).await?,
+                rows::rows_of_relation::<R>(panel, &user, *query, table, form.is_some(), builder).await?,
             ))
         }
         RelationOp::Create(request) => {
@@ -146,6 +146,52 @@ pub(crate) async fn has_many<R: Resource>(
         }
         RelationOp::Update(child_key, request) => {
             let form = form.ok_or_else(not_found)?;
+            if R::CONFLICT_CHECK {
+                let parsed_key = parse_key::<<R::Model as Model>::Key>(child_key).ok_or_else(not_found)?;
+                let key = transaction::<R::Model, _>(async || {
+                    let child = R::query(&user)
+                        .filter(of_parent)
+                        .lock_for_update()
+                        .find(parsed_key)
+                        .await?
+                        .ok_or_else(not_found)?;
+                    if !R::can_update(&user, &child) || trash::is_trashed::<R>(&child) {
+                        return Err(forbidden());
+                    }
+                    let mut raw_body: serde_json::Map<String, Value> = request.json()?;
+                    let expected_version =
+                        conflict::extract_expected_version(panel.locale, &mut raw_body, "_expected_version")?;
+                    request.transform_input(|input| {
+                        input.remove("_expected_version");
+                    });
+                    if let Some(expected) = expected_version {
+                        let current_version = conflict::compute_record_version::<R>(&panel.id, &child).await?;
+                        if !conflict::versions_match(&expected, &current_version) {
+                            let err = conflict::build_form_conflict_error::<R>(
+                                panel,
+                                &user,
+                                &child,
+                                form,
+                                current_version,
+                                &expected,
+                                &raw_body,
+                            )
+                            .await?;
+                            return Err(conflict::abort_conflict(err));
+                        }
+                    }
+                    let (held, _) = fields_and_key(&child, <R::Model as Model>::META.key.name())?;
+                    let prepared = prepare_write(panel.locale, &form.fields, request, Some(&held))?;
+                    pin_input(request)?;
+                    let input: R::UpdateInput = request.validate().await?;
+                    check_field_relations(panel, &user, &form.fields, &prepared.body).await?;
+                    let mut child = R::update(child, input).await?;
+                    foreign.pin(&mut child, parent_key).await?;
+                    in_scope::<R>(&user, &child).await
+                })
+                .await?;
+                return Ok(RelationReply::Saved(Saved { key }));
+            }
             let child = child_of::<R>(R::query(&user).filter(of_parent), child_key).await?;
             if !R::can_update(&user, &child) {
                 return Err(forbidden());
@@ -365,17 +411,18 @@ pub(crate) async fn update<U: Authenticatable>(
     panel: Arc<Panel<U>>,
     Params((slug, key, name, child)): Params<(String, String, String, String)>,
     mut request: Request,
-) -> laravel::Result<Json<Saved>> {
-    match answer(
+) -> laravel::Result<Response> {
+    let reply = answer(
         auth,
         &panel,
         (slug, key, name),
         RelationOp::Update(&child, &mut request),
     )
-    .await?
-    {
-        RelationReply::Saved(saved) => Ok(Json(saved)),
-        _ => Err(unexpected()),
+    .await;
+    match reply {
+        Ok(RelationReply::Saved(saved)) => conflict::into_json_response(Ok(saved)),
+        Ok(_) => Err(unexpected()),
+        Err(err) => conflict::into_json_response::<Saved>(Err(err)),
     }
 }
 

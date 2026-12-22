@@ -532,6 +532,11 @@ fn check_form(
     let mut seen_fields = HashSet::new();
     for field in &form.fields {
         let name = field.schema.name.as_str();
+        if name == "_expected_version" {
+            return Err(format!(
+                "{where_form}: field `_expected_version` is reserved for optimistic concurrency checks; rename the field."
+            ));
+        }
         if !seen_fields.insert(name) {
             return Err(format!("{where_form}: duplicate field `{name}`."));
         }

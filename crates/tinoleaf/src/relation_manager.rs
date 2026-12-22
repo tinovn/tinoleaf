@@ -24,7 +24,7 @@
 //! The HTTP side (`_relations`, with `ChildResource::query(user)` narrowed to the parent) is in
 //! `http/relations.rs`.
 
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 use std::collections::HashSet;
 use std::fmt;
 use std::marker::PhantomData;
@@ -188,6 +188,7 @@ pub(crate) trait ErasedRelationManager<M, U>: Send + Sync {
     fn title_column(&self) -> Option<&'static str>;
     fn table_spec(&self) -> TableSpec;
     fn form_spec(&self) -> Option<FormSpec>;
+    fn join_info(&self) -> Option<(TypeId, Arc<dyn JoinTable<M>>)>;
     fn schema(&self, can: RelationCan) -> schema::RelationManager;
     fn schema_for_parent(&self, parent: &M, can: RelationCan) -> schema::RelationManager;
     fn check_info(&self) -> RelationCheckInfo;
@@ -267,8 +268,10 @@ impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
     where
         Vec<<R::Model as Model>::Key>: IntoKeys<R::Model, J::Values>,
     {
+        let method_id = (&relation as &dyn Any).type_id();
         BelongsToManyRelation {
             name: name.into(),
+            method_id,
             join: join_table(relation),
             title_column: title.column_name(),
             title: None,
@@ -541,6 +544,10 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
         self.form.clone()
     }
 
+    fn join_info(&self) -> Option<(TypeId, Arc<dyn JoinTable<M>>)> {
+        None
+    }
+
     fn schema(&self, can: RelationCan) -> schema::RelationManager {
         HasManyRelation::schema(self, can)
     }
@@ -587,6 +594,7 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
 /// Typed builder for a `belongs_to_many` relation manager returned by [`RelationManager::belongs_to_many`].
 pub struct BelongsToManyRelation<M: Model, R: Resource, J: 'static = ()> {
     name: String,
+    method_id: TypeId,
     join: Arc<dyn JoinTable<M>>,
     title_column: &'static str,
     title: Option<String>,
@@ -602,6 +610,7 @@ impl<M: Model, R: Resource, J: 'static> Clone for BelongsToManyRelation<M, R, J>
     fn clone(&self) -> Self {
         Self {
             name: self.name.clone(),
+            method_id: self.method_id,
             join: self.join.clone(),
             title_column: self.title_column,
             title: self.title.clone(),
@@ -801,6 +810,10 @@ impl<M: Model, R: Resource, J: 'static> ErasedRelationManager<M, R::User> for Be
 
     fn form_spec(&self) -> Option<FormSpec> {
         None
+    }
+
+    fn join_info(&self) -> Option<(TypeId, Arc<dyn JoinTable<M>>)> {
+        Some((self.method_id, Arc::clone(&self.join)))
     }
 
     fn schema(&self, can: RelationCan) -> schema::RelationManager {

@@ -53,6 +53,10 @@ pub trait Resource: Send + Sync + 'static {
     /// Hides the resource from the sidebar navigation (and skips `navigation_badge`). Routes, pages,
     /// permissions, global search and relation targets stay active.
     const HIDDEN_IN_NAVIGATION: bool = false;
+    /// Enables optimistic concurrency checks (`409 RecordConflictError`) on form saves, inline cell
+    /// edits, single-record custom actions, and `has_many` relation edits targeting this resource.
+    /// Default: `false` (off; upgrading from 0.3.0 changes nothing).
+    const CONFLICT_CHECK: bool = false;
 
     /// Singular, such as `sản phẩm`.
     fn label() -> &'static str;
@@ -148,6 +152,8 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn slug(&self) -> &'static str;
     fn icon(&self) -> Icon;
     fn hidden_in_navigation(&self) -> bool;
+    #[allow(dead_code)]
+    fn conflict_check(&self) -> bool;
     fn meta(&self) -> ResourceMeta;
     /// `TypeId` and name of the model, to find the resource of a relationship's model.
     fn model(&self) -> (TypeId, &'static str);
@@ -356,6 +362,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn hidden_in_navigation(&self) -> bool {
         R::HIDDEN_IN_NAVIGATION
+    }
+
+    fn conflict_check(&self) -> bool {
+        R::CONFLICT_CHECK
     }
 
     fn meta(&self) -> ResourceMeta {

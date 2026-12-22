@@ -115,6 +115,7 @@ final class RecordScope
         Authenticatable $user,
         string $rawKey,
         string $scope = self::SCOPE_ANY,
+        bool $lockForUpdate = false,
     ): ?Model {
         $parsedKey = self::parseKey($resourceClass, $rawKey);
         if ($parsedKey === null) {
@@ -122,6 +123,9 @@ final class RecordScope
         }
 
         $query = self::query($resourceClass, $user, $scope);
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
         $model = $query->getModel();
 
         /** @var ?Model $record */

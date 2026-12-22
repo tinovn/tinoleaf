@@ -78,7 +78,7 @@ pub(crate) async fn rows<R: Resource>(
     let mut table = R::table(Table::new()).into_spec();
     let form = R::form(Form::new()).into_spec();
     table.resolve_editable_columns(&form);
-    rows_of_inner::<R>(panel, user, query, table, Some(&form), R::query(user)).await
+    rows_of_inner::<R>(panel, user, query, table, Some(&form), false, R::query(user)).await
 }
 
 /// One page of `builder` (a narrowing of `R::query(user)`) as rows of `table`: `_rows`, and the rows of a
@@ -90,7 +90,20 @@ pub(crate) async fn rows_of<R: Resource>(
     table: TableSpec,
     builder: Builder<R::Model>,
 ) -> laravel::Result<Value> {
-    rows_of_inner::<R>(panel, user, query, table, None, builder).await
+    rows_of_inner::<R>(panel, user, query, table, None, false, builder).await
+}
+
+/// One page of `builder` for a relation manager; emits `_version` on updatable rows when `has_edit_form`
+/// is true and `R::CONFLICT_CHECK` is enabled.
+pub(crate) async fn rows_of_relation<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    query: RowsQuery,
+    table: TableSpec,
+    has_edit_form: bool,
+    builder: Builder<R::Model>,
+) -> laravel::Result<Value> {
+    rows_of_inner::<R>(panel, user, query, table, None, has_edit_form, builder).await
 }
 
 async fn rows_of_inner<R: Resource>(
@@ -99,6 +112,7 @@ async fn rows_of_inner<R: Resource>(
     query: RowsQuery,
     table: TableSpec,
     editable_form: Option<&FormSpec>,
+    emit_version_on_update: bool,
     builder: Builder<R::Model>,
 ) -> laravel::Result<Value> {
     let builder = filtered::<R>(panel, user, &query, &table, builder)?;
@@ -111,7 +125,15 @@ async fn rows_of_inner<R: Resource>(
     } else {
         BTreeMap::new()
     };
-    let rows = project_inner::<R>(panel, user, &table.columns, editable_form, page.items()).await?;
+    let rows = project_inner::<R>(
+        panel,
+        user,
+        &table.columns,
+        editable_form,
+        emit_version_on_update,
+        page.items(),
+    )
+    .await?;
     let mut rows = rows.into_iter();
     let page = page.map(|_| rows.next().expect("one row for each model of the page"));
     let mut payload = serde_json::to_value(page)?;
@@ -436,7 +458,7 @@ pub(crate) async fn project<R: Resource>(
     columns: &[ColumnSpec],
     models: &[R::Model],
 ) -> laravel::Result<Vec<Row>> {
-    project_inner::<R>(panel, user, columns, None, models).await
+    project_inner::<R>(panel, user, columns, None, false, models).await
 }
 
 async fn project_inner<R: Resource>(
@@ -444,6 +466,7 @@ async fn project_inner<R: Resource>(
     user: &R::User,
     columns: &[ColumnSpec],
     editable_form: Option<&FormSpec>,
+    emit_version_on_update: bool,
     models: &[R::Model],
 ) -> laravel::Result<Vec<Row>> {
     let key = <R::Model as Model>::META.key.name();
@@ -519,6 +542,23 @@ async fn project_inner<R: Resource>(
         );
     }
 
+    let row_versions = if R::CONFLICT_CHECK {
+        let versioned: Vec<R::Model> = models
+            .iter()
+            .zip(&rows)
+            .filter(|(_, (_, _, can, _))| {
+                !can.trashed
+                    && ((emit_version_on_update && can.update)
+                        || !can.editable_columns.is_empty()
+                        || can.actions.values().any(|&ok| ok))
+            })
+            .map(|(m, _)| m.clone())
+            .collect();
+        super::conflict::compute_row_versions::<R>(&panel.id, &versioned).await?
+    } else {
+        HashMap::new()
+    };
+
     let mut warned_url_columns: HashSet<&str> = HashSet::new();
     Ok(models
         .iter()
@@ -560,13 +600,14 @@ async fn project_inner<R: Resource>(
                     );
                 }
             }
+            let version = row_versions.get(&key).cloned();
             Row {
                 key,
                 can,
                 media,
                 urls,
                 action_urls,
-                version: None,
+                version,
                 values,
             }
         })

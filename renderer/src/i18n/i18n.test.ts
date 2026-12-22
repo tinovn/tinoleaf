@@ -131,6 +131,7 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   shortcutsDeleteConfirmTitle: [["Đơn gấp hôm nay"]],
   summaryFilteredLead: [["128", "đơn hàng"]],
   summarySelectedLead: [["2"]],
+  conflictCellChanged: [["410.000 đ"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

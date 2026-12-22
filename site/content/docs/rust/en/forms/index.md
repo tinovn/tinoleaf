@@ -28,4 +28,5 @@ In Tinoleaf, `Resource::form` describes how the create and edit screens arrange 
 - forms/fields | Fields | Reference all fifteen typed field builders, `visible_when`/`disabled_when`, and relationship selects.
 - forms/repeater | Repeater | Build 2-level repeatable sub-forms with server-owned keys and locked-item protection.
 - forms/validation | Validation | Write `#[laravel::input]` validation rules, partial `PATCH` updates, and unique checks.
+- forms/optimistic-locking | Optimistic locking | Prevent concurrent lost updates with `Resource::CONFLICT_CHECK` and `409` comparison dialogs.
 :::

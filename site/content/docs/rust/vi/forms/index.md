@@ -28,4 +28,5 @@ Trong Tinoleaf, `Resource::form` mô tả cách trang tạo mới và trang ch�
 - forms/fields | Các loại trường | Tra cứu đủ mười lăm builder trường nhập liệu, `visible_when`/`disabled_when` và ô chọn quan hệ.
 - forms/repeater | Repeater | Dựng danh sách lặp 2 tầng với khoá phần tử và bảo vệ phần tử đã khoá.
 - forms/validation | Kiểm tra dữ liệu | Viết quy tắc `#[laravel::input]`, cập nhật một phần `PATCH` và kiểm tra trùng khoá.
+- forms/optimistic-locking | Khoá lạc quan | Ngăn ghi đè nhầm khi sửa trùng bản ghi với `Resource::CONFLICT_CHECK` và hộp thoại đối chiếu `409`.
 :::

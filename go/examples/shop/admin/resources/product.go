@@ -29,10 +29,11 @@ import (
 // Products is the admin resource for bakery products.
 func Products() *tinoleaf.Resource[models.Product, models.User] {
 	return &tinoleaf.Resource[models.Product, models.User]{
-		Slug:        "products",
-		Icon:        schema.IconCube,
-		Label:       "sản phẩm",
-		PluralLabel: "Sản phẩm",
+		Slug:          "products",
+		Icon:          schema.IconCube,
+		Label:         "sản phẩm",
+		PluralLabel:   "Sản phẩm",
+		ConflictCheck: true,
 		// docs:start product-table
 		Table: func(p *models.Product) *tinoleaf.Table {
 			return tinoleaf.NewTable().

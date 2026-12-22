@@ -19,5 +19,12 @@ func (c *compiledResource[M, U]) infolistRecord(r *web.Request, p *Panel[U], use
 	if err != nil {
 		return web.Fail(err)
 	}
+	if c.m.conflictCheck {
+		ver, err := c.computeRecordVersion(r, p.id, record)
+		if err != nil {
+			return web.Fail(err)
+		}
+		out.Version = ver
+	}
 	return web.JSON(out)
 }

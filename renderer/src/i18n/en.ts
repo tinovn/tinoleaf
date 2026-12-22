@@ -513,6 +513,22 @@ export const en: Text = {
   appearanceCornersRound: "Round",
   appearanceCornersSoft: "Soft",
   appearanceReset: "Reset to default",
+  // Optimistic concurrency conflict warning (1.19)
+  conflictTitle: "Newer changes detected on server",
+  conflictBanner: "This record was updated in another session while you were editing.",
+  conflictColField: "Field",
+  conflictColYours: "Your value",
+  conflictColServer: "Current server value",
+  conflictBothEdited: "Edited in both",
+  conflictServerEdited: "Changed on server",
+  conflictOutOfScope: "Outside view scope",
+  conflictReloadServer: "Load latest from server",
+  conflictOverwriteMine: "Keep and save my changes",
+  conflictBackToForm: "Back to form",
+  conflictReviewAction: "Review changes",
+  conflictCellChanged: (val) => `Server value changed to ${val}. Press Save again to overwrite.`,
+  conflictActionReloaded:
+    "This record changed in another session. Data has been refreshed — confirm again to proceed.",
   // Donut chart, table view, and CSV download (1.19)
   chartViewModeLabel: "Chart display mode",
   chartViewChart: "Chart",

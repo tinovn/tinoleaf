@@ -323,7 +323,12 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         if (linkItem) items.push(linkItem);
         continue;
       }
-      const target = { kind: "row" as const, key: row._key, name: nameOf(row) };
+      const target = {
+        kind: "row" as const,
+        key: row._key,
+        name: nameOf(row),
+        expectedVersion: row._version,
+      };
       items.push({
         key: `custom:${action.name}`,
         label: action.label,
