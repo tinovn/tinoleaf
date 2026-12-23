@@ -154,7 +154,7 @@ describe("cluster tabs", () => {
     await screen.findByText("Khối");
     const panel = screen.getByRole("tabpanel", { name: "Hộp thư" });
     expect(panel.className).toBe("relative min-h-0 flex-1");
-    expect(panel.parentElement!.className).toBe("absolute inset-0 flex flex-col");
+    expect(panel.parentElement!.className).toContain("absolute inset-0 top-px left-px flex flex-col");
     expect(panel.parentElement!.contains(await tablist())).toBe(true);
   });
 

@@ -22,11 +22,15 @@ export function ClusterTabs({ cluster, base, current, full, children }: ClusterT
   // A single tab says nothing the menu item and the page title do not say.
   const hasTabs = items.length > 1;
   const open = hasTabs && items.some((item) => item.page === current) ? current : null;
-  const fill = full && hasTabs;
 
   // The same elements in every case, so the open page is not mounted again when the row appears or the frame changes.
+  // A full page leaves the frame its line (a 1px inset shadow at the top and left) and its rounded corner.
   return (
-    <div className={fill ? "absolute inset-0 flex flex-col" : "contents"}>
+    <div
+      className={
+        full ? "absolute inset-0 top-px left-px flex flex-col overflow-hidden rounded-(--frame-r)" : "contents"
+      }
+    >
       {hasTabs && (
         <PageTabs
           label={cluster!.label}
@@ -39,11 +43,12 @@ export function ClusterTabs({ cluster, base, current, full, children }: ClusterT
             href: pageHref(base, item.page),
             count: item.badge,
           }))}
-          className={cx(fill && "mb-0 shrink-0 p-(--page-pad) pb-0")}
+          // The negative margins undo the 1px of the box, so the row does not move between a full page and a padded one.
+          className={cx(full && "-mt-px mb-0 -ml-px shrink-0 p-(--page-pad) pb-0")}
         />
       )}
       <div
-        className={fill ? "relative min-h-0 flex-1" : "contents"}
+        className={full ? "relative min-h-0 flex-1" : "contents"}
         {...(open !== null ? pageTabPanelProps(id, open) : {})}
       >
         {children}
