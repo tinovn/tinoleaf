@@ -25,6 +25,7 @@ use super::records::{check_field_relations, in_scope, save_joins};
 use super::rows::{self, RowsQuery};
 use super::support::{current_user, forbidden, not_found, parse_key, text, transaction};
 use crate::column::ColumnSpec;
+use crate::csv::ExportReport;
 use crate::form::Form;
 use crate::i18n::{Text, csv as message};
 use crate::panel::Panel;
@@ -119,9 +120,11 @@ pub(crate) async fn export<U: Authenticatable>(
         invalid!(ids => Text::IdsCount.get(panel.locale));
     }
     let spec = export.spec();
-    let csv = resource
+    let (csv, report) = resource
         .export_csv(&panel, &user, query, ids, spec.max_rows, want_unmasked)
         .await?;
+    // Before the file leaves the server: a refused or failed record of the export means no export.
+    export.exported(&user, report).await?;
     let filename = spec.filename.clone().unwrap_or_else(|| format!("{slug}.csv"));
     Ok(Download::new(filename, csv).content_type(CONTENT_TYPE).into_response())
 }
@@ -198,7 +201,8 @@ pub(crate) async fn import<U: Authenticatable>(
 }
 
 /// The rows of `R` that `query` matches (or the `ids` it selects), at most `max_rows`, as a CSV file: a
-/// header of column labels, then one line per record with the table's declared columns only.
+/// header of column labels, then one line per record with the table's declared columns only. Also what the
+/// file holds, for `CsvExport::on_exported`.
 pub(crate) async fn export_rows<R: Resource>(
     panel: &Panel<R::User>,
     user: &R::User,
@@ -206,12 +210,12 @@ pub(crate) async fn export_rows<R: Resource>(
     ids: Option<Vec<String>>,
     max_rows: u32,
     unmasked: bool,
-) -> laravel::Result<Vec<u8>> {
+) -> laravel::Result<(Vec<u8>, ExportReport)> {
     let table = R::table(Table::new()).into_spec();
     let mut builder = R::query(user);
-    if let Some(ids) = ids {
-        let ids: BTreeSet<String> = ids.into_iter().collect();
-        let keys = ids
+    let selected: Vec<String> = BTreeSet::from_iter(ids.iter().flatten().cloned()).into_iter().collect();
+    if ids.is_some() {
+        let keys = selected
             .iter()
             .map(|raw| parse_key::<<R::Model as Model>::Key>(raw).ok_or_else(not_found))
             .collect::<laravel::Result<Vec<_>>>()?;
@@ -250,7 +254,35 @@ pub(crate) async fn export_rows<R: Resource>(
             break;
         }
     }
-    Ok(csv)
+    let report = ExportReport {
+        rows: written,
+        unmasked: unmasked && table.columns.iter().any(|column| column.mask.is_some()),
+        ids: selected,
+        tab: rows::open_tab(&table, query.tab.as_deref()).map(|tab| tab.schema.slug.clone()),
+        search: query.q.trim().to_owned(),
+        filters: query
+            .filter
+            .iter()
+            .filter_map(|(name, value)| {
+                Some((
+                    name.clone(),
+                    value.as_str().filter(|value| !value.is_empty())?.to_owned(),
+                ))
+            })
+            .collect(),
+        // `filtered` read the same text and accepted it.
+        rules: query
+            .rules
+            .as_ref()
+            .and_then(Value::as_str)
+            .and_then(|rules| serde_json::from_str(rules).ok()),
+        trashed: query
+            .trashed
+            .clone()
+            .filter(|trashed| matches!(trashed.as_str(), "with" | "only")),
+        sort: rows::applied_sort::<R>(panel, user, &query, &table)?,
+    };
+    Ok((csv, report))
 }
 
 /// A failed import's answer, carried out of the transaction as its error so that the rows are rolled back.

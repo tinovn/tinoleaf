@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 
 use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
 use crate::column::Relation;
+use crate::csv::ExportReport;
 use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
 use crate::http::relations::{self, RelationOp, RelationReply};
@@ -366,7 +367,8 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         name: &'a str,
         op: RelationOp<'a>,
     ) -> BoxFuture<'a, laravel::Result<RelationReply>>;
-    /// `_export`: the rows `query` matches, or the `ids` it selects, as a CSV file of at most `max_rows`.
+    /// `_export`: the rows `query` matches, or the `ids` it selects, as a CSV file of at most `max_rows`, with
+    /// what it holds.
     fn export_csv<'a>(
         &'a self,
         panel: &'a Panel<U>,
@@ -375,7 +377,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         ids: Option<Vec<String>>,
         max_rows: u32,
         unmasked: bool,
-    ) -> BoxFuture<'a, laravel::Result<Vec<u8>>>;
+    ) -> BoxFuture<'a, laravel::Result<(Vec<u8>, ExportReport)>>;
     /// `_import`: one record for each row (line number, cells by column), all or none.
     fn import_csv<'a>(
         &'a self,
@@ -888,7 +890,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         ids: Option<Vec<String>>,
         max_rows: u32,
         unmasked: bool,
-    ) -> BoxFuture<'a, laravel::Result<Vec<u8>>> {
+    ) -> BoxFuture<'a, laravel::Result<(Vec<u8>, ExportReport)>> {
         Box::pin(csv::export_rows::<R>(panel, user, query, ids, max_rows, unmasked))
     }
 

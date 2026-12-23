@@ -5,11 +5,16 @@
 //! per-user schema emission are wired by the server layer.
 
 use std::any::{Any, TypeId};
+use std::collections::BTreeMap;
 use std::fmt;
+use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use crate::schema::{self, CsvExportSpec, CsvImportColumn, CsvImportSpec};
+use serde::Serialize;
+
+use crate::resource::BoxFuture;
+use crate::schema::{self, CsvExportSpec, CsvImportColumn, CsvImportSpec, FilterQuery, Sort};
 
 /// Default maximum rows exported in a single CSV download.
 pub const DEFAULT_CSV_EXPORT_MAX_ROWS: u32 = 10_000;
@@ -23,6 +28,51 @@ pub const MAX_CSV_ROWS: u32 = 50_000;
 pub const MAX_CSV_IMPORT_KB: u32 = 10_240;
 
 type UserPolicyFn<U> = Arc<dyn Fn(&U) -> bool + Send + Sync>;
+type ExportedFn<U> = Arc<dyn for<'a> Fn(&'a U, ExportReport) -> BoxFuture<'a, laravel::Result<()>> + Send + Sync>;
+
+/// What a CSV export holds, given to [`CsvExport::on_exported`] before the file is sent.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[non_exhaustive]
+pub struct ExportReport {
+    /// Records in the file, without the header line.
+    pub rows: u64,
+    /// `true` when the file holds the full values of the table's masked columns (`?unmasked=1`, allowed by
+    /// [`CsvExport::can_export_unmasked`]); `false` when they are masked, or when the table masks none.
+    pub unmasked: bool,
+    /// Keys of the rows the user selected; empty when the file holds every row the list matched.
+    pub ids: Vec<String>,
+    /// The open tab, the default one included; `None` on a table without tabs.
+    pub tab: Option<String>,
+    /// The search text; empty when there is none.
+    pub search: String,
+    /// Values of the filters in use, by filter name, as in the page address.
+    pub filters: BTreeMap<String, String>,
+    /// The advanced filter in use.
+    pub rules: Option<FilterQuery>,
+    /// `with` or `only` when the list shows records in the trash.
+    pub trashed: Option<String>,
+    /// The order of the rows: the user's, else the default one of the tab or the table.
+    pub sort: Sort,
+}
+
+/// An `async fn(&U, ExportReport) -> laravel::Result<()>`, as [`CsvExport::on_exported`] takes it.
+pub trait ExportedHook<'a, U: 'a>: Send + Sync {
+    type Future: Future<Output = laravel::Result<()>> + Send + 'a;
+
+    fn call(&self, user: &'a U, report: ExportReport) -> Self::Future;
+}
+
+impl<'a, U: 'a, F, Fut> ExportedHook<'a, U> for F
+where
+    F: Fn(&'a U, ExportReport) -> Fut + Send + Sync,
+    Fut: Future<Output = laravel::Result<()>> + Send + 'a,
+{
+    type Future = Fut;
+
+    fn call(&self, user: &'a U, report: ExportReport) -> Fut {
+        self(user, report)
+    }
+}
 
 /// CSV export configuration for a resource table (`Table::export_csv`).
 ///
@@ -33,6 +83,7 @@ pub struct CsvExport<U> {
     max_rows: u32,
     can_export: Option<UserPolicyFn<U>>,
     can_export_unmasked: Option<UserPolicyFn<U>>,
+    on_exported: Option<ExportedFn<U>>,
 }
 
 impl<U> Clone for CsvExport<U> {
@@ -42,6 +93,7 @@ impl<U> Clone for CsvExport<U> {
             max_rows: self.max_rows,
             can_export: self.can_export.clone(),
             can_export_unmasked: self.can_export_unmasked.clone(),
+            on_exported: self.on_exported.clone(),
         }
     }
 }
@@ -59,6 +111,7 @@ impl<U> fmt::Debug for CsvExport<U> {
             .field("max_rows", &self.max_rows)
             .field("has_can_export", &self.can_export.is_some())
             .field("has_can_export_unmasked", &self.can_export_unmasked.is_some())
+            .field("has_on_exported", &self.on_exported.is_some())
             .finish()
     }
 }
@@ -71,6 +124,7 @@ impl<U> CsvExport<U> {
             max_rows: DEFAULT_CSV_EXPORT_MAX_ROWS,
             can_export: None,
             can_export_unmasked: None,
+            on_exported: None,
         }
     }
 
@@ -107,6 +161,28 @@ impl<U> CsvExport<U> {
         F: Fn(&U) -> bool + Send + Sync + 'static,
     {
         self.can_export_unmasked = Some(Arc::new(f));
+        self
+    }
+
+    /// Runs `hook` once the file is complete and before it is sent, for example to write an audit entry:
+    ///
+    /// ```ignore
+    /// async fn record_export(user: &User, report: ExportReport) -> laravel::Result<()> {
+    ///     audit::exported(user.id, report.rows, report.unmasked).await
+    /// }
+    ///
+    /// CsvExport::make().can_export(Policy::export).on_exported(record_export)
+    /// ```
+    ///
+    /// When the hook returns an error the user gets that error and no file. No database transaction is open
+    /// while it runs.
+    #[must_use]
+    pub fn on_exported<F>(mut self, hook: F) -> Self
+    where
+        U: 'static,
+        F: for<'a> ExportedHook<'a, U> + 'static,
+    {
+        self.on_exported = Some(Arc::new(move |user, report| Box::pin(hook.call(user, report))));
         self
     }
 
@@ -229,6 +305,7 @@ pub(crate) struct ErasedCsvExport {
     pub(crate) user_type: (TypeId, &'static str),
     can_export: Option<Arc<dyn Any + Send + Sync>>,
     can_export_unmasked: Option<Arc<dyn Any + Send + Sync>>,
+    on_exported: Option<Arc<dyn Any + Send + Sync>>,
 }
 
 impl fmt::Debug for ErasedCsvExport {
@@ -249,13 +326,32 @@ impl ErasedCsvExport {
         let can_export_unmasked = export
             .can_export_unmasked
             .map(|cb| Arc::new(cb) as Arc<dyn Any + Send + Sync>);
+        let on_exported = export
+            .on_exported
+            .map(|hook| Arc::new(hook) as Arc<dyn Any + Send + Sync>);
         Self {
             spec,
             has_can_export,
             user_type: (TypeId::of::<U>(), std::any::type_name::<U>()),
             can_export,
             can_export_unmasked,
+            on_exported,
         }
+    }
+
+    /// Runs the `on_exported` hook, if any. `Panel::check` made sure it takes the panel's user type.
+    pub(crate) async fn exported<U: Send + Sync + 'static>(
+        &self,
+        user: &U,
+        report: ExportReport,
+    ) -> laravel::Result<()> {
+        let Some(hook) = &self.on_exported else {
+            return Ok(());
+        };
+        let hook = hook
+            .downcast_ref::<ExportedFn<U>>()
+            .ok_or_else(|| laravel::abort_with(500, "Mismatched on_exported hook type."))?;
+        hook(user, report).await
     }
 
     /// Static schema specification for `_schema` emission after policy gating.

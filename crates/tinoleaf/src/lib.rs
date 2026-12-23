@@ -55,7 +55,7 @@ pub use column::{
     BadgeColumn, DateColumn, ImageColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn,
 };
 pub use content_sources::ContentSources;
-pub use csv::{CsvExport, CsvImport};
+pub use csv::{CsvExport, CsvImport, ExportReport};
 pub use custom_page::{CustomPage, PageForm, PageFormContext, PageTable};
 pub use entry::{
     AppEntry, BadgeEntry, BooleanEntry, DateEntry, ImageEntry, InfolistEntry, JsonEntry, MoneyEntry, NumberEntry,
@@ -106,8 +106,8 @@ pub mod prelude {
         Action, ActionContext, ActionField, ActionOutcome, AppEntry, BadgeColumn, BadgeEntry, BooleanEntry,
         BulkCustomAction, BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries,
         ChartWidget, CheckboxList, ContentSources, ContextPicker, CsvExport, CsvImport, CustomPage, DashboardPeriod,
-        DateColumn, DateEntry, DatePicker, DateRangeFilter, DateTimePicker, DeleteAction, EditAction, Fieldset,
-        FileUpload, FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist,
+        DateColumn, DateEntry, DatePicker, DateRangeFilter, DateTimePicker, DeleteAction, EditAction, ExportReport,
+        Fieldset, FileUpload, FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist,
         InfolistSection, JsonEntry, JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput,
         MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext,
         PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RelationManager, Repeater, ResolvedPeriod,
