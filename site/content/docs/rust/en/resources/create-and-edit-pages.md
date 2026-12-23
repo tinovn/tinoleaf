@@ -26,6 +26,29 @@ Writes always execute through your `Resource::create`, `Resource::update`, and `
 
 {{snippet:category-delete}}
 
+## Writing through another service (`TRANSACTIONAL`) {#no-transaction}
+
+When the write functions send data to another service over HTTP, the default transaction holds a database connection for as long as they wait for the network. Set `TRANSACTIONAL` to `false` and Tinoleaf opens no transaction around `create`, `update`, `delete`, inline cell edits, custom actions, and trash actions, including when the resource is the child of a `has_many` relation manager:
+
+```rust check="TRANSACTIONAL,Resource"
+impl Resource for InvoiceResource {
+    const TRANSACTIONAL: bool = false;
+    // ...
+}
+```
+
+Permissions, the `query(user)` scope, the record version, and the input are still checked in the same order.
+
+> [!WARNING]
+> Without a transaction, **your write function takes care of half-finished work**: Tinoleaf undoes nothing when a write stops half-way.
+
+- **Repeated or partial writes:** use an idempotency key or a reconciliation step in the receiving service. A function that also writes to the app's own database opens its own transaction for that part.
+- **A record that leaves the scope:** a record no longer in `query(user)` after the write still answers `403`, and the change stays.
+- **Actions on several rows:** when one row fails, the rows done before it keep their result.
+- **`CONFLICT_CHECK`:** versions are still compared, but the row is not locked. Two people saving at the same moment can both pass, so the receiving service makes the last check.
+- **What Tinoleaf still writes to the database itself:** `soft_delete_column`, the order column of `.reorderable(..)`, the join table of `belongs_to_many`, and the foreign key of a `has_many` child.
+- **CSV import:** `import_csv(..)` needs the transaction to keep every row or none, so `Panel::check` refuses it together with `TRANSACTIONAL = false`.
+
 ## Save and add another (`CREATE_ANOTHER`) {#save-and-add-another}
 
 Set `const CREATE_ANOTHER: bool = true;` on a `Resource` to add a secondary **Save and add another** action on `{path}/{slug}/create` whenever `can_create(user)` holds (never emitted on `edit` or custom pages). Mark shared classification fields with `.keep_on_create_another()` (supported on all 14 non-upload fields; rejected at compile time / `Panel::check` on `FileUpload` and sensitive credential fields):

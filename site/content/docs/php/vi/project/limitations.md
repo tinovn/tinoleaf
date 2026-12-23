@@ -5,7 +5,7 @@ description: Các giới hạn phạm vi và đánh đổi kỹ thuật được
 order: 131
 ---
 
-Tinoleaf bản PHP (`0.4.0`) chia sẻ cùng hợp đồng `schema/v1` (`1.21`) với bản Rust và bản Go, và có cùng tính năng với bản Go. Component của ứng dụng, trang dạng thẻ, trang chủ theo người dùng, màu số đếm và đăng nhập qua dịch vụ khác chưa có phần khai báo ở bản PHP. Mọi ràng buộc dưới đây đều được kiểm bởi `Panel::check()`, `php artisan tinoleaf:check` hoặc ghi nhận trong `CHANGELOG.md`.
+Tinoleaf bản PHP (`0.4.0`) chia sẻ cùng hợp đồng `schema/v1` (`1.21`) với bản Rust và bản Go, và có cùng tính năng với bản Go. Component của ứng dụng, trang dạng thẻ, trang chủ theo người dùng, màu số đếm, đăng nhập qua dịch vụ khác, thứ tự riêng của tab, hook sau khi xuất CSV và ghi không giao dịch chưa có phần khai báo ở bản PHP. Mọi ràng buộc dưới đây đều được kiểm bởi `Panel::check()`, `php artisan tinoleaf:check` hoặc ghi nhận trong `CHANGELOG.md`.
 
 ## Framework và cơ sở dữ liệu {#csdl-va-framework}
 

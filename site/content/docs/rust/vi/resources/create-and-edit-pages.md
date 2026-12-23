@@ -19,12 +19,35 @@ Khi gửi `PATCH {path}/_records/{slug}/{key}`, renderer **chỉ gửi những t
 
 ## Tuỳ biến thao tác lưu và xoá (`create`, `update`, `delete`) {#thao-tac-ghi}
 
-Mọi lệnh ghi đều chạy qua `Resource::create`, `Resource::update` và `Resource::delete` bên trong transaction trên kết nối CSDL của model:
+Mọi lệnh ghi đều chạy qua `Resource::create`, `Resource::update` và `Resource::delete` bên trong transaction trên kết nối CSDL của model (tắt được bằng [`TRANSACTIONAL`](#khong-giao-dich)):
 
 - Dùng `create!(Model { ..input })`, `update!(record { ..input })` và `record.delete()` giúp giữ đầy đủ hook, sự kiện và mốc thời gian `created_at` / `updated_at` của ORM.
 - Bạn có thể kiểm tra ràng buộc nghiệp vụ trước khi ghi hoặc xoá. Ví dụ trong `examples/shop`, `CategoryResource::delete` chặn xoá bằng mã HTTP `409` kèm thông báo số lượng sản phẩm còn nằm trong danh mục:
 
 {{snippet:category-delete}}
+
+## Ghi qua dịch vụ khác (`TRANSACTIONAL`) {#khong-giao-dich}
+
+Nếu các hàm ghi gửi dữ liệu sang một dịch vụ khác qua HTTP, giao dịch mặc định sẽ giữ một kết nối CSDL suốt thời gian chờ mạng. Đặt `TRANSACTIONAL` thành `false` để Tinoleaf không mở giao dịch quanh `create`, `update`, `delete`, sửa ô trên bảng, action tự định nghĩa và thao tác thùng rác, kể cả khi resource là bản ghi con trong quản lý quan hệ `has_many`:
+
+```rust check="TRANSACTIONAL,Resource"
+impl Resource for InvoiceResource {
+    const TRANSACTIONAL: bool = false;
+    // ...
+}
+```
+
+Quyền, phạm vi `query(user)`, phiên bản bản ghi và dữ liệu nhập vẫn được kiểm theo đúng thứ tự như trước.
+
+> [!WARNING]
+> Khi không có giao dịch, **hàm ghi của bạn tự lo việc dở dang**: Tinoleaf không hoàn tác gì khi một lần ghi dừng giữa chừng.
+
+- **Ghi lặp hoặc ghi dở:** dùng khoá chống lặp (idempotency key) hoặc bước đối soát ở dịch vụ nhận. Hàm nào còn ghi vào CSDL của ứng dụng thì tự mở giao dịch cho phần đó.
+- **Bản ghi rời phạm vi:** bản ghi không còn nằm trong `query(user)` sau khi ghi vẫn trả `403`, nhưng thay đổi đã ghi thì giữ nguyên.
+- **Thao tác nhiều dòng:** một dòng lỗi thì các dòng đã làm trước đó giữ nguyên kết quả.
+- **`CONFLICT_CHECK`:** phiên bản vẫn được so, nhưng không khoá dòng. Hai người lưu cùng một lúc có thể cùng qua bước so, nên dịch vụ nhận phải kiểm lần cuối.
+- **Phần Tinoleaf vẫn tự ghi vào CSDL:** `soft_delete_column`, cột thứ tự của `.reorderable(..)`, bảng nối của `belongs_to_many` và khoá ngoại của bản ghi con `has_many`.
+- **Nhập CSV:** `import_csv(..)` cần giao dịch để giữ tất cả hoặc không giữ dòng nào, nên `Panel::check` từ chối dùng chung với `TRANSACTIONAL = false`.
 
 ## Lưu và tạo tiếp (`CREATE_ANOTHER`) {#luu-va-tao-tiep}
 

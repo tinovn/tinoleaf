@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+For apps that read their tables from their own database and write through another service (`schema/v1` `1.22`, additive).
+
+### Added
+
+- **Writes without a transaction** (Rust): `const TRANSACTIONAL: bool = false;` on a `Resource`. Tinoleaf then opens no database transaction around `create`, `update`, `delete`, inline cell edits, custom actions, and trash actions, so no connection is held while they wait for the network. The checks keep their order. Nothing is undone when a write stops half-way: the write functions deal with that themselves. `Panel::check` refuses `import_csv(..)` on such a resource. Default: `true`, as before.
+- **`CsvExport::on_exported(hook)`** (Rust): an `async fn(&User, ExportReport)` that runs once the file is complete and before it is sent. `ExportReport` has the row count, whether the masked columns hold full values, and the tab, search, filters, advanced filter, selected keys, and sort in use. When the hook returns an error, no file is sent.
+- **`TableTab::default_sort(column, direction)`** (Rust): the order of the rows while a tab is open and the viewer has not clicked a column. The header arrow follows the open tab. Go and PHP have the type of the new field, `TableTabSpec.default_sort`.
+
 ## [0.4.0] - 2026-12-23
 
 Host applications can plug their own React components, sign-in service, and content sources into a panel (`schema/v1` `1.21`, additive), on `laravel-rust` `0.5`.

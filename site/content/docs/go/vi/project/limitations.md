@@ -5,7 +5,7 @@ description: Các giới hạn phạm vi và đánh đổi kỹ thuật được
 order: 131
 ---
 
-Tinoleaf `go/v0.4.0` có cùng tính năng với bản PHP `0.4.0`. Component của ứng dụng, trang dạng thẻ, trang chủ theo người dùng, màu số đếm và đăng nhập qua dịch vụ khác chưa có phần khai báo ở bản Go; các phần đó nằm ở bản Rust. Mọi ràng buộc dưới đây đều được kiểm trong mã nguồn, chặn lúc khởi động hoặc ghi nhận trong `CHANGELOG.md`, `go/README.md` và `docs/quyet-dinh.md`.
+Tinoleaf `go/v0.4.0` có cùng tính năng với bản PHP `0.4.0`. Component của ứng dụng, trang dạng thẻ, trang chủ theo người dùng, màu số đếm, đăng nhập qua dịch vụ khác, thứ tự riêng của tab, hook sau khi xuất CSV và ghi không giao dịch chưa có phần khai báo ở bản Go; các phần đó nằm ở bản Rust. Mọi ràng buộc dưới đây đều được kiểm trong mã nguồn, chặn lúc khởi động hoặc ghi nhận trong `CHANGELOG.md`, `go/README.md` và `docs/quyet-dinh.md`.
 
 ## Framework và trình điều khiển cơ sở dữ liệu {#csdl-va-framework}
 

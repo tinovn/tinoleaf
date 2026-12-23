@@ -5,7 +5,7 @@ description: Accepted scope boundaries and engineering trade-offs in Tinoleaf PH
 order: 131
 ---
 
-Tinoleaf PHP (`0.4.0`) shares `schema/v1` (`1.21`) with the Rust and Go editions, and the same features as Go. App components, tabs, home pages per user, count colors, and sign-in through another service have no PHP builders yet. The boundaries below are enforced by `Panel::check()`, `php artisan tinoleaf:check`, or documented in `CHANGELOG.md`.
+Tinoleaf PHP (`0.4.0`) shares `schema/v1` (`1.21`) with the Rust and Go editions, and the same features as Go. App components, tabs, home pages per user, count colors, sign-in through another service, a tab's own order, the hook after a CSV export, and writes without a transaction have no PHP builders yet. The boundaries below are enforced by `Panel::check()`, `php artisan tinoleaf:check`, or documented in `CHANGELOG.md`.
 
 ## Framework and database {#db-and-framework}
 

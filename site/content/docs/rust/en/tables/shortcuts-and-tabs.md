@@ -46,11 +46,24 @@ Table::<Product>::new()
     .default_tab("all")
 ```
 
+### A tab's own order (`default_sort`) {#own-order}
+
+`.default_sort(column, direction)` on a `TableTab` sets the order of the rows while that tab is open, instead of `Table::default_sort`. The arrow in the column header follows the open tab. Once the viewer clicks a column, their order wins and stays when they switch tabs:
+
+```rust check="TableTab,SortDirection,make,query,default_sort"
+TableTab::make("low-stock", "Low stock")
+    .query(|q, _user: &User| q.where_lte(Product::stock, 5))
+    .default_sort(Product::stock, SortDirection::Asc)
+```
+
+`_rows` and `_export` without `sort` use this order too.
+
 ## Startup validation (`Panel::check`) {#boot-checks}
 
 - Calling `Table::saved_views()` on a `Panel` without `Panel::saved_views(..)` stops startup immediately with an actionable message.
 - Each table supports up to `12` tabs; every `slug` must be unique kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`); trimmed labels must be `1..=60` characters; `default_tab` must reference a declared `slug`.
 - Every tab not created with `TableTab::all(..)` must provide `.query(..)`.
+- A tab's `default_sort` must not target a `.mask_vn_id()` column, and cannot be combined with `.reorderable(..)` (that table always follows the dragged order).
 - `RelationManager` tables inherited from a target resource automatically strip `tabs`, `default_tab`, and `saved_views`; declaring them explicitly on a custom `RelationManager` table or a `CustomPage` `PageTable` fails `Panel::check`.
 
 ## Row-scope security and HTTP contract {#security}

@@ -5,7 +5,7 @@ description: Accepted scope boundaries and technical trade-offs in Tinoleaf go/v
 order: 131
 ---
 
-Tinoleaf `go/v0.4.0` has the same features as PHP `0.4.0`. App components, tabs, home pages per user, count colors, and sign-in through another service have no Go builders yet; they are in the Rust version. Every constraint below is verified in the codebase, enforced at startup, or documented in `CHANGELOG.md`, `go/README.md`, and `docs/quyet-dinh.md`.
+Tinoleaf `go/v0.4.0` has the same features as PHP `0.4.0`. App components, tabs, home pages per user, count colors, sign-in through another service, a tab's own order, the hook after a CSV export, and writes without a transaction have no Go builders yet; they are in the Rust version. Every constraint below is verified in the codebase, enforced at startup, or documented in `CHANGELOG.md`, `go/README.md`, and `docs/quyet-dinh.md`.
 
 ## Framework and database drivers {#database-and-framework}
 
