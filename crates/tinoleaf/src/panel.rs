@@ -59,6 +59,7 @@ pub struct Panel<U> {
     pub(crate) environment_label: Option<String>,
     pub(crate) compact_topbar: bool,
     pub(crate) hide_staff_badge: bool,
+    pub(crate) single_locale: bool,
     pub(crate) context_picker: Option<ContextPicker>,
     pub(crate) user_roles: Option<fn(&U) -> Option<String>>,
     pub(crate) profile: Option<Profile>,
@@ -321,6 +322,7 @@ impl<U> Clone for Panel<U> {
             environment_label: self.environment_label.clone(),
             compact_topbar: self.compact_topbar,
             hide_staff_badge: self.hide_staff_badge,
+            single_locale: self.single_locale,
             context_picker: self.context_picker.clone(),
             user_roles: self.user_roles,
             profile: self.profile.clone(),
@@ -370,6 +372,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             environment_label: None,
             compact_topbar: false,
             hide_staff_badge: false,
+            single_locale: false,
             context_picker: None,
             user_roles: None,
             profile: None,
@@ -464,6 +467,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn locale(mut self, locale: Locale) -> Self {
         self.locale = locale;
+        self
+    }
+
+    /// Keeps the panel in [`Panel::locale`] only (`schema/v1` 1.22): no language switch on the sign-in page and the top
+    /// bar, and a language the browser remembers is ignored. Default: users switch between Vietnamese and English.
+    #[must_use]
+    pub fn single_locale(mut self) -> Self {
+        self.single_locale = true;
         self
     }
 
@@ -747,8 +758,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
-    /// Leaves the staff badge of [`Panel::staff_area`] out of the top bar (`schema/v1` 1.22): the panel keeps the dark
-    /// frame, and the sign-in page keeps the badge.
+    /// Leaves the staff badge of [`Panel::staff_area`] out of the top bar and the sign-in page (`schema/v1` 1.22): the
+    /// panel keeps the dark frame.
     #[must_use]
     pub fn hide_staff_badge(mut self) -> Self {
         self.hide_staff_badge = true;
@@ -801,6 +812,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             has_profile: self.profile.is_some(),
             compact_topbar: self.compact_topbar,
             hide_staff_badge: self.hide_staff_badge,
+            single_locale: self.single_locale,
             context_picker: self.context_picker.as_ref().map(|picker| ContextPickerRef {
                 label: picker.label.clone(),
                 endpoint: picker.endpoint.clone(),

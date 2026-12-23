@@ -72,7 +72,7 @@ export function App({ boot, router, api, queryClient, blocks = NO_BLOCKS, topbar
   const appearance = useAppearance(boot.panel, theme, isAuthRoute(route.name));
   const [localeFailCount, setLocaleFailCount] = useState(0);
   const handleLocaleError = useCallback(() => setLocaleFailCount((n) => n + 1), []);
-  const [locale, setLocale] = useLocaleChoice(boot.panel.locale, handleLocaleError);
+  const [locale, setLocale] = useLocaleChoice(boot.panel, handleLocaleError);
   const frame = { boot, theme, onToggleTheme: toggle, onLocale: setLocale };
 
   return (

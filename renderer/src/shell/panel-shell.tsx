@@ -6,7 +6,7 @@
 // (design system docs/dung-trong-app.md §5): staff badge, environment chip, roles in the account menu. A panel with a
 // profile links "Profile and security" from the account menu.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AppFrame,
   DuoIcon,
@@ -187,6 +187,14 @@ export function PanelShell({
     };
   }, [pageTitle, brandName]);
 
+  // The design system measures the menu when it mounts, before its items are known, and again when it scrolls. Asked to
+  // measure once the items are there, a menu longer than the screen shows "More" and scrolls to the open item.
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuItems = schema.data?.navigation.reduce((count, group) => count + group.items.length, 0) ?? 0;
+  useEffect(() => {
+    if (menuItems > 0) menuRef.current?.querySelector("nav")?.dispatchEvent(new Event("scroll"));
+  }, [menuItems]);
+
   const signOut = () => {
     const target = loginHref(base);
     router.requestLeave(target, async (commitLeave) => {
@@ -286,17 +294,19 @@ export function PanelShell({
           <BadgeTonesContext.Provider
             value={badgeTones(navigation.flatMap((group) => group.items), (page) => pageHref(base, page), "frame")}
           >
-            <Sidebar
-              brand={{
-                href: pageHref(base, ""),
-                name: boot.panel.brand.name,
-                logo: <PanelLogo brand={boot.panel.brand} tone="frame" />,
-                mark: <PanelLogo brand={boot.panel.brand} tone="frame" mark />,
-              }}
-              groups={toGroups(navigation, base)}
-              current={navKeyOf(route, clusterSlug) ?? ""}
-              env={environment}
-            />
+            <div ref={menuRef} className="contents">
+              <Sidebar
+                brand={{
+                  href: pageHref(base, ""),
+                  name: boot.panel.brand.name,
+                  logo: <PanelLogo brand={boot.panel.brand} tone="frame" />,
+                  mark: <PanelLogo brand={boot.panel.brand} tone="frame" mark />,
+                }}
+                groups={toGroups(navigation, base)}
+                current={navKeyOf(route, clusterSlug) ?? ""}
+                env={environment}
+              />
+            </div>
           </BadgeTonesContext.Provider>
         }
         topbar={
@@ -326,7 +336,7 @@ export function PanelShell({
             menu={accountMenuItems}
             signOut={{ onClick: () => void signOut() }}
             theme={{ mode: theme, onToggle: onToggleTheme }}
-            locale={topbarLocale}
+            locale={boot.panel.single_locale ? undefined : topbarLocale}
           />
         }
       >

@@ -27,6 +27,7 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 | `.brand_color("#1a40a0")` | None (Tino green) | Brand colour as `#rrggbb` for primary actions, active navigation item, and brand text, automatically adjusted for WCAG AA contrast in light and dark themes |
 | `.chrome_color("#0f2a6e")` | None (area default) | Frame background colour as `#rrggbb` for the sidebar, top bar, and sign-in hero illustration; independent of `brand_color`, with all derived frame tokens meeting ≥ 4.5:1 contrast in light and dark themes |
 | `.locale(Locale::Vi)` | `Locale::Vi` | Default UI and server validation language (`Locale::Vi` or `Locale::En`) |
+| `.single_locale()` | Off | Keeps the panel in `.locale(..)` only: no language switch on the sign-in page and the top bar |
 | `.timezone("...")` | `"Asia/Ho_Chi_Minh"` | IANA time zone used for displayed dates and passed to `WidgetContext.timezone` |
 | `.access(fn)` | Required | `fn(&U) -> bool` deciding who may enter the panel (`view_panel`) |
 | `.login_guard(fn)` | None (`true`) | `fn(&U) -> bool` enforcing account status rules (verified email, not locked/banned) on sign-in and every request |

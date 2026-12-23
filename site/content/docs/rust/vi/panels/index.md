@@ -27,6 +27,7 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.brand_color("#1a40a0")` | Không (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên nền sáng và tối |
 | `.chrome_color("#0f2a6e")` | Không (mặc định của khu) | Màu nền khung dạng `#rrggbb` cho thanh bên, thanh trên và khối minh hoạ trang đăng nhập; độc lập với `brand_color`, toàn bộ token khung tự suy ra đạt tương phản ≥ 4,5:1 ở sáng và tối |
 | `.locale(Locale::Vi)` | `Locale::Vi` | Ngôn ngữ mặc định cho giao diện và thông báo máy chủ (`Locale::Vi` hoặc `Locale::En`) |
+| `.single_locale()` | Tắt | Panel chỉ dùng ngôn ngữ của `.locale(..)`: không có nút đổi ngôn ngữ ở trang đăng nhập và trên thanh trên |
 | `.timezone("...")` | `"Asia/Ho_Chi_Minh"` | Múi giờ IANA hiển thị ngày giờ và truyền vào `WidgetContext.timezone` |
 | `.access(fn)` | Bắt buộc | Hàm `fn(&U) -> bool` quyết định ai được phép vào panel (`view_panel`) |
 | `.login_guard(fn)` | Không (`true`) | Hàm `fn(&U) -> bool` kiểm trạng thái tài khoản (xác minh email, không bị khoá) lúc đăng nhập và trên mọi request |

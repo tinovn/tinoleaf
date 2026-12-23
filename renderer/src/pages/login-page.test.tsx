@@ -530,6 +530,17 @@ describe("two-step sign-in", () => {
     expect(screen.queryByRole("list", { name: /bước/i })).toBeNull();
   });
 
+  it("has no staff badge with hide_staff_badge, and no language switch in a panel of one language", () => {
+    const panel = { ...boot.panel, area: "staff" as const };
+    const { unmount } = renderPanel("/admin/login", [], { ...boot, panel });
+    expect(screen.getByText("NHÂN VIÊN")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "English" })).toBeTruthy();
+    unmount();
+    renderPanel("/admin/login", [], { ...boot, panel: { ...panel, hide_staff_badge: true, single_locale: true } });
+    expect(screen.queryByText("NHÂN VIÊN")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "English" })).toBeNull();
+  });
+
   it("a staff panel shows the staff badge on the sign-in page", () => {
     renderPanel("/admin/login", [], fixture("boot.staff") as Boot);
     expect(screen.getAllByText("NHÂN VIÊN").length).toBeGreaterThan(0);

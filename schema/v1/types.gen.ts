@@ -628,9 +628,13 @@ export interface PanelInfo {
    */
   compact_topbar?: true;
   /**
-   * Leave the staff badge out of the top bar of a staff area, which keeps its dark frame (schema/v1 1.22); omitted when false.
+   * Leave the staff badge out of the top bar and the sign-in page of a staff area, which keeps its dark frame (schema/v1 1.22); omitted when false.
    */
   hide_staff_badge?: true;
+  /**
+   * The panel is in `locale` only: no language switch, and a language stored in the browser is ignored (schema/v1 1.22); omitted when false.
+   */
+  single_locale?: true;
   context_picker?: ContextPickerRef;
 }
 /**

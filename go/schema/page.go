@@ -97,9 +97,12 @@ type PanelInfo struct {
 	HasProfile bool `json:"has_profile,omitzero"`
 	// CompactTopbar moves the language switch, theme toggle, and environment label into the account menu at all widths.
 	CompactTopbar bool `json:"compact_topbar,omitzero"`
-	// HideStaffBadge leaves the staff badge out of the top bar of a staff area (schema/v1 1.22). Only the Rust version
-	// sends it.
+	// HideStaffBadge leaves the staff badge out of the top bar and the sign-in page of a staff area (schema/v1
+	// 1.22). Only the Rust version sends it.
 	HideStaffBadge bool `json:"hide_staff_badge,omitzero"`
+	// SingleLocale: the panel is in Locale only, without a language switch (schema/v1 1.22). Only the Rust version
+	// sends it.
+	SingleLocale bool `json:"single_locale,omitzero"`
 	// ContextPicker configures the working-context picker in the top bar's left slot.
 	ContextPicker *ContextPickerRef `json:"context_picker,omitempty"`
 }

@@ -19,7 +19,8 @@ For apps that read their tables from their own database and write through anothe
 - **`ToggleColumn::editable()`** (Rust, Go, PHP): press the switch in the table to save it, with the same request and checks as the other editable columns. The switch is locked while it saves and goes back when the server refuses. Rows the user may not edit keep the read-only switch. The form needs a `Toggle` of the same name.
 - **`BadgeColumn::plain()` and `BadgeEntry::plain()`** (Rust, Go, PHP): the label as plain text, without the badge and its color, for kinds, groups, and cycles that are not a status.
 - **`Panel::login_footer(text)`** (Rust): your own line at the bottom of the sign-in pages, or none with `None`. `LoginHero::title("")` and `LoginHero::text("")` now drop the default copy beside the form.
-- **`Panel::hide_staff_badge()`** (Rust): `staff_area()` without the badge on the top bar.
+- **`Panel::hide_staff_badge()`** (Rust): `staff_area()` without the staff badge, on the top bar and the sign-in page.
+- **`Panel::single_locale()`** (Rust): a panel in one language, without the language switch.
 
 ### Changed
 
@@ -34,6 +35,7 @@ For apps that read their tables from their own database and write through anothe
 ### Fixed
 
 - **Renderer:** `_me` is requested once after signing in, not twice.
+- **Renderer:** a menu longer than the screen shows "More" and scrolls to the open item when the page opens, not only after a resize.
 
 ## [0.4.0] - 2026-12-23
 

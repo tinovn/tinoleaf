@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Boot, Page } from "../schema";
 import { boot, fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
 import { sameOriginLogo } from "../brand/tinoleaf-logo";
@@ -58,6 +58,48 @@ describe("panel frame", () => {
     await user.click(await screen.findByRole("button", { name: /Tài khoản/ }));
     await user.click(screen.getByRole("menuitem", { name: "Đăng xuất" }));
     await waitFor(() => expect(document.title).toBe(boot.panel.brand.name));
+  });
+
+  it("a menu longer than the screen shows the More button and the open item as soon as its items arrive", async () => {
+    // jsdom has no layout: 40 px for each link, in a menu 60 px high.
+    const isMenu = (el: Element) => el.tagName === "NAV" && el.getAttribute("aria-label") === "Menu chính";
+    const links = (el: Element) => [...el.querySelectorAll("a")];
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return isMenu(this) ? 60 : 0;
+    });
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+      return isMenu(this) ? links(this).length * 40 : 0;
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const menu = this.closest("nav");
+      if (!menu || !isMenu(menu)) return new DOMRect();
+      if (this === menu) return new DOMRect(0, 0, 200, 60);
+      return new DOMRect(0, links(menu).indexOf(this as HTMLAnchorElement) * 40 - menu.scrollTop, 200, 40);
+    });
+    const page = structuredClone(fixture("page.shop-products-list")) as Page;
+    const items = page.navigation.flatMap((group) => group.items);
+    const open = items.find((item) => item.page === "products")!;
+    const [first, ...others] = items.filter((item) => item !== open);
+    page.navigation = [{ items: [first!, ...others, open] }];
+    renderPanel("/admin/products", [({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined)]);
+
+    const menu = await screen.findByRole("navigation", { name: "Menu chính" });
+    await within(menu).findByRole("link", { name: /Sản phẩm/, current: "page" });
+    expect(items.length).toBeGreaterThan(2);
+    await waitFor(() => expect(menu.scrollTop).toBeGreaterThan(0));
+    // At the end of the list the button leads back up; either way it is there.
+    expect(screen.getByRole("button", { name: /Xem thêm|Lên đầu/ })).toBeTruthy();
+  });
+
+  it("a panel in one language has no language switch and ignores a stored choice", async () => {
+    window.localStorage.setItem("tinoleaf.locale", "en");
+    const single: Boot = { ...boot, panel: { ...boot.panel, single_locale: true } };
+    renderPanel("/admin/products", [], single);
+    expect(await screen.findByRole("button", { name: "Chuyển sang giao diện tối" })).toBeTruthy();
+    expect(screen.queryByRole("tablist", { name: /Ngôn ngữ|Language/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Tài khoản/ }));
+    expect(screen.queryByRole("menuitemradio", { name: "English" })).toBeNull();
+    expect(document.documentElement.lang).toBe("vi");
   });
 
   it("a staff area may leave the staff badge out of the top bar and keeps its dark frame", async () => {

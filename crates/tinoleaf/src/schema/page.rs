@@ -202,9 +202,13 @@ pub struct PanelInfo {
     /// Move the language switch, theme toggle, and environment label into the account menu at all widths.
     #[serde(default, skip_serializing_if = "is_false")]
     pub compact_topbar: bool,
-    /// Leave the staff badge out of the top bar of a staff area (`schema/v1` 1.22); omitted when false.
+    /// Leave the staff badge out of the top bar and the sign-in page of a staff area (`schema/v1` 1.22); omitted when
+    /// false.
     #[serde(default, skip_serializing_if = "is_false")]
     pub hide_staff_badge: bool,
+    /// The panel is in `locale` only, without a language switch (`schema/v1` 1.22); omitted when false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub single_locale: bool,
     /// Working-context picker shown in the top bar's left slot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_picker: Option<ContextPickerRef>,

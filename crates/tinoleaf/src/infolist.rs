@@ -528,6 +528,7 @@ mod tests {
                 has_profile: false,
                 compact_topbar: false,
                 hide_staff_badge: false,
+                single_locale: false,
                 context_picker: None,
             },
             vec![NavGroup {

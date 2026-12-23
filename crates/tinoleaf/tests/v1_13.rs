@@ -226,6 +226,7 @@ fn app_without_sign_in_texts() -> Application {
         Panel::make("admin")
             .staff_area()
             .hide_staff_badge()
+            .single_locale()
             .login_hero(LoginHero::new("/anh/hero.svg").title("").text(""))
             .login_footer(None)
             .access(can_use_panel)
@@ -247,4 +248,5 @@ async fn boot_says_which_sign_in_texts_are_dropped(app: Application) {
     );
     assert_eq!(boot["panel"]["area"], "staff");
     assert_eq!(boot["panel"]["hide_staff_badge"], true);
+    assert_eq!(boot["panel"]["single_locale"], true);
 }

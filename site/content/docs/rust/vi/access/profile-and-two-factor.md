@@ -123,7 +123,7 @@ Panel::make("admin")
 ```
 
 - **`staff_area()`:** khung khu nhân viên, có huy hiệu "Nhân viên" trên thanh trên và trang đăng nhập.
-- **`hide_staff_badge()`:** bỏ huy hiệu trên thanh trên; khung khu nhân viên và huy hiệu ở trang đăng nhập vẫn giữ.
+- **`hide_staff_badge()`:** bỏ huy hiệu trên thanh trên và trang đăng nhập; khung khu nhân viên vẫn giữ.
 - **`environment_label(..)`:** nhãn môi trường trên thanh trên (hoặc trong menu tài khoản khi bật `.compact_topbar()`, đồng thời giữ ở chân ngăn kéo dưới `768 px`), 1 đến 40 ký tự, như "Sản xuất" hoặc "Thử nghiệm".
 - **`user_roles(..)`:** vai trò hiện trong menu tài khoản; trả `None` thì không hiện.
 

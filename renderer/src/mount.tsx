@@ -9,7 +9,7 @@ import { createSessionGuard } from "./api/session-guard";
 import { App } from "./app";
 import type { AppBlocks } from "./app-blocks";
 import { ensureLocaleLoaded, isLocaleLoaded } from "./i18n/registry";
-import { readStoredLocale } from "./i18n/use-locale";
+import { initialLocale } from "./i18n/use-locale";
 import { createRouter, goToLogin, parseRoute } from "./router";
 import { parseBoot, type Boot, type Me } from "./schema";
 import type { HostSearch } from "./shell/use-global-search";
@@ -72,9 +72,9 @@ export function mount(options: MountOptions = {}): void {
     const stored = boot.panel.appearance?.user_choice ? readStoredAppearance(boot.panel.id) : {};
     const resolved = resolveAppearance(boot.panel, stored, isAuthRoute(route.name));
     applyAppearance(resolved, initial);
-    const initialLocale = readStoredLocale() ?? boot.panel.locale;
-    if (!isLocaleLoaded(initialLocale)) {
-      void ensureLocaleLoaded(initialLocale)
+    const locale = initialLocale(boot.panel);
+    if (!isLocaleLoaded(locale)) {
+      void ensureLocaleLoaded(locale)
         .catch(() => undefined)
         .finally(() => render(root, boot, options));
     } else {
