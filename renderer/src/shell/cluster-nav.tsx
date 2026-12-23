@@ -8,6 +8,7 @@ import { isDuoIconName } from "../actions/run-custom-action";
 import { useText } from "../i18n";
 import { pageHref } from "../router";
 import type { ClusterNav, Page } from "../schema";
+import { BadgeTonesContext, badgeText, badgeTones } from "./nav-badge";
 
 const FALLBACK_CURRENT = "__cluster_current__";
 
@@ -70,56 +71,58 @@ export function ClusterLayout({ cluster, base, currentPage, currentTitle, childr
             className="sm:max-w-[320px]"
           />
         </div>
-        <div className="hidden desk:flex desk:flex-col desk:gap-3">
-          {cluster.sections.map((section, si) => (
-            <div key={section.label ?? si} className="flex flex-col gap-0.5">
-              {section.label && (
-                <div className="px-3 pt-1.5 pb-1 text-xs font-semibold tracking-[0.02em] text-ink-3">
-                  {section.label}
-                </div>
-              )}
-              {section.items.map((item) => {
-                const on = item.page === currentPage;
-                const icon = isDuoIconName(item.icon) ? item.icon : undefined;
-                return (
-                  <Link
-                    key={item.page}
-                    href={pageHref(base, item.page)}
-                    aria-current={on ? "page" : undefined}
-                    className={cx(
-                      "flex min-h-9 items-center gap-2.5 rounded-nav px-3 py-1.5 text-sm transition-colors",
-                      FOCUS_RING,
-                      on
-                        ? "bg-selected font-semibold text-on-selected"
-                        : "font-medium text-ink-2 hover:bg-panel-2 hover:text-ink",
-                    )}
-                  >
-                    {icon && (
-                      <DuoIcon
-                        name={icon}
-                        className={cx(
-                          "size-[18px] shrink-0",
-                          on ? "text-on-selected [--duo-o:.5]" : "text-ink-3",
-                        )}
-                      />
-                    )}
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {item.badge !== undefined && (
-                      <em
-                        className={cx(
-                          "ml-auto rounded-full px-2 py-px text-xs font-semibold not-italic tabular-nums",
-                          on ? "bg-scrim text-on-selected" : "bg-panel-3 text-ink-2",
-                        )}
-                      >
-                        {item.badge}
-                      </em>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
-        </div>
+        <BadgeTonesContext.Provider value={badgeTones(flatItems, (page) => pageHref(base, page))}>
+          <div className="hidden desk:flex desk:flex-col desk:gap-3">
+            {cluster.sections.map((section, si) => (
+              <div key={section.label ?? si} className="flex flex-col gap-0.5">
+                {section.label && (
+                  <div className="px-3 pt-1.5 pb-1 text-xs font-semibold tracking-[0.02em] text-ink-3">
+                    {section.label}
+                  </div>
+                )}
+                {section.items.map((item) => {
+                  const on = item.page === currentPage;
+                  const icon = isDuoIconName(item.icon) ? item.icon : undefined;
+                  return (
+                    <Link
+                      key={item.page}
+                      href={pageHref(base, item.page)}
+                      aria-current={on ? "page" : undefined}
+                      className={cx(
+                        "flex min-h-9 items-center gap-2.5 rounded-nav px-3 py-1.5 text-sm transition-colors",
+                        FOCUS_RING,
+                        on
+                          ? "bg-selected font-semibold text-on-selected"
+                          : "font-medium text-ink-2 hover:bg-panel-2 hover:text-ink",
+                      )}
+                    >
+                      {icon && (
+                        <DuoIcon
+                          name={icon}
+                          className={cx(
+                            "size-[18px] shrink-0",
+                            on ? "text-on-selected [--duo-o:.5]" : "text-ink-3",
+                          )}
+                        />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      {item.badge !== undefined && (
+                        <em
+                          className={cx(
+                            "ml-auto rounded-full px-2 py-px text-xs font-semibold not-italic tabular-nums",
+                            on ? "bg-scrim text-on-selected" : "bg-panel-3 text-ink-2",
+                          )}
+                        >
+                          {badgeText(item.badge)}
+                        </em>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </BadgeTonesContext.Provider>
       </nav>
       <div className="min-w-0">{children}</div>
     </div>

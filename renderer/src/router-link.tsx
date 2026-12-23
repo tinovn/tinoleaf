@@ -1,13 +1,15 @@
 // The link tino-ui draws (TinoUIProvider `link`): a real <a href>, and a plain left click inside the panel goes
 // through the router instead of a page load. Modified clicks, other targets, downloads, other origins and native
 // link actions (`NativeLinkLabel`) stay native so the browser performs a full-page load.
-import type { MouseEvent } from "react";
-import type { UILink, UILinkProps } from "./tino-ui";
+import { useContext, type MouseEvent } from "react";
+import { cx, type UILink, type UILinkProps } from "./tino-ui";
 import { findNativeLinkMeta } from "./actions/link-action";
 import type { Router } from "./router";
+import { BadgeTonesContext } from "./shell/nav-badge";
 
 export function createRouterLink(router: Router): UILink {
-  return function RouterLink({ href, onClick, target, rel, download, children, ...rest }: UILinkProps) {
+  return function RouterLink({ href, onClick, target, rel, download, className, children, ...rest }: UILinkProps) {
+    const badgeTone = useContext(BadgeTonesContext).get(href);
     const nativeMeta = findNativeLinkMeta(children);
     const resolvedTarget = target ?? (nativeMeta?.newTab ? "_blank" : undefined);
     const resolvedRel = resolvedTarget === "_blank" ? (rel ?? "noopener noreferrer") : rel;
@@ -23,7 +25,15 @@ export function createRouterLink(router: Router): UILink {
       router.navigate(href);
     };
     return (
-      <a href={href} target={resolvedTarget} rel={resolvedRel} download={download} onClick={handleClick} {...rest}>
+      <a
+        href={href}
+        target={resolvedTarget}
+        rel={resolvedRel}
+        download={download}
+        onClick={handleClick}
+        className={badgeTone ? cx(className, badgeTone) : className}
+        {...rest}
+      >
         {children}
       </a>
     );

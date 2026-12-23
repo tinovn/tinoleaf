@@ -30,6 +30,7 @@ import type { Boot, Locale, NavGroup, Page } from "../schema";
 import { ClusterTabs } from "./cluster-tabs";
 import { ContextPicker } from "./context-picker";
 import { useTopbarLocale } from "./lang-switch";
+import { BadgeTonesContext, badgeText, badgeTones } from "./nav-badge";
 import { NoAccessPage } from "./no-access-page";
 import { NotificationBell } from "./notification-bell";
 import { isFullPage } from "./page-layout";
@@ -90,7 +91,7 @@ function toGroups(navigation: readonly NavGroup[], base: string): UINavGroup[] {
       label: item.label,
       icon: (item.icon as DuoIconName | undefined) ?? DEFAULT_ICON,
       href: pageHref(base, item.page),
-      count: item.badge,
+      count: badgeText(item.badge),
     })),
   }));
 }
@@ -254,6 +255,7 @@ export function PanelShell({
   const clusterSlug =
     pageId !== null ? activeClusterSlug(route, schema.data, schema.isPlaceholderData) : undefined;
   const signedIn = me.data !== undefined;
+  const navigation = schema.data?.navigation ?? [];
   return (
     <PanelContext.Provider value={panel}>
       <AppFrame
@@ -269,17 +271,21 @@ export function PanelShell({
           }
         }}
         sidebar={
-          <Sidebar
-            brand={{
-              href: pageHref(base, ""),
-              name: boot.panel.brand.name,
-              logo: <PanelLogo brand={boot.panel.brand} tone="frame" />,
-              mark: <PanelLogo brand={boot.panel.brand} tone="frame" mark />,
-            }}
-            groups={toGroups(schema.data?.navigation ?? [], base)}
-            current={navKeyOf(route, clusterSlug) ?? ""}
-            env={environment}
-          />
+          <BadgeTonesContext.Provider
+            value={badgeTones(navigation.flatMap((group) => group.items), (page) => pageHref(base, page))}
+          >
+            <Sidebar
+              brand={{
+                href: pageHref(base, ""),
+                name: boot.panel.brand.name,
+                logo: <PanelLogo brand={boot.panel.brand} tone="frame" />,
+                mark: <PanelLogo brand={boot.panel.brand} tone="frame" mark />,
+              }}
+              groups={toGroups(navigation, base)}
+              current={navKeyOf(route, clusterSlug) ?? ""}
+              env={environment}
+            />
+          </BadgeTonesContext.Provider>
         }
         topbar={
           <Topbar

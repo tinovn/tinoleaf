@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import { PageTabs, cx, pageTabPanelProps } from "../tino-ui";
 import { pageHref } from "../router";
 import type { ClusterNav } from "../schema";
+import { BadgeTonesContext, badgeText, badgeTones } from "./nav-badge";
 
 export interface ClusterTabsProps {
   /** The open page's cluster; undefined draws the page alone. */
@@ -32,20 +33,22 @@ export function ClusterTabs({ cluster, base, current, full, children }: ClusterT
       }
     >
       {hasTabs && (
-        <PageTabs
-          label={cluster!.label}
-          idPrefix={id}
-          activation="manual"
-          value={open ?? ""}
-          tabs={items.map((item) => ({
-            value: item.page,
-            label: item.label,
-            href: pageHref(base, item.page),
-            count: item.badge,
-          }))}
-          // The negative margins undo the 1px of the box, so the row does not move between a full page and a padded one.
-          className={cx(full && "-mt-px mb-0 -ml-px shrink-0 p-(--page-pad) pb-0")}
-        />
+        <BadgeTonesContext.Provider value={badgeTones(items, (page) => pageHref(base, page))}>
+          <PageTabs
+            label={cluster!.label}
+            idPrefix={id}
+            activation="manual"
+            value={open ?? ""}
+            tabs={items.map((item) => ({
+              value: item.page,
+              label: item.label,
+              href: pageHref(base, item.page),
+              count: badgeText(item.badge),
+            }))}
+            // The negative margins undo the 1px of the box, so the row does not move between a full page and a padded one.
+            className={cx(full && "-mt-px mb-0 -ml-px shrink-0 p-(--page-pad) pb-0")}
+          />
+        </BadgeTonesContext.Provider>
       )}
       <div
         className={full ? "relative min-h-0 flex-1" : "contents"}
