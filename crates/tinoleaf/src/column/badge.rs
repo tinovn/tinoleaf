@@ -23,7 +23,7 @@ impl<M: Model> BadgeColumn<M> {
     /// Takes a column of any type; its values are matched as text against the options.
     pub fn make<T>(column: Column<M, T>) -> Self {
         Self {
-            base: ColumnBase::new(column.name()),
+            base: ColumnBase::new(&column),
             options: Vec::new(),
             plain: false,
             editable: false,

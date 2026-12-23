@@ -148,6 +148,7 @@ func newRelApp(t *testing.T) relAppFixture {
 					func(c *RelCustomer) *string { return &c.Name },
 				).Sortable().Searchable()).
 				Column(tinoleaf.NewMoneyColumn(&o.Total).Label("Tổng").Sortable()).
+				Column(tinoleaf.NewNumberColumn(&o.ShopID).Label("Mã cửa hàng").Sortable()).
 				DefaultSort(&o.CustomerID, tinoleaf.Asc).
 				ExportCSV(tinoleaf.NewCSVExport[User]().Filename("orders.csv").CanExport(allowAll))
 		},
@@ -481,7 +482,7 @@ func TestCSVExportRelationManagerRowsAndSelfReferentialBelongsTo(t *testing.T) {
 			lines = append(lines, line)
 		}
 	}
-	if len(lines) != 3 || lines[0] != "Mã đơn,Khách hàng,Tổng" {
+	if len(lines) != 3 || lines[0] != "Mã đơn,Khách hàng,Tổng,Mã cửa hàng" {
 		t.Fatalf("csv lines: %v", lines)
 	}
 	if !strings.HasPrefix(lines[1], "DH-202,Nguyễn An,") || !strings.HasPrefix(lines[2], "DH-201,Nguyễn Bình,") {
@@ -517,5 +518,28 @@ func TestCSVExportRelationManagerRowsAndSelfReferentialBelongsTo(t *testing.T) {
 	}
 	if firstName != "Nguyễn An" {
 		t.Fatalf("self-referential sort first row=%q, want Nguyễn An", firstName)
+	}
+}
+
+// PostgreSQL counts NULL as the largest value, the others as the smallest: largest first, empty cells come last on
+// all of them, in the order of the key.
+func TestEmptyCellsComeLastInDescendingOrder(t *testing.T) {
+	f := newRelApp(t)
+	var shops []int64
+	for _, name := range []string{"Quận 1", "Quận 3"} {
+		shop := RelShop{Name: name}
+		if err := model.Create(f.c.Context(), &shop); err != nil {
+			t.Fatal(err)
+		}
+		shops = append(shops, shop.ID)
+	}
+	f.makeOrder(t, "A", nil, nil, 1)
+	f.makeOrder(t, "B", nil, &shops[0], 1)
+	f.makeOrder(t, "C", nil, &shops[1], 1)
+	f.makeOrder(t, "D", nil, nil, 1)
+	f.makeOrder(t, "E", nil, &shops[0], 1)
+	codes, _ := relOrderCodes(t, f.admin, "/admin/_rows/rel-orders?sort=shop_id&dir=desc")
+	if want := []string{"C", "E", "B", "D", "A"}; !slices.Equal(codes, want) {
+		t.Fatalf("got %v, want %v", codes, want)
 	}
 }

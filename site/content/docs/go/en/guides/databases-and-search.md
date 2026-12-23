@@ -56,6 +56,16 @@ Because PostgreSQL `translate(str, from, to)` deletes characters in `from` that 
 
 Tinoleaf always applies indexed scopes first—`Resource.Query(ctx, user)`, active filters, and `deleted_at IS NULL`—before evaluating `.Searchable()` conditions. When a `BelongsTo` column enables `.Searchable()` or `.Sortable()`, Tinoleaf executes a scoped subquery on the target table (`fk IN (SELECT ...)` for search and a `NULLS LAST` scalar subquery for sorting): index the foreign-key column on the main table (such as `orders.customer_id`, `products.category_id`) and add indexes on the target title column matching the exact expression Tinoleaf generates.
 
+### Order of large tables: empty cells come last {#order-index}
+
+Sorted from largest to smallest, empty cells come last on every database. MySQL and SQLite do that with a plain `DESC`. PostgreSQL puts NULL first, so for a pointer field Tinoleaf sends `DESC NULLS LAST` with the key as a tie-breaker. An index serves that order only when it is declared the same way:
+
+```sql
+CREATE INDEX orders_due_on_idx ON orders (due_on DESC NULLS LAST, id DESC);
+```
+
+Columns that are never NULL keep a plain `DESC`, which an ordinary index on `(created_at, id)` serves. From smallest to largest nothing changes: PostgreSQL shows empty cells last, MySQL and SQLite first.
+
 ### PostgreSQL: `pg_trgm` GIN expression index {#postgres-index}
 
 Enable `pg_trgm` once per database and create a `GIN` trigram expression index directly on the `translate(lower(cast(... as text)), '<from>', '<to>')` expression built by `go/fold` (`fold.Table`) and `go/search.go` (`marks`, `translateTables()`):

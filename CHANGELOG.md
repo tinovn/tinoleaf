@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Empty cells come last when a column is sorted from largest to smallest** (Rust, Go, PHP), on PostgreSQL too, in lists, CSV exports, saved views, and related tables. PostgreSQL gets `DESC NULLS LAST`, only for columns that may be NULL. On a large table, declare the index the same way: `(due_on DESC NULLS LAST, id DESC)`.
+- **Renderer:** in Vietnamese, the count under the page title uses the name of one record ("3 ảnh"), as the table footer does.
+
 ## [0.4.1] - 2026-12-24
 
 Large tables that search with their own index, switches in the table, calmer tables and menus, and writes through another service (`schema/v1` `1.22`, additive).

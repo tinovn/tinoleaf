@@ -67,6 +67,8 @@ pub(crate) struct ColumnSpec {
     pub(crate) schema: schema::Column,
     /// Model column the value comes from (the foreign key for a relationship column).
     pub(crate) source: &'static str,
+    /// Whether `source` may be NULL, by the type of the model field.
+    pub(crate) nullable: bool,
     pub(crate) relation: Option<Relation>,
     /// Optional per-record safe relative link URL resolver (`TextColumn::url`).
     pub(crate) url: Option<ErasedUrlResolver>,
@@ -95,11 +97,18 @@ impl<M> TableColumn<M> {
     }
 }
 
+/// Whether a model field of type `T` holds NULL. The column builders put no bound on `T`, so the name of the type is
+/// all there is to ask; `a_field_that_may_be_null_is_told_by_its_type` keeps this true.
+pub(crate) fn is_nullable<T>() -> bool {
+    std::any::type_name::<T>().starts_with("core::option::Option<")
+}
+
 /// Options every column builder has. A builder keeps one in `base` and gets the methods from
 /// `column_options!`.
 #[derive(Clone, Debug)]
 pub(crate) struct ColumnBase {
     pub(crate) column: &'static str,
+    pub(crate) nullable: bool,
     pub(crate) label: Option<String>,
     pub(crate) sortable: bool,
     pub(crate) searchable: bool,
@@ -107,9 +116,10 @@ pub(crate) struct ColumnBase {
 }
 
 impl ColumnBase {
-    pub(crate) fn new(column: &'static str) -> Self {
+    pub(crate) fn new<M, T>(column: &Column<M, T>) -> Self {
         Self {
-            column,
+            column: column.name(),
+            nullable: is_nullable::<T>(),
             label: None,
             sortable: false,
             searchable: false,
@@ -129,6 +139,7 @@ impl ColumnBase {
                 kind,
             },
             source: self.column,
+            nullable: self.nullable,
             relation,
             url: None,
             editable: false,
@@ -188,7 +199,7 @@ column_options!(TextColumn);
 impl<M: Model> TextColumn<M> {
     pub fn make<T>(column: Column<M, T>) -> Self {
         Self {
-            base: ColumnBase::new(column.name()),
+            base: ColumnBase::new(&column),
             description: None,
             mono: false,
             copyable: false,
@@ -340,5 +351,16 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
         spec.editable = column.editable;
         spec.mask = column.mask;
         TableColumn::new(spec)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_nullable;
+
+    #[test]
+    fn a_field_that_may_be_null_is_told_by_its_type() {
+        assert!(is_nullable::<Option<String>>() && is_nullable::<Option<laravel::time::Timestamp>>());
+        assert!(!is_nullable::<String>() && !is_nullable::<i64>() && !is_nullable::<Vec<Option<i64>>>());
     }
 }

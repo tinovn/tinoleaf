@@ -529,6 +529,13 @@ func (c *compiledResource[M, U]) listQuery(r *web.Request, p *Panel[U], user *U,
 			builder = builder.OrderBySub(titleSub)
 		}
 		builder = builder.OrderByDirection(qualified(c.m.model.Key), db.Asc)
+	} else if table, key := c.m.model.Table, c.m.model.Key.Name; direction == db.Desc && sort.Name != key &&
+		sort.Type.Kind() == reflect.Pointer && db.From(r).Dialect() == db.Postgres &&
+		plainIdentifier(table) && plainIdentifier(sort.Name) && plainIdentifier(key) {
+		// PostgreSQL counts NULL as the largest value: say where it goes, so that empty cells come last as on the
+		// other databases. Only for a field that may be NULL, because the order then needs an index of its own.
+		builder = builder.OrderByRaw(quoteColumn(db.Postgres, table, sort.Name) + " desc nulls last, " +
+			quoteColumn(db.Postgres, table, key) + " desc")
 	} else {
 		builder = builder.OrderByDirection(qualified(sort), direction)
 		if sort.Name != c.m.model.Key.Name {

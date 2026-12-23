@@ -22,7 +22,7 @@ impl<M: Model> DateColumn<M> {
     /// Takes a date or timestamp column; its type decides whether the time is shown.
     pub fn make<T: TemporalValue>(column: Column<M, T>) -> Self {
         Self {
-            base: ColumnBase::new(column.name()),
+            base: ColumnBase::new(&column),
             format: T::FORMAT,
             lunar: false,
             model: PhantomData,

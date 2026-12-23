@@ -21,6 +21,7 @@ use Tinoleaf\Relations\HasManyRelation;
 use Tinoleaf\Resource;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Tables\Columns\MoneyColumn;
+use Tinoleaf\Tables\Columns\NumberColumn;
 use Tinoleaf\Tables\Columns\TextColumn;
 use Tinoleaf\Tables\CsvExport;
 use Tinoleaf\Tables\SortDirection;
@@ -170,6 +171,20 @@ final class RelationSortSearchTest extends TestCase
         $this->assertCount(12, array_unique([...$p1Codes, ...$p2Codes]));
     }
 
+    /**
+     * PostgreSQL counts NULL as the largest value, the others as the smallest: largest first, empty cells come last
+     * on all of them, in the order of the key.
+     */
+    public function test_empty_cells_come_last_in_descending_order(): void
+    {
+        $admin = self::makeUser(1, 'admin');
+        foreach (['A' => null, 'B' => 1, 'C' => 2, 'D' => null, 'E' => 1] as $code => $shopId) {
+            self::makeOrder($code, null, $shopId, 1);
+        }
+        [$codes] = $this->orderCodes($admin, '/admin/_rows/rel-orders?sort=shop_id&dir=desc');
+        $this->assertSame(['C', 'E', 'B', 'D', 'A'], $codes);
+    }
+
     public function test_security_denying_target_view_any_hides_schema_flags_and_blocks_oracles(): void
     {
         $warehouse = self::makeUser(2, 'warehouse');
@@ -282,7 +297,7 @@ final class RelationSortSearchTest extends TestCase
             static fn (string $line): bool => $line !== '',
         ));
         $this->assertCount(3, $lines);
-        $this->assertSame('Mã đơn,Khách hàng,Tổng', $lines[0]);
+        $this->assertSame('Mã đơn,Khách hàng,Tổng,Mã cửa hàng', $lines[0]);
         $this->assertStringStartsWith('DH-202,Nguyễn An,', $lines[1]);
         $this->assertStringStartsWith('DH-201,Nguyễn Bình,', $lines[2]);
 
@@ -571,6 +586,7 @@ final class RelOrderResource extends Resource
             ->column(TextColumn::make('code')->label('Mã đơn')->mono()->searchable()->sortable())
             ->column(TextColumn::make('customer_id')->label('Khách hàng')->belongsTo('customer', 'name')->sortable()->searchable())
             ->column(MoneyColumn::make('total')->label('Tổng')->sortable())
+            ->column(NumberColumn::make('shop_id')->label('Mã cửa hàng')->sortable())
             ->defaultSort('customer_id', SortDirection::Asc)
             ->exportCsv(CsvExport::make()->filename('orders.csv')->canExport(static fn (): bool => true));
     }

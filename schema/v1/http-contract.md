@@ -249,7 +249,7 @@ Chi tiết:
 |---|---|---|
 | `page` | số nguyên ≥ 1, mặc định 1 | framework xử lý như của nó |
 | `per_page` | 10, 25, 50, 100; giá trị khác → `per_page` của bảng (mặc định 25) | — |
-| `sort` | tên một cột có `sortable` (với cột quan hệ `belongs_to` có `sortable`: khi `!TargetResource::can_view_any(user)` thì bỏ qua `sort` và rơi về `default_sort` / khoá chính thay vì trả `403` hay `422`) | `422` |
+| `sort` | tên một cột có `sortable` (với cột quan hệ `belongs_to` có `sortable`: khi `!TargetResource::can_view_any(user)` thì bỏ qua `sort` và rơi về `default_sort` / khoá chính thay vì trả `403` hay `422`); xếp `desc` thì ô trống đứng cuối trên mọi cơ sở dữ liệu | `422` |
 | `dir` | `asc` hoặc `desc`, mặc định `asc` | `422` |
 | không có `sort` | bảng có `reorderable` thì cột thứ tự tăng dần rồi khoá; không thì `table.default_sort` (nếu `default_sort` đặt trên cột `belongs_to` mà `!TargetResource::can_view_any(user)` thì bỏ qua), không có thì khoá giảm dần | — |
 | `q` | cắt khoảng trắng; rỗng = không tìm; ≤ 100 ký tự Unicode | `422` khi dài hơn |

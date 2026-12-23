@@ -56,6 +56,16 @@ Vì `translate(str, from, to)` của PostgreSQL tự xoá mọi ký tự nằm �
 
 Tinoleaf luôn chạy các điều kiện có chỉ mục trước — `Resource.Query(ctx, user)`, bộ lọc đang bật và `deleted_at IS NULL` — rồi mới chạy biểu thức `.Searchable()`. Khi bật `.Searchable()` hoặc `.Sortable()` trên cột quan hệ `BelongsTo`, Tinoleaf chạy subquery có phạm vi trên bảng đích (`fk IN (SELECT ...)` khi tìm kiếm và scalar subquery `NULLS LAST` khi sắp xếp): hãy đánh chỉ mục B-tree trên cột khoá ngoại của bảng chính (như `orders.customer_id`, `products.category_id`) và đánh chỉ mục trên cột tiêu đề bảng đích khớp đúng biểu thức Tinoleaf sinh ra.
 
+### Thứ tự của bảng lớn: ô trống đứng cuối {#order-index}
+
+Khi xếp từ lớn đến nhỏ, ô trống đứng cuối trên mọi cơ sở dữ liệu. MySQL và SQLite cho kết quả đó với `DESC` thường. PostgreSQL đưa NULL lên đầu, nên với trường kiểu con trỏ Tinoleaf gửi `DESC NULLS LAST` kèm khoá chính để phân thứ tự các giá trị bằng nhau. Chỉ mục chỉ dùng được cho thứ tự này khi khai cùng kiểu:
+
+```sql
+CREATE INDEX orders_due_on_idx ON orders (due_on DESC NULLS LAST, id DESC);
+```
+
+Cột không bao giờ NULL giữ `DESC` thường, chỉ mục bình thường trên `(created_at, id)` dùng được. Xếp từ nhỏ đến lớn thì không đổi: PostgreSQL để ô trống ở cuối, MySQL và SQLite để ở đầu.
+
 ### PostgreSQL: chỉ mục biểu thức `GIN` với `pg_trgm` {#postgres-index}
 
 Bật `pg_trgm` một lần trên cơ sở dữ liệu và tạo chỉ mục biểu thức `GIN` trực tiếp trên biểu thức `translate(lower(cast(... as text)), '<from>', '<to>')` lấy từ `go/fold` (`fold.Table`) và `go/search.go` (`marks`, `translateTables()`):

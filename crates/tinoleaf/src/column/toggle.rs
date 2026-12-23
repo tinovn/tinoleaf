@@ -21,7 +21,7 @@ impl<M: Model> ToggleColumn<M> {
     /// Takes a `bool` column.
     pub fn make<T: BoolValue>(column: Column<M, T>) -> Self {
         Self {
-            base: ColumnBase::new(column.name()),
+            base: ColumnBase::new(&column),
             editable: false,
             model: PhantomData,
         }

@@ -11,7 +11,7 @@ use crate::action::{
     ActionContext, ErasedBulkAction, ErasedHeaderAction, ErasedRecordAction, ErasedTableAction, TableBulkAction,
     TableBulkActionKind, TableHeaderAction, TableRowAction, TableRowActionKind,
 };
-use crate::column::{ColumnSpec, TableColumn};
+use crate::column::{ColumnSpec, TableColumn, is_nullable};
 use crate::csv::{CsvExport, CsvImport, ErasedCsvExport, ErasedCsvImport};
 use crate::filter::advanced::{AdvancedFilterSpec, resolve_advanced_filters};
 use crate::filter::{FilterField, FilterSpec, TableFilter};
@@ -49,6 +49,8 @@ pub struct Table<M> {
     default_sort: Option<Sort>,
     /// The model column of `default_sort`, for the server's `order by`.
     default_sort_column: Option<&'static str>,
+    /// The columns of the default orders, the table's and each tab's, that may be NULL.
+    nullable_sorts: Vec<&'static str>,
     per_page: Option<u32>,
     empty_state: Option<EmptyState>,
     empty_action: Option<EmptyStateAction>,
@@ -83,6 +85,7 @@ impl<M> Default for Table<M> {
             header_actions: Vec::new(),
             default_sort: None,
             default_sort_column: None,
+            nullable_sorts: Vec::new(),
             per_page: None,
             empty_state: None,
             empty_action: None,
@@ -215,6 +218,7 @@ impl<M: Model> Table<M> {
             direction,
         });
         self.default_sort_column = Some(column.name());
+        self.nullable_sorts.extend(is_nullable::<T>().then_some(column.name()));
         self
     }
 
@@ -478,6 +482,7 @@ impl<M: Model> Table<M> {
             custom_bulk_actions: self.custom_bulk_actions,
             header_actions: self.header_actions,
             default_sort_column: self.default_sort_column,
+            nullable_sorts: self.nullable_sorts,
             empty_action: self.empty_action,
             csv_export: self.csv_export,
             csv_import: self.csv_import,
@@ -634,6 +639,7 @@ pub(crate) struct TableSpec {
     pub(crate) custom_bulk_actions: Vec<ErasedTableAction>,
     pub(crate) header_actions: Vec<ErasedTableAction>,
     pub(crate) default_sort_column: Option<&'static str>,
+    pub(crate) nullable_sorts: Vec<&'static str>,
     pub(crate) empty_action: Option<EmptyStateAction>,
     pub(crate) csv_export: Option<ErasedCsvExport>,
     pub(crate) csv_import: Option<ErasedCsvImport>,
@@ -685,6 +691,16 @@ impl TableSpec {
             .iter()
             .find(|action| action.schema.name == name)
             .and_then(|action| action.as_header::<U>().cloned())
+    }
+
+    /// Whether the rows may be ordered by a `column` that holds NULL.
+    pub(crate) fn sorts_nulls(&self, column: &str) -> bool {
+        self.nullable_sorts.contains(&column)
+            || self.columns.iter().any(|spec| spec.nullable && spec.source == column)
+            || self
+                .tabs
+                .iter()
+                .any(|tab| tab.default_sort_nullable && tab.default_sort_column == Some(column))
     }
 
     /// Locked column names for this table: explicit `.locked_columns(..)` if set, otherwise the first
@@ -952,6 +968,8 @@ pub(crate) struct TabSpec {
     pub(crate) schema: TableTabSpec,
     /// The model column of `schema.default_sort`, for the server's `order by`.
     pub(crate) default_sort_column: Option<&'static str>,
+    /// Whether `default_sort_column` may be NULL.
+    pub(crate) default_sort_nullable: bool,
     pub(crate) query: Option<ErasedTabQuery>,
 }
 
@@ -1002,6 +1020,7 @@ impl<M: Model> TableTab<M, ()> {
                     default_sort: None,
                 },
                 default_sort_column: None,
+                default_sort_nullable: false,
                 query: None,
             },
             marker: PhantomData,
@@ -1026,6 +1045,7 @@ impl<M: Model, U> TableTab<M, U> {
                     default_sort: None,
                 },
                 default_sort_column: None,
+                default_sort_nullable: false,
                 query: None,
             },
             marker: PhantomData,
@@ -1055,6 +1075,7 @@ impl<M: Model, U> TableTab<M, U> {
             direction,
         });
         self.spec.default_sort_column = Some(column.name());
+        self.spec.default_sort_nullable = is_nullable::<T>();
         self
     }
 

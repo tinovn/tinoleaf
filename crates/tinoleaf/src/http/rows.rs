@@ -478,6 +478,20 @@ pub(crate) fn filtered<R: Resource>(
     let AppliedSort { target, direction, .. } = resolve_sort(panel, user, query, table, key)?;
     match target {
         SortTarget::Plain(sort) => {
+            // PostgreSQL counts NULL as the largest value: say where it goes, so that empty cells come last as on the
+            // other databases. Only for a column that may be NULL, because the order then needs an index of its own.
+            if direction == SortDirection::Desc
+                && sort != key
+                && table.sorts_nulls(sort)
+                && let Some(order) = search::sql::desc_nulls_last(
+                    search::connection_driver(<R::Model as Model>::META.connection)?,
+                    model_table,
+                    sort,
+                    key,
+                )
+            {
+                return Ok(builder.order_by(order.desc()));
+            }
             let order = |name: &str| match direction {
                 SortDirection::Asc => column(name).asc(),
                 SortDirection::Desc => column(name).desc(),

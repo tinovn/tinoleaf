@@ -15,7 +15,7 @@ pub(crate) use normalize::fold;
 pub(crate) const MAX_QUERY_CHARS: usize = 100;
 
 /// Driver of `connection` (or the default connection for `None`).
-fn connection_driver(connection: Option<&str>) -> laravel::Result<Driver> {
+pub(crate) fn connection_driver(connection: Option<&str>) -> laravel::Result<Driver> {
     let connection = match connection {
         Some(name) => laravel::db::connection(name)?,
         None => laravel::db::default_connection()?,

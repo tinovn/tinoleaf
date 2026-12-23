@@ -267,6 +267,9 @@ final class ListQueryBuilder
 
         if ($relSortColumn !== null) {
             self::applyRelationSort($query, $panel, $user, $model, $modelClass, $relSortColumn, $direction, $keyColumn);
+        } elseif ($direction === 'desc' && $sortColumn !== $keyColumn && self::needsNullsLast($model, $sortColumn)) {
+            $wrap = static fn (string $column): string => $query->getQuery()->getGrammar()->wrap($model->qualifyColumn($column));
+            $query->orderByRaw("{$wrap($sortColumn)} desc nulls last, {$wrap($keyColumn)} desc");
         } else {
             $query->orderBy($model->qualifyColumn($sortColumn), $direction);
             if ($sortColumn !== $keyColumn) {
@@ -348,6 +351,25 @@ final class ListQueryBuilder
                 }
             }
         });
+    }
+
+    /**
+     * PostgreSQL counts NULL as the largest value: say where it goes, so that empty cells come last as on the other
+     * databases. Only for a column that may be NULL, because the order then needs an index of its own.
+     */
+    private static function needsNullsLast(Model $model, string $column): bool
+    {
+        $connection = $model->getConnection();
+        if ($connection->getDriverName() !== 'pgsql') {
+            return false;
+        }
+        foreach ($connection->getSchemaBuilder()->getColumns($model->getTable()) as $info) {
+            if ($info['name'] === $column) {
+                return $info['nullable'];
+            }
+        }
+
+        return false;
     }
 
     /**

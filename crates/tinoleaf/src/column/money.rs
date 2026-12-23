@@ -25,7 +25,7 @@ impl<M: Model> MoneyColumn<M> {
     /// Takes an integer column: VND in dong, other currencies in their smallest unit.
     pub fn make<T: IntegerValue>(column: Column<M, T>) -> Self {
         Self {
-            base: ColumnBase::new(column.name()),
+            base: ColumnBase::new(&column),
             currency: "VND".to_owned(),
             decimals: None,
             editable: false,
