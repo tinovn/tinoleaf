@@ -2,3 +2,6 @@
 @import "./tino-ui/tino.css";
 @import "./tino-ui/tino-fonts.css";
 @import "./theme/fonts.css";
+
+/* Installed into an application, this folder sits in node_modules, which Tailwind skips unless it is named. */
+@source ".";

@@ -1,0 +1,170 @@
+// Clusters drawn as tabs (`ClusterNav.layout = "tabs"`, schema/v1 1.21).
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import type { Page, Rows } from "../schema";
+import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
+
+const req = createRequire(resolve(process.cwd(), "package.json"));
+const axe = createRequire(req.resolve("@axe-core/playwright"))("axe-core") as {
+  run(root: Element, options: object): Promise<{ violations: Array<{ id: string }> }>;
+};
+
+const rows: Rows = {
+  current_page: 1,
+  data: [{ _key: "1", _can: { view: false, update: true, delete: true }, name: "Bánh kem", slug: "banh-kem" }],
+  from: 1,
+  to: 1,
+  last_page: 1,
+  per_page: 25,
+  total: 1,
+};
+
+const tabsPage = () => structuredClone(fixture("page.tabs")) as Page;
+
+function staffPage(): Page {
+  const page = tabsPage();
+  page.page = { ...page.page, title: "Nhân viên", resource: { slug: "staff", label: "Nhân viên", singular_label: "nhân viên" } };
+  return page;
+}
+
+function clusterRoot(): Page {
+  const page = tabsPage();
+  delete page.table;
+  page.page = { kind: "cluster", title: "Cài đặt", can: { create: false, update: false, delete: false } };
+  return page;
+}
+
+function categoryEdit(): Page {
+  const page = tabsPage();
+  delete page.table;
+  page.page = { ...page.page, kind: "edit", title: "Bánh kem", record_key: "1" };
+  page.form = { sections: [{ fields: [{ type: "text", name: "name", label: "Tên" }] }] };
+  return page;
+}
+
+function routes(change: (page: Page) => Page = (page) => page): Route[] {
+  const pages: Record<string, () => Page> = {
+    "cai-dat": clusterRoot,
+    categories: tabsPage,
+    staff: staffPage,
+    "categories/1/edit": categoryEdit,
+  };
+  return [
+    ({ url }) => {
+      if (url.pathname === "/admin/_schema") {
+        const make = pages[url.searchParams.get("page") ?? ""];
+        return make && json(change(make()));
+      }
+      if (url.pathname.startsWith("/admin/_rows/")) return json(rows);
+      if (url.pathname === "/admin/_records/categories/1") {
+        return json({ key: "1", data: { name: "Bánh kem" }, can: { view: false, update: true, delete: true } });
+      }
+      return undefined;
+    },
+  ];
+}
+
+const tablist = () => screen.findByRole("tablist", { name: "Cài đặt" });
+const menuItem = () =>
+  within(screen.getByRole("navigation", { name: "Menu chính" })).getByRole("link", { name: "Cài đặt" });
+
+describe("cluster tabs", () => {
+  it("draws the tabs in declared order above the page, the open one selected, and lights the menu item", async () => {
+    renderPanel("/admin/categories", routes());
+    const tabs = within(await tablist()).getAllByRole("tab");
+    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("href"), tab.getAttribute("aria-selected")])).toEqual([
+      ["Danh mục", "/admin/categories", "true"],
+      ["Nhân viên", "/admin/staff", "false"],
+    ]);
+    const title = await screen.findByRole("heading", { level: 1, name: "Danh mục" });
+    expect(tabs[0]!.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(menuItem().getAttribute("aria-current")).toBe("page");
+    // No side column, no breadcrumb repeating the tab.
+    expect(screen.queryByRole("navigation", { name: "Cài đặt" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Đường dẫn" })).toBeNull();
+    expect(screen.getByRole("tabpanel", { name: "Danh mục" }).contains(title)).toBe(true);
+  });
+
+  it("switches tabs without a page load, keeping the row and its focus while the next page loads", async () => {
+    const user = userEvent.setup();
+    const { router } = renderPanel("/admin/categories", routes());
+    const row = await tablist();
+    act(() => within(row).getByRole("tab", { name: "Danh mục" }).focus());
+    await user.keyboard("{ArrowRight}");
+    expect(router.current()).toBe("/admin/categories");
+    await user.keyboard("{Enter}");
+    expect(router.current()).toBe("/admin/staff");
+    await screen.findByRole("heading", { level: 1, name: "Nhân viên" });
+    expect(await tablist()).toBe(row);
+    const staff = within(row).getByRole("tab", { name: "Nhân viên" });
+    expect(staff.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(staff);
+    expect(menuItem().getAttribute("aria-current")).toBe("page");
+  });
+
+  it("opens the first tab from the menu item", async () => {
+    const { router } = renderPanel("/admin/cai-dat", routes());
+    await screen.findByRole("heading", { level: 1, name: "Danh mục" });
+    expect(router.current()).toBe("/admin/categories");
+  });
+
+  it("keeps the tab selected on the record pages of its resource", async () => {
+    renderPanel("/admin/categories/1/edit", routes());
+    await screen.findByRole("heading", { level: 1, name: /Bánh kem/ });
+    expect(within(await tablist()).getByRole("tab", { name: "Danh mục" }).getAttribute("aria-selected")).toBe("true");
+    expect(menuItem().getAttribute("aria-current")).toBe("page");
+  });
+
+  it("shows the badge of each tab", async () => {
+    renderPanel(
+      "/admin/categories",
+      routes((page) => {
+        page.cluster!.sections[0]!.items[1]!.badge = 7;
+        return page;
+      }),
+    );
+    expect(within(await tablist()).getByRole("tab", { name: /Nhân viên/ }).textContent).toBe("Nhân viên 7");
+  });
+
+  it("draws no row for a single tab, and the menu item stays lit", async () => {
+    renderPanel(
+      "/admin/categories",
+      routes((page) => {
+        page.cluster!.sections[0]!.items.splice(1);
+        return page;
+      }),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Danh mục" });
+    expect(screen.queryByRole("tablist", { name: "Cài đặt" })).toBeNull();
+    expect(menuItem().getAttribute("aria-current")).toBe("page");
+  });
+
+  it("keeps the row above a page that fills the frame", async () => {
+    const page = structuredClone(fixture("page.app")) as Page;
+    page.cluster = {
+      ...tabsPage().cluster!,
+      sections: [{ items: [{ label: "Hộp thư", page: "shift-ops" }, { label: "Danh mục", page: "categories" }] }],
+    };
+    renderPanel("/admin/shift-ops", [({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined)], undefined, {
+      blocks: { "support.inbox": () => <p>Khối</p> },
+    });
+    await screen.findByText("Khối");
+    const panel = screen.getByRole("tabpanel", { name: "Hộp thư" });
+    expect(panel.className).toBe("relative min-h-0 flex-1");
+    expect(panel.parentElement!.className).toContain("absolute inset-0 top-px left-px flex flex-col");
+    expect(panel.parentElement!.contains(await tablist())).toBe(true);
+  });
+
+  it("passes axe", async () => {
+    const { container } = renderPanel("/admin/categories", routes());
+    await screen.findByText("Bánh kem");
+    const { violations } = await axe.run(container, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    await waitFor(() => expect(violations.map((violation) => violation.id)).toEqual([]));
+  });
+});

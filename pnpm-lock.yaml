@@ -106,23 +106,57 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.11)(jsdom@30.1.3)(vite@8.3.7(@types/node@26.6.11)(jiti@2.7.0))
 
-  renderer:
+  examples/shop/panel:
     dependencies:
-      '@tanstack/react-query':
-        specifier: 5.108.7
-        version: 5.108.7(@types/react@19.3.0)(react@19.3.1)
-      lucide-react:
-        specifier: 1.52.0
-        version: 1.52.0(@types/react@19.3.0)(react@19.3.1)
+      '@tinoleaf/renderer':
+        specifier: workspace:*
+        version: link:../../../renderer
       react:
         specifier: 19.3.1
         version: 19.3.1
-      react-day-picker:
-        specifier: 9.14.0
-        version: 9.14.0(react@19.3.1)
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 8.3.7
+        version: 8.3.7(@types/node@26.6.11)(jiti@2.7.0)
+
+  renderer:
+    dependencies:
+      '@tailwindcss/vite':
+        specifier: 4.3.3
+        version: 4.3.3(vite@8.3.7(@types/node@26.6.11)(jiti@2.7.0))
+      '@tanstack/react-query':
+        specifier: 5.108.7
+        version: 5.108.7(@types/react@19.3.0)(react@19.3.1)
+      '@types/three':
+        specifier: 0.187.0
+        version: 0.187.0
+      '@vitejs/plugin-react':
+        specifier: 6.1.2
+        version: 6.1.2(vite@8.3.7(@types/node@26.6.11)(jiti@2.7.0))
+      lucide-react:
+        specifier: 1.52.0
+        version: 1.52.0(@types/react@19.3.0)(react@19.3.1)
+      react-day-picker:
+        specifier: 9.14.0
+        version: 9.14.0(react@19.3.1)
+      tailwindcss:
+        specifier: 4.3.3
+        version: 4.3.3
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -136,9 +170,6 @@ importers:
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
-      '@tailwindcss/vite':
-        specifier: 4.3.3
-        version: 4.3.3(vite@8.3.7(@types/node@26.6.11)(jiti@2.7.0))
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -157,12 +188,6 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.0)
-      '@types/three':
-        specifier: 0.187.0
-        version: 0.187.0
-      '@vitejs/plugin-react':
-        specifier: 6.1.2
-        version: 6.1.2(vite@8.3.7(@types/node@26.6.11)(jiti@2.7.0))
       ajv:
         specifier: 8.20.0
         version: 8.20.0
@@ -184,9 +209,12 @@ importers:
       jsdom:
         specifier: 30.1.3
         version: 30.1.3
-      tailwindcss:
-        specifier: 4.3.3
-        version: 4.3.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
       typescript:
         specifier: 6.0.3
         version: 6.0.3

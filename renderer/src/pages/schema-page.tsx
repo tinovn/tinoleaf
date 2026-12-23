@@ -1,5 +1,5 @@
 // A page drawn from `_schema?page=<id>`: loading, error, cluster redirect, or the page of its kind (wrapped in
-// ClusterLayout when `page.cluster` is present).
+// ClusterLayout when `page.cluster` is a side column).
 import { useEffect } from "react";
 import { useSchema } from "../api/queries";
 import { FormPage } from "../form/form-page";
@@ -56,7 +56,8 @@ export function SchemaPage({ pageId }: { pageId: string }) {
   const page = schema.data;
   if (page.page.kind === "cluster") return <ClusterRedirect page={page} />;
   const content = renderPage(page, pageId);
-  if (page.cluster) {
+  // A cluster drawn as tabs has its row in the shell (ClusterTabs).
+  if (page.cluster && page.cluster.layout !== "tabs") {
     return (
       <ClusterLayout
         cluster={page.cluster}

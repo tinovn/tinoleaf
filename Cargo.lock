@@ -3543,7 +3543,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shop"
-version = "0.3.3"
+version = "0.4.0"
 dependencies = [
  "jsonschema",
  "laravel-rust",
@@ -3856,7 +3856,7 @@ dependencies = [
 
 [[package]]
 name = "tinoleaf"
-version = "0.3.3"
+version = "0.4.0"
 dependencies = [
  "data-encoding",
  "getrandom 0.4.4",
@@ -3878,7 +3878,7 @@ dependencies = [
 
 [[package]]
 name = "tinoleaf-react"
-version = "0.3.3"
+version = "0.4.0"
 dependencies = [
  "laravel-rust",
  "tinoleaf",

@@ -51,6 +51,27 @@ describe("fixture server", () => {
     expect(res.headers.get("x-csrf-error")).toBe("token-mismatch");
   });
 
+  it("serves the app page and every page of the tab cluster", async () => {
+    const first = await fetch(`${origin}/admin/_me`);
+    const xsrf = /XSRF-TOKEN=([^;]+)/.exec(first.headers.get("set-cookie") ?? "")[1];
+    const login = await fetch(`${origin}/admin/_login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": decodeURIComponent(xsrf), Cookie: `XSRF-TOKEN=${xsrf}` },
+      body: JSON.stringify({ email: "minhanh@example.com", password: "password" }),
+    });
+    const session = /tinoleaf_fixture_session=([^;]+)/.exec(login.headers.get("set-cookie") ?? "")[1];
+    const get = async (path) =>
+      (await fetch(`${origin}/admin/${path}`, { headers: { Cookie: `tinoleaf_fixture_session=${session}` } })).json();
+
+    expect((await get("_schema?page=shift-ops")).blocks[0].component).toBe("support.inbox");
+    const root = await get("_schema?page=cai-dat");
+    expect(root.page.kind).toBe("cluster");
+    for (const item of root.cluster.sections[0].items) {
+      expect((await get(`_schema?page=${item.page}`)).page.resource.slug).toBe(item.page);
+      expect((await get(`_rows/${item.page}`)).total).toBeGreaterThan(0);
+    }
+  });
+
   it("answers GET _search with accent-insensitive fixture hits and 422 over 100 chars", async () => {
     const first = await fetch(`${origin}/admin/_me`);
     const xsrf = /XSRF-TOKEN=([^;]+)/.exec(first.headers.get("set-cookie") ?? "")[1];
