@@ -10,7 +10,8 @@ import { createQueryClient } from "../../api/queries";
 import { createSessionGuard } from "../../api/session-guard";
 import { App } from "../../app";
 import { createRouter } from "../../router";
-import type { Boot } from "../../schema";
+import type { Boot, Page } from "../../schema";
+import { json, renderPanel } from "../../test-utils/render-panel";
 
 const dir = resolve(process.cwd(), "../schema/v1/fixtures");
 const fixture = (name: string) => JSON.parse(readFileSync(`${dir}/${name}.json`, "utf8")) as unknown;
@@ -100,6 +101,16 @@ describe("list page", () => {
     expect(screen.getByText("1 đã chọn")).toBeTruthy();
     act(() => router.navigate("/admin/products?page=2"));
     await waitFor(() => expect(screen.queryByText("1 đã chọn")).toBeNull());
+  });
+
+  it("has no checkboxes without a bulk action, and still exports from the page header", async () => {
+    const page = structuredClone(fixture("page.shop-products-list")) as Page;
+    page.table!.bulk_actions = [];
+    page.table!.csv_export = { max_rows: 1000 };
+    renderPanel("/admin/products", [({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined)]);
+    await screen.findByText("Bánh kem dâu 20 cm");
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: /Xuất CSV/ })).toBeTruthy();
   });
 
   it("empty list: the resource's empty state with the create button", async () => {

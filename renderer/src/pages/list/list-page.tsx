@@ -166,8 +166,12 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const customRowActions = useMemo(() => (table.actions ?? []).filter(isCustomAction), [table.actions]);
   const customBulkActions = useMemo(() => (table.bulk_actions ?? []).filter(isCustomAction), [table.bulk_actions]);
   const customHeaderActions = useMemo(() => table.header_actions ?? [], [table.header_actions]);
-  const hasBulk = bulkDelete || bulkRestore || bulkForceDelete || customBulkActions.length > 0 || Boolean(table.csv_export);
+  const hasBulk = bulkDelete || bulkRestore || bulkForceDelete || customBulkActions.length > 0;
   const hasSummaries = useMemo(() => hasSummaryColumns(prefs.visibleSchemaColumns), [prefs.visibleSchemaColumns]);
+  // Ticking rows needs something to do with them: a bulk action, or the totals of the ticked rows. Exporting the ticked
+  // rows comes along; exporting what the filters match is in the page header.
+  const selectable = hasBulk || hasSummaries;
+  const hasBulkBar = hasBulk || Boolean(table.csv_export);
   const csvExport = useCsvExport(resource.slug, table.csv_export, table);
   const [importOpen, setImportOpen] = useState(false);
   // Selected keys belong to the rows on screen: another page, sort or filter starts with nothing selected.
@@ -710,7 +714,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         >
           <DataTable
             className={summaryTableClassName({
-              hasBulk,
+              hasBulk: hasBulkBar,
               hasSummaries,
               selectedCount: selected.size,
             })}
@@ -747,11 +751,11 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
               />
             }
             selection={
-              hasBulk || hasSummaries
+              selectable
                 ? {
                     selected,
                     onChange: (keys) => setSelection({ rowsKey, keys }),
-                    bulkActions: hasBulk ? bulkActions : undefined,
+                    bulkActions: hasBulkBar ? bulkActions : undefined,
                   }
                 : undefined
             }
