@@ -16,8 +16,9 @@ use crate::form::FormSpec;
 use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
-    BulkAction, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldCondition, FieldKind, FieldSpan,
-    FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection, SectionItem, VnTextFormat,
+    BulkAction, ClusterLayout, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldCondition,
+    FieldKind, FieldSpan, FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection, SectionItem,
+    VnTextFormat,
 };
 use crate::table::TableSpec;
 use crate::upload_security::{MAX_KB, RASTER_IMAGES, refused_type, valid_directory};
@@ -271,6 +272,10 @@ impl<U: Send + Sync + 'static> Panel<U> {
         let mut cluster_slugs = HashSet::new();
         for cluster in self.clusters() {
             let slug = cluster.slug.as_str();
+            let call = match cluster.layout {
+                Some(ClusterLayout::Tabs) => "tabs",
+                None => "cluster",
+            };
             if matches!(slug, "profile" | "login" | "logout") || slug.starts_with('_') {
                 return fail(format!(
                     "cluster slug `{slug}` is reserved (`profile`, `login`, `logout`, or starting with `_`); \
@@ -294,12 +299,12 @@ impl<U: Send + Sync + 'static> Panel<U> {
             }
             if cluster.label.trim().is_empty() {
                 return fail(format!(
-                    "cluster `{slug}` label cannot be empty; pass a non-empty label to `.cluster(..)`."
+                    "cluster `{slug}` label cannot be empty; pass a non-empty label to `.{call}(..)`."
                 ));
             }
             if cluster.members().next().is_none() {
                 return fail(format!(
-                    "cluster `{slug}` has no resource; add at least one `.resource::<R>()` after `.cluster(..)`."
+                    "cluster `{slug}` has no resource; add at least one `.resource::<R>()` after `.{call}(..)`."
                 ));
             }
             for section in &cluster.sections {

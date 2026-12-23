@@ -13,7 +13,8 @@ pub(crate) use crate::resource::ErasedResource;
 use crate::resource::{Erased, Resource};
 use crate::saved_views::SavedViews;
 use crate::schema::{
-    Appearance, Brand, ContextPickerRef, DemoLogin, Icon, Locale, LoginHero, PanelArea, PanelInfo, PanelLink,
+    Appearance, Brand, ClusterLayout, ContextPickerRef, DemoLogin, Icon, Locale, LoginHero, PanelArea, PanelInfo,
+    PanelLink,
 };
 use crate::sign_in::{ErasedSignInProvider, SignInProvider};
 use crate::two_factor::TotpSecretCipher;
@@ -114,18 +115,45 @@ impl<U> Clone for NavMember<U> {
     }
 }
 
-/// Resources and custom pages under one menu heading; the first group may have none.
+/// Items under one menu heading; the first group may have none.
 pub(crate) struct NavigationGroup<U> {
     pub(crate) label: Option<String>,
-    pub(crate) members: Vec<NavMember<U>>,
+    pub(crate) items: Vec<GroupItem<U>>,
+    /// Whether the last item is a `tabs(..)` still taking members.
+    tabs_open: bool,
 }
 
-/// A menu cluster grouping related resources and custom pages behind one untitled sidebar item and secondary navigation.
+/// One item under a menu heading: a page, or one standing for a row of tabs.
+pub(crate) enum GroupItem<U> {
+    Member(NavMember<U>),
+    Tabs(ClusterSpec<U>),
+}
+
+impl<U> NavigationGroup<U> {
+    fn new(label: Option<String>) -> Self {
+        Self {
+            label,
+            items: Vec::new(),
+            tabs_open: false,
+        }
+    }
+
+    fn members(&self) -> impl Iterator<Item = &NavMember<U>> {
+        self.items.iter().flat_map(|item| match item {
+            GroupItem::Member(member) => EntryMembers::One(Some(member)),
+            GroupItem::Tabs(tabs) => EntryMembers::cluster(tabs),
+        })
+    }
+}
+
+/// Related resources and custom pages behind one sidebar item, with a secondary navigation: a menu cluster in its
+/// own untitled group, or a row of tabs inside a group.
 pub(crate) struct ClusterSpec<U> {
     pub(crate) slug: String,
     pub(crate) label: String,
     pub(crate) icon: Icon,
     pub(crate) sections: Vec<ClusterSectionSpec<U>>,
+    pub(crate) layout: Option<ClusterLayout>,
 }
 
 /// One titled or untitled section inside a menu cluster.
@@ -135,6 +163,21 @@ pub(crate) struct ClusterSectionSpec<U> {
 }
 
 impl<U: Send + Sync + 'static> ClusterSpec<U> {
+    /// Adds to the last section, or to a first one without a label.
+    fn push(&mut self, member: NavMember<U>) {
+        if self.sections.is_empty() {
+            self.sections.push(ClusterSectionSpec {
+                label: None,
+                members: Vec::new(),
+            });
+        }
+        self.sections
+            .last_mut()
+            .expect("a cluster section exists")
+            .members
+            .push(member);
+    }
+
     pub(crate) fn members(&self) -> impl Iterator<Item = &NavMember<U>> {
         self.sections.iter().flat_map(|section| section.members.iter())
     }
@@ -174,7 +217,17 @@ impl<U> Clone for NavigationGroup<U> {
     fn clone(&self) -> Self {
         Self {
             label: self.label.clone(),
-            members: self.members.clone(),
+            items: self.items.clone(),
+            tabs_open: self.tabs_open,
+        }
+    }
+}
+
+impl<U> Clone for GroupItem<U> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Member(member) => Self::Member(member.clone()),
+            Self::Tabs(tabs) => Self::Tabs(tabs.clone()),
         }
     }
 }
@@ -186,6 +239,7 @@ impl<U> Clone for ClusterSpec<U> {
             label: self.label.clone(),
             icon: self.icon,
             sections: self.sections.clone(),
+            layout: self.layout,
         }
     }
 }
@@ -200,11 +254,20 @@ impl<U> Clone for ClusterSectionSpec<U> {
 }
 
 enum EntryMembers<'a, U> {
-    Group(std::slice::Iter<'a, NavMember<U>>),
+    One(Option<&'a NavMember<U>>),
     Cluster {
         sections: std::slice::Iter<'a, ClusterSectionSpec<U>>,
         current: std::slice::Iter<'a, NavMember<U>>,
     },
+}
+
+impl<'a, U> EntryMembers<'a, U> {
+    fn cluster(cluster: &'a ClusterSpec<U>) -> Self {
+        Self::Cluster {
+            sections: cluster.sections.iter(),
+            current: [].iter(),
+        }
+    }
 }
 
 impl<'a, U> Iterator for EntryMembers<'a, U> {
@@ -212,7 +275,7 @@ impl<'a, U> Iterator for EntryMembers<'a, U> {
 
     fn next(&mut self) -> Option<Self::Item> {
         match self {
-            Self::Group(iter) => iter.next(),
+            Self::One(member) => member.take(),
             Self::Cluster { sections, current } => loop {
                 if let Some(member) = current.next() {
                     return Some(member);
@@ -444,11 +507,62 @@ impl<U: Send + Sync + 'static> Panel<U> {
     /// Starts a menu heading; the resources added after it go under it (closing any active menu cluster).
     #[must_use]
     pub fn navigation_group(mut self, label: impl Into<String>) -> Self {
-        self.entries.push(PanelNavEntry::Group(NavigationGroup {
-            label: Some(label.into()),
-            members: Vec::new(),
-        }));
+        self.entries
+            .push(PanelNavEntry::Group(NavigationGroup::new(Some(label.into()))));
         self
+    }
+
+    /// Starts one menu item for several pages, inside the open `navigation_group(..)`: the resources and custom
+    /// pages added after it are tabs above the content, in that order, until `end_tabs()` or the next `tabs(..)`,
+    /// `navigation_group(..)` or `cluster(..)`.
+    ///
+    /// ```ignore
+    /// .navigation_group("Bán hàng")
+    /// .resource::<OrderResource>()
+    /// .tabs("khach-hang", "Khách hàng", Icon::Users)
+    /// .resource::<CustomerResource>()
+    /// .resource::<CompanyResource>()
+    /// .end_tabs()
+    /// .resource::<QuoteResource>()
+    /// ```
+    ///
+    /// The item opens the first tab the user may see, counts the badges of those tabs together, and is left out
+    /// when there is none. Each page keeps its own address; `slug` is the item's (`{path}/khach-hang`). After a
+    /// `cluster(..)`, which has no group, the item goes into an untitled group of its own.
+    #[must_use]
+    pub fn tabs(mut self, slug: impl Into<String>, label: impl Into<String>, icon: Icon) -> Self {
+        let tabs = ClusterSpec {
+            slug: slug.into(),
+            label: label.into(),
+            icon,
+            sections: Vec::new(),
+            layout: Some(ClusterLayout::Tabs),
+        };
+        let group = self.open_group();
+        group.items.push(GroupItem::Tabs(tabs));
+        group.tabs_open = true;
+        self
+    }
+
+    /// Ends the `tabs(..)` before it: what is added next goes into the menu group again. Without open tabs it does
+    /// nothing.
+    #[must_use]
+    pub fn end_tabs(mut self) -> Self {
+        if let Some(PanelNavEntry::Group(group)) = self.entries.last_mut() {
+            group.tabs_open = false;
+        }
+        self
+    }
+
+    /// The group menu items go into, with a new untitled one when the panel has none yet or is in a cluster.
+    fn open_group(&mut self) -> &mut NavigationGroup<U> {
+        if !matches!(self.entries.last(), Some(PanelNavEntry::Group(_))) {
+            self.entries.push(PanelNavEntry::Group(NavigationGroup::new(None)));
+        }
+        match self.entries.last_mut() {
+            Some(PanelNavEntry::Group(group)) => group,
+            _ => unreachable!("the last entry is a group"),
+        }
     }
 
     /// Starts a menu cluster: closes any open `navigation_group`, places one untitled item in the sidebar,
@@ -461,6 +575,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             label: label.into(),
             icon,
             sections: Vec::new(),
+            layout: None,
         }));
         self
     }
@@ -501,28 +616,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
     }
 
     fn push_member(&mut self, member: NavMember<U>) {
-        match self.entries.last_mut() {
-            Some(PanelNavEntry::Group(group)) => group.members.push(member),
-            Some(PanelNavEntry::Cluster(cluster)) => {
-                if cluster.sections.is_empty() {
-                    cluster.sections.push(ClusterSectionSpec {
-                        label: None,
-                        members: Vec::new(),
-                    });
-                }
-                cluster
-                    .sections
-                    .last_mut()
-                    .expect("a cluster section exists")
-                    .members
-                    .push(member);
-            }
-            None => {
-                self.entries.push(PanelNavEntry::Group(NavigationGroup {
-                    label: None,
-                    members: vec![member],
-                }));
-            }
+        if let Some(PanelNavEntry::Cluster(cluster)) = self.entries.last_mut() {
+            return cluster.push(member);
+        }
+        let group = self.open_group();
+        match group.items.last_mut() {
+            Some(GroupItem::Tabs(tabs)) if group.tabs_open => tabs.push(member),
+            _ => group.items.push(GroupItem::Member(member)),
         }
     }
 
@@ -665,12 +765,15 @@ impl<U: Send + Sync + 'static> Panel<U> {
     }
 
     pub(crate) fn nav_members(&self) -> impl Iterator<Item = &NavMember<U>> {
-        self.entries.iter().flat_map(|entry| match entry {
-            PanelNavEntry::Group(group) => EntryMembers::Group(group.members.iter()),
-            PanelNavEntry::Cluster(cluster) => EntryMembers::Cluster {
-                sections: cluster.sections.iter(),
-                current: [].iter(),
-            },
+        self.entries.iter().flat_map(|entry| {
+            let (group, cluster) = match entry {
+                PanelNavEntry::Group(group) => (Some(group), None),
+                PanelNavEntry::Cluster(cluster) => (None, Some(cluster)),
+            };
+            group
+                .into_iter()
+                .flat_map(NavigationGroup::members)
+                .chain(cluster.into_iter().flat_map(EntryMembers::cluster))
         })
     }
 
@@ -697,10 +800,18 @@ impl<U: Send + Sync + 'static> Panel<U> {
             .find(|cluster| cluster.custom_pages().any(|page| page.slug == page_slug))
     }
 
+    /// Menu clusters and rows of tabs, in declaration order.
     pub(crate) fn clusters(&self) -> impl Iterator<Item = &ClusterSpec<U>> {
-        self.entries.iter().filter_map(|entry| match entry {
-            PanelNavEntry::Cluster(cluster) => Some(cluster),
-            PanelNavEntry::Group(_) => None,
+        self.entries.iter().flat_map(|entry| {
+            let (items, cluster) = match entry {
+                PanelNavEntry::Group(group) => (group.items.as_slice(), None),
+                PanelNavEntry::Cluster(cluster) => (&[][..], Some(cluster)),
+            };
+            let tabs = items.iter().filter_map(|item| match item {
+                GroupItem::Tabs(tabs) => Some(tabs),
+                GroupItem::Member(_) => None,
+            });
+            cluster.into_iter().chain(tabs)
         })
     }
 
