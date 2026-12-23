@@ -27,10 +27,12 @@ import { PanelLogo } from "../brand/tinoleaf-logo";
 import { useText } from "../i18n";
 import { loginHref, pageHref, useRouter, type Route } from "../router";
 import type { Boot, Locale, NavGroup, Page } from "../schema";
+import { ClusterTabs } from "./cluster-tabs";
 import { ContextPicker } from "./context-picker";
 import { useTopbarLocale } from "./lang-switch";
 import { NoAccessPage } from "./no-access-page";
 import { NotificationBell } from "./notification-bell";
+import { isFullPage } from "./page-layout";
 import { PanelContext } from "./panel-context";
 import { PanelSwitcher } from "./panel-switcher";
 import { setNavigationRefresher, withNavigationOf } from "./refresh-navigation";
@@ -307,7 +309,14 @@ export function PanelShell({
           />
         }
       >
-        {children}
+        <ClusterTabs
+          cluster={clusterSlug !== undefined ? schema.data?.cluster : undefined}
+          base={base}
+          current={navKeyOf(route)}
+          full={schema.data !== undefined && !schema.isPlaceholderData && isFullPage(schema.data)}
+        >
+          {children}
+        </ClusterTabs>
         {canCustomizeAppearance && (
           <LazyOverlay
             open={appearanceOpen}
