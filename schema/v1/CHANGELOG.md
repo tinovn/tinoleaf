@@ -11,7 +11,8 @@ Chỉ thêm, tương thích ngược 100% với `1.0` → `1.20`:
 - **Màn React của ứng dụng (`CustomPageAppBlock`, `AppEntry`, `AppComponentName`, `AppProps`, `InfolistRecord._props`):** thêm khối `{ "type": "app", id, component, props }` vào `CustomPageBlock` và mục `{ "type": "app", name, label?, component }` vào `Entry`. `component` là tên trong sổ đăng ký mà ứng dụng truyền cho `mount({ blocks })`; tên không có trong sổ thì vẽ ô "chưa hỗ trợ", phần còn lại của trang vẫn chạy. `props` là JSON do máy chủ dựng cho đúng người xem; với trang chi tiết thì nằm ở `InfolistRecord._props[name]` (vắng khi infolist không có mục `app`). `AppEntry` luôn chiếm cả hàng, `label` tuỳ chọn.
 - **Trang tràn khung (`PageMeta.layout`):** `"full"` bỏ tiêu đề trang và lề, khối chiếm hết chiều cao còn lại dưới thanh trên; vắng khi ở mặc định.
 - **Nhóm trang dạng thẻ (`ClusterNav.layout`):** `"tabs"` vẽ một hàng thẻ ngang phía trên nội dung thay cho cột bên; vắng khi là cột bên như trước. `sections` khi đó là một nhóm không nhãn, đúng thứ tự khai báo.
-- **Fixture:** thêm `page.app.json`, `page.tabs.json`, `infolist-record.app.json` và cập nhật `page.all-kinds.json`.
+- **Đăng nhập qua nơi khác (`Boot.external_sign_in`):** `true` khi panel giao việc kiểm đăng nhập cho ứng dụng (Rust `Panel::sign_in`): trang đăng nhập ẩn ô "Ghi nhớ đăng nhập", máy chủ bỏ qua `remember`; vắng thì như trước.
+- **Fixture:** thêm `page.app.json`, `page.tabs.json`, `infolist-record.app.json`, `boot.external-sign-in.json` và cập nhật `page.all-kinds.json`.
 
 ## 1.20 · 22/12/2026 · nâng cấp biểu mẫu, dải KPI đầu danh sách và ngăn kéo xem nhanh
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.19`:

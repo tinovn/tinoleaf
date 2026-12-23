@@ -1539,7 +1539,7 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
 
     let minimal_img_entry = Entry {
         name: "image_path".to_owned(),
-        label: "Ảnh đại diện".to_owned(),
+        label: Some("Ảnh đại diện".to_owned()),
         span: None,
         kind: EntryKind::Image { multiple: false },
     };
@@ -1870,7 +1870,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
 
     let minimal_json_entry = Entry {
         name: "specs".to_owned(),
-        label: "Thuộc tính kỹ thuật".to_owned(),
+        label: Some("Thuộc tính kỹ thuật".to_owned()),
         span: None,
         kind: EntryKind::Json { placeholder: None },
     };
@@ -2433,7 +2433,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
 
         let entry = Entry {
             name: "original_image".to_owned(),
-            label: "Ảnh gốc".to_owned(),
+            label: Some("Ảnh gốc".to_owned()),
             span: None,
             kind: EntryKind::Text {
                 mono: false,
@@ -2450,7 +2450,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
 
     let plain_entry = Entry {
         name: "name".to_owned(),
-        label: "Tên".to_owned(),
+        label: Some("Tên".to_owned()),
         span: None,
         kind: EntryKind::Text {
             mono: false,
@@ -2503,6 +2503,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         version: None,
         title: None,
         actions: Vec::new(),
+        props: BTreeMap::new(),
     };
     let info_no_urls_val = serde_json::to_value(&info_no_urls).unwrap();
     assert!(info_no_urls_val.get("_urls").is_none());
@@ -2528,6 +2529,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         version: None,
         title: None,
         actions: Vec::new(),
+        props: BTreeMap::new(),
     };
     let info_urls_val = serde_json::to_value(&info_with_urls).unwrap();
     assert!(errors(&validator(&root, "InfolistRecord"), &info_urls_val).is_empty());
@@ -3006,6 +3008,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
                 badge: None,
             }],
         }],
+        layout: None,
     };
     let minimal_val = serde_json::to_value(&minimal_cluster).unwrap();
     assert!(minimal_val.get("icon").is_none());
@@ -3037,6 +3040,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
                 }],
             },
         ],
+        layout: None,
     };
     let full_val = serde_json::to_value(&full_cluster).unwrap();
     assert_eq!(full_val["icon"], json!("gear"));
@@ -3078,6 +3082,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
                 delete: false,
             },
             trashed: false,
+            layout: None,
         },
         table: None,
         form: None,
@@ -3112,6 +3117,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
                 delete: false,
             },
             trashed: false,
+            layout: None,
         },
         cluster: Some(full_cluster),
         ..page_without_cluster
@@ -3864,6 +3870,7 @@ fn v1_19_contract_round_trips_and_rejects_invalid_shapes() {
         version: Some(version.clone()),
         title: None,
         actions: Vec::new(),
+        props: BTreeMap::new(),
     };
     let vi_val = serde_json::to_value(&versioned_infolist).unwrap();
     assert_eq!(vi_val["version"], json!(version));
@@ -4215,6 +4222,7 @@ fn v1_20_contract_validation_and_round_trip() {
             url: None,
             new_tab: false,
         }],
+        props: BTreeMap::new(),
     };
     let qi_val = serde_json::to_value(&quick_infolist).unwrap();
     assert_eq!(qi_val["title"], json!("Lan Nguyễn"));

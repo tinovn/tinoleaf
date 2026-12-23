@@ -12,12 +12,14 @@ use laravel::db::Builder;
 use laravel::http::Request;
 use laravel::model::Model;
 use laravel::validation::{InvalidInput, ValidatesRequest};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::action::{
     ActionOutcome, ErasedHeaderAction, ErasedTableAction, NoInput, TableHeaderAction, validate_typed_input,
 };
+use crate::app_component::props_object;
 use crate::field::Untyped;
 use crate::form::{Form, FormSpec};
 use crate::http::rows::{self, RowsQuery};
@@ -25,8 +27,8 @@ use crate::http::support::forbidden;
 use crate::panel::Panel;
 use crate::resource::{BoxFuture, Resource};
 use crate::schema::{
-    ActionResult, CustomAction, CustomPageBlock, CustomPageFormBlock, CustomPageTableBlock, CustomPageWidgetGroup,
-    Icon, Locale, RowAction,
+    ActionResult, CustomAction, CustomPageAppBlock, CustomPageBlock, CustomPageFormBlock, CustomPageTableBlock,
+    CustomPageWidgetGroup, Icon, Locale, RowAction,
 };
 use crate::table::{Table, TableSpec};
 use crate::validation_text::translate_invalid_input;
@@ -41,6 +43,7 @@ pub struct PageFormContext<U> {
 }
 
 type AccessFn<U> = Arc<dyn Fn(&U) -> bool + Send + Sync>;
+type PropsFn<U> = Arc<dyn Fn(&U) -> Map<String, Value> + Send + Sync>;
 type BadgeFn<U> = Arc<dyn Fn(&U) -> BoxFuture<'static, laravel::Result<Option<u64>>> + Send + Sync>;
 
 /// One block declared on a [`CustomPage`], in declaration order.
@@ -52,6 +55,11 @@ pub(crate) enum CustomPageBlockEntry<U> {
     },
     Table(Arc<dyn ErasedPageTable<U>>),
     Form(Arc<dyn ErasedPageForm<U>>),
+    App {
+        id: String,
+        component: String,
+        props: PropsFn<U>,
+    },
 }
 
 impl<U> Clone for CustomPageBlockEntry<U> {
@@ -64,6 +72,11 @@ impl<U> Clone for CustomPageBlockEntry<U> {
             },
             Self::Table(table) => Self::Table(Arc::clone(table)),
             Self::Form(form) => Self::Form(Arc::clone(form)),
+            Self::App { id, component, props } => Self::App {
+                id: id.clone(),
+                component: component.clone(),
+                props: Arc::clone(props),
+            },
         }
     }
 }
@@ -81,6 +94,7 @@ pub struct CustomPage<U> {
     pub(crate) navigation_badge: Option<BadgeFn<U>>,
     pub(crate) header_actions: Vec<ErasedTableAction>,
     pub(crate) blocks: Vec<CustomPageBlockEntry<U>>,
+    pub(crate) full: bool,
 }
 
 impl<U> Clone for CustomPage<U> {
@@ -95,6 +109,7 @@ impl<U> Clone for CustomPage<U> {
             navigation_badge: self.navigation_badge.clone(),
             header_actions: self.header_actions.clone(),
             blocks: self.blocks.clone(),
+            full: self.full,
         }
     }
 }
@@ -121,6 +136,7 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
             navigation_badge: None,
             header_actions: Vec::new(),
             blocks: Vec::new(),
+            full: false,
         }
     }
 
@@ -217,6 +233,55 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
         In: Send + 'static,
     {
         self.blocks.push(CustomPageBlockEntry::Form(block.into_erased()));
+        self
+    }
+
+    /// Appends a React component of the app, with props built for the current user:
+    ///
+    /// ```ignore
+    /// CustomPage::make("inbox", "Hộp thư")
+    ///     .can_access(SupportPolicy::reply)
+    ///     .full()
+    ///     .app("support.inbox", |user: &User| json!({ "view": "waiting", "agent": user.id }))
+    /// ```
+    ///
+    /// The app registers the component under that name in `mount({ blocks })`; a name it did not register shows
+    /// an "unsupported" box and the rest of the page works. The props reach the browser on each `_schema` request:
+    /// give only what this user may see. They are a JSON object (`()` for none). The block's id is the component's
+    /// name with `-` for `.`; [`app_block`](Self::app_block) takes another one.
+    #[must_use]
+    pub fn app<P: Serialize>(
+        self,
+        component: impl Into<String>,
+        props: impl Fn(&U) -> P + Send + Sync + 'static,
+    ) -> Self {
+        let component = component.into();
+        self.app_block(component.replace('.', "-"), component, props)
+    }
+
+    /// [`app`](Self::app) with a block id of its own, for a page that shows one component twice.
+    #[must_use]
+    pub fn app_block<P: Serialize>(
+        mut self,
+        id: impl Into<String>,
+        component: impl Into<String>,
+        props: impl Fn(&U) -> P + Send + Sync + 'static,
+    ) -> Self {
+        let component = component.into();
+        self.blocks.push(CustomPageBlockEntry::App {
+            id: id.into(),
+            component: component.clone(),
+            props: Arc::new(move |user| props_object(&component, props(user))),
+        });
+        self
+    }
+
+    /// Draws the page without its header and padding, over the whole height under the top bar: for an app
+    /// component that is a screen of its own. The title still names the menu item and the browser tab; the
+    /// description and header actions are not drawn.
+    #[must_use]
+    pub fn full(mut self) -> Self {
+        self.full = true;
         self
     }
 
@@ -320,6 +385,13 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
                         form: form.form_spec().schema.clone(),
                         submit_label: form.submit_label().map(str::to_owned),
                         can_save: form.can_save(user),
+                    }));
+                }
+                CustomPageBlockEntry::App { id, component, props } => {
+                    out.push(CustomPageBlock::App(CustomPageAppBlock {
+                        id: id.clone(),
+                        component: component.clone(),
+                        props: props(user),
                     }));
                 }
             }

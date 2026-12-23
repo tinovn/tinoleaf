@@ -218,6 +218,7 @@ pub(crate) fn view_page(
             record_key: Some(record_key),
             can,
             trashed: false,
+            layout: None,
         },
         table: None,
         form: None,
@@ -255,7 +256,7 @@ pub(crate) fn project_entries(
     related: &HashMap<(&'static str, &'static str), HashMap<String, Value>>,
 ) -> Map<String, Value> {
     let mut data = Map::new();
-    for entry in entries {
+    for entry in entries.iter().filter(|entry| entry.props.is_none()) {
         let value = match &entry.relation {
             Some(relation) => fields
                 .get(relation.foreign_key)
@@ -352,8 +353,12 @@ pub(crate) async fn project_record<R: Resource>(
     }
     let data = project_entries(&fields, &spec.entries, &related);
     let mut urls = BTreeMap::new();
+    let mut props = BTreeMap::new();
     let mut warned_url_entries: HashSet<&str> = HashSet::new();
     for entry in &spec.entries {
+        if let Some(built) = entry.props.as_ref().and_then(|props| props.build(model, user)) {
+            props.insert(entry.schema.name.clone(), built);
+        }
         if let Some(resolver) = &entry.url
             && let Some(url) = checked_link_url(resolver, model, &entry.schema.name, &mut warned_url_entries)
         {
@@ -406,6 +411,7 @@ pub(crate) async fn project_record<R: Resource>(
         version,
         title,
         actions,
+        props,
     })
 }
 

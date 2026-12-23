@@ -9,10 +9,10 @@ use laravel::http::{Json, Request};
 
 use super::support::{forbidden, not_found};
 use crate::i18n::Text;
-use crate::panel::{ClusterSpec, NavMember, Panel, PanelNavEntry, Panels};
+use crate::panel::{ClusterSpec, GroupItem, NavMember, Panel, PanelNavEntry, Panels};
 use crate::schema::{
     BulkAction, Can, ClusterNav, ClusterSection, GlobalSearchConfig, Icon, NavGroup, NavItem, NotificationsConfig,
-    Page, PageKind, PageMeta, RowAction,
+    Page, PageKind, PageLayout, PageMeta, RowAction,
 };
 
 #[laravel::query]
@@ -55,6 +55,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 record_key: None,
                 can: NOTHING,
                 trashed: false,
+                layout: None,
             },
             None,
             None,
@@ -69,6 +70,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 record_key: None,
                 can: NOTHING,
                 trashed: false,
+                layout: None,
             },
             None,
             None,
@@ -119,6 +121,7 @@ pub(crate) async fn show<U: Authenticatable>(
                         record_key: None,
                         can,
                         trashed: false,
+                        layout: None,
                     },
                     Some(table),
                     None,
@@ -137,6 +140,7 @@ pub(crate) async fn show<U: Authenticatable>(
                         record_key: None,
                         can: NOTHING,
                         trashed: false,
+                        layout: None,
                     },
                     None,
                     None,
@@ -159,6 +163,7 @@ pub(crate) async fn show<U: Authenticatable>(
                         record_key: None,
                         can: NOTHING,
                         trashed: false,
+                        layout: custom_page.full.then_some(PageLayout::Full),
                     },
                     None,
                     None,
@@ -194,6 +199,7 @@ pub(crate) async fn show<U: Authenticatable>(
                     record_key: None,
                     can,
                     trashed: false,
+                    layout: None,
                 },
                 None,
                 Some(form),
@@ -255,6 +261,7 @@ pub(crate) async fn show<U: Authenticatable>(
                         delete: viewable.can.delete,
                     },
                     trashed: viewable.can.trashed,
+                    layout: None,
                 },
                 None,
                 Some(resource.form().schema),
@@ -338,6 +345,18 @@ struct ResolvedCluster {
     badge: Option<u64>,
 }
 
+impl ResolvedCluster {
+    /// The menu item standing for the cluster: it opens the cluster's page, which leads to its first item.
+    fn item(&self) -> NavItem {
+        NavItem {
+            label: self.nav.label.clone(),
+            page: self.nav.slug.clone(),
+            icon: self.nav.icon,
+            badge: self.badge,
+        }
+    }
+}
+
 async fn resolve_nav_member<U: Authenticatable>(member: &NavMember<U>, user: &U) -> Option<NavItem> {
     match member {
         NavMember::Resource(resource) => {
@@ -406,6 +425,7 @@ async fn resolve_cluster<U: Authenticatable>(cluster: &ClusterSpec<U>, user: &U)
             label: cluster.label.clone(),
             icon: Some(cluster.icon),
             sections,
+            layout: cluster.layout,
         },
         badge: badge_sum,
     })
@@ -429,9 +449,15 @@ async fn build_navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> Nav
         match entry {
             PanelNavEntry::Group(group) => {
                 let mut items = Vec::new();
-                for member in &group.members {
-                    if let Some(item) = resolve_nav_member(member, user).await {
-                        items.push(item);
+                for item in &group.items {
+                    match item {
+                        GroupItem::Member(member) => items.extend(resolve_nav_member(member, user).await),
+                        GroupItem::Tabs(tabs) => {
+                            if let Some(resolved) = resolve_cluster(tabs, user).await {
+                                items.push(resolved.item());
+                                clusters.insert(resolved.nav.slug.clone(), resolved.nav);
+                            }
+                        }
                     }
                 }
                 if group.label.is_none() && groups.len() == 1 {
@@ -447,12 +473,7 @@ async fn build_navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> Nav
                 if let Some(resolved) = resolve_cluster(cluster, user).await {
                     groups.push(NavGroup {
                         label: None,
-                        items: vec![NavItem {
-                            label: resolved.nav.label.clone(),
-                            page: resolved.nav.slug.clone(),
-                            icon: resolved.nav.icon,
-                            badge: resolved.badge,
-                        }],
+                        items: vec![resolved.item()],
                     });
                     clusters.insert(resolved.nav.slug.clone(), resolved.nav);
                 }

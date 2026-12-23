@@ -66,6 +66,7 @@ impl RequestContext {
 pub(crate) struct Scope {
     pub(crate) request: RequestContext,
     pub(crate) cipher: Option<Arc<dyn TotpSecretCipher>>,
+    pub(crate) login_ip_limit: u32,
     pub(crate) used_steps: Arc<Mutex<Vec<UsedStep>>>,
 }
 

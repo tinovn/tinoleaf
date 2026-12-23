@@ -582,3 +582,52 @@ async fn password_reset_needs_a_long_app_key() {
         .await
         .expect("a missing key does not stop the boot");
 }
+
+struct SignsNobodyIn;
+
+impl SignInProvider<User> for SignsNobodyIn {
+    async fn password(
+        &self,
+        _email: &str,
+        _password: &laravel::hash::Password,
+        _request: &SignInRequest,
+    ) -> laravel::Result<SignIn<User>> {
+        Ok(SignIn::Refused(None))
+    }
+}
+
+#[laravel::test]
+async fn a_sign_in_provider_does_not_boot_beside_tinoleafs_own_codes() {
+    let with_codes = || {
+        Panel::<User>::make("warehouse")
+            .access(|_| true)
+            .profile(Profile::new().two_factor("Tiệm bánh Lá"))
+    };
+    let error = boot_error(
+        TinoleafServiceProvider::new()
+            .panel(|| panel().sign_in(SignsNobodyIn))
+            .panel(with_codes),
+    )
+    .await;
+    assert!(
+        error.contains("panel `admin`") && error.contains("two_factor(..)") && error.contains("`warehouse`"),
+        "{error}"
+    );
+    boot(common::configure_with(
+        TinoleafServiceProvider::new()
+            .panel(|| panel().sign_in(SignsNobodyIn))
+            .panel(|| {
+                Panel::<User>::make("warehouse")
+                    .access(|_| true)
+                    .profile(Profile::new())
+            }),
+    ))
+    .await
+    .expect("a profile without two_factor boots beside a provider");
+}
+
+#[laravel::test]
+async fn a_login_ip_limit_of_zero_does_not_boot() {
+    let error = boot_error(TinoleafServiceProvider::new().panel(|| panel().login_ip_limit(0))).await;
+    assert!(error.contains("login_ip_limit(0)"), "{error}");
+}
