@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use super::action::CustomAction;
 use super::common::{Icon, Locale, is_false};
@@ -262,6 +263,17 @@ pub struct ClusterNav {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     pub sections: Vec<ClusterSection>,
+    /// `None` = a side column.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<ClusterLayout>,
+}
+
+/// How a cluster's secondary navigation is drawn, when not as a side column (`schema/v1` 1.21).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClusterLayout {
+    /// One row of tabs above the content: `sections` is one section without a label.
+    Tabs,
 }
 
 /// What the current user may do on a page: hidden in the interface and refused by the server.
@@ -306,6 +318,17 @@ pub struct PageMeta {
     /// True when viewing or editing a soft-deleted record.
     #[serde(default, skip_serializing_if = "is_false")]
     pub trashed: bool,
+    /// `None` = the usual page frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<PageLayout>,
+}
+
+/// The frame of a page, when not the usual one (`schema/v1` 1.21).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PageLayout {
+    /// No page header and no padding: the blocks fill the height left under the top bar.
+    Full,
 }
 
 /// One panel the current user may switch to in a multi-panel application.
@@ -351,6 +374,16 @@ pub struct CustomPageFormBlock {
     pub can_save: bool,
 }
 
+/// A React component of the host application inside a custom page (`$defs/CustomPageAppBlock`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CustomPageAppBlock {
+    pub id: String,
+    /// Name the application registers the component under.
+    pub component: String,
+    /// Built by the server for the current user.
+    pub props: Map<String, Value>,
+}
+
 /// One block inside `Page.blocks` on a `kind = "custom"` page (`$defs/CustomPageBlock`).
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -359,6 +392,7 @@ pub enum CustomPageBlock {
     Widgets(CustomPageWidgetGroup),
     Table(CustomPageTableBlock),
     Form(CustomPageFormBlock),
+    App(CustomPageAppBlock),
 }
 
 /// Response of `GET {path}/_schema?page=<page id>`.

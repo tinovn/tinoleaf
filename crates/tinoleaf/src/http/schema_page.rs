@@ -12,7 +12,7 @@ use crate::i18n::Text;
 use crate::panel::{ClusterSpec, NavMember, Panel, PanelNavEntry, Panels};
 use crate::schema::{
     BulkAction, Can, ClusterNav, ClusterSection, GlobalSearchConfig, Icon, NavGroup, NavItem, NotificationsConfig,
-    Page, PageKind, PageMeta, RowAction,
+    Page, PageKind, PageLayout, PageMeta, RowAction,
 };
 
 #[laravel::query]
@@ -55,6 +55,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 record_key: None,
                 can: NOTHING,
                 trashed: false,
+                layout: None,
             },
             None,
             None,
@@ -69,6 +70,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 record_key: None,
                 can: NOTHING,
                 trashed: false,
+                layout: None,
             },
             None,
             None,
@@ -119,6 +121,7 @@ pub(crate) async fn show<U: Authenticatable>(
                         record_key: None,
                         can,
                         trashed: false,
+                        layout: None,
                     },
                     Some(table),
                     None,
@@ -137,6 +140,7 @@ pub(crate) async fn show<U: Authenticatable>(
                         record_key: None,
                         can: NOTHING,
                         trashed: false,
+                        layout: None,
                     },
                     None,
                     None,
@@ -159,6 +163,7 @@ pub(crate) async fn show<U: Authenticatable>(
                         record_key: None,
                         can: NOTHING,
                         trashed: false,
+                        layout: custom_page.full.then_some(PageLayout::Full),
                     },
                     None,
                     None,
@@ -194,6 +199,7 @@ pub(crate) async fn show<U: Authenticatable>(
                     record_key: None,
                     can,
                     trashed: false,
+                    layout: None,
                 },
                 None,
                 Some(form),
@@ -255,6 +261,7 @@ pub(crate) async fn show<U: Authenticatable>(
                         delete: viewable.can.delete,
                     },
                     trashed: viewable.can.trashed,
+                    layout: None,
                 },
                 None,
                 Some(resource.form().schema),
@@ -406,6 +413,7 @@ async fn resolve_cluster<U: Authenticatable>(cluster: &ClusterSpec<U>, user: &U)
             label: cluster.label.clone(),
             icon: Some(cluster.icon),
             sections,
+            layout: None,
         },
         badge: badge_sum,
     })

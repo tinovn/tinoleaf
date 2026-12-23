@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use crate::action::{ActionCheckInfo, ActionSlot};
+use crate::app_component::{component_error, valid_component};
 use crate::column::{ColumnSpec, Relation};
 use crate::commands::{Lang, sensitive_fields};
 use crate::csv::{MAX_CSV_IMPORT_KB, MAX_CSV_ROWS};
@@ -338,7 +339,50 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     check_image_source(slug, "table column", &column.schema.name, &form).or_else(fail)?;
                 }
             }
+            let mut entry_names = HashSet::new();
+            let app_names: HashSet<&str> = infolist
+                .entries
+                .iter()
+                .filter(|entry| entry.props.is_some())
+                .map(|entry| entry.schema.name.as_str())
+                .collect();
             for entry in &infolist.entries {
+                let name = entry.schema.name.as_str();
+                if !entry_names.insert(name) && app_names.contains(name) {
+                    return fail(format!(
+                        "`{slug}` infolist: two entries use the name `{name}`; give the app entry another \
+                         `.name(..)`."
+                    ));
+                }
+                if let EntryKind::App { component } = &entry.schema.kind {
+                    if !valid_component(component) {
+                        return fail(format!("`{slug}` infolist: {}.", component_error(component)));
+                    }
+                    if !valid_field_name(name) {
+                        return fail(format!(
+                            "`{slug}` infolist: app entry name `{name}` must use letters, digits, `_` and `.`."
+                        ));
+                    }
+                    if entry
+                        .schema
+                        .label
+                        .as_deref()
+                        .is_some_and(|label| label.trim().is_empty())
+                    {
+                        return fail(format!(
+                            "`{slug}` infolist: app entry `{name}` has an empty label; leave `.label(..)` out."
+                        ));
+                    }
+                }
+                if let Some(props) = &entry.props
+                    && props.user.0 != resource.user_type().0
+                {
+                    return fail(format!(
+                        "`{slug}` infolist: the props of app entry `{name}` take the user `{}`, but the panel's is `{}`.",
+                        props.user.1,
+                        resource.user_type().1
+                    ));
+                }
                 if matches!(entry.schema.kind, EntryKind::Image { .. }) {
                     check_image_source(slug, "infolist entry", &entry.schema.name, &form).or_else(fail)?;
                 }
@@ -2730,6 +2774,22 @@ fn check_custom_pages<U: Send + Sync + 'static>(
         let mut block_ids = HashSet::new();
         for block in &page.blocks {
             match block {
+                CustomPageBlockEntry::App { id, component, .. } => {
+                    if !valid_component(component) {
+                        return Err(format!("custom page `{slug}`: {}.", component_error(component)));
+                    }
+                    if !valid_slug(id) {
+                        return Err(format!(
+                            "custom page `{slug}` app block id `{id}` must use lowercase letters, digits and `-`."
+                        ));
+                    }
+                    if !block_ids.insert(id.as_str()) {
+                        return Err(format!(
+                            "custom page `{slug}`: two blocks use the id `{id}`; give one of them its own with \
+                             `.app_block(id, component, props)`."
+                        ));
+                    }
+                }
                 CustomPageBlockEntry::Widgets { id, title, widgets } => {
                     let bid = id.as_str();
                     if !valid_slug(bid) {

@@ -2,6 +2,7 @@
 //! (`TextEntry::make(Order::code)`), so a typo or a column of another model fails `cargo build`.
 //! `TextEntry` is the pattern the other entry builders follow.
 
+mod app;
 mod badge;
 mod boolean;
 mod date;
@@ -10,6 +11,7 @@ mod json;
 mod money;
 mod number;
 
+pub use app::AppEntry;
 pub use badge::BadgeEntry;
 pub use boolean::BooleanEntry;
 pub use date::DateEntry;
@@ -22,6 +24,7 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 
+use crate::app_component::ErasedRecordProps;
 use crate::column::Relation;
 use crate::label::{default_label, relation_key};
 use crate::link_url::ErasedUrlResolver;
@@ -32,13 +35,15 @@ use crate::value::JsonStorage;
 #[derive(Clone, Debug)]
 pub(crate) struct EntrySpec {
     pub(crate) schema: schema::Entry,
-    /// Model column the value comes from (the foreign key for a relationship entry).
+    /// Model column the value comes from (the foreign key for a relationship entry); empty for an `AppEntry`.
     pub(crate) source: &'static str,
     pub(crate) relation: Option<Relation>,
     /// Storage representation of a `JsonEntry` column (`Value` vs serialized `Text`).
     pub(crate) json_storage: Option<JsonStorage>,
     /// Optional per-record safe relative link URL resolver (`TextEntry::url`).
     pub(crate) url: Option<ErasedUrlResolver>,
+    /// Props of an `AppEntry`, which has no value of its own.
+    pub(crate) props: Option<ErasedRecordProps>,
 }
 
 /// An entry of an infolist of model `M`, as [`InfolistSection::entry`](crate::InfolistSection::entry) and
@@ -80,7 +85,7 @@ impl EntryBase {
         EntrySpec {
             schema: schema::Entry {
                 name,
-                label: self.label.unwrap_or_else(|| default_label(self.column)),
+                label: Some(self.label.unwrap_or_else(|| default_label(self.column))),
                 span: self.span,
                 kind,
             },
@@ -88,6 +93,7 @@ impl EntryBase {
             relation,
             json_storage: None,
             url: None,
+            props: None,
         }
     }
 }

@@ -124,6 +124,9 @@ pub struct InfolistRecord {
     /// Authorized record-level header actions emitted when `quick_view` is enabled (`schema/v1` 1.20); omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<CustomAction>,
+    /// Props of the `app` entries for this record and user, by entry name (`schema/v1` 1.21); omitted when empty.
+    #[serde(rename = "_props", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub props: BTreeMap<String, Map<String, Value>>,
 }
 
 /// Response of `POST` (201) and `PATCH` (200) on `_records`.
