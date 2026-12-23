@@ -332,7 +332,7 @@ final class ColumnsBuilderTest extends TestCase
         $externalJson = Json::encode($external->toSchema());
         JsonSchema::assert('TextColumn', $externalJson);
         $this->assertSame('external', $this->decode($externalJson)['link']);
-        $this->assertSame('https://example.com', $external->resolveSafeUrl(new \stdClass));
+        $this->assertSame('https://example.com', $external->resolveSafeUrl((object) []));
         $this->assertFalse($external->allowsUrl('http://example.com'));
         $this->assertArrayNotHasKey('url', $external->droppedUrlContext('https://user:pass@example.com'));
         $this->assertTrue($external->externalUrlWithHttp()->allowsUrl('http://example.com'));
