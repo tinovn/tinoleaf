@@ -321,7 +321,11 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
     return (
       <>
         <ViewHeader page={page} icon={icon} />
-        <ApiErrorView error={record.error} onRetry={() => void record.refetch()} />
+        <ApiErrorView
+          error={record.error}
+          onRetry={() => void record.refetch()}
+          home={pageHref(page.panel.path, "")}
+        />
       </>
     );
   }

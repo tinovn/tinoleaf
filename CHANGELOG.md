@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **Empty cells come last when a column is sorted from largest to smallest** (Rust, Go, PHP), on PostgreSQL too, in lists, CSV exports, saved views, and related tables. PostgreSQL gets `DESC NULLS LAST`, only for columns that may be NULL. On a large table, declare the index the same way: `(due_on DESC NULLS LAST, id DESC)`.
+- **Renderer:** a page the user may not open, or that does not exist, keeps the menu and the top bar, and links to the home page. Before, both were empty when such an address was opened directly.
 - **Renderer:** in Vietnamese, the count under the page title uses the name of one record ("3 ảnh"), as the table footer does.
 
 ## [0.4.1] - 2026-12-24

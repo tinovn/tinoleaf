@@ -139,7 +139,11 @@ function EditForm({ page, form, resource, recordKey }: { page: Page; form: Form;
       <>
         <FormHeader page={page} />
         {record.isError && !record.isFetching ? (
-          <ApiErrorView error={record.error} onRetry={() => void record.refetch()} />
+          <ApiErrorView
+            error={record.error}
+            onRetry={() => void record.refetch()}
+            home={pageHref(page.panel.path, "")}
+          />
         ) : (
           <LoadingState />
         )}

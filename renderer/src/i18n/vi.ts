@@ -5,6 +5,7 @@ export const vi = {
   notFoundText: "Đường dẫn không đúng, hoặc bản ghi đã bị xoá.",
   forbiddenTitle: "Không có quyền",
   forbiddenText: "Tài khoản của bạn không được mở trang này.",
+  goHome: "Về trang chính",
   serverErrorTitle: "Không tải được dữ liệu",
   serverErrorText: "Máy chủ đang gặp lỗi. Thử lại sau ít phút.",
   networkErrorTitle: "Mất kết nối",

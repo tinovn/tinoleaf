@@ -1,6 +1,6 @@
 // Frame of every signed-in page (design: showcase tinoleaf frame): tino-ui AppFrame + Sidebar + Topbar. The menu
-// comes from `navigation` of the current page's schema (the last one stays while the next page loads); the open
-// item follows the route. The top bar shows global search (`⌘K`) only when `page.global_search` or `mount({ search })` is present, along with
+// comes from `navigation` of the current page's schema (the last one stays while the next page loads), or of the
+// home page when this one is refused; the open item follows the route. The top bar shows global search (`⌘K`) only when `page.global_search` or `mount({ search })` is present, along with
 // language and theme switches, and the account menu with the language group and sign-out. The sidebar collapses (kept
 // in localStorage) and is a drawer at ≤ 1024 px (tino-ui). A staff panel (`panel.area = "staff"`) uses the staff frame
 // (design system docs/dung-trong-app.md §5): staff badge, environment chip, roles in the account menu. A panel with a
@@ -152,29 +152,46 @@ export function PanelShell({
     enabled: pageId !== null,
     placeholderData: keepPreviousData,
   });
+  // A page the user may not open, or that does not exist, answers without a menu: the frame takes it from the home page,
+  // so there is a way on. Not after a 401 or a change of user, which leave this page.
+  const refused =
+    schema.data === undefined &&
+    schema.isError &&
+    !isApiError(schema.error, "unauthenticated") &&
+    !isApiError(schema.error, "user-changed");
+  const needsHome = pageId === null || (pageId !== "" && refused);
+  const home = useQuery({
+    queryKey: queryKeys.schema(""),
+    queryFn: () => api.schema(""),
+    enabled: needsHome,
+    // The menu of a page already seen stays until the home page answers.
+    placeholderData: () =>
+      queryClient.getQueriesData<Page>({ queryKey: queryKeys.schemas() }).find(([, page]) => page)?.[1],
+  });
+  /** What the frame is drawn from; the page itself only reads its own answer. */
+  const frame = (needsHome ? undefined : schema.data) ?? home.data;
   const [mini, setMini] = useState(readMini);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const topbarLocale = useTopbarLocale(onLocale);
   const globalSearch = useGlobalSearch({
-    panelId: schema.data?.panel.id ?? boot.panel.id,
+    panelId: frame?.panel.id ?? boot.panel.id,
     base,
     route,
     pathname,
-    page: schema.data,
+    page: frame,
     host: search,
   });
 
   useEffect(() => {
-    if (pageId === null) return;
     return setNavigationRefresher(async () => {
       try {
-        const fresh = await api.schema(pageId);
+        const fresh = await api.schema(needsHome ? "" : pageId);
         queryClient.setQueriesData<Page>({ queryKey: queryKeys.schemas() }, (old) => old && withNavigationOf(old, fresh));
       } catch {
         // The badges on screen stay; the next page load or refresh brings them up to date.
       }
     });
-  }, [api, pageId, queryClient]);
+  }, [api, needsHome, pageId, queryClient]);
 
   // Browser tab: "Page · Panel", and the panel alone while no page is known or after signing out. The next page's name
   // comes with its schema, so the old one stays while it loads.
@@ -190,7 +207,7 @@ export function PanelShell({
   // The design system measures the menu when it mounts, before its items are known, and again when it scrolls. Asked to
   // measure once the items are there, a menu longer than the screen shows "More" and scrolls to the open item.
   const menuRef = useRef<HTMLDivElement>(null);
-  const menuItems = schema.data?.navigation.reduce((count, group) => count + group.items.length, 0) ?? 0;
+  const menuItems = frame?.navigation.reduce((count, group) => count + group.items.length, 0) ?? 0;
   useEffect(() => {
     if (menuItems > 0) menuRef.current?.querySelector("nav")?.dispatchEvent(new Event("scroll"));
   }, [menuItems]);
@@ -218,11 +235,11 @@ export function PanelShell({
   }
 
   const name = me.data?.name ?? "";
-  const panelId = schema.data?.panel.id ?? boot.panel.id;
-  const timezone = schema.data?.panel.timezone ?? boot.panel.timezone;
-  const notifications = schema.data?.notifications;
-  const panels = schema.data?.panels;
-  const panel = schema.data?.panel ?? boot.panel;
+  const panelId = frame?.panel.id ?? boot.panel.id;
+  const timezone = frame?.panel.timezone ?? boot.panel.timezone;
+  const notifications = frame?.notifications;
+  const panels = frame?.panels;
+  const panel = frame?.panel ?? boot.panel;
   const staff = panel.area === "staff";
   const staffBadge = staff && !panel.hide_staff_badge;
   const compact = Boolean(panel.compact_topbar);
@@ -275,7 +292,7 @@ export function PanelShell({
   const clusterSlug =
     pageId !== null ? activeClusterSlug(route, schema.data, schema.isPlaceholderData) : undefined;
   const signedIn = me.data !== undefined;
-  const navigation = schema.data?.navigation ?? [];
+  const navigation = frame?.navigation ?? [];
   return (
     <PanelContext.Provider value={panel}>
       <AppFrame
@@ -303,7 +320,8 @@ export function PanelShell({
                   mark: <PanelLogo brand={boot.panel.brand} tone="frame" mark />,
                 }}
                 groups={toGroups(navigation, base)}
-                current={navKeyOf(route, clusterSlug) ?? ""}
+                // "" is the home page: a page outside the menu needs a key that no item has.
+                current={navKeyOf(route, clusterSlug) ?? "/"}
                 env={environment}
               />
             </div>

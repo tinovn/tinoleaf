@@ -8,6 +8,7 @@ export const en: Text = {
   notFoundText: "The link is wrong, or the record was deleted.",
   forbiddenTitle: "Access denied",
   forbiddenText: "Your account is not allowed to open this page.",
+  goHome: "Go to the home page",
   serverErrorTitle: "Could not load the data",
   serverErrorText: "The server is having a problem. Try again in a few minutes.",
   networkErrorTitle: "Connection lost",

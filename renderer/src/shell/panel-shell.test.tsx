@@ -102,6 +102,63 @@ describe("panel frame", () => {
     expect(document.documentElement.lang).toBe("vi");
   });
 
+  describe("a page the user may not open, or that does not exist", () => {
+    const secret = { message: "Bảng lương tháng 12 is secret" };
+    const refuse =
+      (page: string, status: number): Route =>
+      ({ url }) =>
+        url.pathname === "/admin/_schema" && url.searchParams.get("page") === page ? json(secret, status) : undefined;
+
+    it.each([
+      ["403", "/admin/payroll", [refuse("payroll", 403)], "Không có quyền"],
+      ["404", "/admin/payroll", [refuse("payroll", 404)], "Không tìm thấy trang"],
+      ["no such address", "/admin/a/b/c/d", [], "Không tìm thấy trang"],
+    ])("keeps the whole menu and links to the home page: %s", async (_, path, routes, title) => {
+      const user = userEvent.setup();
+      const { router } = renderPanel(path, routes);
+      await screen.findByText(title);
+      const menu = within(screen.getByRole("navigation", { name: "Menu chính" }));
+      await menu.findByRole("link", { name: /Sản phẩm/ });
+      const items = (fixture("page.shop-dashboard") as Page).navigation.flatMap((group) => group.items);
+      expect(menu.getAllByRole("link")).toHaveLength(items.length);
+      expect(menu.queryByRole("link", { current: "page" })).toBeNull();
+      // Nothing of the refused page: neither the server's words nor a name in the browser tab.
+      expect(document.body.textContent).not.toContain("Bảng lương");
+      expect(document.title).toBe(boot.panel.brand.name);
+
+      const home = screen.getByRole("link", { name: "Về trang chính" });
+      expect(home.getAttribute("href")).toBe("/admin");
+      await user.click(home);
+      expect(router.current()).toBe("/admin");
+      await waitFor(() => expect(screen.queryByText(title)).toBeNull());
+    });
+
+    it("keeps the menu on screen when it is reached from another page", async () => {
+      const { router } = renderPanel("/admin/products", [refuse("payroll", 403)]);
+      const menu = within(await screen.findByRole("navigation", { name: "Menu chính" }));
+      await menu.findByRole("link", { name: /Sản phẩm/ });
+      const gone: number[] = [];
+      const watch = new MutationObserver(() => gone.push(menu.queryAllByRole("link").length));
+      watch.observe(document.body, { childList: true, subtree: true });
+      act(() => router.navigate("/admin/payroll"));
+      await screen.findByText("Không có quyền");
+      watch.disconnect();
+      expect(Math.min(...gone)).toBeGreaterThan(0);
+    });
+
+    it("asks nothing more when the home page itself is refused, or the session is over", async () => {
+      const refusedHome = renderPanel("/admin", [refuse("", 403)]);
+      await screen.findByText("Không có quyền");
+      expect(screen.queryByRole("link", { name: "Về trang chính" })).toBeNull();
+      expect(refusedHome.sent("GET", "_schema")).toHaveLength(1);
+      refusedHome.unmount();
+
+      const over = renderPanel("/admin/payroll", [refuse("payroll", 401)]);
+      await waitFor(() => expect(over.router.current()).toContain("/admin/login"));
+      expect(over.sent("GET", "_schema").map(({ url }) => url.searchParams.get("page"))).toEqual(["payroll"]);
+    });
+  });
+
   it("a staff area may leave the staff badge out of the top bar and keeps its dark frame", async () => {
     const open = (hide: boolean) => {
       const page = structuredClone(fixture("page.shop-products-list")) as Page;

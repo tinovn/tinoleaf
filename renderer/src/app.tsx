@@ -18,7 +18,7 @@ import { PanelShell } from "./shell/panel-shell";
 import type { HostSearch } from "./shell/use-global-search";
 import { useTheme } from "./shell/use-theme";
 import { isAuthRoute, useAppearance } from "./theme/appearance";
-import { pageIdOf, parseRoute, RouterContext, useLocation, type Router } from "./router";
+import { pageHref, pageIdOf, parseRoute, RouterContext, useLocation, type Router } from "./router";
 import { createRouterLink } from "./router-link";
 import type { Boot } from "./schema";
 import { NotFoundState } from "./states/api-error-view";
@@ -111,7 +111,7 @@ export function App({ boot, router, api, queryClient, blocks = NO_BLOCKS, topbar
                     search={search}
                   >
                     <AppBlocksContext.Provider value={blocks}>
-                      {pageId === null ? <NotFoundState /> : <SchemaPage key={pageId} pageId={pageId} />}
+                      {pageId === null ? <NotFoundState home={pageHref(boot.panel.path, "")} /> : <SchemaPage key={pageId} pageId={pageId} />}
                     </AppBlocksContext.Provider>
                   </PanelShell>
                 )}
