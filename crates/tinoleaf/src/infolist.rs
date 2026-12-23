@@ -7,14 +7,14 @@ use serde_json::{Map, Value};
 use crate::column::Relation;
 use crate::entry::{EntrySpec, InfolistEntry};
 use crate::field::format_json_for_read;
+use crate::http::record_title::record_titles;
 use crate::link_url::{checked_link_url, checked_optional_url};
 use crate::panel::Panel;
 use crate::resource::{Resource, resolve_header_actions};
 use crate::schema::{
-    self, Can, ColumnKind, CustomAction, InfolistRecord, NavGroup, Page, PageKind, PageMeta, PanelInfo, ResourceMeta,
-    RowCan,
+    self, Can, CustomAction, InfolistRecord, NavGroup, Page, PageKind, PageMeta, PanelInfo, ResourceMeta, RowCan,
 };
-use crate::table::{Table, TableSpec};
+use crate::table::Table;
 
 /// The read-only record view layout of a resource of model `M`:
 ///
@@ -298,31 +298,6 @@ async fn resolve_relation_titles<U: Send + Sync + 'static>(
     related.titles(user, relation.title, keys).await
 }
 
-/// Resolves the quick-view display title exclusively from the already-projected infolist `data`
-/// (never reading columns omitted from `R::infolist()`), falling back to `"{singular_label} {key}"`.
-fn infolist_title<R: Resource>(
-    table: &TableSpec,
-    entries: &[EntrySpec],
-    data: &Map<String, Value>,
-    key: &str,
-) -> String {
-    let first = table
-        .columns
-        .iter()
-        .find(|column| !matches!(column.schema.kind, ColumnKind::Image { .. }))
-        .filter(|column| column.relation.is_none() && matches!(column.schema.kind, ColumnKind::Text { .. }))
-        .and_then(|column| {
-            entries
-                .iter()
-                .find(|entry| entry.relation.is_none() && entry.source == column.source)
-        })
-        .and_then(|entry| data.get(&entry.schema.name))
-        .filter(|value| !value.is_null())
-        .map(scalar_text)
-        .filter(|title| !title.is_empty());
-    first.unwrap_or_else(|| format!("{} {key}", R::label()))
-}
-
 /// Projects one record of resource `R` into an `InfolistRecord` containing only the declared entries of
 /// `R::infolist`. Relationship titles are loaded through the target resource's `can_view_any` and `query(user)`.
 #[allow(dead_code, reason = "called by the _infolist HTTP endpoint")]
@@ -394,7 +369,11 @@ pub(crate) async fn project_record<R: Resource>(
             can.actions.insert(action.name().to_owned(), allowed);
         }
         (
-            Some(infolist_title::<R>(&table, &spec.entries, &data, &key)),
+            Some(
+                record_titles::<R>(panel, user, std::slice::from_ref(model))
+                    .await?
+                    .remove(0),
+            ),
             if can.trashed {
                 Vec::new()
             } else {

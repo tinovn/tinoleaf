@@ -236,7 +236,7 @@ export type CustomAction = {
    */
   link?: true;
   /**
-   * Safe relative URL computed for the current record; present only in Page.actions for link actions (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
+   * Address of a link action, in Page.actions and Table.header_actions: a safe relative URL (starts with '/', second character not '/'), or, only for an action declared on the page header, an absolute https URL, always with new_tab (schema/v1 1.23). No backslash/whitespace/control characters, max 2048 chars.
    */
   url?: string;
   /**
@@ -463,6 +463,13 @@ export type FilterRuleOp =
   | "past"
   | "upcoming"
   | "next_days";
+/**
+ * Color of an icon tile: it tells kinds apart and says nothing about status (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Hue".
+ */
+export type Hue = "green" | "blue" | "violet" | "amber" | "red" | "teal" | "slate";
 /**
  * Computed value or isolated failure state for one tile in ListKpisData (schema/v1 1.20).
  *
@@ -1006,6 +1013,14 @@ export interface TextColumn {
   searchable?: boolean;
   hide_below?: Breakpoint;
   /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
+  /**
+   * Rows may carry an icon tile before this column in _tile: the first column only (schema/v1 1.23); omitted when false.
+   */
+  tile?: true;
+  /**
    * Name of a column or field of the record, as sent in rows and request bodies.
    */
   description?: string;
@@ -1057,6 +1072,10 @@ export interface NumberColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
   decimals?: Decimals;
   /**
    * Unit after the number, such as cái.
@@ -1089,6 +1108,10 @@ export interface MoneyColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
   currency: Currency;
   /**
    * Digits after the decimal point.
@@ -1126,6 +1149,10 @@ export interface BadgeColumn {
   searchable?: boolean;
   hide_below?: Breakpoint;
   /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
+  /**
    * @minItems 1
    */
   options: [BadgeOption, ...BadgeOption[]];
@@ -1160,6 +1187,10 @@ export interface ToggleColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
   editable?: EditableCellSpec;
 }
 /**
@@ -1176,6 +1207,10 @@ export interface DateColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
   format: "date" | "datetime";
   /**
    * Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false.
@@ -1198,6 +1233,10 @@ export interface ImageColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
   rounded?: "md" | "full";
 }
 /**
@@ -2636,6 +2675,17 @@ export interface Row {
     [k: string]: string;
   };
   /**
+   * Second lines computed for the record, for the columns with note (column name -> note) (schema/v1 1.23).
+   */
+  _notes?: {
+    [k: string]: CellNote;
+  };
+  _tile?: RowTile;
+  /**
+   * The record's name, when its first cell does not say it: a date, a related record, or a title the resource declares (schema/v1 1.23).
+   */
+  _title?: string;
+  /**
    * Opaque record version token emitted when optimistic concurrency checking is enabled and the row can be modified (schema/v1 1.19).
    */
   _version?: string;
@@ -2646,7 +2696,31 @@ export interface Row {
     | {
         [k: string]: string;
       }
+    | {
+        [k: string]: CellNote;
+      }
+    | RowTile
     | undefined;
+}
+/**
+ * Short text under a cell, computed for the record (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CellNote".
+ */
+export interface CellNote {
+  text: string;
+  color?: Color;
+}
+/**
+ * Icon tile before the first cell of a row (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RowTile".
+ */
+export interface RowTile {
+  icon: Icon;
+  hue: Hue;
 }
 /**
  * One named numeric series of a ChartWidget.

@@ -29,6 +29,7 @@ mod panel_check;
 mod password_reset;
 mod profile;
 mod provider;
+mod record_title;
 mod relation_manager;
 pub mod renderer;
 mod request_context;
@@ -76,6 +77,7 @@ pub use panel_check::PanelError;
 pub use password_reset::PasswordReset;
 pub use profile::Profile;
 pub use provider::TinoleafServiceProvider;
+pub use record_title::RecordTitle;
 pub use relation_manager::{BelongsToManyRelation, ForeignKeyColumn, HasManyRelation, RelationManager, TitleColumn};
 pub use renderer::Renderer;
 pub use request_context::RequestContext;
@@ -111,10 +113,10 @@ pub mod prelude {
         Fieldset, FileUpload, FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist,
         InfolistSection, JsonEntry, JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput,
         MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext,
-        PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RelationManager, Repeater, ResolvedPeriod,
-        Resource, ResourceAction, RestoreAction, SavedViews, Section, Select, SelectFilter, SignIn, SignInProvider,
-        SignInRequest, Stat, StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs, TagsInput, TernaryFilter,
-        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When,
-        WidgetContext,
+        PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RecordTitle, RelationManager, Repeater,
+        ResolvedPeriod, Resource, ResourceAction, RestoreAction, SavedViews, Section, Select, SelectFilter, SignIn,
+        SignInProvider, SignInRequest, Stat, StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs,
+        TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput,
+        Untyped, ViewAction, When, WidgetContext,
     };
 }

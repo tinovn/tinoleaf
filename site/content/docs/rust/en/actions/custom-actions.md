@@ -76,7 +76,19 @@ Row link action opening in a new tab in Shop (`OrderResource::table`):
 - **Safe relative URL rule:** URLs must start with `/` (not `//`), contain no `\`, whitespace, or control characters, and be at most `2048` characters (the same rule as `TextColumn::url` and `TextEntry::url`). Invalid URLs are dropped and logged at most once per action per request.
 - **`new_tab()`:** adds `target="_blank" rel="noopener noreferrer"` and screen-reader text announcing a new tab.
 - **Not runnable via `POST _action`:** `POST {path}/_action/{resource}/{name}` for a link action answers `404` immediately, before reading the request body or checking resource permissions.
-- **Scope:** link actions are available only on `Action<M, U>` (`NoInput`), not on `Action::with_input`, `HeaderAction`, or `BulkCustomAction`.
+- **Scope:** link actions are available on `Action<M, U>` and `HeaderAction<U>` without dialog input, not on `with_input` or `BulkCustomAction`.
+
+A `HeaderAction` on a list page or a custom page has no record, so its address is fixed. It may carry a query, for a page of the panel that opens with something ready:
+
+```rust check="HeaderAction,url,can_run"
+HeaderAction::<User>::make("schedule", "Schedule a post")
+    .can_run(|user: &User| user.role == "admin")
+    .url("/admin/calendar?post=new")
+```
+
+- A page of this panel opens in place, without reloading. Other paths of the app load the full page.
+- An `https://` address is allowed here, because it is written in code, and always opens in a new tab.
+- `Panel::check()` refuses anything else: `//host`, `http://`, `javascript:`, addresses with a user name, `\`, white space, or control characters.
 
 ## Mandatory `can_run` and boot-time checks {#boot-checks}
 

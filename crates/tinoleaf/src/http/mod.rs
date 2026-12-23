@@ -17,6 +17,7 @@ pub(crate) mod options;
 pub(crate) mod options_access;
 mod password_reset;
 mod profile;
+pub(crate) mod record_title;
 pub(crate) mod records;
 pub(crate) mod relations;
 pub(crate) mod reorder_access;

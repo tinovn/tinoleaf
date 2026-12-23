@@ -20,6 +20,7 @@ use crate::column::Relation;
 use crate::csv::ExportReport;
 use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
+use crate::http::record_title::record_titles;
 use crate::http::relations::{self, RelationOp, RelationReply};
 use crate::http::support::{fields_and_key, forbidden};
 use crate::http::{actions, cell_edit, csv, options, records, rows, saved_views, search, trash, uploads};
@@ -27,6 +28,7 @@ use crate::infolist::{Infolist, InfolistSpec};
 use crate::link_url::checked_optional_url;
 use crate::list_kpis::ListKpis;
 use crate::panel::Panel;
+use crate::record_title::{RecordTitle, TitlePart};
 use crate::relation_manager::{RelationCheckInfo, RelationManager};
 use crate::schema::{
     ActionResult, Choice, Color, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord, ListKpisData,
@@ -98,6 +100,12 @@ pub trait Resource: Send + Sync + 'static {
     /// String columns searched by panel-wide global search (`⌘K`). Default: empty (excluded from global search).
     fn globally_searchable_columns() -> &'static [Column<Self::Model, String>] {
         &[]
+    }
+
+    /// What names a record on its pages, in breadcrumbs, delete dialogs, row labels and global search. Default: the first
+    /// table column a person can read — text, a date, a label, or the title of a related record — and never a UUID.
+    fn record_title() -> RecordTitle<Self::Model> {
+        RecordTitle::new()
     }
 
     /// Optional secondary line shown under the record title in global search results. Default: `None`.
@@ -205,6 +213,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn infolist(&self) -> InfolistSpec;
     /// Column names searched by panel-wide global search (`⌘K`). Empty when global search is disabled on this resource.
     fn globally_searchable_columns(&self) -> Vec<&'static str>;
+    fn title_relations(&self) -> Vec<Relation>;
     /// Name of the soft-delete timestamp column when soft deletes are enabled on the resource.
     fn soft_delete_column(&self) -> Option<&'static str>;
     /// Metadata for every custom action declared on the table or edit/view page header, for `Panel::check`.
@@ -354,7 +363,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     ) -> BoxFuture<'a, laravel::Result<Vec<Choice>>>;
     fn global_search<'a>(
         &'a self,
-        path: &'a str,
+        panel: &'a Panel<U>,
         user: &'a U,
         q: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<GlobalSearchHit>>>;
@@ -545,6 +554,15 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         R::can_create(user)
     }
 
+    fn title_relations(&self) -> Vec<Relation> {
+        R::record_title()
+            .parts
+            .iter()
+            .filter_map(TitlePart::relation)
+            .cloned()
+            .collect()
+    }
+
     fn has_list_kpis(&self) -> bool {
         R::list_kpis().is_some()
     }
@@ -628,7 +646,9 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
             if !on_view && !can.update {
                 return Err(forbidden());
             }
-            let title = records::title::<R>(&model)?;
+            let title = record_titles::<R>(panel, user, std::slice::from_ref(&model))
+                .await?
+                .remove(0);
             let actions = resolve_header_actions::<R>(user, &model);
             let relations = R::relations()
                 .into_iter()
@@ -864,11 +884,11 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn global_search<'a>(
         &'a self,
-        path: &'a str,
+        panel: &'a Panel<R::User>,
         user: &'a R::User,
         q: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<GlobalSearchHit>>> {
-        Box::pin(search::hits::<R>(path, user, q))
+        Box::pin(search::hits::<R>(panel, user, q))
     }
 
     fn run_relation<'a>(

@@ -79,6 +79,9 @@ pub struct Row {
     /// Colored second lines (column name → note), for the columns with `note` (`schema/v1` 1.23).
     #[serde(rename = "_notes", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub notes: BTreeMap<String, CellNote>,
+    /// The record's name, when its first cell does not say it (`schema/v1` 1.23).
+    #[serde(rename = "_title", default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     /// Icon tile of the column with `tile` (`schema/v1` 1.23).
     #[serde(rename = "_tile", default, skip_serializing_if = "Option::is_none")]
     pub tile: Option<RowTile>,

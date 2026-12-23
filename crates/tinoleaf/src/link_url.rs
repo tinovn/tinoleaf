@@ -26,6 +26,16 @@ pub(crate) fn is_safe_relative_url(url: &str) -> bool {
     !url.chars().any(|c| c == '\\' || c.is_whitespace() || c.is_control())
 }
 
+/// An address a page-header action may declare: a safe relative URL, or an absolute `https://` one without user info.
+pub(crate) fn is_safe_header_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return is_safe_relative_url(url);
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    // The same rule for the rest: no backslash, white space or control character, at most 2048 characters.
+    !host.is_empty() && !host.contains('@') && is_safe_relative_url(&format!("/{}", &rest[..]))
+}
+
 /// Resolves an optional link URL for a model `M`.
 pub(crate) trait UrlResolver<M>: Send + Sync {
     fn resolve(&self, record: &M) -> Option<String>;

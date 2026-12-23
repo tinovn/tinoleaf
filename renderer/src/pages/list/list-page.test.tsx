@@ -11,7 +11,7 @@ import { createSessionGuard } from "../../api/session-guard";
 import { App } from "../../app";
 import { ensureLocaleLoaded } from "../../i18n/registry";
 import { createRouter } from "../../router";
-import type { Boot, Page } from "../../schema";
+import type { Boot, Page, Rows } from "../../schema";
 import { json, renderPanel } from "../../test-utils/render-panel";
 
 const dir = resolve(process.cwd(), "../schema/v1/fixtures");
@@ -82,6 +82,46 @@ describe("list page", () => {
     Object.assign(page.page.resource!, { label: "Kho ảnh", singular_label: "ảnh" });
     renderPanel("/admin/products", [({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined)]);
     expect(await screen.findByText(count)).toBeTruthy();
+  });
+
+  it("names a row by _title in its menu and its delete dialog, never by the key", async () => {
+    const user = userEvent.setup();
+    const page = structuredClone(fixture("page.shop-products-list")) as Page;
+    const rows = structuredClone(fixture("rows.shop-products")) as Rows;
+    page.table!.columns = [{ type: "date", name: "day", label: "Ngày", format: "date" }];
+    rows.data = [{ _key: "bdd77d16-6f0b-4a55-9d43-0d2f7c1be901", _can: { update: true, delete: true }, _title: "Trần Thu Hà, 21/12/2026", day: "2026-12-21" }];
+    renderPanel("/admin/products", [
+      ({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined),
+      ({ url }) => (url.pathname === "/admin/_rows/products" ? json(rows) : undefined),
+    ]);
+    await user.click(await screen.findByRole("button", { name: /Trần Thu Hà, 21\/12\/2026/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Xoá" }));
+    expect((await screen.findByRole("dialog")).textContent).toContain("Trần Thu Hà, 21/12/2026");
+    expect(document.body.textContent).not.toContain("bdd77d16");
+  });
+
+  it("opens links of the page header: in the panel without a page load, elsewhere in a new tab, and never unsafe ones", async () => {
+    const user = userEvent.setup();
+    const page = structuredClone(fixture("page.shop-products-list")) as Page;
+    const link = (name: string, label: string, url: string, new_tab?: true) =>
+      ({ type: "custom", name, label, link: true, url, ...(new_tab && { new_tab }) }) as const;
+    page.table!.header_actions = [
+      link("calendar", "Lịch", "/admin/products?q=moi"),
+      link("guide", "Hướng dẫn", "https://example.com/bai?so=1", true),
+      link("bad", "Xấu", "javascript:alert(1)"),
+      link("host", "Máy khác", "//evil.example"),
+    ];
+    const { router } = renderPanel("/admin/products", [({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined)]);
+    const guide = await screen.findByRole("link", { name: /Hướng dẫn/ });
+    expect([guide.getAttribute("href"), guide.getAttribute("target"), guide.getAttribute("rel")]).toEqual([
+      "https://example.com/bai?so=1",
+      "_blank",
+      "noopener noreferrer",
+    ]);
+    expect(screen.queryByText("Xấu")).toBeNull();
+    expect(screen.queryByText("Máy khác")).toBeNull();
+    await user.click(screen.getByRole("link", { name: "Lịch" }));
+    expect(router.current()).toBe("/admin/products?q=moi");
   });
 
   it("sorting by a column updates the URL and asks _rows again", async () => {

@@ -373,7 +373,7 @@ impl ErasedTableAction {
             fields: action.fields().to_vec(),
             has_can_run: action.has_can_run(),
             has_handle: action.has_handle(),
-            has_url: false,
+            has_url: action.schema().link,
             user_type: (TypeId::of::<U>(), std::any::type_name::<U>()),
             inner: Arc::new(action),
         }

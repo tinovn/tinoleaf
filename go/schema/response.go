@@ -28,7 +28,9 @@ type Row struct {
 	// Notes are colored second lines computed for the record, by column name (schema/v1 1.23).
 	Notes map[string]CellNote `json:"_notes,omitempty"`
 	// Tile is the icon tile before the first cell (schema/v1 1.23).
-	Tile    *RowTile          `json:"_tile,omitempty"`
+	Tile *RowTile `json:"_tile,omitempty"`
+	// Title is the record's name, when its first cell does not say it (schema/v1 1.23).
+	Title   string            `json:"_title,omitempty"`
 	Version string            `json:"_version,omitempty"`
 	Values  map[string]Scalar `json:",embed"`
 }

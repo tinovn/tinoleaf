@@ -116,7 +116,9 @@ pub(crate) async fn custom<R: Resource>(
 ) -> laravel::Result<ActionResult> {
     let action = resolve_resource_action::<R>(name).ok_or_else(not_found)?;
     // Link actions navigate directly via `<a href>` and are never runnable via `POST _action`.
-    if matches!(&action, ResolvedAction::Record(record) if record.is_link()) {
+    if matches!(&action, ResolvedAction::Record(record) if record.is_link())
+        || matches!(&action, ResolvedAction::Header(header) if header.schema().link)
+    {
         return Err(not_found());
     }
     if !R::can_view_any(&user) {

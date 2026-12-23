@@ -32,7 +32,7 @@ import { ActionDialog, actionIcon } from "../../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
 import { ConfirmForceDelete, type ForceDeleteTarget } from "../../actions/confirm-force-delete";
 import { useCsvExport } from "../../actions/export-csv";
-import { buildRowLinkMenuItem, EmptyStateActionButton } from "../../actions/link-action";
+import { buildRowLinkMenuItem, EmptyStateActionButton, HeaderLinkButton } from "../../actions/link-action";
 import { BULK_MAX, redirectHref } from "../../actions/run-bulk-delete";
 import {
   actionButtonKind,
@@ -242,7 +242,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const rowHref = (row: Row) => viewHref(row) ?? editHref(row);
   const primary = table.columns.find((c) => c.type !== "image")?.name ?? table.columns[0]?.name;
   const nameOf = useCallback(
-    (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key),
+    (row: Row) => row._title ?? String(primary && row[primary] !== undefined ? row[primary] : row._key),
     [primary],
   );
   const activeTabSpec = useMemo(
@@ -499,6 +499,8 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     customHeaderActions.length > 0 || table.csv_import || table.csv_export || createButton ? (
       <>
         {customHeaderActions.map((action) => {
+          const kind = actionButtonKind(action.color, "secondary");
+          if (action.link) return <HeaderLinkButton key={action.name} action={action} base={path} kind={kind} />;
           const target = { kind: "header" as const, name: action.label };
           return (
             <Button

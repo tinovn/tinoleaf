@@ -37,5 +37,7 @@ final readonly class Row implements JsonSerializable
         public array $_notes = [],
         /** Icon tile before the first cell (schema/v1 1.23). */
         public ?RowTile $_tile = null,
+        /** The record's name, when its first cell does not say it (schema/v1 1.23). */
+        public ?string $_title = null,
     ) {}
 }

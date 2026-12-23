@@ -11,7 +11,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`.note(|record, today| ..)` on every column** (Rust): a short text under the cell, with an optional color, such as "3 days left". `today` is the date in the panel's time zone. CSV exports leave it out.
 - **`TextColumn::description_related(key, title)`** (Rust): the title of another `belongs_to` record as the second line, such as the company under the customer. Titles load in one query for the page, within what the user may see.
 - **`TextColumn::tile(|record, today| ..)`** (Rust): an icon tile before the first column.
+- **`Resource::record_title()`** (Rust): what names a record on its pages, in breadcrumbs, delete dialogs, row labels, and global search: `RecordTitle::new().related(Report::person_id, Person::name).column(Report::day)` gives "Trần Thu Hà, 21/12/2026".
+- **`HeaderAction::url(..)`** (Rust): a page-header button that opens a path of the app, with its query, or an `https://` address in a new tab. `can_run` still decides who sees it.
 - **Go and PHP:** types for the new `schema/v1` `1.23` fields.
+
+### Changed
+
+- **Rust: records are named by the first column a person can read**, including dates, badge labels, and titles of related records. A UUID or ULID key is never shown; a record with nothing readable is named by its resource alone.
 
 ### Fixed
 

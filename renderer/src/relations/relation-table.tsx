@@ -94,6 +94,7 @@ function toRowsParams(state: ListState): RowsParams {
 }
 
 function rowDisplayName(row: Row, firstColName?: string): string {
+  if (row._title) return row._title;
   const val = firstColName ? row[firstColName] : undefined;
   if (val !== null && val !== undefined && String(val).trim() !== "") return String(val);
   return `#${row._key}`;

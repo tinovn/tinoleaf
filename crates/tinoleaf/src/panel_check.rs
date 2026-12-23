@@ -496,6 +496,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 &table,
             )
             .or_else(fail)?;
+            for relation in &resource.title_relations() {
+                check_relation(slug, relation, &models).or_else(fail)?;
+            }
             let relations = table
                 .columns
                 .iter()
@@ -2531,6 +2534,14 @@ fn check_actions(
             ));
         }
         if action.has_url {
+            if let Some(url) = &action.schema.url
+                && !crate::link_url::is_safe_header_url(url)
+            {
+                return Err(format!(
+                    "{where_label}: `.url(..)` must start with `/` (not `//`) or `https://`, with no `\\`, white space or \
+                     control characters, at most 2048 characters."
+                ));
+            }
             if action.has_handle {
                 return Err(format!(
                     "{where_label}: cannot combine `.url(..)` with `.handle(..)`; remove one of them."

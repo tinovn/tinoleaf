@@ -14,6 +14,7 @@ use laravel::validation::invalid;
 use serde_json::{Map, Number, Value};
 use std::sync::Arc;
 
+use super::record_title::{browser_names_rows, record_titles};
 use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
 use super::{cell_edit, trash, uploads};
 use crate::column::{ColumnSpec, Relation};
@@ -136,6 +137,8 @@ async fn rows_of_inner<R: Resource>(
         true,
     )
     .await?;
+    let mut rows = rows;
+    name_rows::<R>(panel, user, &table, page.items(), &mut rows).await?;
     let mut rows = rows.into_iter();
     let page = page.map(|_| rows.next().expect("one row for each model of the page"));
     let mut payload = serde_json::to_value(page)?;
@@ -145,6 +148,23 @@ async fn rows_of_inner<R: Resource>(
         obj.insert("summaries".to_owned(), serde_json::to_value(summaries)?);
     }
     Ok(payload)
+}
+
+/// Gives each row its record's name, unless the first column of `table` already says it.
+pub(crate) async fn name_rows<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    table: &TableSpec,
+    models: &[R::Model],
+    rows: &mut [Row],
+) -> laravel::Result<()> {
+    if browser_names_rows::<R>(table) {
+        return Ok(());
+    }
+    for (row, title) in rows.iter_mut().zip(record_titles::<R>(panel, user, models).await?) {
+        row.title = Some(title);
+    }
+    Ok(())
 }
 
 struct SummaryRow(Vec<Option<Number>>);
@@ -765,6 +785,7 @@ async fn project_inner<R: Resource>(
                 action_urls,
                 notes,
                 tile,
+                title: None,
                 version,
                 values,
             }

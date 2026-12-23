@@ -562,6 +562,7 @@ impl<R: Resource> ErasedPageTable<R::User> for PageTable<R> {
                 std::collections::BTreeMap::new()
             };
             let mut projected = rows::project::<R>(panel, user, &self.table.columns, page.items()).await?;
+            rows::name_rows::<R>(panel, user, &self.table, page.items(), &mut projected).await?;
             let block_has_view = self.table.schema.actions.contains(&RowAction::View);
             for (row, model) in projected.iter_mut().zip(page.items()) {
                 row.can.view = block_has_view && R::can_view(user, model);

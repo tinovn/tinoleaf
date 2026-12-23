@@ -76,7 +76,19 @@ Action liên kết ở từng dòng đơn hàng mở trong thẻ mới (`OrderRe
 - **Luật URL tương đối an toàn:** URL phải bắt đầu bằng `/` (ký tự thứ hai không phải `/`), không chứa `\`, khoảng trắng hay ký tự điều khiển và dài tối đa `2048` ký tự (cùng một luật với `TextColumn::url` và `TextEntry::url`). URL sai bị bỏ và ghi cảnh báo `warn` tối đa một lần cho mỗi action trong một request.
 - **`new_tab()`:** thêm `target="_blank" rel="noopener noreferrer"` cùng văn bản ẩn cho trình đọc màn hình báo mở thẻ mới.
 - **Không chạy qua `POST _action`:** `POST {path}/_action/{resource}/{tên}` tới một action liên kết trả `404` ngay lập tức, trước khi đọc thân request hay kiểm quyền resource.
-- **Phạm vi:** chỉ hỗ trợ trên `Action<M, U>` (`NoInput`); không dùng cho `Action::with_input`, `HeaderAction` hay `BulkCustomAction`.
+- **Phạm vi:** dùng được trên `Action<M, U>` và `HeaderAction<U>` không có biểu mẫu hộp thoại; không dùng cho `with_input` hay `BulkCustomAction`.
+
+`HeaderAction` ở đầu trang danh sách hoặc trang tuỳ biến không gắn với bản ghi nào nên địa chỉ là cố định. Địa chỉ nhận cả tham số, để mở một trang của panel với việc đã bày sẵn:
+
+```rust check="HeaderAction,url,can_run"
+HeaderAction::<User>::make("schedule", "Lên lịch bài")
+    .can_run(|user: &User| user.role == "admin")
+    .url("/admin/calendar?post=new")
+```
+
+- Trang của chính panel này mở tại chỗ, không tải lại. Đường dẫn khác của ứng dụng thì tải cả trang.
+- Ở đây nhận thêm địa chỉ `https://`, vì địa chỉ viết sẵn trong mã, và luôn mở thẻ mới.
+- `Panel::check()` từ chối mọi dạng khác: `//máy-chủ`, `http://`, `javascript:`, địa chỉ kèm tên người dùng, `\`, khoảng trắng hay ký tự điều khiển.
 
 ## Quy tắc `can_run` bắt buộc và kiểm tra lúc boot {#kiem-tra-boot}
 

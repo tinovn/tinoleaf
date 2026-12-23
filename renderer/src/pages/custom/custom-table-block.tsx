@@ -138,7 +138,7 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
   const rowHref = (row: Row) => viewHref(row) ?? editHref(row);
   const primary = block.table.columns.find((c) => c.type !== "image")?.name ?? block.table.columns[0]?.name;
   const nameOf = useCallback(
-    (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key),
+    (row: Row) => row._title ?? String(primary && row[primary] !== undefined ? row[primary] : row._key),
     [primary],
   );
 

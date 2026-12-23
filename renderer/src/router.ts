@@ -104,6 +104,14 @@ export function isSafeLinkUrl(url: unknown): url is string {
   return true;
 }
 
+/** Address of a page-header link: a safe relative one, or an absolute https one without user info. */
+export function isSafeHeaderUrl(url: unknown): url is string {
+  if (typeof url !== "string" || !url.startsWith("https://")) return isSafeLinkUrl(url);
+  if (!isSafeLinkUrl(`/${url}`) || !URL.canParse(url)) return false;
+  const { protocol, username, password } = new URL(url);
+  return protocol === "https:" && !username && !password;
+}
+
 /**
  * `next` after sign-in: only a path inside the panel (not the login page itself), else null.
  * Rejects other origins, "//host", backslashes and paths that leave the panel after normalising "..".

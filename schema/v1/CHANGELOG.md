@@ -11,6 +11,8 @@ Chỉ thêm, tương thích ngược 100% với `1.0` → `1.22`:
 - **Chữ phụ dưới ô (`*Column.note`, `Row._notes`, `CellNote`):** `note: true` báo cột có thể có chữ phụ; `_notes` là bản đồ tên cột → `{ text, color? }`, chỉ có ở dòng nào có chữ. Máy chủ tính theo ngày hôm nay của panel. CSV không xuất.
 - **Ô icon của dòng (`TextColumn.tile`, `Row._tile`, `RowTile`, `Hue`):** chỉ ở cột đầu; `Hue` để phân biệt loại, không nói lên trạng thái. Icon lạ thì renderer để trống chỗ đó.
 - **Dòng hai lấy từ liên kết khác:** `TextColumn.description` nhận cả khoá dạng `company.name`; người không được xem bản ghi kia thì giá trị là `null`.
+- **Tên bản ghi (`Row._title`):** có khi ô đầu của dòng không tự nói lên tên (ngày, liên kết, hoặc resource tự khai). Renderer dùng thay cho giá trị cột đầu. `PageMeta.title` của trang xem và sửa cùng một tên; không bao giờ chứa khoá dạng UUID hay ULID.
+- **Nút đầu trang là liên kết (`CustomAction.url` trong `Table.header_actions` và `Page.actions` của trang tuỳ biến):** nhận thêm địa chỉ `https://` tuyệt đối, luôn kèm `new_tab`. Action của dòng và của bản ghi vẫn chỉ nhận đường dẫn tương đối. `redirect` sau khi chạy action không đổi luật.
 - Phần khai báo hiện chỉ có ở bản Rust; Go và PHP có kiểu.
 - **Fixture:** thêm `page.row-extras.json` và `rows.row-extras.json`.
 

@@ -6,7 +6,7 @@ import { ExternalLink } from "lucide-react";
 import { isValidElement, type ReactNode } from "react";
 import { Button, type ButtonKind, type ButtonSize, type MenuItem } from "../tino-ui";
 import { useText } from "../i18n";
-import { isSafeLinkUrl } from "../router";
+import { isSafeHeaderUrl, isSafeLinkUrl } from "../router";
 import type { CustomAction, EmptyStateAction, Row } from "../schema";
 import { actionIcon } from "./action-dialog";
 
@@ -74,6 +74,28 @@ export function LinkActionButton({ action, url, kind = "secondary", size }: Link
       rel={action.new_tab ? "noopener noreferrer" : undefined}
     >
       <NativeLinkLabel label={action.label} newTab={action.new_tab} newTabText={t.opensNewTab} />
+    </Button>
+  );
+}
+
+/** Link of a page header, declared in the app's code: a page of the panel opens in place, any other address loads. */
+export function HeaderLinkButton({ action, base, kind = "secondary" }: { action: CustomAction; base: string; kind?: ButtonKind }) {
+  if (!isSafeHeaderUrl(action.url)) return null;
+  if (!action.url.startsWith("/")) return <ExternalHeaderLink action={action} url={action.url} kind={kind} />;
+  const inPanel = action.url === base || ["/", "?"].some((next) => action.url!.startsWith(base + next));
+  if (!inPanel || action.new_tab) return <LinkActionButton action={action} url={action.url} kind={kind} />;
+  return (
+    <Button kind={kind} icon={actionIcon(action.icon, "md")} href={action.url}>
+      {action.label}
+    </Button>
+  );
+}
+
+function ExternalHeaderLink({ action, url, kind }: { action: CustomAction; url: string; kind: ButtonKind }) {
+  const t = useText();
+  return (
+    <Button kind={kind} icon={actionIcon(action.icon, "md")} href={url} target="_blank" rel="noopener noreferrer">
+      <NativeLinkLabel label={action.label} newTab newTabText={t.opensNewTab} />
     </Button>
   );
 }
