@@ -135,6 +135,34 @@ Bật sửa trực tiếp trong ô bằng `Popover` điều khiển (gửi `PATC
 TextColumn::make(Product::name).label("Sản phẩm").editable()
 ```
 
+### `note` {#note}
+
+Hiện một chữ phụ ngắn dưới mỗi ô, tính theo từng bản ghi. `today` là ngày hôm nay theo múi giờ của panel, nên "còn 3 ngày" đúng với người dùng. Trả `None` thì không hiện gì. Mọi loại cột đều có `note`; tệp CSV không xuất chữ này.
+
+```rust check="DateColumn,make,note,CellNote,Color,Danger"
+DateColumn::make(Order::due_on).note(|order: &Order, today| {
+    (order.due_on < today).then(|| CellNote::new("Quá hạn").color(Color::Danger))
+})
+```
+
+### `description_related` {#description-related}
+
+Lấy tên của một bản ghi `belongs_to` khác làm dòng hai. Tên nạp bằng một truy vấn cho cả trang. Người không được xem resource đó thì dòng hai để trống.
+
+```rust check="TextColumn,make,relationship,description_related"
+TextColumn::make(Order::customer_id)
+    .relationship(Customer::name)
+    .description_related(Order::company_id, Company::name)
+```
+
+### `tile` {#tile}
+
+Đặt một ô icon trước mỗi ô, chỉ ở cột đầu của bảng. `Hue` để phân biệt loại; trạng thái thì dùng nhãn.
+
+```rust check="TextColumn,make,tile,Icon,Hue,Cube,Blue"
+TextColumn::make(Product::name).tile(|_: &Product, _| Some((Icon::Cube, Hue::Blue)))
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok"

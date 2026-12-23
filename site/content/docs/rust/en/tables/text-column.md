@@ -135,6 +135,34 @@ Enables inline cell editing via a controlled `Popover` backed by `PATCH {path}/_
 TextColumn::make(Product::name).label("Product").editable()
 ```
 
+### `note` {#note}
+
+Shows a short text under each cell, computed for the record. `today` is the date in the panel's time zone, so "3 days left" is right for its users. Return `None` to show nothing. Every column type has `note`; CSV exports leave it out.
+
+```rust check="DateColumn,make,note,CellNote,Color,Danger"
+DateColumn::make(Order::due_on).note(|order: &Order, today| {
+    (order.due_on < today).then(|| CellNote::new("Overdue").color(Color::Danger))
+})
+```
+
+### `description_related` {#description-related}
+
+Shows the title of another `belongs_to` record as the second line. Titles load in one query for the page. When the user may not list that resource, the line stays empty.
+
+```rust check="TextColumn,make,relationship,description_related"
+TextColumn::make(Order::customer_id)
+    .relationship(Customer::name)
+    .description_related(Order::company_id, Company::name)
+```
+
+### `tile` {#tile}
+
+Puts an icon tile before each cell, on the first column of the table only. A `Hue` tells kinds apart; use a badge for a status.
+
+```rust check="TextColumn,make,tile,Icon,Hue,Cube,Blue"
+TextColumn::make(Product::name).tile(|_: &Product, _| Some((Icon::Cube, Hue::Blue)))
+```
+
 ## Testing {#testing}
 
 ```rust check="get,acting_as,assert_ok"

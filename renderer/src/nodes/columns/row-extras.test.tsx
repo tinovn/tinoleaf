@@ -1,0 +1,51 @@
+// Second lines and icon tiles computed by the server (`_notes`, `_tile`, schema/v1 1.23).
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { vi as viText } from "../../i18n/vi";
+import type { Column, Row } from "../../schema";
+import { DataTable, TinoUIProvider } from "../../tino-ui";
+import type { CellContext } from "./cell-props";
+import { tableColumns } from "./index";
+
+const ctx: CellContext = { text: viText, locale: "vi", timezone: "Asia/Ho_Chi_Minh" };
+const can = { update: false, delete: false };
+
+function draw(columns: Column[], rows: Row[]) {
+  return render(
+    <TinoUIProvider>
+      <DataTable caption="Dịch vụ" columns={tableColumns(columns, ctx).columns} rows={rows} rowKey={(row) => row._key} bare />
+    </TinoUIProvider>,
+  ).container;
+}
+
+describe("row extras", () => {
+  it("draws the note of a cell in its color, beside the description, and nothing without one", () => {
+    draw(
+      [
+        { type: "text", name: "customer", label: "Khách", description: "company", note: true },
+        { type: "date", name: "due", label: "Hạn", format: "date", note: true },
+      ],
+      [
+        { _key: "1", _can: can, customer: "Hà", company: "Lộc Phát", due: "2026-12-27", _notes: { due: { text: "còn 3 ngày", color: "warning" }, customer: { text: "VIP" } } },
+        { _key: "2", _can: can, customer: "Bảo", company: null, due: "2027-05-01" },
+      ],
+    );
+    expect(screen.getByText("còn 3 ngày").className).toContain("text-warn");
+    expect(screen.getByText("VIP").parentElement?.textContent).toBe("Lộc Phát · VIP");
+    const second = screen.getAllByRole("row")[2]!;
+    expect([...second.querySelectorAll("td")].map((cell) => cell.textContent)).toEqual(["Bảo", "01/05/2027"]);
+  });
+
+  it("puts the icon tile before the first cell, and leaves out an icon it does not know", () => {
+    const column: Column = { type: "text", name: "name", label: "Tên", tile: true };
+    const container = draw(
+      [column],
+      [
+        { _key: "1", _can: can, name: "vps-01", _tile: { icon: "cube", hue: "blue" } },
+        { _key: "2", _can: can, name: "la", _tile: { icon: "from-the-future" as "cube", hue: "red" } },
+      ],
+    );
+    expect(container.querySelectorAll(".bg-hue-blue-bg svg")).toHaveLength(1);
+    expect(container.querySelectorAll("tbody svg")).toHaveLength(1);
+  });
+});

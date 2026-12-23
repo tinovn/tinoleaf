@@ -944,6 +944,14 @@
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
         },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
+        },
+        "tile": {
+          "const": true,
+          "description": "Rows may carry an icon tile before this column in _tile: the first column only (schema/v1 1.23); omitted when false."
+        },
         "description": {
           "$ref": "#/$defs/FieldName",
           "description": "Row field shown as a second line."
@@ -1004,6 +1012,10 @@
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
         },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
+        },
         "decimals": {
           "$ref": "#/$defs/Decimals"
         },
@@ -1053,6 +1065,10 @@
         },
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
+        },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
         },
         "currency": {
           "$ref": "#/$defs/Currency"
@@ -1129,6 +1145,10 @@
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
         },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
+        },
         "options": {
           "type": "array",
           "items": {
@@ -1175,6 +1195,10 @@
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
         },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
+        },
         "editable": {
           "$ref": "#/$defs/EditableCellSpec"
         }
@@ -1207,6 +1231,10 @@
         },
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
+        },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
         },
         "format": {
           "enum": [
@@ -1249,6 +1277,10 @@
         },
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
+        },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
         },
         "rounded": {
           "enum": [
@@ -4359,6 +4391,52 @@
       ],
       "additionalProperties": false
     },
+    "Hue": {
+      "enum": [
+        "green",
+        "blue",
+        "violet",
+        "amber",
+        "red",
+        "teal",
+        "slate"
+      ],
+      "description": "Color of an icon tile: it tells kinds apart and says nothing about status (schema/v1 1.23)."
+    },
+    "CellNote": {
+      "type": "object",
+      "description": "Short text under a cell, computed for the record (schema/v1 1.23).",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "color": {
+          "$ref": "#/$defs/Color"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "RowTile": {
+      "type": "object",
+      "description": "Icon tile before the first cell of a row (schema/v1 1.23).",
+      "properties": {
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "hue": {
+          "$ref": "#/$defs/Hue"
+        }
+      },
+      "required": [
+        "icon",
+        "hue"
+      ],
+      "additionalProperties": false
+    },
     "Row": {
       "type": "object",
       "description": "One record of a list: _key, _can, optional media URLs for image columns, optional _urls links for text columns, optional _action_urls for row link actions, and the declared columns only.",
@@ -4400,6 +4478,19 @@
             "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
           },
           "description": "Same-origin relative URLs for row link actions the current user may follow (action slug -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars); a link action absent here is hidden on that row."
+        },
+        "_notes": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/CellNote"
+          },
+          "description": "Second lines computed for the record, for the columns with note (column name -> note) (schema/v1 1.23)."
+        },
+        "_tile": {
+          "$ref": "#/$defs/RowTile"
         },
         "_version": {
           "$ref": "#/$defs/RecordVersion",

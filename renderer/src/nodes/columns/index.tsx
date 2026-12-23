@@ -1,7 +1,8 @@
 // Schema column → tino-ui DataTable column. Columns of an unknown type are left out (http-contract.md §1); the
 // list page reports them with UnsupportedNode.
-import type { Column as TableColumn } from "../../tino-ui";
-import { isKnownColumn, type Column, type Row, type TextColumn, type UnknownNode } from "../../schema";
+import { IconTile, type Column as TableColumn } from "../../tino-ui";
+import { isDuoIconName } from "../../actions/run-custom-action";
+import { isKnownColumn, type Color, type Column, type Row, type TextColumn, type UnknownNode } from "../../schema";
 import { BadgeCell } from "./badge-cell";
 import { cellValue, isEmpty, type CellContext } from "./cell-props";
 import { DateCell } from "./date-cell";
@@ -14,6 +15,12 @@ import { TextCell, truncateGraphemes } from "./text-cell";
 import { ToggleCell } from "./toggle-cell";
 
 export type { CellContext } from "./cell-props";
+
+/** The row's icon tile; an icon this bundle does not know leaves the place empty. */
+function tileOf(row: Row) {
+  const tile = row._tile;
+  return tile && isDuoIconName(tile.icon) ? <IconTile icon={tile.icon} hue={tile.hue} size={36} /> : null;
+}
 
 const HIDE_BELOW = { md: "md", lg: "desk" } as const;
 
@@ -42,6 +49,14 @@ function cellOf(column: Column, row: Row, ctx: CellContext) {
   }
 }
 
+const NOTE_COLOR: Record<Color, string> = {
+  success: "text-ok",
+  warning: "text-warn",
+  danger: "text-bad",
+  info: "text-info",
+  neutral: "",
+};
+
 export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row> {
   const description = column.type === "text" ? column.description : undefined;
   return {
@@ -54,16 +69,22 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
     mono: (column.type === "text" && column.mono) || undefined,
     align: column.type === "toggle" ? "center" : undefined,
     cardLabel: (column.type === "badge" && !column.plain) || column.type === "image" ? false : undefined,
-    sub: description
+    lead: column.type === "text" && column.tile ? tileOf : undefined,
+    sub: description || column.note
       ? (row) => {
-          const value = cellValue(row, description);
-          if (isEmpty(value)) return undefined;
+          const value = description ? cellValue(row, description) : undefined;
+          const note = column.note ? row._notes?.[column.name] : undefined;
+          if (isEmpty(value) && !note) return undefined;
+          const colored = note && <span className={NOTE_COLOR[note.color ?? "neutral"]}>{note.text}</span>;
+          // A note alone is short and never cut: "3 days left" must stay readable in a narrow date column.
+          if (isEmpty(value)) return colored;
           const full = String(value);
           // Zero intrinsic width keeps auto-layout tables from widening the column for long descriptions;
           // min-w-full fills the column width set by the main text so truncate clips with an ellipsis.
           return (
             <span className="block w-0 min-w-full truncate" title={full}>
               {full}
+              {colored && <> · {colored}</>}
             </span>
           );
         }
@@ -112,7 +133,7 @@ export function tableColumns(
     const tableColumn = toTableColumn(column, ctx);
     if (thumbnail && column === second) tableColumn.lead = (row) => cellOf(thumbnail, row, ctx);
     // With a `description` the name already keeps to one line (Column.sub).
-    if (known.length === 0 && column.type === "text" && !column.description) {
+    if (known.length === 0 && column.type === "text" && !column.description && !column.note) {
       tableColumn.cell = withNaturalWidth(column, tableColumn.cell);
     }
     known.push(tableColumn);

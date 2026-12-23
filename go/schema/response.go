@@ -25,9 +25,39 @@ type Row struct {
 	Media      map[string]string `json:"media,omitempty"`
 	URLs       map[string]string `json:"_urls,omitempty"`
 	ActionURLs map[string]string `json:"_action_urls,omitempty"`
-	Version    string            `json:"_version,omitempty"`
-	Values     map[string]Scalar `json:",embed"`
+	// Notes are colored second lines computed for the record, by column name (schema/v1 1.23).
+	Notes map[string]CellNote `json:"_notes,omitempty"`
+	// Tile is the icon tile before the first cell (schema/v1 1.23).
+	Tile    *RowTile          `json:"_tile,omitempty"`
+	Version string            `json:"_version,omitempty"`
+	Values  map[string]Scalar `json:",embed"`
 }
+
+// CellNote is a short text under a cell, computed for the record (schema/v1 1.23).
+type CellNote struct {
+	Text  string `json:"text"`
+	Color Color  `json:"color,omitempty"`
+}
+
+// RowTile is the icon tile before the first cell of a row (schema/v1 1.23).
+type RowTile struct {
+	Icon Icon `json:"icon"`
+	Hue  Hue  `json:"hue"`
+}
+
+// Hue is the color of an icon tile: it tells kinds apart and says nothing about status (schema/v1 1.23).
+type Hue string
+
+// Hues of icon tiles.
+const (
+	HueGreen  Hue = "green"
+	HueBlue   Hue = "blue"
+	HueViolet Hue = "violet"
+	HueAmber  Hue = "amber"
+	HueRed    Hue = "red"
+	HueTeal   Hue = "teal"
+	HueSlate  Hue = "slate"
+)
 
 // PaginatorLink is a single navigation link emitted by the framework paginator.
 type PaginatorLink struct {

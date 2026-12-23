@@ -20,7 +20,7 @@ mod table;
 mod widget;
 
 pub use action::{ActionConfirm, ActionConfirmKind, BulkAction, CustomAction, RowAction};
-pub use common::{Breakpoint, Choice, ChoiceWithDescription, Color, Icon, Locale};
+pub use common::{Breakpoint, Choice, ChoiceWithDescription, Color, Hue, Icon, Locale};
 pub use csv::{CsvExportSpec, CsvImportColumn, CsvImportFailed, CsvImportResult, CsvImportRowError, CsvImportSpec};
 pub use form::{
     ConditionOp, ConditionValue, Field, FieldCondition, FieldKind, FieldSpan, Fieldset, Form, FormTab, RepeaterField,
@@ -43,10 +43,10 @@ pub use profile::{
 };
 pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, RelationManager};
 pub use response::{
-    ActionRequest, ActionResult, BulkActionRequest, CellUpdateRequest, ContextChoices, ContextOption, ErrorBody,
-    FileItem, ForgotPasswordRequest, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus, Options,
-    OptionsRequest, Record, RecordConflictError, RecordInput, ReorderRequest, ResetPasswordRequest, Row, RowCan, Rows,
-    Saved, ValidationError,
+    ActionRequest, ActionResult, BulkActionRequest, CellNote, CellUpdateRequest, ContextChoices, ContextOption,
+    ErrorBody, FileItem, ForgotPasswordRequest, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus,
+    Options, OptionsRequest, Record, RecordConflictError, RecordInput, ReorderRequest, ResetPasswordRequest, Row,
+    RowCan, RowTile, Rows, Saved, ValidationError,
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{

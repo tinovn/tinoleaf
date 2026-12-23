@@ -29,6 +29,9 @@ final readonly class BadgeColumn implements Column, JsonSerializable
         public ?EditableCellSpec $editable = null,
         #[ValueKind('const_true')]
         public bool $plain = false,
+        /** Rows may carry a colored second line for this column (schema/v1 1.23). */
+        #[ValueKind('const_true')]
+        public bool $note = false,
     ) {
         $this->type = self::TYPE;
     }

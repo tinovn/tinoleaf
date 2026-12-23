@@ -33,6 +33,7 @@ mod relation_manager;
 pub mod renderer;
 mod request_context;
 mod resource;
+mod row_extra;
 pub mod saved_views;
 pub mod schema;
 mod search;
@@ -81,9 +82,9 @@ pub use request_context::RequestContext;
 pub use resource::Resource;
 pub use saved_views::SavedViews;
 pub use schema::{
-    Appearance, Choice, ChoiceWithDescription, ColumnSummaryValue, ContextChoices, ContextOption, Corners, LoginHero,
-    Palette, PanelFont, RepeaterItem, SCHEMA_VERSION, SavedViewItem, SavedViewState, SavedViewsCapability,
-    SavedViewsListResponse, SummaryKind, TabCountsResponse, TableCustomizableSpec, TableDensity,
+    Appearance, CellNote, Choice, ChoiceWithDescription, ColumnSummaryValue, ContextChoices, ContextOption, Corners,
+    Hue, LoginHero, Palette, PanelFont, RepeaterItem, SCHEMA_VERSION, SavedViewItem, SavedViewState,
+    SavedViewsCapability, SavedViewsListResponse, SummaryKind, TabCountsResponse, TableCustomizableSpec, TableDensity,
     TablePreferencePayload, TableTabSpec,
 };
 pub use sign_in::{SignIn, SignInProvider, SignInRequest};
@@ -96,11 +97,11 @@ pub use widget::{
 /// `use tinoleaf::prelude::*;` in a resource file.
 pub mod prelude {
     pub use crate::schema::{
-        ActionConfirm, ActionConfirmKind, Appearance, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant,
-        Choice, ChoiceWithDescription, Color, ContextChoices, ContextOption, Corners, DashboardPeriodSpec,
-        FilterFieldKind, FilterFieldSpec, FilterMatch, FilterQuery, FilterRule, FilterRuleOp, Icon, Locale, LoginHero,
-        Palette, PanelFont, PeriodPreset, PeriodPresetKind, RelationCan, RelationKind, RepeaterItem, SortDirection,
-        SummaryKind, TableDensity, WidgetSpan,
+        ActionConfirm, ActionConfirmKind, Appearance, Breakpoint, CellNote, ChartRangeOption, ChartValueFormat,
+        ChartVariant, Choice, ChoiceWithDescription, Color, ContextChoices, ContextOption, Corners,
+        DashboardPeriodSpec, FilterFieldKind, FilterFieldSpec, FilterMatch, FilterQuery, FilterRule, FilterRuleOp, Hue,
+        Icon, Locale, LoginHero, Palette, PanelFont, PeriodPreset, PeriodPresetKind, RelationCan, RelationKind,
+        RepeaterItem, SortDirection, SummaryKind, TableDensity, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, AppEntry, BadgeColumn, BadgeEntry, BooleanEntry,

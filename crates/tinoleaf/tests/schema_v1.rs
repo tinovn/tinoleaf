@@ -1422,6 +1422,8 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
                 sortable: false,
                 searchable: false,
                 hide_below: None,
+                note: false,
+                tile: false,
                 kind: ColumnKind::Text {
                     description: None,
                     mono: false,
@@ -1516,6 +1518,8 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         sortable: false,
         searchable: false,
         hide_below: None,
+        note: false,
+        tile: false,
         kind: ColumnKind::Image { rounded: None },
     };
     let img_col_json = serde_json::to_value(&minimal_img_col).unwrap();
@@ -1531,6 +1535,8 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         sortable: false,
         searchable: false,
         hide_below: Some(Breakpoint::Md),
+        note: false,
+        tile: false,
         kind: ColumnKind::Image {
             rounded: Some(ImageRounded::Full),
         },
@@ -1588,6 +1594,8 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         media: BTreeMap::new(),
         urls: BTreeMap::new(),
         action_urls: BTreeMap::new(),
+        notes: BTreeMap::new(),
+        tile: None,
         version: None,
         values: serde_json::Map::new(),
     };
@@ -1611,6 +1619,8 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         )]),
         urls: BTreeMap::new(),
         action_urls: BTreeMap::new(),
+        notes: BTreeMap::new(),
+        tile: None,
         version: None,
         values: serde_json::Map::from_iter([("name".to_owned(), json!("Bánh kem"))]),
     };
@@ -1696,6 +1706,8 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
         sortable: false,
         searchable: false,
         hide_below: None,
+        note: false,
+        tile: false,
         kind: ColumnKind::Text {
             description: None,
             mono: false,
@@ -1718,6 +1730,8 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
         sortable: false,
         searchable: false,
         hide_below: None,
+        note: false,
+        tile: false,
         kind: ColumnKind::Text {
             description: None,
             mono: false,
@@ -2014,6 +2028,8 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         sortable: false,
         searchable: false,
         hide_below: None,
+        note: false,
+        tile: false,
         kind: ColumnKind::Text {
             description: None,
             mono: false,
@@ -2420,6 +2436,8 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             sortable: false,
             searchable: false,
             hide_below: None,
+            note: false,
+            tile: false,
             kind: ColumnKind::Text {
                 description: None,
                 mono: true,
@@ -2486,6 +2504,8 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             ("long_url".to_owned(), max_url.clone()),
         ]),
         action_urls: BTreeMap::new(),
+        notes: BTreeMap::new(),
+        tile: None,
         version: None,
         values: serde_json::Map::from_iter([("code".to_owned(), json!("10482"))]),
     };
@@ -2773,6 +2793,8 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             ("root".to_owned(), "/".to_owned()),
             ("long-link".to_owned(), max_url.clone()),
         ]),
+        notes: BTreeMap::new(),
+        tile: None,
         version: None,
         values: serde_json::Map::from_iter([("code".to_owned(), json!("10482"))]),
     };
@@ -3892,6 +3914,8 @@ fn v1_19_contract_round_trips_and_rejects_invalid_shapes() {
         media: BTreeMap::new(),
         urls: BTreeMap::new(),
         action_urls: BTreeMap::new(),
+        notes: BTreeMap::new(),
+        tile: None,
         version: Some(version.clone()),
         values: serde_json::Map::from_iter([("name".to_owned(), json!("Cà phê"))]),
     };

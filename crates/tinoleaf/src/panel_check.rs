@@ -499,7 +499,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             let relations = table
                 .columns
                 .iter()
-                .filter_map(|c| c.relation.as_ref())
+                .flat_map(ColumnSpec::relations)
                 .chain(table.filters.iter().filter_map(|f| f.relation.as_ref()))
                 .chain(form.fields.iter().filter_map(|f| f.relation.as_ref()))
                 .chain(infolist.entries.iter().filter_map(|e| e.relation.as_ref()));
@@ -558,7 +558,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             {
                 return fail(format!("widget `{id}` shows {limit} rows; use 1 to 100."));
             }
-            for relation in widget.0.columns().iter().filter_map(|column| column.relation.as_ref()) {
+            for relation in widget.0.columns().iter().flat_map(ColumnSpec::relations) {
                 check_relation(&format!("widget {id}"), relation, &models).or_else(fail)?;
             }
             check_column_limits(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
@@ -1195,6 +1195,12 @@ fn check_table_search(where_table: &str, table: &TableSpec) -> Result<(), String
 }
 
 fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), String> {
+    if let Some(column) = columns.iter().skip(1).find(|column| column.tile.is_some()) {
+        return Err(format!(
+            "{where_table}: `.tile(..)` on column `{}` belongs on the first column of the table.",
+            column.schema.name
+        ));
+    }
     for column in columns {
         if let ColumnKind::Text { limit, link, .. } = column.schema.kind {
             if let Some(limit) = limit
@@ -2413,7 +2419,7 @@ fn check_relation_managers(
                 ));
             }
             check_relation_column(&format!("`{where_rel}` table"), column)?;
-            if let Some(col_rel) = &column.relation {
+            for col_rel in column.relations() {
                 check_relation(&where_rel, col_rel, models)?;
             }
         }
@@ -2905,7 +2911,7 @@ fn check_custom_pages<U: Send + Sync + 'static>(
                         {
                             return Err(format!("widget `{wid}` shows {limit} rows; use 1 to 100."));
                         }
-                        for relation in widget.0.columns().iter().filter_map(|column| column.relation.as_ref()) {
+                        for relation in widget.0.columns().iter().flat_map(ColumnSpec::relations) {
                             check_relation(&format!("widget {wid}"), relation, models)?;
                         }
                         check_column_limits(&format!("widget `{wid}`"), widget.0.columns())?;
@@ -3009,7 +3015,7 @@ fn check_custom_pages<U: Send + Sync + 'static>(
                             ));
                         }
                         check_relation_column(&format!("`{where_block}`"), column)?;
-                        if let Some(rel) = &column.relation {
+                        for rel in column.relations() {
                             check_relation(&where_block, rel, models)?;
                         }
                     }

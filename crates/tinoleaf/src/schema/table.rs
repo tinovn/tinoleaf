@@ -83,6 +83,12 @@ pub struct Column {
     pub searchable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hide_below: Option<Breakpoint>,
+    /// Rows may carry a note for this column in `_notes` (`schema/v1` 1.23); omitted when false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub note: bool,
+    /// Rows may carry an icon tile for this column in `_tile`: the first text column only (`schema/v1` 1.23).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tile: bool,
     #[serde(flatten)]
     pub kind: ColumnKind,
 }

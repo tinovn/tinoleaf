@@ -6,6 +6,14 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.23 · 24/12/2026 · chữ phụ có màu, ô icon của dòng
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.22`:
+- **Chữ phụ dưới ô (`*Column.note`, `Row._notes`, `CellNote`):** `note: true` báo cột có thể có chữ phụ; `_notes` là bản đồ tên cột → `{ text, color? }`, chỉ có ở dòng nào có chữ. Máy chủ tính theo ngày hôm nay của panel. CSV không xuất.
+- **Ô icon của dòng (`TextColumn.tile`, `Row._tile`, `RowTile`, `Hue`):** chỉ ở cột đầu; `Hue` để phân biệt loại, không nói lên trạng thái. Icon lạ thì renderer để trống chỗ đó.
+- **Dòng hai lấy từ liên kết khác:** `TextColumn.description` nhận cả khoá dạng `company.name`; người không được xem bản ghi kia thì giá trị là `null`.
+- Phần khai báo hiện chỉ có ở bản Rust; Go và PHP có kiểu.
+- **Fixture:** thêm `page.row-extras.json` và `rows.row-extras.json`.
+
 ## 1.22 · 23/12/2026 · thứ tự riêng của tab, lọc ngày so với hôm nay, bảng tự tìm, công tắc trên bảng, nhãn chữ thường
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.21`:
 - **Thứ tự riêng của tab (`TableTabSpec.default_sort`):** một `Sort`, thứ tự dòng khi tab đang mở và người dùng chưa bấm cột nào, thay cho `Table.default_sort`; vắng thì theo bảng. Renderer vẽ mũi tên theo thứ tự này. Phần khai báo hiện chỉ có ở bản Rust; Go và PHP có kiểu.

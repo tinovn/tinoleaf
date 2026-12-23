@@ -192,6 +192,10 @@ type TextColumn struct {
 	Link        TextLink          `json:"link,omitempty"`
 	Editable    *EditableCellSpec `json:"editable,omitempty"`
 	Masked      bool              `json:"masked,omitzero"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
+	// Tile: rows may carry an icon tile before this column (schema/v1 1.23).
+	Tile bool `json:"tile,omitzero"`
 }
 
 func (TextColumn) isColumn() {}
@@ -219,6 +223,8 @@ type NumberColumn struct {
 	Suffix     string            `json:"suffix,omitempty"`
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
 	Summaries  []SummaryKind     `json:"summaries,omitempty"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (NumberColumn) isColumn() {}
@@ -247,6 +253,8 @@ type MoneyColumn struct {
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
 	Summaries  []SummaryKind     `json:"summaries,omitempty"`
 	InWords    bool              `json:"in_words,omitzero"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (MoneyColumn) isColumn() {}
@@ -281,6 +289,8 @@ type BadgeColumn struct {
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
 	// Plain shows the label as plain text instead of a colored badge (schema/v1 1.22).
 	Plain bool `json:"plain,omitzero"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (BadgeColumn) isColumn() {}
@@ -305,6 +315,8 @@ type ToggleColumn struct {
 	Searchable bool              `json:"searchable,omitzero"`
 	HideBelow  Breakpoint        `json:"hide_below,omitempty"`
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (ToggleColumn) isColumn() {}
@@ -340,6 +352,8 @@ type DateColumn struct {
 	HideBelow  Breakpoint `json:"hide_below,omitempty"`
 	Format     DateFormat `json:"format"`
 	Lunar      bool       `json:"lunar,omitzero"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (DateColumn) isColumn() {}
@@ -374,6 +388,8 @@ type ImageColumn struct {
 	Searchable bool         `json:"searchable,omitzero"`
 	HideBelow  Breakpoint   `json:"hide_below,omitempty"`
 	Rounded    ImageRounded `json:"rounded,omitempty"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (ImageColumn) isColumn() {}

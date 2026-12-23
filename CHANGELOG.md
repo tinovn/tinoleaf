@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`.note(|record, today| ..)` on every column** (Rust): a short text under the cell, with an optional color, such as "3 days left". `today` is the date in the panel's time zone. CSV exports leave it out.
+- **`TextColumn::description_related(key, title)`** (Rust): the title of another `belongs_to` record as the second line, such as the company under the customer. Titles load in one query for the page, within what the user may see.
+- **`TextColumn::tile(|record, today| ..)`** (Rust): an icon tile before the first column.
+- **Go and PHP:** types for the new `schema/v1` `1.23` fields.
+
 ### Fixed
 
 - **Empty cells come last when a column is sorted from largest to smallest** (Rust, Go, PHP), on PostgreSQL too, in lists, CSV exports, saved views, and related tables. PostgreSQL gets `DESC NULLS LAST`, only for columns that may be NULL. On a large table, declare the index the same way: `(due_on DESC NULLS LAST, id DESC)`.

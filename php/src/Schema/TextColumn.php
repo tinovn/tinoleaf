@@ -30,6 +30,12 @@ final readonly class TextColumn implements Column, JsonSerializable
         public ?EditableCellSpec $editable = null,
         #[ValueKind('const_true')]
         public bool $masked = false,
+        /** Rows may carry a colored second line for this column (schema/v1 1.23). */
+        #[ValueKind('const_true')]
+        public bool $note = false,
+        /** Rows may carry an icon tile before this column (schema/v1 1.23). */
+        #[ValueKind('const_true')]
+        public bool $tile = false,
     ) {
         $this->type = self::TYPE;
     }

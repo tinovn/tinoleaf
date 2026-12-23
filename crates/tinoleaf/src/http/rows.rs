@@ -614,7 +614,11 @@ async fn project_inner<R: Resource>(
     }
 
     let mut related: HashMap<(&'static str, &'static str), HashMap<String, Value>> = HashMap::new();
-    for relation in columns.iter().filter_map(|c| c.relation.as_ref()) {
+    let relations: Vec<&Relation> = columns.iter().flat_map(ColumnSpec::relations).collect();
+    for relation in relations {
+        if related.contains_key(&(relation.foreign_key, relation.title)) {
+            continue;
+        }
         let keys: BTreeSet<String> = rows
             .iter()
             .filter_map(|(fields, _, _, _)| fields.get(relation.foreign_key))
@@ -653,6 +657,17 @@ async fn project_inner<R: Resource>(
     } else {
         HashMap::new()
     };
+    let title_of = |relation: &Relation, fields: &Map<String, Value>| {
+        fields
+            .get(relation.foreign_key)
+            .and_then(|fk| related.get(&(relation.foreign_key, relation.title))?.get(&text(fk)))
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    let today = match columns.iter().any(|c| c.note.is_some() || c.tile.is_some()) {
+        true => Some(laravel::now().in_tz(&panel.timezone)?.date()),
+        false => None,
+    };
     let mut warned_url_columns: HashSet<&str> = HashSet::new();
     Ok(models
         .iter()
@@ -661,6 +676,8 @@ async fn project_inner<R: Resource>(
             let mut values = Map::new();
             let mut media = BTreeMap::new();
             let mut urls = BTreeMap::new();
+            let mut notes = BTreeMap::new();
+            let mut tile = None;
             let masked_row_raws: Vec<&str> = if apply_mask && !mask_by_source.is_empty() {
                 mask_by_source
                     .keys()
@@ -671,12 +688,15 @@ async fn project_inner<R: Resource>(
                 Vec::new()
             };
             for column in columns {
+                if let Some(today) = today {
+                    let note = column.note.as_ref().and_then(|note| note.call(model, today));
+                    if let Some(note) = note.filter(|note| !note.text.trim().is_empty()) {
+                        notes.insert(column.schema.name.clone(), note);
+                    }
+                    tile = tile.or_else(|| column.tile.as_ref()?.call(model, today));
+                }
                 let mut value = match &column.relation {
-                    Some(relation) => fields
-                        .get(relation.foreign_key)
-                        .and_then(|fk| related.get(&(relation.foreign_key, relation.title))?.get(&text(fk)))
-                        .cloned()
-                        .unwrap_or(Value::Null),
+                    Some(relation) => title_of(relation, &fields),
                     None => fields.get(column.source).cloned().unwrap_or(Value::Null),
                 };
                 let mut raw_masked_col: Option<String> = None;
@@ -722,7 +742,10 @@ async fn project_inner<R: Resource>(
                     ..
                 } = &column.schema.kind
                 {
-                    let mut desc_val = fields.get(description).cloned().unwrap_or(Value::Null);
+                    let mut desc_val = match &column.description_relation {
+                        Some(relation) => title_of(relation, &fields),
+                        None => fields.get(description).cloned().unwrap_or(Value::Null),
+                    };
                     if apply_mask
                         && let Some(mode) = mask_by_source.get(description.as_str())
                         && let Value::String(raw) = &desc_val
@@ -740,6 +763,8 @@ async fn project_inner<R: Resource>(
                 media,
                 urls,
                 action_urls,
+                notes,
+                tile,
                 version,
                 values,
             }
