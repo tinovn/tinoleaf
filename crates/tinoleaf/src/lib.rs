@@ -34,6 +34,7 @@ mod resource;
 pub mod saved_views;
 pub mod schema;
 mod search;
+mod sign_in;
 mod table;
 pub mod table_preferences;
 pub mod two_factor;
@@ -81,6 +82,7 @@ pub use schema::{
     SavedViewsListResponse, SummaryKind, TabCountsResponse, TableCustomizableSpec, TableDensity,
     TablePreferencePayload, TableTabSpec,
 };
+pub use sign_in::{SignIn, SignInProvider, SignInRequest};
 pub use table::{Table, TableTab};
 pub use widget::{
     ChartData, ChartSeries, ChartWidget, DashboardPeriod, DashboardWidget, PeriodKind, PeriodQuery, ResolvedPeriod,
@@ -105,8 +107,8 @@ pub mod prelude {
         JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
         NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext, PageTable, Panel,
         PasswordReset, PeriodKind, Profile, Radio, RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction,
-        RestoreAction, SavedViews, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableTab,
-        TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn,
-        TypedInput, Untyped, ViewAction, When, WidgetContext,
+        RestoreAction, SavedViews, Section, Select, SelectFilter, SignIn, SignInProvider, SignInRequest, Stat,
+        StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn,
+        TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When, WidgetContext,
     };
 }

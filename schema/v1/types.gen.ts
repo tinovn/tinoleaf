@@ -635,6 +635,10 @@ export interface Boot {
    * The panel offers "Forgot password?": the login page links to {path}/forgot-password, and POST _forgot-password and _reset-password exist. Omitted when the panel does not offer it (both endpoints then answer 404).
    */
   password_reset?: true;
+  /**
+   * The app checks sign-ins itself (Panel::sign_in): the login page hides "Remember me" and POST _login ignores remember. Omitted when the panel checks the stored password (schema/v1 1.21).
+   */
+  external_sign_in?: true;
 }
 /**
  * One demo account on the login page.

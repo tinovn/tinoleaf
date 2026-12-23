@@ -223,6 +223,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 }
             }
         }
+        if self.login_ip_limit == 0 {
+            return fail("login_ip_limit(0) would refuse every sign-in; pass at least 1.".into());
+        }
         if self.demo_logins.len() > 5 {
             return fail(format!("{} demo logins; at most 5.", self.demo_logins.len()));
         }

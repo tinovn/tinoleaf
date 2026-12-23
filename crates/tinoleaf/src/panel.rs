@@ -15,6 +15,7 @@ use crate::saved_views::SavedViews;
 use crate::schema::{
     Appearance, Brand, ContextPickerRef, DemoLogin, Icon, Locale, LoginHero, PanelArea, PanelInfo, PanelLink,
 };
+use crate::sign_in::{ErasedSignInProvider, SignInProvider};
 use crate::two_factor::TotpSecretCipher;
 use crate::widget::{DashboardPeriod, DashboardWidget};
 
@@ -59,6 +60,8 @@ pub struct Panel<U> {
     pub(crate) profile: Option<Profile>,
     pub(crate) find_user: Option<FindUser<U>>,
     pub(crate) password_reset: Option<PasswordResetSetup<U>>,
+    pub(crate) sign_in: Option<Arc<dyn ErasedSignInProvider<U>>>,
+    pub(crate) login_ip_limit: u32,
     /// The app's cipher for TOTP secrets, set on every panel by the service provider; `None` uses `APP_KEY`.
     pub(crate) totp_cipher: Option<Arc<dyn TotpSecretCipher>>,
 }
@@ -251,6 +254,8 @@ impl<U> Clone for Panel<U> {
             profile: self.profile.clone(),
             find_user: self.find_user,
             password_reset: self.password_reset.clone(),
+            sign_in: self.sign_in.clone(),
+            login_ip_limit: self.login_ip_limit,
             totp_cipher: self.totp_cipher.clone(),
         }
     }
@@ -294,6 +299,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
             profile: None,
             find_user: None,
             password_reset: None,
+            sign_in: None,
+            login_ip_limit: 20,
             totp_cipher: None,
         }
     }
@@ -394,6 +401,26 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn login_guard(mut self, guard: fn(&U) -> bool) -> Self {
         self.login_guard = Some(guard);
+        self
+    }
+
+    /// Checks sign-ins with the app's own `provider` instead of the stored password: see [`SignInProvider`].
+    ///
+    /// One session serves every panel of the same user type, so give each of them the provider, unless its
+    /// users may also sign in with the stored password. It cannot be combined with
+    /// [`Profile::two_factor`](crate::Profile::two_factor) on any of them: the provider asks for the code.
+    #[must_use]
+    pub fn sign_in(mut self, provider: impl SignInProvider<U>) -> Self {
+        self.sign_in = Some(Arc::new(provider));
+        self
+    }
+
+    /// Sign-ins one IP address (an IPv6 /64) may try in 15 minutes over every account, right ones included.
+    /// Default 20. Codes of two-step sign-in are counted apart, under the same limit. Raise it when many people
+    /// share a few addresses, such as an office behind a VPN; the limits by account stay.
+    #[must_use]
+    pub fn login_ip_limit(mut self, attempts: u32) -> Self {
+        self.login_ip_limit = attempts;
         self
     }
 

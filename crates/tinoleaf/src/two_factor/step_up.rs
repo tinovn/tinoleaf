@@ -8,7 +8,7 @@ use laravel::config::cache::StoreConfig;
 use laravel::rate_limit;
 
 use super::TwoFactor;
-use crate::http::auth::{auth_id_text, two_factor_counters, two_factor_limit};
+use crate::http::auth::{auth_id_text, login_ip_limit, two_factor_counters, two_factor_limit};
 use crate::request_context::{self, UsedStep};
 
 /// The answer of [`verify_totp`]. Only `Verified` means the user typed a right code.
@@ -20,8 +20,8 @@ pub enum TotpVerification {
     /// The code was wrong, malformed, not 6 digits (recovery codes are not taken here), or already used,
     /// here or at sign-in.
     Invalid,
-    /// Too many codes were tried for this account or from this address in the last 5 minutes, here and at
-    /// the panel's sign-in together: try again later.
+    /// Too many codes were tried for this account or from this address lately, here and at the panel's sign-in
+    /// together: try again later.
     Locked,
     /// The user has not turned two-step sign-in on.
     NotEnrolled,
@@ -41,8 +41,9 @@ pub enum TotpVerification {
 ///
 /// It shares the panel sign-in's state, so the two cannot be played against each other: a time step used
 /// here is refused at sign-in and the other way round, and every code tried here counts against the same
-/// limits as the second step of the panel's sign-in (5 codes per account and per IP address in 5 minutes),
-/// a right code clearing the account's count. The secret never leaves Tinoleaf.
+/// limits as the second step of the panel's sign-in (5 codes per account in 5 minutes, and
+/// [`login_ip_limit`](crate::Panel::login_ip_limit) per IP address in 15), a right code clearing the account's
+/// count. The secret never leaves Tinoleaf.
 ///
 /// Call it while a panel handles a request (a custom action handler, a create, update or delete hook,
 /// `before_reorder`), for the user signed in to that request: the limits belong to that panel and that
@@ -88,8 +89,11 @@ pub async fn verify_totp<U: Authenticatable>(user: &U, code: &str) -> laravel::R
     // Taken before the code is checked, as at sign-in, so parallel requests cannot all pass a read-only
     // check before a failure is counted.
     let (by_ip, by_account) = two_factor_counters(&scope.request.panel_id, &user_id, scope.request.ip);
-    for counter in [&by_ip, &by_account] {
-        if rate_limit::attempt(counter, two_factor_limit()).await?.is_err() {
+    for (counter, limit) in [
+        (&by_ip, login_ip_limit(scope.login_ip_limit)),
+        (&by_account, two_factor_limit()),
+    ] {
+        if rate_limit::attempt(counter, limit).await?.is_err() {
             return Ok(TotpVerification::Locked);
         }
     }

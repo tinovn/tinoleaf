@@ -212,6 +212,10 @@ pub struct Boot {
     /// The panel offers "Forgot password?" (`Panel::password_reset`); left out when it does not.
     #[serde(default, skip_serializing_if = "is_false")]
     pub password_reset: bool,
+    /// The app checks sign-ins itself (`Panel::sign_in`), so the login page hides "Remember me"; left out
+    /// when it does not.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub external_sign_in: bool,
 }
 
 /// One demo account on the login page of a public demo.
