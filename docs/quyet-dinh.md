@@ -213,3 +213,4 @@ Sếp 21/12: thêm bản cho Laravel PHP, không dựng demo công khai trên `t
 - **Tab có thứ tự riêng không dùng chung với `.reorderable(..)`:** kéo thả chỉ đúng khi dòng nằm theo cột thứ tự.
 - **Phần khai báo chỉ có ở bản Rust**, theo cùng lý do ở §18. Go và PHP có kiểu `TableTabSpec.default_sort`.
 - **Bộ lọc ngày so với hôm nay tính theo ngày, không theo giờ:** `past` là trước hôm nay, `upcoming` là từ hôm nay, nên hai toán tử chia đôi mọi bản ghi có ngày và khớp với các toán tử ngày sẵn có. Có ở cả ba bản vì chúng dùng chung danh sách toán tử; máy chủ đổi chúng thành phép so với ngày cụ thể trước khi dựng câu truy vấn.
+- **`search_using` thay hẳn cách tìm từng cột, không ghép với `.searchable()`:** ghép bằng `or` thì câu vẫn phải bỏ dấu từng dòng và mất chỉ mục, đúng thứ cần tránh. Khai cả hai thì dừng lúc khởi động. Số trên tab vẫn không theo ô tìm: `_tab-counts` không nhận điều kiện từ trình duyệt.

@@ -16,6 +16,23 @@ Gắn `.searchable()` lên các `TextColumn` trực tiếp của model để b�
 - **An toàn và giới hạn độ dài:** các ký tự đại diện của `LIKE` (`%`, `_`, `\`) được thoát tự động trên cả ba hệ để khớp đúng ký tự thật; từ khoá `q` giới hạn tối đa 100 ký tự Unicode (dài hơn trả `422`).
 - **Cột quan hệ `belongs_to`:** cột gắn `.belongs_to(..)` (hoặc `.relationship(..)`) hỗ trợ đầy đủ `.searchable()` và `.sortable()` thông qua subquery tôn trọng `TargetResource::can_view_any(user)` và `TargetResource::query(user)` (không nhân bản dòng, tự ẩn cờ và bỏ qua khi người dùng thiếu quyền xem resource đích). Xem thêm hướng dẫn Cơ sở dữ liệu và tìm kiếm để đánh chỉ mục khoá ngoại và cột tiêu đề cho bảng lớn.
 
+## Câu tìm của riêng bạn {#cau-tim-rieng}
+
+Bỏ dấu từng cột phải đọc mọi dòng nên chậm trên bảng lớn. `Table::search_using` thay cách đó bằng điều kiện của bạn, ví dụ trên một cột `tsvector` có chỉ mục:
+
+```rust check="search_using"
+table.search_using(|query, text| {
+    query.filter(raw!("products.search_index @@ websearch_to_tsquery('simple', {text})"))
+})
+```
+
+- `query` đã có `Resource::query(user)`, trạng thái thùng rác và tab đang mở. Chỉ thêm điều kiện vào đó. Giá trị trong `raw!` luôn được bind, không ghép vào câu SQL.
+- `text` đã cắt khoảng trắng, dài 1 đến 100 ký tự. Ô tìm trống thì hàm không được gọi.
+- Điều kiện áp cho dòng, tổng số, tổng cột và tệp CSV của bảng, kể cả trong quản lý quan hệ và trang tuỳ biến. Số đếm trên tab không phụ thuộc ô tìm.
+- Ô tìm hiện ra dù không cột nào `.searchable()`. Bảng khai cả hai thì ứng dụng không khởi động.
+- Việc bỏ dấu do bạn lo: gộp dấu dữ liệu đã lưu và `text` theo cùng một cách.
+- Tìm chung toàn panel (`globally_searchable_columns`) giữ cách tìm riêng.
+
 ## Bộ lọc `SelectFilter` và `.chips()` {#select-filter}
 
 `SelectFilter::make(Column)` giữ lại những dòng có giá trị cột khớp lựa chọn:

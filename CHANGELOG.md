@@ -14,6 +14,7 @@ For apps that read their tables from their own database and write through anothe
 - **`CsvExport::on_exported(hook)`** (Rust): an `async fn(&User, ExportReport)` that runs once the file is complete and before it is sent. `ExportReport` has the row count, whether the masked columns hold full values, and the tab, search, filters, advanced filter, selected keys, and sort in use. When the hook returns an error, no file is sent.
 - **`TableTab::default_sort(column, direction)`** (Rust): the order of the rows while a tab is open and the viewer has not clicked a column. The header arrow follows the open tab. Go and PHP have the type of the new field, `TableTabSpec.default_sort`.
 - **Advanced filters relative to today** (Rust, Go, PHP): date fields can be filtered by "today", "has passed", "is upcoming", and "in the next N days". The server works out today in the panel's timezone; the browser sends only the operator and the number of days. "Upcoming" and "in the next N days" include today.
+- **`Table::search_using(|query, text| ..)`** (Rust): searches a table with your own condition, such as an indexed `tsvector` column, in place of the accent folding of every searchable column. It narrows rows, totals, column summaries, and CSV exports, inside `query(user)`. The search box shows without any `.searchable()` column; a table that has both does not start. Counts on tabs still ignore the search, and the panel-wide search is unchanged. Go and PHP have the type of the new field, `Table.searchable`.
 
 ## [0.4.0] - 2026-12-23
 
