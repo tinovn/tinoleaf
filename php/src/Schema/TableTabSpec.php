@@ -12,6 +12,10 @@ final readonly class TableTabSpec implements JsonSerializable
 {
     use SerializesToSchemaJson;
 
+    /**
+     * @param  ?Sort  $default_sort  Order of the rows while the tab is open and the user has not sorted (schema/v1 1.22);
+     *                               only the Rust version declares it.
+     */
     public function __construct(
         public string $slug,
         public string $label,
@@ -21,5 +25,6 @@ final readonly class TableTabSpec implements JsonSerializable
         public ?Color $badge_color = null,
         #[ValueKind('const_true')]
         public bool $is_all = false,
+        public ?Sort $default_sort = null,
     ) {}
 }

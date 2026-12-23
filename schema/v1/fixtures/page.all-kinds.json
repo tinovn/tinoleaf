@@ -367,7 +367,11 @@
         "label": "Active",
         "icon": "check",
         "badge": true,
-        "badge_color": "success"
+        "badge_color": "success",
+        "default_sort": {
+          "column": "due_on",
+          "direction": "asc"
+        }
       }
     ],
     "default_tab": "all",

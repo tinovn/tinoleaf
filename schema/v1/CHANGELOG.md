@@ -6,6 +6,11 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.22 · 23/12/2026 · thứ tự riêng của tab
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.21`:
+- **Thứ tự riêng của tab (`TableTabSpec.default_sort`):** một `Sort`, thứ tự dòng khi tab đang mở và người dùng chưa bấm cột nào, thay cho `Table.default_sort`; vắng thì theo bảng. Renderer vẽ mũi tên theo thứ tự này. Phần khai báo hiện chỉ có ở bản Rust; Go và PHP có kiểu.
+- **Fixture:** cập nhật `page.all-kinds.json`.
+
 ## 1.21 · 23/12/2026 · màn React của ứng dụng, trang tràn khung, nhóm trang dạng thẻ, màu số đếm, trang chủ theo người dùng
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.20`:
 - **Màn React của ứng dụng (`CustomPageAppBlock`, `AppEntry`, `AppComponentName`, `AppProps`, `InfolistRecord._props`):** thêm khối `{ "type": "app", id, component, props }` vào `CustomPageBlock` và mục `{ "type": "app", name, label?, component }` vào `Entry`. `component` là tên trong sổ đăng ký mà ứng dụng truyền cho `mount({ blocks })`; tên không có trong sổ thì vẽ ô "chưa hỗ trợ", phần còn lại của trang vẫn chạy. `props` là JSON do máy chủ dựng cho đúng người xem; với trang chi tiết thì nằm ở `InfolistRecord._props[name]` (vắng khi infolist không có mục `app`). `AppEntry` luôn chiếm cả hàng, `label` tuỳ chọn.

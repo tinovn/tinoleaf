@@ -48,12 +48,19 @@ export const PER_PAGE = [10, 25, 50, 100] as const;
 
 const defaultPerPage = (table: Table) => table.per_page ?? 25;
 
-const defaultSort = (table: Table): TableState["sort"] =>
-  table.default_sort ? { key: table.default_sort.column, dir: table.default_sort.direction } : null;
-
 export function resolvedDefaultTab(table: Table): string | undefined {
   return (table.tabs?.length ?? 0) > 0 ? (table.default_tab ?? table.tabs?.[0]?.slug) : undefined;
 }
+
+/** The order until the user sorts: the open tab's own (schema v1.22), else the table's. */
+export function defaultSort(table: Table, tab: string | undefined): TableState["sort"] {
+  const slug = tab ?? resolvedDefaultTab(table);
+  const sort = table.tabs?.find((t) => t.slug === slug)?.default_sort ?? table.default_sort;
+  return sort ? { key: sort.column, dir: sort.direction } : null;
+}
+
+const sameSort = (a: TableState["sort"], b: TableState["sort"]) =>
+  (a?.key ?? "") === (b?.key ?? "") && (a?.dir ?? "") === (b?.dir ?? "");
 
 export function defaultFilterValue(filter: Filter): string | undefined {
   if (filter.type === "ternary") {
@@ -86,7 +93,7 @@ export function resetListFilters(state: ListState, table: Table): ListState {
   };
   if (state.view && (table.tabs?.length ?? 0) > 0) {
     next.tab = resolvedDefaultTab(table);
-    next.sort = defaultSort(table);
+    next.sort = defaultSort(table, next.tab);
   }
   delete next.trashed;
   delete next.rules;
@@ -95,14 +102,18 @@ export function resetListFilters(state: ListState, table: Table): ListState {
   return next;
 }
 
-/** Switches to a developer-declared preset tab (`?tab=<slug>`) at page 1, exiting any active saved shortcut. */
+/**
+ * Switches to a developer-declared preset tab (`?tab=<slug>`) at page 1, exiting any active saved shortcut. A column the
+ * user sorted by stays; otherwise the rows take the order of the new tab.
+ */
 export function selectPresetTab(state: ListState, table: Table, slug: string): ListState {
+  const tab = table.tabs?.some((t) => t.slug === slug) ? slug : resolvedDefaultTab(table);
+  const sortedByUser = !state.view && !sameSort(state.sort, defaultSort(table, state.tab));
   const next: ListState = state.view
     ? {
         ...state,
         q: "",
         filters: defaultFilters(table),
-        sort: defaultSort(table),
         page: 1,
         cursor: null,
       }
@@ -111,27 +122,27 @@ export function selectPresetTab(state: ListState, table: Table, slug: string): L
         page: 1,
         cursor: null,
       };
+  if (!sortedByUser) next.sort = defaultSort(table, tab);
   if (state.view) {
     delete next.trashed;
     delete next.rules;
   }
   delete next.view;
   delete next.preview;
-  if ((table.tabs?.length ?? 0) > 0) {
-    next.tab = table.tabs!.some((t) => t.slug === slug) ? slug : resolvedDefaultTab(table);
-  } else {
-    delete next.tab;
-  }
+  if (tab) next.tab = tab;
+  else delete next.tab;
   return next;
 }
 
 /** Restores full list state (`tab`, `q`, `filters`, `rules`, `sort`, `page: 1`, `view`) from a saved shortcut. */
 export function applySavedViewState(current: ListState, table: Table, view: SavedViewItem): ListState {
   const sortable = new Set(table.columns.filter((c) => c.sortable).map((c) => c.name));
+  const tab =
+    view.state.tab && table.tabs?.some((t) => t.slug === view.state.tab) ? view.state.tab : resolvedDefaultTab(table);
   const sort =
     view.state.sort && sortable.has(view.state.sort)
       ? { key: view.state.sort, dir: view.state.dir === "desc" ? ("desc" as const) : ("asc" as const) }
-      : defaultSort(table);
+      : defaultSort(table, tab);
   const declaredFilters = new Set((table.filters ?? []).map((f) => f.name));
   const filters: Record<string, string> = {};
   for (const [name, value] of Object.entries(view.state.filters ?? {})) {
@@ -148,12 +159,7 @@ export function applySavedViewState(current: ListState, table: Table, view: Save
     q: view.state.q ?? "",
     view: view.id,
   };
-  if ((table.tabs?.length ?? 0) > 0) {
-    next.tab =
-      view.state.tab && table.tabs!.some((t) => t.slug === view.state.tab)
-        ? view.state.tab
-        : resolvedDefaultTab(table);
-  }
+  if (tab) next.tab = tab;
   if (view.state.rules && (table.advanced_filters?.length ?? 0) > 0) {
     const parsed = parseFilterQuery(JSON.stringify(view.state.rules), table);
     if (parsed) next.rules = parsed;
@@ -188,12 +194,7 @@ export function listStateToSavedViewState(
   }
 
   const sortable = new Set(table.columns.filter((c) => c.sortable).map((c) => c.name));
-  const fallbackSort = defaultSort(table);
-  if (
-    state.sort &&
-    sortable.has(state.sort.key) &&
-    (state.sort.key !== fallbackSort?.key || state.sort.dir !== fallbackSort?.dir)
-  ) {
+  if (state.sort && sortable.has(state.sort.key) && !sameSort(state.sort, defaultSort(table, state.tab))) {
     out.sort = state.sort.key;
     out.dir = state.sort.dir;
   }
@@ -281,17 +282,14 @@ export function isListStateDirtyFromBaseline(
     if (state.q.trim() !== baseline.q.trim()) return true;
     if (!sameFilters(state.filters, baseline.filters, table)) return true;
     if ((serializeFilterQuery(state.rules) ?? "") !== (serializeFilterQuery(baseline.rules) ?? "")) return true;
-    if ((state.sort?.key ?? "") !== (baseline.sort?.key ?? "") || (state.sort?.dir ?? "") !== (baseline.sort?.dir ?? "")) {
-      return true;
-    }
+    if (!sameSort(state.sort, baseline.sort)) return true;
     return Boolean(state.trashed);
   }
   if (state.q.trim() !== "") return true;
   if (state.trashed) return true;
   if (state.rules && state.rules.rules.length > 0) return true;
   if (!sameFilters(state.filters, defaultFilters(table), table)) return true;
-  const fallbackSort = defaultSort(table);
-  return (state.sort?.key ?? "") !== (fallbackSort?.key ?? "") || (state.sort?.dir ?? "") !== (fallbackSort?.dir ?? "");
+  return !sameSort(state.sort, defaultSort(table, state.tab));
 }
 
 export function hasMissingDefaultFilters(params: URLSearchParams, table: Table): boolean {
@@ -327,10 +325,12 @@ export function setPreviewKey(state: ListState, key: string | null | undefined):
 export function readListState(params: URLSearchParams, table: Table): ListState {
   const sortable = new Set(table.columns.filter((c) => c.sortable).map((c) => c.name));
   const sortKey = params.get("sort");
+  const rawTab = params.get("tab");
+  const tab = rawTab && table.tabs?.some((t) => t.slug === rawTab) ? rawTab : resolvedDefaultTab(table);
   const sort =
     sortKey && sortable.has(sortKey)
       ? { key: sortKey, dir: params.get("dir") === "desc" ? ("desc" as const) : ("asc" as const) }
-      : defaultSort(table);
+      : defaultSort(table, tab);
   const page = Number.parseInt(params.get("page") ?? "", 10);
   const perPage = Number(params.get("per_page"));
   const filters: Record<string, string> = {};
@@ -358,10 +358,7 @@ export function readListState(params: URLSearchParams, table: Table): ListState 
   }
   const rules = parseFilterQuery(params.get("rules"), table);
   if (rules) state.rules = rules;
-  if ((table.tabs?.length ?? 0) > 0) {
-    const rawTab = params.get("tab");
-    state.tab = rawTab && table.tabs!.some((t) => t.slug === rawTab) ? rawTab : resolvedDefaultTab(table);
-  }
+  if (tab) state.tab = tab;
   if (table.saved_views) {
     const rawView = params.get("view")?.trim();
     if (rawView) state.view = rawView;
@@ -396,8 +393,7 @@ export function writeListState(state: ListState, table: Table, keep?: URLSearchP
     }
   }
   if (state.q.trim()) next.set("q", state.q);
-  const fallback = defaultSort(table);
-  if (state.sort && (state.sort.key !== fallback?.key || state.sort.dir !== fallback?.dir)) {
+  if (state.sort && !sameSort(state.sort, defaultSort(table, state.tab))) {
     next.set("sort", state.sort.key);
     next.set("dir", state.sort.dir);
   }
@@ -434,11 +430,14 @@ export function writeListState(state: ListState, table: Table, keep?: URLSearchP
 }
 
 export function toRowsParams(state: ListState, table?: Table): RowsParams {
+  // A default order may be on a column that is not shown or cannot be sorted: the server refuses its name in `sort`
+  // and orders by it on its own.
+  const sort = table && !table.columns.some((c) => c.sortable && c.name === state.sort?.key) ? null : state.sort;
   const params: RowsParams = {
     page: state.page,
     per_page: state.pageSize,
-    sort: state.sort?.key,
-    dir: state.sort?.dir,
+    sort: sort?.key,
+    dir: sort?.dir,
     // Spaces at either end are not part of the search (and do not make a second request).
     q: state.q.trim(),
     filter: state.filters,

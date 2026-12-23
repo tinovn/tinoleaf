@@ -1903,6 +1903,14 @@ export interface TableTabSpec {
    * Marks the unfiltered 'all records' tab (does not narrow R::query(user)). Omitted when false.
    */
   is_all?: true;
+  default_sort?: Sort1;
+}
+/**
+ * Order of the rows while this tab is open and the user has not sorted by a column, instead of Table.default_sort (schema/v1 1.22). Absent = the order of the table.
+ */
+export interface Sort1 {
+  column: FieldName;
+  direction: SortDirection;
 }
 /**
  * Capability flags for user-saved shortcuts on a table; present only when both the panel and the table enable saved_views.

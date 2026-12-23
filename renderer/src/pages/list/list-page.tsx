@@ -66,6 +66,7 @@ import { ListKpiHeader } from "./list-kpi-header";
 import { buildSummaryTableFooter, hasSummaryColumns, summaryTableClassName } from "./selection-summary-bar";
 import { ShortcutsBar, useSavedViews } from "./shortcuts-bar";
 import {
+  defaultSort,
   PER_PAGE,
   resetListFilters,
   resolveSavedViewVisibleColumns,
@@ -728,7 +729,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
             onClearFilters={() => setState(resetListFilters(state, table), { replace: true })}
             total={rows.data?.total ?? 0}
             pageSizes={PER_PAGE}
-            sortRequired={Boolean(table.default_sort) && !table.reorderable}
+            sortRequired={Boolean(defaultSort(table, state.tab)) && !table.reorderable}
             loading={rows.isPending}
             error={rows.isError ? <ApiErrorView error={rows.error} onRetry={() => void rows.refetch()} /> : undefined}
             empty={

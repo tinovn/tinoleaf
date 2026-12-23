@@ -202,7 +202,8 @@ impl<M: Model> Table<M> {
         self
     }
 
-    /// Order of the rows until the user sorts. Default: by key, newest first.
+    /// Order of the rows until the user sorts. Default: by key, newest first. A tab can have its own
+    /// ([`TableTab::default_sort`]).
     #[must_use]
     pub fn default_sort<T>(mut self, column: Column<M, T>, direction: SortDirection) -> Self {
         self.default_sort = Some(Sort {
@@ -383,13 +384,15 @@ impl<M: Model> Table<M> {
         if let (Some(state), Some(action)) = (&mut empty_state, &self.empty_action) {
             state.action = Some(action.clone());
         }
-        if let Some(sort) = &mut self.default_sort
-            && let Some(rel_col) = self
+        let tab_sorts = self.tabs.iter_mut().filter_map(|tab| tab.schema.default_sort.as_mut());
+        for sort in self.default_sort.iter_mut().chain(tab_sorts) {
+            if let Some(rel_col) = self
                 .columns
                 .iter()
                 .find(|c| c.relation.is_some() && c.schema.sortable && c.source == sort.column)
-        {
-            sort.column = rel_col.schema.name.clone();
+            {
+                sort.column = rel_col.schema.name.clone();
+            }
         }
         let explicit_advanced_names: Vec<String> = self
             .explicit_advanced_filters
@@ -660,12 +663,9 @@ impl TableSpec {
             {
                 col_schema.sortable = false;
                 col_schema.searchable = false;
-                if table
-                    .default_sort
-                    .as_ref()
-                    .is_some_and(|sort| sort.column == col_schema.name || sort.column == spec.source)
-                {
-                    table.default_sort = None;
+                let tab_sorts = table.tabs.iter_mut().map(|tab| &mut tab.default_sort);
+                for default_sort in std::iter::once(&mut table.default_sort).chain(tab_sorts) {
+                    default_sort.take_if(|sort| sort.column == col_schema.name || sort.column == spec.source);
                 }
             }
         }
@@ -871,6 +871,8 @@ impl ErasedTabQuery {
 #[derive(Clone, Debug)]
 pub(crate) struct TabSpec {
     pub(crate) schema: TableTabSpec,
+    /// The model column of `schema.default_sort`, for the server's `order by`.
+    pub(crate) default_sort_column: Option<&'static str>,
     pub(crate) query: Option<ErasedTabQuery>,
 }
 
@@ -918,7 +920,9 @@ impl<M: Model> TableTab<M, ()> {
                     badge: false,
                     badge_color: None,
                     is_all: true,
+                    default_sort: None,
                 },
+                default_sort_column: None,
                 query: None,
             },
             marker: PhantomData,
@@ -940,7 +944,9 @@ impl<M: Model, U> TableTab<M, U> {
                     badge: false,
                     badge_color: None,
                     is_all: false,
+                    default_sort: None,
                 },
+                default_sort_column: None,
                 query: None,
             },
             marker: PhantomData,
@@ -958,6 +964,18 @@ impl<M: Model, U> TableTab<M, U> {
     #[must_use]
     pub fn icon(mut self, icon: Icon) -> Self {
         self.spec.schema.icon = Some(icon);
+        self
+    }
+
+    /// Order of the rows while this tab is open and the user has not sorted by a column (`schema/v1` 1.22),
+    /// instead of [`Table::default_sort`]. A column the user sorts by wins, and stays when they change tab.
+    #[must_use]
+    pub fn default_sort<T>(mut self, column: Column<M, T>, direction: SortDirection) -> Self {
+        self.spec.schema.default_sort = Some(Sort {
+            column: column.name().to_owned(),
+            direction,
+        });
+        self.spec.default_sort_column = Some(column.name());
         self
     }
 

@@ -697,6 +697,9 @@ type TableTabSpec struct {
 	Badge      bool   `json:"badge,omitzero"`
 	BadgeColor Color  `json:"badge_color,omitempty"`
 	IsAll      bool   `json:"is_all,omitzero"`
+	// DefaultSort is the order of the rows while the tab is open and the user has not sorted, instead of
+	// Table.DefaultSort (schema/v1 1.22). Only the Rust version declares it.
+	DefaultSort *Sort `json:"default_sort,omitempty"`
 }
 
 // SavedViewsCapability holds capability flags for user-saved shortcuts on Table.saved_views (schema/v1 1.16).

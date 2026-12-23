@@ -5810,6 +5810,10 @@
         "is_all": {
           "const": true,
           "description": "Marks the unfiltered 'all records' tab (does not narrow R::query(user)). Omitted when false."
+        },
+        "default_sort": {
+          "$ref": "#/$defs/Sort",
+          "description": "Order of the rows while this tab is open and the user has not sorted by a column, instead of Table.default_sort (schema/v1 1.22). Absent = the order of the table."
         }
       },
       "required": [

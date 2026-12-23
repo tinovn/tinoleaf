@@ -439,7 +439,7 @@ pub struct TablePreferencePayload {
 }
 
 /// One developer-defined preset tab in a table's shortcuts bar (`schema/v1` 1.16).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TableTabSpec {
     pub slug: String,
@@ -460,6 +460,10 @@ pub struct TableTabSpec {
         deserialize_with = "deserialize_const_true"
     )]
     pub is_all: bool,
+    /// Order of the rows while the tab is open and the user has not sorted, instead of `Table.default_sort`
+    /// (`schema/v1` 1.22).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_sort: Option<Sort>,
 }
 
 /// Capability flags for user-saved shortcuts on `Table.saved_views` (`schema/v1` 1.16).

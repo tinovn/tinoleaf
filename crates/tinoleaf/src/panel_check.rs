@@ -1230,6 +1230,16 @@ fn check_masked_table(where_table: &str, table: &TableSpec) -> Result<(), String
                 "{where_table}: `default_sort` cannot target `.mask_vn_id()` column `{name}`."
             ));
         }
+        if let Some(tab) = table
+            .tabs
+            .iter()
+            .find(|tab| tab.default_sort_column == Some(column.source))
+        {
+            return Err(format!(
+                "{where_table}: tab `{}` `default_sort` cannot target `.mask_vn_id()` column `{name}`.",
+                tab.schema.slug
+            ));
+        }
         if let Some(filter) = table
             .filters
             .iter()
@@ -2258,6 +2268,15 @@ fn check_reorder(
     resource_user: (std::any::TypeId, &'static str),
     table: &TableSpec,
 ) -> Result<(), String> {
+    if table.reorder.is_some()
+        && let Some(tab) = table.tabs.iter().find(|tab| tab.default_sort_column.is_some())
+    {
+        return Err(format!(
+            "{where_table}: tab `{}` has its own `default_sort`, but `.reorderable(..)` keeps the rows in the order \
+             the users drag them to. Remove one of them.",
+            tab.schema.slug
+        ));
+    }
     if let Some(before) = &table.before_reorder {
         if table.reorder.is_none() {
             return Err(format!(
