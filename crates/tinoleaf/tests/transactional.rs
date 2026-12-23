@@ -20,9 +20,11 @@ use laravel::time::Timestamp;
 use serde_json::{Value, json};
 use tinoleaf::prelude::*;
 
-/// What ran, on which record, and whether a transaction was open. Tests share the process, so each one reads
-/// only the entries of its own records.
-static LOG: LazyLock<Mutex<Vec<(&'static str, String, bool)>>> = LazyLock::new(Mutex::default);
+/// What ran, on which record, and whether a transaction was open.
+type Entry = (&'static str, String, bool);
+
+/// Tests share the process, so each one reads only the entries of its own records.
+static LOG: LazyLock<Mutex<Vec<Entry>>> = LazyLock::new(Mutex::default);
 
 /// `after_commit` runs its work at once outside a transaction, and holds it until the commit inside one.
 async fn in_transaction() -> bool {
