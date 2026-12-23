@@ -5,6 +5,7 @@ use laravel::auth::Authenticatable;
 use laravel::model::Model;
 use serde_json::Value;
 
+use crate::content_sources::ContentSources;
 use crate::custom_page::CustomPage;
 use crate::password_reset::{PasswordReset, PasswordResetSetup, ResetUsers};
 use crate::profile::Profile;
@@ -63,6 +64,7 @@ pub struct Panel<U> {
     pub(crate) password_reset: Option<PasswordResetSetup<U>>,
     pub(crate) sign_in: Option<Arc<dyn ErasedSignInProvider<U>>>,
     pub(crate) login_ip_limit: u32,
+    pub(crate) content_sources: ContentSources,
     /// The app's cipher for TOTP secrets, set on every panel by the service provider; `None` uses `APP_KEY`.
     pub(crate) totp_cipher: Option<Arc<dyn TotpSecretCipher>>,
 }
@@ -319,6 +321,7 @@ impl<U> Clone for Panel<U> {
             password_reset: self.password_reset.clone(),
             sign_in: self.sign_in.clone(),
             login_ip_limit: self.login_ip_limit,
+            content_sources: self.content_sources.clone(),
             totp_cipher: self.totp_cipher.clone(),
         }
     }
@@ -364,6 +367,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             password_reset: None,
             sign_in: None,
             login_ip_limit: 20,
+            content_sources: ContentSources::new(),
             totp_cipher: None,
         }
     }
@@ -484,6 +488,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn login_ip_limit(mut self, attempts: u32) -> Self {
         self.login_ip_limit = attempts;
+        self
+    }
+
+    /// Lets the panel's pages load from more than their own origin, for the app's React components: a WebSocket, a
+    /// PDF in a frame, a QR image. Replaces what an earlier call set. See [`ContentSources`].
+    #[must_use]
+    pub fn content_sources(mut self, sources: ContentSources) -> Self {
+        self.content_sources = sources;
         self
     }
 
