@@ -783,6 +783,15 @@ impl TableSpec {
                     max_length: None,
                     options: None,
                 }),
+                (ColumnKind::Toggle { .. }, FieldKind::Toggle) => Some(EditableCellSpec {
+                    kind: EditableCellKind::Toggle,
+                    required: field.schema.required,
+                    min: None,
+                    max: None,
+                    step: None,
+                    max_length: None,
+                    options: None,
+                }),
                 (ColumnKind::Badge { .. }, FieldKind::Select { options, .. }) => {
                     let choices = col_spec.editable_options.clone().or_else(|| options.clone());
                     Some(EditableCellSpec {

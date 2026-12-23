@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tinoleaf\Tables\Columns;
 
+use Tinoleaf\Schema\EditableCellKind;
+use Tinoleaf\Schema\EditableCellSpec;
 use Tinoleaf\Schema\ToggleColumn as SchemaToggleColumn;
 
-/** Displays a read-only boolean indicator in a table cell. */
+/** Displays a boolean switch in a table cell; ->editable() lets the user press it (schema/v1 1.22). */
 final class ToggleColumn extends Column
 {
     public static function make(string $column): self
@@ -22,6 +24,9 @@ final class ToggleColumn extends Column
             sortable: $this->sortable,
             searchable: false,
             hide_below: $this->hideBelow,
+            editable: $this->resolvedEditable ?? ($this->editable
+                ? new EditableCellSpec(kind: EditableCellKind::Toggle)
+                : null),
         );
     }
 }

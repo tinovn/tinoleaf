@@ -1,7 +1,6 @@
 // Controlled inline cell editing popover (schema v1.15, A4: text, number, money, badge/select).
 // Keeps table rows clean as static text/money/StatusBadge at rest, reveals a subtle dashed frame and pencil affordance
 // on hover/focus, and submits single-field edits to `PATCH {path}/_records/{resource}/{key}/_cell`.
-import { useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -17,7 +16,6 @@ import {
   type Tone,
 } from "../../tino-ui";
 import { isApiError } from "../../api/errors";
-import { queryKeys, useApi } from "../../api/queries";
 import { currencyUnit, formatMoney, formatNumber } from "../../format";
 import {
   joinMoney,
@@ -27,7 +25,7 @@ import {
   positionAfter,
   splitMoney,
 } from "../../form/money-input";
-import { lowerFirst, retryAfterText } from "../../i18n";
+import { lowerFirst } from "../../i18n";
 import type {
   BadgeColumn,
   Color,
@@ -40,6 +38,7 @@ import type {
   TextColumn,
 } from "../../schema";
 import { isEmpty, type CellContext } from "./cell-props";
+import { cellErrorText, useCellSave } from "./cell-save";
 import { truncateGraphemes } from "./text-cell";
 
 export type EditableColumn = TextColumn | NumberColumn | MoneyColumn | BadgeColumn;
@@ -254,27 +253,12 @@ function InlineEditPopoverControl({
           : t.conflictOutOfScope;
         setConflictNotice(t.conflictCellChanged(serverDisplay));
         setHadConflict(true);
-      } else if (isApiError(err, "validation")) {
-        const msg =
-          err.fieldErrors[column.name]?.[0] ??
-          err.fieldErrors.column?.[0] ??
-          Object.values(err.fieldErrors)[0]?.[0] ??
-          t.formInvalid;
-        setError(msg);
-      } else if (isApiError(err, "session-refreshed")) {
-        setError(t.sessionRefreshed);
-      } else if (isApiError(err, "forbidden")) {
-        setError(t.inlineEditForbidden);
       } else if (isApiError(err, "not-found")) {
         setOpen(false);
         toast({ tone: "bad", title: t.notFoundTitle, text: t.notFoundText, duration: 0 });
         onNotFound?.();
-      } else if (isApiError(err, "throttled")) {
-        setError(retryAfterText(t, err.retryAfter));
-      } else if (isApiError(err, "network")) {
-        setError(t.networkErrorText);
       } else {
-        setError(t.inlineEditFailed);
+        setError(cellErrorText(err, column.name, t));
       }
     } finally {
       setSaving(false);
@@ -475,41 +459,14 @@ function InlineEditPopoverControl({
 }
 
 function ServerInlineEditPopover(props: InlineEditPopoverProps) {
-  const api = useApi();
-  const queryClient = useQueryClient();
-  const resourceSlug = props.ctx.resourceSlug!;
-  const [conflictOverride, setConflictOverride] = useState<{
-    baseVersion: string | undefined;
-    token: string;
-  } | null>(null);
-  const expectedVersion =
-    conflictOverride && conflictOverride.baseVersion === props.row._version
-      ? conflictOverride.token
-      : props.row._version;
-
-  const invalidateRows = () => {
-    setConflictOverride(null);
-    void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resourceSlug) });
-  };
-
-  const handleSave = async (nextValue: Scalar) => {
-    await api.updateCell(resourceSlug, props.row._key, {
-      column: props.column.name,
-      value: nextValue,
-      ...(expectedVersion ? { expected_version: expectedVersion } : {}),
-    });
-    setConflictOverride(null);
-    await queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resourceSlug) });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.schemas() });
-  };
-
+  const { save, refresh, acceptVersion } = useCellSave(props.ctx.resourceSlug!, props.row, props.column.name);
   return (
     <InlineEditPopoverControl
       {...props}
-      onSave={handleSave}
-      onNotFound={invalidateRows}
-      onConflictVersion={(token) => setConflictOverride({ baseVersion: props.row._version, token })}
-      onCancelAfterConflict={invalidateRows}
+      onSave={save}
+      onNotFound={refresh}
+      onConflictVersion={acceptVersion}
+      onCancelAfterConflict={refresh}
     />
   );
 }

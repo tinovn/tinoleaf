@@ -45,6 +45,8 @@ pub enum EditableCellKind {
     Number,
     Money,
     Select,
+    /// A switch, saved as soon as it is pressed (`schema/v1` 1.22).
+    Toggle,
 }
 
 /// Inline cell editing specification on a table column, derived from the matching form field.
@@ -93,8 +95,9 @@ impl Column {
             ColumnKind::Text { editable, .. }
             | ColumnKind::Number { editable, .. }
             | ColumnKind::Money { editable, .. }
-            | ColumnKind::Badge { editable, .. } => editable.as_ref(),
-            ColumnKind::Toggle | ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
+            | ColumnKind::Badge { editable, .. }
+            | ColumnKind::Toggle { editable } => editable.as_ref(),
+            ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
         }
     }
 
@@ -103,8 +106,9 @@ impl Column {
             ColumnKind::Text { editable, .. }
             | ColumnKind::Number { editable, .. }
             | ColumnKind::Money { editable, .. }
-            | ColumnKind::Badge { editable, .. } => Some(editable),
-            ColumnKind::Toggle | ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
+            | ColumnKind::Badge { editable, .. }
+            | ColumnKind::Toggle { editable } => Some(editable),
+            ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
         }
     }
 
@@ -115,7 +119,7 @@ impl Column {
             ColumnKind::Number { summaries, .. } | ColumnKind::Money { summaries, .. } => summaries,
             ColumnKind::Text { .. }
             | ColumnKind::Badge { .. }
-            | ColumnKind::Toggle
+            | ColumnKind::Toggle { .. }
             | ColumnKind::Date { .. }
             | ColumnKind::Image { .. } => &[],
         }
@@ -183,8 +187,11 @@ pub enum ColumnKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         editable: Option<EditableCellSpec>,
     },
-    /// Shows a boolean; not editable in the row.
-    Toggle,
+    /// Shows a boolean as a switch, which the user can press on the rows that `editable` allows.
+    Toggle {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        editable: Option<EditableCellSpec>,
+    },
     Date {
         format: DateFormat,
         /// Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (`schema/v1` 1.19); omitted when false.

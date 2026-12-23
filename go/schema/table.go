@@ -141,6 +141,8 @@ const (
 	EditableCellMoney EditableCellKind = "money"
 	// EditableCellSelect edits a BadgeColumn cell using a select input.
 	EditableCellSelect EditableCellKind = "select"
+	// EditableCellToggle edits a ToggleColumn cell with a switch, saved when pressed (schema/v1 1.22).
+	EditableCellToggle EditableCellKind = "toggle"
 )
 
 // EditableCellSpec describes the inline cell editor derived from a column and its matching form field.
@@ -295,11 +297,12 @@ func (c *BadgeColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // ToggleColumn displays a read-only boolean indicator.
 type ToggleColumn struct {
-	Name       string     `json:"name"`
-	Label      string     `json:"label"`
-	Sortable   bool       `json:"sortable,omitzero"`
-	Searchable bool       `json:"searchable,omitzero"`
-	HideBelow  Breakpoint `json:"hide_below,omitempty"`
+	Name       string            `json:"name"`
+	Label      string            `json:"label"`
+	Sortable   bool              `json:"sortable,omitzero"`
+	Searchable bool              `json:"searchable,omitzero"`
+	HideBelow  Breakpoint        `json:"hide_below,omitempty"`
+	Editable   *EditableCellSpec `json:"editable,omitempty"`
 }
 
 func (ToggleColumn) isColumn() {}

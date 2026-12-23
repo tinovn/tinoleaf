@@ -7,6 +7,7 @@ import { cellValue, isEmpty, type CellContext } from "./cell-props";
 import { DateCell } from "./date-cell";
 import { ImageColumn } from "./image-column";
 import { InlineEditPopover, asInlineEditableColumn } from "./inline-edit-popover";
+import { InlineToggle, asInlineToggle } from "./inline-toggle";
 import { MoneyCell } from "./money-cell";
 import { NumberCell } from "./number-cell";
 import { TextCell } from "./text-cell";
@@ -32,6 +33,7 @@ function cellOf(column: Column, row: Row, ctx: CellContext) {
     case "badge":
       return <BadgeCell column={column} value={value} row={row} ctx={ctx} />;
     case "toggle":
+      if (asInlineToggle(column, row, ctx)) return <InlineToggle column={column} value={value} row={row} ctx={ctx} />;
       return <ToggleCell column={column} value={value} row={row} ctx={ctx} />;
     case "date":
       return <DateCell column={column} value={value} row={row} ctx={ctx} />;

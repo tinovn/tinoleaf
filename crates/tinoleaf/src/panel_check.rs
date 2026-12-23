@@ -1469,6 +1469,7 @@ fn check_editable_columns(
         match (&column.schema.kind, &field.schema.kind) {
             (ColumnKind::Text { .. }, FieldKind::Text { .. } | FieldKind::Textarea { .. }) => {}
             (ColumnKind::Number { .. }, FieldKind::Number { .. }) => {}
+            (ColumnKind::Toggle { .. }, FieldKind::Toggle) => {}
             (
                 ColumnKind::Money {
                     currency: col_curr,

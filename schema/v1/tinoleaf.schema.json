@@ -869,7 +869,8 @@
         "text",
         "number",
         "money",
-        "select"
+        "select",
+        "toggle"
       ],
       "description": "Inline cell editor input kind derived from the column and its matching form field."
     },
@@ -1138,7 +1139,7 @@
     },
     "ToggleColumn": {
       "type": "object",
-      "description": "Shows a boolean; not editable in the row.",
+      "description": "Shows a boolean as a switch. Rows whose _can.editable_columns has the column let the user press it (schema/v1 1.22); the others only show it.",
       "properties": {
         "type": {
           "const": "toggle"
@@ -1158,6 +1159,9 @@
         },
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
+        },
+        "editable": {
+          "$ref": "#/$defs/EditableCellSpec"
         }
       },
       "required": [

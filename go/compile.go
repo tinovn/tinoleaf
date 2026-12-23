@@ -827,6 +827,10 @@ func buildEditableCellSpec(cc *compiledColumn, field *compiledField) *schema.Edi
 				Max:      maxPtr,
 			}
 		}
+	case schema.ToggleColumn:
+		if _, ok := field.node.(schema.ToggleField); ok {
+			return &schema.EditableCellSpec{Kind: schema.EditableCellToggle, Required: field.required}
+		}
 	case schema.BadgeColumn:
 		switch fn := field.node.(type) {
 		case schema.SelectField:
@@ -875,6 +879,9 @@ func withColumnEditable(col schema.Column, spec *schema.EditableCellSpec) schema
 	case schema.BadgeColumn:
 		c.Editable = spec
 		return c
+	case schema.ToggleColumn:
+		c.Editable = spec
+		return c
 	default:
 		return col
 	}
@@ -901,6 +908,8 @@ func columnEditableSpec(col schema.Column) *schema.EditableCellSpec {
 	case schema.MoneyColumn:
 		return c.Editable
 	case schema.BadgeColumn:
+		return c.Editable
+	case schema.ToggleColumn:
 		return c.Editable
 	default:
 		return nil

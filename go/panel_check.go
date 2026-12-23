@@ -1526,6 +1526,10 @@ func checkEditableColumns(m *resourceMeta) error {
 			if _, ok := field.node.(schema.NumberField); !ok {
 				return fmt.Errorf("%s: editable column `%s` is incompatible with form field `%s` (kind `%s`).", whereTable, c.name, c.name, fieldKindName(field.node))
 			}
+		case schema.ToggleColumn:
+			if _, ok := field.node.(schema.ToggleField); !ok {
+				return fmt.Errorf("%s: editable column `%s` is incompatible with form field `%s` (kind `%s`).", whereTable, c.name, c.name, fieldKindName(field.node))
+			}
 		case schema.MoneyColumn:
 			fldNode, ok := field.node.(schema.MoneyField)
 			if !ok {

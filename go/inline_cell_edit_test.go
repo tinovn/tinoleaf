@@ -205,7 +205,7 @@ func cellItemResource() *tinoleaf.Resource[CellItem, User] {
 						),
 				).
 				Column(tinoleaf.NewTextColumn(&p.PromoNote).Label("Ghi chú KM").Editable()).
-				Column(tinoleaf.NewToggleColumn(&p.OnSale).Label("Khuyến mãi")).
+				Column(tinoleaf.NewToggleColumn(&p.OnSale).Label("Khuyến mãi").Editable()).
 				EditAction().
 				DeleteAction().
 				RestoreAction().
@@ -246,7 +246,7 @@ func cellItemResource() *tinoleaf.Resource[CellItem, User] {
 						Option("cancel", "Đã huỷ").
 						Required(),
 				).
-				Field(tinoleaf.NewToggle(&p.OnSale).Label("Khuyến mãi")).
+				Field(tinoleaf.NewToggle(&p.OnSale).Label("Khuyến mãi").DisabledWhen(tinoleaf.WhenEq(&p.Status, "cancel"))).
 				Field(
 					tinoleaf.NewTextInput(&p.PromoNote).
 						Label("Ghi chú KM").
@@ -659,10 +659,10 @@ func TestSchemaAndRowsEmitEditableSpecsAndPerRowEditableColumns(t *testing.T) {
 		t.Fatalf("missing row %s", want)
 		return tinoschema.Row{}
 	}
-	if got, want := byID(normal.ID).Can.EditableColumns, []string{"name", "branch", "price", "stock", "status"}; !reflect.DeepEqual(got, want) {
+	if got, want := byID(normal.ID).Can.EditableColumns, []string{"name", "branch", "price", "stock", "status", "on_sale"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("normal row editable_columns = %v, want %v", got, want)
 	}
-	if got, want := byID(saleItem.ID).Can.EditableColumns, []string{"name", "branch", "price", "stock", "status", "promo_note"}; !reflect.DeepEqual(got, want) {
+	if got, want := byID(saleItem.ID).Can.EditableColumns, []string{"name", "branch", "price", "stock", "status", "promo_note", "on_sale"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("sale row editable_columns = %v, want %v", got, want)
 	}
 	if got, want := byID(cancelled.ID).Can.EditableColumns, []string{"name", "branch", "stock", "status"}; !reflect.DeepEqual(got, want) {
@@ -766,7 +766,7 @@ func TestCellPatchEnforcesSecurityOrderCSRFAndValidation(t *testing.T) {
 
 	// 422 on non-editable column, unknown column, or unknown extra property.
 	for _, badBody := range []map[string]any{
-		{"column": "on_sale", "value": true},
+		{"column": "category_id", "value": 1},
 		{"column": "api_token", "value": "x"},
 		{"column": "unknown_col", "value": "x"},
 		{"column": "price", "value": 100, "extra": 1},
@@ -944,4 +944,60 @@ func sendRawCellPatch(t *testing.T, c *laraveltest.Client, u *User, path, rawBod
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	c.ActingAs(u).Do(req).AssertStatus(wantStatus)
+}
+
+func TestToggleCellTurnsOnAndOffAndKeepsTheRulesOfTheForm(t *testing.T) {
+	c := newApp(t, newCellPanel())
+	ctx := c.Context()
+	staffUser := makeCellUser(t, c, cellStaffEmail)
+	viewer := makeCellUser(t, c, cellViewerEmail)
+	cat := Category{Name: "Bánh"}
+	if err := model.Create(ctx, &cat); err != nil {
+		t.Fatal(err)
+	}
+	add := func(status string, owner *int64) int64 {
+		item := CellItem{CategoryID: cat.ID, Name: "Bánh su", Branch: "hn", Price: 45_000, Stock: 10, Status: status, OwnerID: owner}
+		if err := model.Create(ctx, &item); err != nil {
+			t.Fatal(err)
+		}
+		return item.ID
+	}
+	mine, paid := add("new", &staffUser.ID), add("paid", &staffUser.ID)
+	cancelled, theirs := add("cancel", &staffUser.ID), add("new", nil)
+	url := func(id int64) string { return "/admin/_records/cell-items/" + strconv.FormatInt(id, 10) + "/_cell" }
+	body := func(value any) map[string]any { return map[string]any{"column": "on_sale", "value": value} }
+	onSale := func(id int64) bool {
+		item, err := model.Query[CellItem]().Find(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return item.OnSale
+	}
+
+	for _, on := range []bool{true, true, false} {
+		assertSchema(t, "Saved", c.ActingAs(staffUser).PatchJSON(url(mine), body(on)).AssertOK().Body)
+		if got := onSale(mine); got != on {
+			t.Fatalf("on_sale = %v, want %v", got, on)
+		}
+	}
+	// Only true and false are values of a switch.
+	for _, value := range []any{nil, "true", 1} {
+		res := c.ActingAs(staffUser).PatchJSON(url(mine), body(value)).AssertStatus(422)
+		if !strings.Contains(res.Body, "Giá trị phải là đúng hoặc sai.") {
+			t.Fatalf("value %v: %s", value, res.Body)
+		}
+	}
+	// Not allowed: by the policy (403), outside the scope (404), and locked by the form on this record (422).
+	c.ActingAs(viewer).PatchJSON(url(mine), body(true)).AssertForbidden()
+	c.ActingAs(staffUser).PatchJSON(url(paid), body(true)).AssertForbidden()
+	c.ActingAs(staffUser).PatchJSON(url(theirs), body(true)).AssertNotFound()
+	locked := c.ActingAs(staffUser).PatchJSON(url(cancelled), body(true)).AssertStatus(422)
+	if !hasErrorField(t, locked.Body, "on_sale") {
+		t.Fatalf("expected errors.on_sale in %s", locked.Body)
+	}
+	for _, id := range []int64{mine, paid, theirs, cancelled} {
+		if onSale(id) {
+			t.Fatalf("record %d changed", id)
+		}
+	}
 }

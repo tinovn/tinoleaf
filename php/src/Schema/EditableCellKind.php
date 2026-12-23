@@ -11,4 +11,6 @@ enum EditableCellKind: string
     case Number = 'number';
     case Money = 'money';
     case Select = 'select';
+    /** A switch, saved as soon as it is pressed (schema/v1 1.22). */
+    case Toggle = 'toggle';
 }

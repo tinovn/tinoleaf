@@ -139,7 +139,10 @@
       {
         "type": "toggle",
         "name": "enabled",
-        "label": "Enabled"
+        "label": "Enabled",
+        "editable": {
+          "kind": "toggle"
+        }
       },
       {
         "type": "date",

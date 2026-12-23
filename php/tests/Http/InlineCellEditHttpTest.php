@@ -16,6 +16,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\Rule;
 use Tinoleaf\Check\PanelChecker;
 use Tinoleaf\Exceptions\PanelConfigurationException;
@@ -190,12 +191,12 @@ final class InlineCellEditHttpTest extends TestCase
                 'form' => static fn (Form $f): Form => $f->field(MoneyInput::make('price')),
                 'want' => 'incompatible with form field `price` (kind `money`)',
             ],
-            'unsupported_toggle_column' => [
+            'kind_mismatch_toggle_vs_text' => [
                 'table' => static fn (Table $t): Table => $t->column(
                     ToggleColumn::make('on_sale')->editable(),
                 ),
-                'form' => static fn (Form $f): Form => $f->field(Toggle::make('on_sale')),
-                'want' => 'incompatible with form field `on_sale` (kind `toggle`)',
+                'form' => static fn (Form $f): Form => $f->field(TextInput::make('on_sale')),
+                'want' => 'incompatible with form field `on_sale` (kind `text`)',
             ],
             'money_currency_mismatch' => [
                 'table' => static fn (Table $t): Table => $t->column(
@@ -342,7 +343,7 @@ final class InlineCellEditHttpTest extends TestCase
             ],
         ], $byName['status']['editable']);
         $this->assertSame(['kind' => 'text', 'max_length' => 60], $byName['promo_note']['editable']);
-        $this->assertArrayNotHasKey('editable', $byName['on_sale']);
+        $this->assertSame(['kind' => 'toggle'], $byName['on_sale']['editable']);
 
         // Inherited RelationManager table on item view page strips all `editable` specs and row `editable_columns`.
         $itemViewRes = $this->actingAs($admin)->getJson("/admin/_schema?page=cell-items/{$activeId}")->assertOk();
@@ -371,13 +372,13 @@ final class InlineCellEditHttpTest extends TestCase
             $rowsByKey[$row['_key']] = $row;
         }
 
-        // Active item has on_sale=true and status="new" -> all 7 editable columns unlocked.
+        // Active item has on_sale=true and status="new" -> all 8 editable columns unlocked.
         $this->assertSame(
-            ['name', 'sku', 'branch', 'price', 'stock', 'status', 'promo_note'],
+            ['name', 'sku', 'branch', 'price', 'stock', 'status', 'promo_note', 'on_sale'],
             $rowsByKey[(string) $activeId]['_can']['editable_columns'],
         );
 
-        // Cancelled item has status="cancel" (locks price via disabledWhen) and on_sale=false (hides promo_note via visibleWhen).
+        // Cancelled item has status="cancel" (locks price and on_sale via disabledWhen) and on_sale=false (hides promo_note via visibleWhen).
         $this->assertSame(
             ['name', 'sku', 'branch', 'stock', 'status'],
             $rowsByKey[(string) $cancelledId]['_can']['editable_columns'],
@@ -499,7 +500,7 @@ final class InlineCellEditHttpTest extends TestCase
         JsonSchema::assert('ValidationError', (string) $extraKey->getContent());
         $this->assertNotEmpty($extraKey->json('errors.column'));
 
-        foreach (['on_sale', 'api_token', 'does_not_exist'] as $notEditableCol) {
+        foreach (['category_id', 'api_token', 'does_not_exist'] as $notEditableCol) {
             $colErr = $this->actingAs($admin)->patchJson("/admin/_records/cell-items/{$activeId}/_cell", [
                 'column' => $notEditableCol,
                 'value' => 'x',
@@ -648,6 +649,33 @@ final class InlineCellEditHttpTest extends TestCase
             ->assertHeader('X-CSRF-Error', 'token-mismatch');
         JsonSchema::assert('Error', (string) $csrfDenied->getContent());
         $this->assertSame(275000, (int) CellItem::query()->findOrFail($activeId)->price);
+    }
+
+    public function test_toggle_cell_turns_on_and_off_and_keeps_the_rules_of_the_form(): void
+    {
+        $this->registerPanel(self::makeValidPanel());
+        [$admin, , $viewer, , , $activeId, $cancelledId] = $this->seedCellWorld();
+        $press = fn (User $user, int|string $id, mixed $value): TestResponse => $this->actingAs($user)
+            ->patchJson("/admin/_records/cell-items/{$id}/_cell", ['column' => 'on_sale', 'value' => $value]);
+        $onSale = static fn (int|string $id): bool => (bool) CellItem::query()->findOrFail($id)->getAttribute('on_sale');
+
+        foreach ([false, false, true] as $on) {
+            $press($admin, $activeId, $on)->assertOk();
+            $this->assertSame($on, $onSale($activeId));
+        }
+
+        // Only true and false are values of a switch.
+        foreach ([null, 'true', 0] as $value) {
+            $refused = $press($admin, $activeId, $value)->assertStatus(422);
+            $this->assertSame(['Giá trị phải là đúng hoặc sai.'], $refused->json('errors.on_sale'));
+        }
+
+        // Not allowed by the policy (403), and locked by the form on this record (422).
+        $press($viewer, $activeId, false)->assertStatus(403);
+        $locked = $press($admin, $cancelledId, true)->assertStatus(422);
+        $this->assertSame(['Trường này đang bị khoá trên bản ghi hiện tại.'], $locked->json('errors.on_sale'));
+        $this->assertTrue($onSale($activeId));
+        $this->assertFalse($onSale($cancelledId));
     }
 
     private static function makeValidPanel(): Panel
@@ -1014,7 +1042,7 @@ final class CellItemResource extends Resource
                         new Choice('paid', 'Đã thanh toán'),
                     ]),
                 TextColumn::make('promo_note')->label('Ghi chú KM')->editable(),
-                ToggleColumn::make('on_sale')->label('Khuyến mãi'),
+                ToggleColumn::make('on_sale')->label('Khuyến mãi')->editable(),
             ])
             ->editAction()
             ->deleteAction()
@@ -1051,7 +1079,9 @@ final class CellItemResource extends Resource
                 ->option('paid', 'Đã thanh toán')
                 ->option('cancel', 'Đã huỷ')
                 ->required(),
-            Toggle::make('on_sale')->label('Khuyến mãi'),
+            Toggle::make('on_sale')
+                ->label('Khuyến mãi')
+                ->disabledWhen(Condition::eq('status', 'cancel')),
             TextInput::make('promo_note')
                 ->label('Ghi chú KM')
                 ->maxLength(60)

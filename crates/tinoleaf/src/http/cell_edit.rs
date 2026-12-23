@@ -275,6 +275,10 @@ fn validate_cell_scalar(
             }
             _ => Err(invalid_single(col_name, i18n::repeater::expect_string(locale))),
         },
+        EditableCellKind::Toggle => match raw {
+            Value::Bool(on) => Ok(Value::Bool(*on)),
+            _ => Err(invalid_single(col_name, i18n::repeater::expect_bool(locale))),
+        },
         EditableCellKind::Select => match raw {
             Value::Null => {
                 if spec.required {
