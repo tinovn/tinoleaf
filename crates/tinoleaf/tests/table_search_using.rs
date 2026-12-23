@@ -184,7 +184,7 @@ async fn exports_and_the_selected_results_use_the_hook(app: Application) {
 
     let deleted = app
         .post("/admin/_action/goods/bulk_delete")
-        .json(&json!({ "ids": keys(&found) }))
+        .json(json!({ "ids": keys(&found) }))
         .acting_as(&admin)
         .await;
     deleted.assert_ok();
