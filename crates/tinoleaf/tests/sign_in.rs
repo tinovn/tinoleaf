@@ -420,6 +420,10 @@ impl tracing::Subscriber for Log {
 #[laravel::test(app = create)]
 async fn the_password_the_code_and_pending_are_never_logged(app: Application) {
     let log = Log::default();
+    // While one subscriber is registered, `tracing` asks only the thread that reaches an event first whether anyone
+    // listens. The tests beside this one have no subscriber, so they would turn events off for this one too. With a
+    // second one registered, it asks them all.
+    let _second = tracing::Dispatch::new(log.clone());
     let _guard = tracing::subscriber::set_default(log.clone());
     create!(User::factory() { role: "admin", name: "Unreachable", email: "lan@example.com" })
         .await
