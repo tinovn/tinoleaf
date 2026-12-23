@@ -1,17 +1,14 @@
 use laravel::http::{Middleware, Next, Request, Response};
 
-/// The panel's Content Security Policy: no inline script, styles only from the bundle (plus `style`
-/// attributes for runtime values), nothing from other origins, no framing.
-pub(crate) const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self'; \
-     style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; \
-     frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
-
 /// Security headers on every response under the panel's path. Prepended to the `web` group, so it also
 /// covers the errors that the session, CSRF and auth layers return (spike S6), and to the global
 /// middleware, so a `405` of the router has them too. Panel responses are per user, so none is stored
 /// by caches.
+#[derive(Clone)]
 pub(crate) struct SecurityHeaders {
     pub(crate) path: String,
+    /// The panel's Content Security Policy.
+    pub(crate) policy: String,
 }
 
 impl Middleware for SecurityHeaders {
@@ -27,7 +24,7 @@ impl Middleware for SecurityHeaders {
             .get("content-security-policy")
             .and_then(|value| value.to_str().ok())
             .filter(|value| value.contains("sandbox"))
-            .unwrap_or(CONTENT_SECURITY_POLICY)
+            .unwrap_or(&self.policy)
             .to_owned();
         Ok(response.with_headers([
             ("content-security-policy", policy.as_str()),

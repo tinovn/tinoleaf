@@ -559,3 +559,57 @@ async fn staged_files_no_record_took_are_pruned(app: Application) {
     disk.assert_exists(&format!("tinoleaf-staging/{fresh}")).await;
     disk.assert_exists(&format!("tinoleaf-staging/{fresh}.json")).await;
 }
+
+fn app_with_content_sources() -> Application {
+    let provider = TinoleafServiceProvider::<TestRenderer>::new()
+        .panel(|| panel().content_sources(ContentSources::new().connect("wss://chat.example.com").frame("blob:")));
+    common::configure_with(provider).create()
+}
+
+#[laravel::test(app = app_with_content_sources)]
+async fn content_sources_reach_pages_and_errors_but_not_files(app: Application) {
+    let _disk = laravel::storage::manager().fake("local").unwrap();
+    let owner = user("admin").await;
+    let value = staged(&app, &owner, "cover", png(64, 64)).await;
+    let id = value.strip_prefix("upload:").unwrap();
+
+    let shell = app.get("/admin").await;
+    shell.assert_ok();
+    let missing = get(&app, &owner, "/admin/_nothing").await;
+    missing.assert_status(404);
+    let signed_out = app.get("/admin/_me").header("accept", "application/json").await;
+    signed_out.assert_status(401);
+    let wrong_method = app.put("/admin/_me").acting_as(&owner).await;
+    wrong_method.assert_status(405);
+    for response in [&shell, &missing, &signed_out, &wrong_method] {
+        let policy = header(response, "content-security-policy");
+        assert!(
+            policy.contains("connect-src 'self' wss://chat.example.com;"),
+            "{policy}"
+        );
+        assert!(policy.contains("frame-src 'self' blob:"), "{policy}");
+        for kept in ["script-src 'self';", "style-src 'self';", "frame-ancestors 'none';"] {
+            assert!(policy.contains(kept), "{policy}");
+        }
+    }
+
+    let file = get(&app, &owner, &format!("/admin/_uploads/{id}")).await;
+    file.assert_ok();
+    let policy = header(&file, "content-security-policy");
+    assert!(
+        policy.contains("sandbox") && !policy.contains("chat.example.com"),
+        "{policy}"
+    );
+}
+
+#[test]
+fn panel_check_refuses_content_sources_with_bad_syntax() {
+    for bad in ["", "self", "https:; script-src *", "'unsafe-inline'"] {
+        let error = panel()
+            .content_sources(ContentSources::new().connect(bad))
+            .check()
+            .expect_err(bad)
+            .to_string();
+        assert!(error.contains("content_sources: "), "{error}");
+    }
+}

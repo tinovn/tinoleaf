@@ -9,6 +9,7 @@ mod action;
 mod app_component;
 mod column;
 mod commands;
+mod content_sources;
 mod csv;
 mod custom_page;
 mod entry;
@@ -53,6 +54,7 @@ pub use action::{
 pub use column::{
     BadgeColumn, DateColumn, ImageColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn,
 };
+pub use content_sources::ContentSources;
 pub use csv::{CsvExport, CsvImport};
 pub use custom_page::{CustomPage, PageForm, PageFormContext, PageTable};
 pub use entry::{
@@ -103,14 +105,15 @@ pub mod prelude {
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, AppEntry, BadgeColumn, BadgeEntry, BooleanEntry,
         BulkCustomAction, BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries,
-        ChartWidget, CheckboxList, ContextPicker, CsvExport, CsvImport, CustomPage, DashboardPeriod, DateColumn,
-        DateEntry, DatePicker, DateRangeFilter, DateTimePicker, DeleteAction, EditAction, Fieldset, FileUpload,
-        FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection,
-        JsonEntry, JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect,
-        NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext, PageTable, Panel,
-        PasswordReset, PeriodKind, Profile, Radio, RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction,
-        RestoreAction, SavedViews, Section, Select, SelectFilter, SignIn, SignInProvider, SignInRequest, Stat,
-        StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn,
-        TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When, WidgetContext,
+        ChartWidget, CheckboxList, ContentSources, ContextPicker, CsvExport, CsvImport, CustomPage, DashboardPeriod,
+        DateColumn, DateEntry, DatePicker, DateRangeFilter, DateTimePicker, DeleteAction, EditAction, Fieldset,
+        FileUpload, FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist,
+        InfolistSection, JsonEntry, JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput,
+        MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext,
+        PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RelationManager, Repeater, ResolvedPeriod,
+        Resource, ResourceAction, RestoreAction, SavedViews, Section, Select, SelectFilter, SignIn, SignInProvider,
+        SignInRequest, Stat, StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs, TagsInput, TernaryFilter,
+        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When,
+        WidgetContext,
     };
 }
