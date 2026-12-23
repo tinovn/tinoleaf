@@ -29,9 +29,13 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.timezone("...")` | `"Asia/Ho_Chi_Minh"` | Múi giờ IANA hiển thị ngày giờ và truyền vào `WidgetContext.timezone` |
 | `.access(fn)` | Bắt buộc | Hàm `fn(&U) -> bool` quyết định ai được phép vào panel (`view_panel`) |
 | `.login_guard(fn)` | Không (`true`) | Hàm `fn(&U) -> bool` kiểm trạng thái tài khoản (xác minh email, không bị khoá) lúc đăng nhập và trên mọi request |
+| `.sign_in(provider)` | Mật khẩu trong cơ sở dữ liệu | Kiểm đăng nhập bằng [dịch vụ khác](/docs/rust/vi/access/sign-in-and-sessions#sign-in-provider) (chỉ bản Rust, từ `0.4`) |
+| `.login_ip_limit(n)` | `20` | Số lần thử đăng nhập theo địa chỉ trong 15 phút, cho cả bước mật khẩu và bước nhập mã |
+| `.content_sources(ContentSources::new()..)` | Chỉ cùng nguồn | [Thêm nguồn](/docs/rust/vi/access/security-headers-and-csrf#content-sources) vào Content Security Policy của panel |
 | `.navigation_group("...")` | Không nhóm | Mở một nhóm tiêu đề trên thanh bên; các `.resource::<R>()` phía sau nằm trong nhóm này (và đóng nhóm menu `cluster` nếu đang mở) |
 | `.cluster(slug, label, icon)` | — | Mở một nhóm menu (`cluster`) đứng riêng trong một `NavGroup` không tiêu đề; gom các `.resource::<R>()` phía sau vào menu con cho tới `.navigation_group(..)` hoặc `.cluster(..)` kế tiếp |
 | `.cluster_section("...")` | Phần không tiêu đề | Mở một phần có tiêu đề bên trong nhóm menu đang mở; resource khai báo trước phần đầu tiên nằm trong một phần không tiêu đề |
+| `.tabs(slug, label, icon)` / `.end_tabs()` | — | Một mục nằm trong nhóm menu đang mở, các trang của nó là thẻ ngang phía trên nội dung (chỉ bản Rust, từ `0.4`) |
 | `.resource::<R>()` | — | Đăng ký một `Resource<User = U>` theo thứ tự xuất hiện trên menu |
 | `.custom_page(..)` | — | Đăng ký một `CustomPage<U>` (`kind = "custom"`) ở gốc panel, trong `navigation_group` hoặc trong `cluster` |
 | `.widget(..)` | — | Thêm `StatsWidget<U>`, `ChartWidget<U>` hoặc `TableWidget<R>` lên trang tổng quan |
@@ -93,6 +97,27 @@ Khi khu quản trị có nhiều resource phụ (như cấu hình, phân loại,
 - **Quyền xem và `HIDDEN_IN_NAVIGATION`:** mục nhóm chỉ xuất hiện trong `navigation` khi có ít nhất một resource trong nhóm không đặt `HIDDEN_IN_NAVIGATION = true` và người dùng thoả `can_view_any(user)`. Các mục con trong `Page.cluster` lọc theo cùng điều kiện và phần không còn mục nào sẽ bị bỏ. Nếu một resource trong nhóm đặt `HIDDEN_IN_NAVIGATION = true`, trang của nó vẫn có `Page.cluster` (khi nhóm còn ít nhất một mục nhìn thấy khác), nhưng bản thân nó không hiện trong menu con và không gọi `navigation_badge`.
 - **Trang gốc của nhóm:** yêu cầu `GET {path}/_schema?page=<slug nhóm>` đi qua cùng cổng truy cập panel (`401`/`403`) và trả `Page` có `page.kind = "cluster"`, `page.title` bằng nhãn nhóm, `page.can` toàn `false` cùng `navigation` và `cluster` để bộ hiển thị chuyển ngay tới mục đầu tiên; khi người dùng không xem được mục nào trong nhóm, máy chủ trả `404`. Đường dẫn vỏ HTML `GET {path}/<slug nhóm>` trả `200` vỏ SPA như mọi trang khác của panel.
 - **Kiểm tra lúc khởi động (`Panel::check`):** ứng dụng dừng khởi động kèm hướng dẫn sửa nếu `slug` nhóm sai chuẩn `Slug` (`a-z`, `0-9`, `-`, 1–64 ký tự, không mở đầu bằng `-`), trùng `profile`/`login`/`logout` hoặc bắt đầu bằng `_`, trùng slug của resource hay nhóm khác, nhóm không có resource nào, gọi `.cluster_section(..)` ngoài phạm vi nhóm, hoặc nhãn nhóm / nhãn phần rỗng.
+
+## Các trang dạng thẻ (`tabs`) {#tabs}
+
+`.tabs(slug, label, icon)` cho nhiều trang chung một mục menu và hiện chúng thành hàng thẻ phía trên nội dung (chỉ bản Rust, từ `0.4`):
+
+```rust check="Panel,navigation_group,resource,tabs,end_tabs"
+Panel::make("admin")
+    .navigation_group("Bán hàng")
+    .resource::<OrderResource>()
+    .tabs("customers", "Khách hàng", Icon::Users)
+    .resource::<CustomerResource>()
+    .resource::<CompanyResource>()
+    .end_tabs()
+    .resource::<QuoteResource>()
+```
+
+- **Vị trí trên menu:** khác với `cluster`, mục nằm trong `navigation_group` đang mở, đúng thứ tự khai báo. Đứng sau `.cluster(..)` thì mục nằm trong một nhóm riêng không tiêu đề.
+- **Trang nào thành thẻ:** mọi resource và trang tuỳ biến thêm vào cho tới `.end_tabs()`, hoặc tới `.tabs(..)`, `.navigation_group(..)`, `.cluster(..)` kế tiếp.
+- **Quyền:** mục mở thẻ đầu tiên người dùng được xem, và ẩn khi không còn thẻ nào.
+- **Số đếm:** mỗi thẻ hiện số của nó, mục menu hiện tổng.
+- **Địa chỉ:** mỗi trang giữ URL riêng. `slug` của mục theo cùng các kiểm tra lúc khởi động như `cluster`.
 
 ## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
 
