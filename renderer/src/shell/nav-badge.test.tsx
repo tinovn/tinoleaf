@@ -26,21 +26,32 @@ const menuItem = async () =>
   within(await screen.findByRole("navigation", { name: "Menu chính" })).findByRole("link", { name: /Cài đặt/ });
 
 describe("counts of the menu and of clusters", () => {
-  it.each(TONE)("badge_color %s draws the count in the %s tone of the design system", async (color, tone) => {
+  it.each(TONE)("badge_color %s draws the count of a tab in the %s tone of the design system", async (color, tone) => {
     open({ badge: 3, badge_color: color });
     const item = await menuItem();
     const tab = await screen.findByRole("tab", { name: /Nhân viên/ });
+    expect(tab.className).toContain(`[&_.tabular-nums]:bg-${tone}-bg`);
+    expect(tab.className).toContain(`[&_.tabular-nums]:text-${tone}`);
     for (const link of [item, tab]) {
-      expect(link.className).toContain(`[&_.tabular-nums]:bg-${tone}-bg`);
-      expect(link.className).toContain(`[&_.tabular-nums]:text-${tone}`);
       // The class reaches the pill only while the design system draws it with tabular-nums.
       expect(link.querySelectorAll(".tabular-nums")).toHaveLength(1);
       expect(link.querySelector(".tabular-nums")!.textContent).toBe("3");
     }
-    // The open item has a solid fill: the pill is the panel colour, so the tone stays readable.
-    expect(item.getAttribute("aria-current")).toBe("page");
-    expect(item.className).toContain("aria-[current=page]:[&_.tabular-nums]:bg-panel");
     expect(screen.getByRole("tab", { name: "Danh mục" }).className).not.toContain("tabular-nums");
+  });
+
+  it.each<[Color, string | null]>([
+    ["danger", "--color-bad-dot"],
+    ["warning", "--color-warn-bar"],
+    ["info", "--color-info"],
+    ["success", "--color-ok"],
+    ["neutral", null],
+  ])("in the menu %s changes the number only, never the fill of the pill", async (color, token) => {
+    open({ badge: 3, badge_color: color });
+    const { className } = await menuItem();
+    expect(className).not.toMatch(/tabular-nums\]:bg-/);
+    if (token) expect(className).toContain(`not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(${token})_50%`);
+    else expect(className).not.toContain("tabular-nums");
   });
 
   it("colours the cluster column too", async () => {

@@ -272,7 +272,7 @@ export function PanelShell({
         }}
         sidebar={
           <BadgeTonesContext.Provider
-            value={badgeTones(navigation.flatMap((group) => group.items), (page) => pageHref(base, page))}
+            value={badgeTones(navigation.flatMap((group) => group.items), (page) => pageHref(base, page), "frame")}
           >
             <Sidebar
               brand={{

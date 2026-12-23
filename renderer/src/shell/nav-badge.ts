@@ -1,6 +1,7 @@
 // Counts next to menu items, tabs and cluster entries (`NavItem.badge`, `NavItem.badge_color`). The design system draws
 // the pill of the menu and of the tabs in its own neutral colour; the renderer's link (router-link.tsx), which wraps
-// the pill, gives it the design system's tone when the server sends one.
+// the pill, gives it the design system's tone when the server sends one. In the menu the pill keeps the neutral fill of
+// the frame and only the number takes the tone; beside the page, tabs and the cluster column fill the pill too.
 import { createContext } from "react";
 import type { Color, NavItem } from "../schema";
 
@@ -22,17 +23,33 @@ const BADGE_TONE: Record<Color, string> = {
   neutral: `[&_.tabular-nums]:bg-off-bg [&_.tabular-nums]:text-off ${ON_SELECTED}`,
 };
 
+// Menu: the tone is mixed with the frame's own ink, so it stays readable on a light, a dark and a branded frame. The
+// open item keeps the design system's pill.
+const FRAME_TONE: Record<Color, string> = {
+  success: "not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(--color-ok)_50%,var(--color-frame-ink))]",
+  warning: "not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(--color-warn-bar)_50%,var(--color-frame-ink))]",
+  danger: "not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(--color-bad-dot)_50%,var(--color-frame-ink))]",
+  info: "not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(--color-info)_50%,var(--color-frame-ink))]",
+  neutral: "",
+};
+
 export type BadgeTones = ReadonlyMap<string, string>;
 
 /** Classes by link address, for the links drawn inside the provider. */
 export const BadgeTonesContext = createContext<BadgeTones>(new Map());
 
-/** The tones of these items; a colour this bundle does not know keeps the neutral pill. */
-export function badgeTones(items: readonly NavItem[], hrefOf: (page: string) => string): BadgeTones {
+/** The tones of these items, in the menu (`frame`) or beside the page; a colour this bundle does not know keeps the
+ * neutral pill. */
+export function badgeTones(
+  items: readonly NavItem[],
+  hrefOf: (page: string) => string,
+  place: "frame" | "page" = "page",
+): BadgeTones {
+  const toneOf = place === "frame" ? FRAME_TONE : BADGE_TONE;
   const tones = new Map<string, string>();
   for (const { page, badge, badge_color } of items) {
     if (badge === undefined || badge_color === undefined || !Object.hasOwn(BADGE_TONE, badge_color)) continue;
-    tones.set(hrefOf(page), BADGE_TONE[badge_color]);
+    tones.set(hrefOf(page), toneOf[badge_color]);
   }
   return tones;
 }
