@@ -2,7 +2,7 @@
 title: Dự án
 navTitle: Tổng quan
 sectionTitle: Dự án
-description: Cấu trúc kho mã nguồn mở, trạng thái phát hành, giấy phép MIT và nguyên tắc kỹ thuật của Tinoleaf bản Laravel PHP (0.4.0).
+description: Cấu trúc kho mã nguồn mở, trạng thái phát hành, giấy phép MIT và nguyên tắc kỹ thuật của Tinoleaf bản Laravel PHP (0.4.1).
 order: 130
 ---
 
@@ -12,10 +12,10 @@ Tinoleaf được phát triển mã nguồn mở tại `https://github.com/tinov
 
 | Bản | Phiên bản / gói | Framework & công cụ | Cơ sở dữ liệu hỗ trợ |
 | --- | --- | --- | --- |
-| Laravel PHP | `v0.4.0` (`tinovn/tinoleaf`) | Laravel `^13.0`, PHP `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`) | SQLite (`SqliteFold`), PostgreSQL 18, MySQL 8.4 |
-| Laravel Go | `go/v0.4.0` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` | SQLite, PostgreSQL 18, MySQL 8.4 |
-| Laravel for Rust | `v0.4.0` (cài qua git) | `laravel-rust >= 0.5.0, < 0.6`, Rust `>= 1.99` | SQLite, PostgreSQL 18, MySQL 8.4 |
-| Schema & bộ hiển thị | `schema/v1` (`SCHEMA_VERSION = 1`, `1.21`) | React 19, Tailwind CSS v4, Tino Design System v2 | Hợp đồng HTTP & JSON độc lập ngôn ngữ |
+| Laravel PHP | `v0.4.1` (`tinovn/tinoleaf`) | Laravel `^13.0`, PHP `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`) | SQLite (`SqliteFold`), PostgreSQL 18, MySQL 8.4 |
+| Laravel Go | `go/v0.4.1` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` | SQLite, PostgreSQL 18, MySQL 8.4 |
+| Laravel for Rust | `v0.4.1` (cài qua git) | `laravel-rust >= 0.5.0, < 0.6`, Rust `>= 1.99` | SQLite, PostgreSQL 18, MySQL 8.4 |
+| Schema & bộ hiển thị | `schema/v1` (`SCHEMA_VERSION = 1`, `1.22`) | React 19, Tailwind CSS v4, Tino Design System v2 | Hợp đồng HTTP & JSON độc lập ngôn ngữ |
 
 ## Cấu trúc thư mục kho mã {#cau-truc-kho-ma}
 
@@ -35,5 +35,5 @@ Vui lòng báo riêng lỗ hổng bảo mật cho nhóm phát triển thay vì m
 
 :::cards
 - project/limitations | Giới hạn đã biết ở 0.4 | Các đánh đổi phạm vi và ràng buộc kỹ thuật ghi trong `CHANGELOG.md` và `docs/quyet-dinh.md`.
-- project/roadmap | Lộ trình | Các tính năng của bản `0.4.0` và kế hoạch tiếp theo.
+- project/roadmap | Lộ trình | Các tính năng của bản `0.4.1` và kế hoạch tiếp theo.
 :::

@@ -4,9 +4,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.4.1] - 2026-12-24
 
-For apps that read their tables from their own database and write through another service (`schema/v1` `1.22`, additive).
+Large tables that search with their own index, switches in the table, calmer tables and menus, and writes through another service (`schema/v1` `1.22`, additive).
 
 ### Added
 
@@ -36,6 +36,19 @@ For apps that read their tables from their own database and write through anothe
 
 - **Renderer:** `_me` is requested once after signing in, not twice.
 - **Renderer:** a menu longer than the screen shows "More" and scrolls to the open item when the page opens, not only after a resize.
+
+## [go/v0.4.1] - 2026-12-24
+
+The Laravel Go version (`schema/v1` `1.22`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `ToggleColumn.Editable()`, `BadgeColumn.Plain()`, `BadgeEntry.Plain()`, and advanced filters relative to today, as in `0.4.1`.
+- Types for the other new schema fields: a tab's own order, a table's own search and its text, and the sign-in options. The builders for them exist only in the Rust version.
+
+### Changed
+
+- The renderer of `0.4.1`.
 
 ## [0.4.0] - 2026-12-23
 

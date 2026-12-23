@@ -1,11 +1,17 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf 0.2.0 to 0.4.0 milestones and planned capabilities after 0.4.0, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf 0.2.0 to 0.4.1 milestones and planned capabilities after 0.4.1, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.4.0` (`v0.4.0` and `go/v0.4.0`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.4.1` (`v0.4.1` and `go/v0.4.1`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.4.1 {#shipped-in-0-4-1}
+
+- **Tables:** `Table::search_using(..)` searches with your own indexed condition and `Table::search_placeholder(..)` sets the text of the search box; `TableTab::default_sort(..)` orders a tab; `ToggleColumn::editable()` saves a switch pressed in the table; `BadgeColumn::plain()` shows a label as plain text; date filters can be relative to today. Names in wide tables keep a readable width. (`CHANGELOG.md`)
+- **Apps that write through another service:** `Resource::TRANSACTIONAL = false` and `CsvExport::on_exported(..)`. (`CHANGELOG.md`)
+- **Sign-in page and frame:** `Panel::login_footer(..)`, `Panel::hide_staff_badge()`, and `Panel::single_locale()`. Schema `v1.22`. (`CHANGELOG.md`)
 
 ## Shipped in 0.4.0 {#shipped-in-0-4-0}
 

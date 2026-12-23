@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Full feature scope of Tinoleaf PHP 0.4.0 (schema 1.21) and planned follow-up work.
+description: Full feature scope of Tinoleaf PHP 0.4.1 (schema 1.22) and planned follow-up work.
 order: 132
 ---
 
-This page summarizes what shipped in Tinoleaf PHP `0.4.0` (`v0.4.0`, `schema/v1` `1.21`, aligned with Rust `v0.4.0` and Go `go/v0.4.0`) alongside planned next steps.
+This page summarizes what shipped in Tinoleaf PHP `0.4.1` (`v0.4.1`, `schema/v1` `1.22`, aligned with Rust `v0.4.1` and Go `go/v0.4.1`) alongside planned next steps.
+
+## Shipped in 0.4.1 {#shipped-in-0-4-1}
+
+- **Tables:** `ToggleColumn::editable()` saves a switch pressed in the table, `BadgeColumn::plain()` shows a label as plain text, and date filters can be relative to today. Names in wide tables keep a readable width. Schema `v1.22`; the other additions of `0.4.1` are in the Rust version. (`CHANGELOG.md`)
 
 ## Shipped in 0.4.0 {#shipped-in-0-4-0}
 

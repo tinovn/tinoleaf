@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.4.0 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.4.1 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.4.0` (đồng bộ với Rust `v0.4.0` và PHP `v0.4.0`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.4.1` (đồng bộ với Rust `v0.4.1` và PHP `v0.4.1`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở go/v0.4.1 {#da-phat-hanh-0-4-1}
+
+- **Bảng:** `ToggleColumn.Editable()` lưu công tắc bấm ngay trên bảng, `BadgeColumn.Plain()` hiện nhãn thành chữ thường, và lọc ngày so với hôm nay. Tên trong bảng nhiều cột giữ bề rộng dễ đọc. Schema `v1.22`; các phần còn lại của `0.4.1` ở bản Rust. (`CHANGELOG.md`)
 
 ## Đã phát hành ở go/v0.4.0 {#da-phat-hanh-0-4-0}
 

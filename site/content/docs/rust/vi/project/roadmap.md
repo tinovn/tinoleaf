@@ -1,11 +1,17 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.4.0 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.4.1 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.4.0` (`v0.4.0` và `go/v0.4.0`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.4.1` (`v0.4.1` và `go/v0.4.1`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.4.1 {#da-phat-hanh-0-4-1}
+
+- **Bảng:** `Table::search_using(..)` tìm bằng điều kiện có chỉ mục của riêng bạn và `Table::search_placeholder(..)` đặt chữ trong ô tìm; `TableTab::default_sort(..)` cho tab có thứ tự riêng; `ToggleColumn::editable()` lưu công tắc bấm ngay trên bảng; `BadgeColumn::plain()` hiện nhãn thành chữ thường; lọc ngày so với hôm nay. Tên trong bảng nhiều cột giữ bề rộng dễ đọc. (`CHANGELOG.md`)
+- **Ứng dụng ghi qua dịch vụ khác:** `Resource::TRANSACTIONAL = false` và `CsvExport::on_exported(..)`. (`CHANGELOG.md`)
+- **Trang đăng nhập và khung:** `Panel::login_footer(..)`, `Panel::hide_staff_badge()` và `Panel::single_locale()`. Schema `v1.22`. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.4.0 {#da-phat-hanh-0-4-0}
 
