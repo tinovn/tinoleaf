@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38,
+          "badge_color": "warning"
+        },
+        {
+          "label": "Hộp thư",
+          "page": "inbox",
+          "icon": "chat",
+          "badge": 4,
+          "badge_color": "danger"
+        },
+        {
+          "label": "Khách hàng",
+          "page": "customers",
+          "icon": "users",
+          "badge": 12
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "label": "Cài đặt",
+          "page": "cai-dat",
+          "icon": "gear",
+          "badge": 7,
+          "badge_color": "info"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "dashboard",
+    "title": "Tổng quan",
+    "can": {
+      "create": false,
+      "update": false,
+      "delete": false
+    }
+  },
+  "redirect": "inbox"
+}

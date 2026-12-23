@@ -666,9 +666,10 @@ export interface NavItem {
   page: string;
   icon?: Icon;
   /**
-   * Count shown next to the item, computed on each _schema request.
+   * Count shown next to the item, computed on each _schema request. badge_color (schema/v1 1.21) is its color, sent only with a count above 0; absent = the default color. The item of a menu cluster or tab group takes the strongest color among its counted pages: danger, warning, info, success, neutral.
    */
   badge?: number;
+  badge_color?: Color;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -836,6 +837,10 @@ export interface Page {
   blocks?: CustomPageBlock[];
   period?: DashboardPeriodSpec;
   list_kpis?: ListKpisSpec;
+  /**
+   * Page id to open instead of this page, only on the root page (page id "") of a panel with a home page chosen per user (schema/v1 1.21). The menu then has no dashboard item. Absent when the user may open no page.
+   */
+  redirect?: string;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema

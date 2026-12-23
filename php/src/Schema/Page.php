@@ -47,5 +47,6 @@ final readonly class Page implements JsonSerializable
         public array $blocks = [],
         public ?DashboardPeriodSpec $period = null,
         public ?ListKpisSpec $list_kpis = null,
+        public ?string $redirect = null,
     ) {}
 }

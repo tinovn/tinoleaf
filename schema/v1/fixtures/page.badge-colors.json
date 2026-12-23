@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38,
+          "badge_color": "warning"
+        },
+        {
+          "label": "Hộp thư",
+          "page": "inbox",
+          "icon": "chat",
+          "badge": 4,
+          "badge_color": "danger"
+        },
+        {
+          "label": "Khách hàng",
+          "page": "customers",
+          "icon": "users",
+          "badge": 12
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "label": "Cài đặt",
+          "page": "cai-dat",
+          "icon": "gear",
+          "badge": 7,
+          "badge_color": "info"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Danh mục",
+    "resource": {
+      "slug": "categories",
+      "label": "Danh mục",
+      "singular_label": "danh mục"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "name",
+        "label": "Tên",
+        "sortable": true,
+        "searchable": true
+      },
+      {
+        "type": "text",
+        "name": "slug",
+        "label": "Đường dẫn",
+        "searchable": true,
+        "mono": true
+      }
+    ],
+    "actions": [
+      {
+        "type": "edit"
+      },
+      {
+        "type": "delete"
+      }
+    ],
+    "bulk_actions": [
+      {
+        "type": "bulk_delete"
+      }
+    ],
+    "reorderable": true
+  },
+  "cluster": {
+    "slug": "cai-dat",
+    "label": "Cài đặt",
+    "icon": "gear",
+    "sections": [
+      {
+        "items": [
+          {
+            "label": "Danh mục",
+            "page": "categories",
+            "icon": "tag",
+            "badge": 2,
+            "badge_color": "success"
+          },
+          {
+            "label": "Nhân viên",
+            "page": "staff",
+            "icon": "users",
+            "badge": 5,
+            "badge_color": "info"
+          }
+        ]
+      }
+    ],
+    "layout": "tabs"
+  }
+}

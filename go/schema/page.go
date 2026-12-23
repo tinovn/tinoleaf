@@ -124,6 +124,8 @@ type NavItem struct {
 	Page  string `json:"page"`
 	Icon  Icon   `json:"icon,omitempty"`
 	Badge *int   `json:"badge,omitempty"`
+	// BadgeColor is the color of a count above 0; empty for the default color.
+	BadgeColor Color `json:"badge_color,omitempty"`
 }
 
 // NavGroup is a section of the sidebar navigation menu.
@@ -235,6 +237,8 @@ type Page struct {
 	Blocks        CustomPageBlocks     `json:"blocks,omitempty"`
 	Period        *DashboardPeriodSpec `json:"period,omitempty"`
 	ListKPIs      *ListKPIsSpec        `json:"list_kpis,omitempty"`
+	// Redirect is the page id to open instead, on the root page of a panel with a home page chosen per user.
+	Redirect string `json:"redirect,omitempty"`
 }
 
 // CustomPageBlock is one block inside Page.Blocks on a kind="custom" page, discriminated by its JSON "type" field.

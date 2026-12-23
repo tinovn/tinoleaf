@@ -516,8 +516,11 @@
         },
         "badge": {
           "type": "integer",
-          "description": "Count shown next to the item, computed on each _schema request.",
+          "description": "Count shown next to the item, computed on each _schema request. badge_color (schema/v1 1.21) is its color, sent only with a count above 0; absent = the default color. The item of a menu cluster or tab group takes the strongest color among its counted pages: danger, warning, info, success, neutral.",
           "minimum": 0
+        },
+        "badge_color": {
+          "$ref": "#/$defs/Color"
         }
       },
       "required": [
@@ -820,6 +823,11 @@
         },
         "list_kpis": {
           "$ref": "#/$defs/ListKpisSpec"
+        },
+        "redirect": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Page id to open instead of this page, only on the root page (page id \"\") of a panel with a home page chosen per user (schema/v1 1.21). The menu then has no dashboard item. Absent when the user may open no page."
         }
       },
       "required": [

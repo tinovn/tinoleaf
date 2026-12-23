@@ -16,5 +16,6 @@ final readonly class NavItem implements JsonSerializable
         public string $page,
         public ?Icon $icon = null,
         public ?int $badge = null,
+        public ?Color $badge_color = null,
     ) {}
 }
