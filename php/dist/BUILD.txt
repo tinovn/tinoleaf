@@ -1,15 +1,15 @@
 renderer 0.4.0
 schema 1
 tino-ui 2.23.0
-source fe66d2f7
-chunks/account-views-D7nhbsk3.js 15049 bytes, gzip 4450
-chunks/app-Oc8qVsmU.js 815125 bytes, gzip 234596
-chunks/chart-widget-BS2xJaGt.js 27624 bytes, gzip 9169
-chunks/datetime-popover-panels-CbGiszC4.js 88052 bytes, gzip 25199
-chunks/form-extras-Ut0Cy_18.js 26435 bytes, gzip 8132
+source a9b9c3b6
+chunks/account-views-BmZ18Mx5.js 15049 bytes, gzip 4462
+chunks/app-CAMAaOY7.js 815751 bytes, gzip 234829
+chunks/chart-widget-Al94r4sH.js 27624 bytes, gzip 9168
+chunks/datetime-popover-panels-C_84WyIU.js 88051 bytes, gzip 25204
+chunks/form-extras-CG5gXOrw.js 26439 bytes, gzip 8136
 chunks/leaf-scene-engine-DvZdjrbo.js 590230 bytes, gzip 146919
-chunks/list-overlays-BMiPK8ZZ.js 23117 bytes, gzip 7644
-chunks/locale-en-Bob8Mkwm.js 28657 bytes, gzip 9231
+chunks/list-overlays-BVk621ns.js 23438 bytes, gzip 7721
+chunks/locale-en-BjXcrOST.js 28869 bytes, gzip 9302
 chunks/rolldown-runtime-XKyaHtl9.js 726 bytes, gzip 429
 chunks/vi-lunar-Dc-KT5rM.js 4990 bytes, gzip 2475
 fonts/ibm-plex-sans-latin-latin-ext-vietnamese.woff2 58904 bytes, gzip 57153
