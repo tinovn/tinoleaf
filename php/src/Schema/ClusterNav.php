@@ -19,5 +19,6 @@ final readonly class ClusterNav implements JsonSerializable
         #[ListOf(ClusterSection::class)]
         public array $sections,
         public ?Icon $icon = null,
+        public ?ClusterLayout $layout = null,
     ) {}
 }

@@ -125,6 +125,9 @@ final class ValueCodec
             'map<string>' => is_array($value)
                 ? self::encodeMap($value, 'string', false, $path)
                 : throw new SchemaException("Expected string map at {$path}."),
+            'map<mixed>' => is_array($value)
+                ? self::encodeMap($value, 'mixed', false, $path)
+                : throw new SchemaException("Expected map at {$path}."),
             default => is_object($value) && is_a($value, $type)
                 ? Json::toJsonValue($value)
                 : throw new SchemaException("Expected {$type} at {$path}."),
@@ -144,6 +147,9 @@ final class ValueCodec
             'mixed' => self::normalizeArbitraryJson($raw, $path),
             'map<string>' => $raw instanceof stdClass
                 ? self::decodeMap($raw, 'string', false, $path)
+                : throw new SchemaException("Expected JSON object at {$path}."),
+            'map<mixed>' => $raw instanceof stdClass
+                ? self::decodeMap($raw, 'mixed', false, $path)
                 : throw new SchemaException("Expected JSON object at {$path}."),
             default => Json::fromJsonValue($type, $raw),
         };

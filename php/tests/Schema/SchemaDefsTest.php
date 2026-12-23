@@ -26,6 +26,9 @@ final class SchemaDefsTest extends TestCase
         'Scalar',
         'DefaultValue',
         'FieldValue',
+        'AppComponentName',
+        // An open JSON object: `array<string, mixed>`, without a class of its own.
+        'AppProps',
     ];
 
     public function test_every_json_schema_def_has_matching_php_class_enum_or_interface(): void
@@ -35,14 +38,14 @@ final class SchemaDefsTest extends TestCase
         $doc = json_decode((string) file_get_contents($schemaPath), true, 512, JSON_THROW_ON_ERROR);
         $defs = $doc['$defs'];
 
-        $this->assertCount(189, $defs);
+        $this->assertCount(193, $defs);
 
         $primitiveSeen = [];
 
         foreach ($defs as $name => $def) {
             $fqcn = 'Tinoleaf\\Schema\\'.$name;
 
-            if (($def['type'] ?? null) === 'object') {
+            if (($def['type'] ?? null) === 'object' && ! in_array($name, self::PRIMITIVE_VALUE_DEFS, true)) {
                 $this->assertTrue(class_exists($fqcn), "Missing class {$fqcn} for object \$defs/{$name}");
                 $refl = new ReflectionClass($fqcn);
                 $this->assertTrue($refl->isFinal(), "{$fqcn} must be final");

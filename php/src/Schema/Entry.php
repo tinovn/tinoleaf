@@ -17,5 +17,6 @@ interface Entry
         'date' => DateEntry::class,
         'image' => ImageEntry::class,
         'json' => JsonEntry::class,
+        'app' => AppEntry::class,
     ];
 }

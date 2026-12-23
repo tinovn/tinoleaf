@@ -51,7 +51,7 @@ function EntryKeyValueCard({
       ) : (
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 border-t border-line px-5 py-4 text-sm sm:grid-cols-2 max-sm:px-4">
           {entries.map((entry) => (
-            <div key={entry.name} className={cx("flex min-w-0 flex-col gap-1", entry.span === "full" && "col-span-full")}>
+            <div key={entry.name} className={cx("flex min-w-0 flex-col gap-1", (entry.type === "app" || entry.span === "full") && "col-span-full")}>
               <dt className="text-[12.5px] font-medium text-ink-3">{entry.label}</dt>
               <dd className="min-w-0 font-semibold text-ink">
                 <EntryNode entry={entry} value={data[entry.name]} ctx={ctx} />

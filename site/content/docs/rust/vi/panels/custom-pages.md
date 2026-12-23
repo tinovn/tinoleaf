@@ -5,7 +5,7 @@ description: Dựng các màn nghiệp vụ độc lập (kind = "custom") trên
 order: 83
 ---
 
-Khi một màn quản trị không gắn cứng với vòng đời CRUD của một bản ghi đơn lẻ — chẳng hạn trang **Vận hành ca**, bảng đối soát nhanh hay trang cấu hình nghiệp vụ — bạn khai báo `CustomPage<U>` và gắn lên panel qua `.custom_page(..)`. Trang vẫn phát hợp đồng JSON `schema/v1` thuần (`page.kind = "custom"`), ghép từ ba loại khối chuẩn (`widgets`, `table`, `form`) trên lưới Tino Design System mà không cần chèn bất kỳ HTML hay script tuỳ ý nào từ máy chủ.
+Khi một màn quản trị không gắn cứng với vòng đời CRUD của một bản ghi đơn lẻ — chẳng hạn trang **Vận hành ca**, bảng đối soát nhanh hay trang cấu hình nghiệp vụ — bạn khai báo `CustomPage<U>` và gắn lên panel qua `.custom_page(..)`. Trang vẫn phát hợp đồng JSON `schema/v1` thuần (`page.kind = "custom"`), ghép từ các khối chuẩn (`widgets`, `table`, `form`) và component React của bạn (`app`) trên lưới Tino Design System mà không cần chèn bất kỳ HTML hay script tuỳ ý nào từ máy chủ.
 
 :::showcase custom-page
 
@@ -28,7 +28,7 @@ Panel::make("admin")
     .custom_page(store_preferences_page())
 ```
 
-## Ba loại khối nội dung (`blocks`) {#ba-loai-khoi}
+## Các loại khối nội dung (`blocks`) {#ba-loai-khoi}
 
 Các khối hiển thị theo đúng thứ tự bạn nối chuỗi trên `CustomPage<U>`:
 
@@ -37,6 +37,26 @@ Các khối hiển thị theo đúng thứ tự bạn nối chuỗi trên `Custo
 | `.widgets(id, [..])` / `.widgets_titled(id, title, [..])` | `type: "widgets"` | `GET {path}/_widgets/{widget}` | Dựng lưới `StatsWidget<U>`, `ChartWidget<U>` và `TableWidget<R>`. Widget có `!widget.visible(user)` tự bị lọc khỏi schema (nhóm rỗng bị ẩn hoàn toàn). |
 | `.table(PageTable::<R>::make(id, title) ..)` | `type: "table"` | `GET {path}/_pages/{page}/_tables/{block}` | Bảng chỉ đọc bắt buộc gắn với một `Resource` đã đăng ký trong cùng panel. Luôn đi qua `R::can_view_any(user)` và `R::query(user)` trước khi áp `.narrow(fn)`. Nhiều bảng trên cùng một trang phân trang, tìm kiếm và lọc độc lập mà không ghi đè URL của nhau. |
 | `.form(PageForm::<In, U>::make(id, title) ..)` | `type: "form"` | `GET \| PUT {path}/_pages/{page}/_forms/{block}` | Biểu mẫu độc lập nạp giá trị ban đầu từ `.fill(fn)` và kiểm kiểu `In` + lưu qua `.save(fn)` (kèm `_options/{field}` cho ô chọn quan hệ). Khi `can_save(user)` trả `false` hoặc biểu mẫu không khai báo `.save(..)`, mọi ô tự khoá chỉ đọc và ẩn nút Lưu. |
+| `.app(component, props)` / `.app_block(id, component, props)` | `type: "app"` | — | Vẽ một component React mà ứng dụng đã đăng ký dưới tên đó. Xem bên dưới. |
+
+## Component React của bạn {#app-blocks}
+
+Với màn mà widget, bảng và biểu mẫu không diễn tả được, hãy vẽ component React của riêng bạn (chỉ bản Rust, từ `0.4`):
+
+```rust check="CustomPage,make,can_access,full,app"
+CustomPage::make("inbox", "Hộp thư")
+    .can_access(SupportPolicy::reply)
+    .full()
+    .app("support.inbox", |user: &User| json!({ "view": "waiting", "agent": user.id }))
+```
+
+- **Tên:** `component` gồm chữ thường và số, chia phần bằng `.` hoặc `-`. Đăng ký đúng tên đó trong `mount({ blocks })` của gói giao diện do bạn tự dựng. Tên mà gói không biết thì hiện ô "chưa hỗ trợ", phần còn lại của trang vẫn chạy.
+- **Props:** hàm nhận người dùng hiện tại ở mỗi lần gọi `_schema` và trả về một object JSON. Props đi tới trình duyệt, nên chỉ đưa thứ người này được xem.
+- **`.full()`:** vẽ trang không có tiêu đề và lề, chiếm hết chiều cao dưới thanh trên. Mô tả và nút đầu trang không được vẽ.
+- **ID của khối:** là tên component, thay `.` bằng `-`. Muốn hiện một component hai lần thì đặt ID riêng cho từng khối bằng `.app_block(id, component, props)`.
+- **Kiểm lúc khởi động:** tên component viết sai, hai khối trùng ID hoặc thiếu `.can_access(..)` làm ứng dụng dừng.
+
+Trên trang xem một bản ghi, dùng [`AppEntry`](/docs/rust/vi/infolists#app-entry). Muốn component tải dữ liệu từ trang khác, dùng [`content_sources`](/docs/rust/vi/access/security-headers-and-csrf#content-sources).
 
 ## Thao tác đầu trang và huy hiệu menu {#thao-tac-dau-trang-va-huy-hieu}
 

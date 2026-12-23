@@ -235,6 +235,7 @@ pub(crate) fn view_page(
         blocks: Vec::new(),
         period: None,
         list_kpis: None,
+        redirect: None,
     }
 }
 
@@ -534,6 +535,7 @@ mod tests {
                     page: "orders".into(),
                     icon: None,
                     badge: None,
+                    badge_color: None,
                 }],
             }],
             ResourceMeta {

@@ -233,6 +233,8 @@ type InfolistRecord struct {
 	Version string            `json:"version,omitempty"`
 	Title   string            `json:"title,omitempty"`
 	Actions []CustomAction    `json:"actions,omitempty"`
+	// Props holds the props of the AppEntry entries for this record and user, by entry name (schema/v1 1.21).
+	Props map[string]map[string]any `json:"_props,omitempty"`
 }
 
 // Saved is the response of POST (201) and PATCH (200) on _records.

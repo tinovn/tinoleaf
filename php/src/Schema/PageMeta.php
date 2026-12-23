@@ -18,5 +18,6 @@ final readonly class PageMeta implements JsonSerializable
         public ?ResourceMeta $resource = null,
         public ?string $record_key = null,
         public bool $trashed = false,
+        public ?PageLayout $layout = null,
     ) {}
 }
