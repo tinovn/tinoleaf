@@ -66,7 +66,16 @@ final class InfolistBuilderTest extends TestCase
 
         $json = Json::encode($schema);
         JsonSchema::assert('Infolist', $json);
-        JsonTreeAssert::assertSameJson($this, $this->encode($fixture['infolist']), $json, 'all-kinds infolist');
+        // The v1.21 app entry has no PHP builder.
+        /** @var array{sections: list<array{entries: list<array{type: string}>}>} $expected */
+        $expected = $fixture['infolist'];
+        foreach ($expected['sections'] as $i => $section) {
+            $expected['sections'][$i]['entries'] = array_values(array_filter(
+                $section['entries'],
+                static fn (array $entry): bool => $entry['type'] !== 'app',
+            ));
+        }
+        JsonTreeAssert::assertSameJson($this, $this->encode($expected), $json, 'all-kinds infolist');
     }
 
     public function test_compiled_infolist_matches_shop_order_view_fixture(): void
