@@ -127,6 +127,7 @@ export const en: Text = {
   filterAll: "All",
   filterAllOf: (label) => `${label}: all`,
   filterKeyword: "Keyword",
+  moreActions: "More",
   rowActions: (name) => `Actions for ${name}`,
   edit: "Edit",
   delete: "Delete",

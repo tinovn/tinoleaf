@@ -13,7 +13,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   Breadcrumbs,
   Button,
@@ -23,6 +23,7 @@ import {
   PageHeader,
   RowButton,
   StatusBadge,
+  cx,
   setPage,
   useTinoLink,
   useToast,
@@ -32,7 +33,7 @@ import { ActionDialog, actionIcon } from "../../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
 import { ConfirmForceDelete, type ForceDeleteTarget } from "../../actions/confirm-force-delete";
 import { useCsvExport } from "../../actions/export-csv";
-import { buildRowLinkMenuItem, EmptyStateActionButton, HeaderLinkButton } from "../../actions/link-action";
+import { buildHeaderLinkMenuItem, buildRowLinkMenuItem, EmptyStateActionButton, HeaderLinkButton } from "../../actions/link-action";
 import { BULK_MAX, redirectHref } from "../../actions/run-bulk-delete";
 import {
   actionButtonKind,
@@ -58,10 +59,12 @@ import {
 import { isSafeLinkUrl, pageHref, useRouter } from "../../router";
 import type { Page, Row, Table } from "../../schema";
 import { clusterBreadcrumb, resourceNavIcon } from "../../shell/cluster-nav";
+import { TabGroupContext } from "../../shell/tab-group-context";
 import { ApiErrorView } from "../../states/api-error-view";
+import { useWideScreen } from "../../use-wide-screen";
 import { LazyOverlay } from "../../lazy/lazy-boundary";
 import { listOverlaysLoader } from "../../lazy/loaders";
-import { ListFilters } from "./list-filters";
+import { ListFilters, ROUND_ON_PHONES } from "./list-filters";
 import { ListKpiHeader } from "./list-kpi-header";
 import { buildSummaryTableFooter, hasSummaryColumns, summaryTableClassName } from "./selection-summary-bar";
 import { ShortcutsBar, useSavedViews } from "./shortcuts-bar";
@@ -486,6 +489,14 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     : rows.data && !filtering
       ? t.listTotal(formatNumber(rows.data.total, locale), countNoun)
       : undefined;
+  // The count beside the open tab: every record of the table, so searching or filtering leaves it alone.
+  const wide = useWideScreen();
+  const setTabCount = useContext(TabGroupContext);
+  const inTabGroup = setTabCount !== null;
+  const allRecords = filtering || rows.isPlaceholderData ? undefined : rows.data?.total;
+  useEffect(() => {
+    if (allRecords !== undefined) setTabCount?.(resource.slug, allRecords);
+  }, [setTabCount, resource.slug, allRecords]);
   const icon = resourceNavIcon(page, resource.slug);
   const createButton = can.create ? (
     <Button
@@ -495,71 +506,111 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
       {t.listCreate(resource.singular_label)}
     </Button>
   ) : undefined;
-  const headerActions =
-    customHeaderActions.length > 0 || table.csv_import || table.csv_export || createButton ? (
-      <>
-        {customHeaderActions.map((action) => {
-          const kind = actionButtonKind(action.color, "secondary");
-          if (action.link) return <HeaderLinkButton key={action.name} action={action} base={path} kind={kind} />;
-          const target = { kind: "header" as const, name: action.label };
-          return (
-            <Button
-              key={action.name}
-              kind={actionButtonKind(action.color, "secondary")}
-              icon={actionIcon(action.icon, "md")}
-              disabled={custom.runningKey === actionRunKey(action.name, target)}
-              onClick={() => custom.trigger(action, target)}
-            >
-              {action.label}
-            </Button>
-          );
-        })}
-        {table.csv_import && (
+  // On a phone only the main button stays a button; the others wait in one round menu beside the search box.
+  const canPickMask = Boolean(table.csv_export?.can_export_unmasked) && csvExport.busy === null;
+  const exportMenu: MenuItem[] = [
+    { key: "masked", label: t.csvExportMaskedOption, onSelect: () => void csvExport.exportRows(state, undefined, false) },
+    { key: "unmasked", label: t.csvExportUnmaskedOption, onSelect: () => void csvExport.exportRows(state, undefined, true) },
+  ].map((item) => ({ ...item, icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} /> }));
+  const moreMenu = (): MenuItem[] => {
+    const items: MenuItem[] = [];
+    for (const action of customHeaderActions) {
+      if (action.link) {
+        const link = buildHeaderLinkMenuItem(action, path, t.opensNewTab);
+        if (link) items.push(link);
+        continue;
+      }
+      const target = { kind: "header" as const, name: action.label };
+      items.push({
+        key: `custom:${action.name}`,
+        label: action.label,
+        icon: actionIcon(action.icon, "md"),
+        tone: action.color === "danger" ? "danger" : undefined,
+        disabled: custom.runningKey === actionRunKey(action.name, target),
+        onSelect: () => custom.trigger(action, target),
+      });
+    }
+    if (table.csv_import) {
+      items.push({
+        key: "import",
+        label: t.csvImport,
+        icon: <Upload aria-hidden="true" className="size-4" strokeWidth={2} />,
+        onSelect: () => setImportOpen(true),
+      });
+    }
+    if (canPickMask) items.push(...exportMenu);
+    else if (table.csv_export) {
+      items.push({
+        key: "export",
+        label: csvExport.busy === "all" ? t.csvExporting : t.csvExport,
+        icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} />,
+        disabled: csvExport.busy !== null,
+        onSelect: () => void csvExport.exportRows(state),
+      });
+    }
+    return items;
+  };
+  const moreItems = wide ? [] : moreMenu();
+  const secondaryButtons = wide && (
+    <>
+      {customHeaderActions.map((action) => {
+        const kind = actionButtonKind(action.color, "secondary");
+        if (action.link) return <HeaderLinkButton key={action.name} action={action} base={path} kind={kind} />;
+        const target = { kind: "header" as const, name: action.label };
+        return (
+          <Button
+            key={action.name}
+            kind={kind}
+            icon={actionIcon(action.icon, "md")}
+            disabled={custom.runningKey === actionRunKey(action.name, target)}
+            onClick={() => custom.trigger(action, target)}
+          >
+            {action.label}
+          </Button>
+        );
+      })}
+      {table.csv_import && (
+        <Button
+          kind="secondary"
+          icon={<Upload aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+          onClick={() => setImportOpen(true)}
+        >
+          {t.csvImport}
+        </Button>
+      )}
+      {table.csv_export &&
+        (canPickMask ? (
+          <Menu
+            label={t.csvExport}
+            triggerClassName="inline-flex h-10 items-center justify-center gap-2 rounded-ctl bg-panel px-4 text-sm font-semibold whitespace-nowrap text-ink shadow-ctl transition-colors duration-200 hover:text-brand-ink"
+            items={exportMenu}
+          >
+            <Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />
+            {t.csvExport}
+            <ChevronDown aria-hidden="true" className="size-3.5 text-ink-3" strokeWidth={2} />
+          </Menu>
+        ) : (
           <Button
             kind="secondary"
-            icon={<Upload aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
-            onClick={() => setImportOpen(true)}
+            icon={<Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+            disabled={csvExport.busy !== null}
+            onClick={() => void csvExport.exportRows(state)}
           >
-            {t.csvImport}
+            {csvExport.busy === "all" ? t.csvExporting : t.csvExport}
           </Button>
-        )}
-        {table.csv_export &&
-          (table.csv_export.can_export_unmasked && csvExport.busy === null ? (
-            <Menu
-              label={t.csvExport}
-              triggerClassName="inline-flex h-10 items-center justify-center gap-2 rounded-ctl bg-panel px-4 text-sm font-semibold whitespace-nowrap text-ink shadow-ctl transition-colors duration-200 hover:text-brand-ink"
-              items={[
-                {
-                  key: "masked",
-                  label: t.csvExportMaskedOption,
-                  icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} />,
-                  onSelect: () => void csvExport.exportRows(state, undefined, false),
-                },
-                {
-                  key: "unmasked",
-                  label: t.csvExportUnmaskedOption,
-                  icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} />,
-                  onSelect: () => void csvExport.exportRows(state, undefined, true),
-                },
-              ]}
-            >
-              <Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />
-              {t.csvExport}
-              <ChevronDown aria-hidden="true" className="size-3.5 text-ink-3" strokeWidth={2} />
-            </Menu>
-          ) : (
-            <Button
-              kind="secondary"
-              icon={<Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
-              disabled={csvExport.busy !== null}
-              onClick={() => void csvExport.exportRows(state)}
-            >
-              {csvExport.busy === "all" ? t.csvExporting : t.csvExport}
-            </Button>
-          ))}
+        ))}
+    </>
+  );
+  const hasSecondary = customHeaderActions.length > 0 || Boolean(table.csv_import || table.csv_export);
+  const pageButtons =
+    createButton || (wide && hasSecondary) ? (
+      <>
+        {secondaryButtons}
         {createButton}
       </>
     ) : undefined;
+  // In a group of page tabs the tab already names the table: its buttons join the row of the search box.
+  const buttonsInToolbar = inTabGroup && wide ? pageButtons : undefined;
 
   const quickViewInfolist = table.quick_view ? page.infolist : undefined;
   const quickViewEnabled = Boolean(quickViewInfolist);
@@ -646,7 +697,14 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   return (
     <>
       {breadcrumbs.length > 0 && <Breadcrumbs className="mb-3" items={[...breadcrumbs, [page.page.title]]} />}
-      <PageHeader title={page.page.title} sub={sub} actions={headerActions} />
+      {inTabGroup ? (
+        <>
+          <h1 className="sr-only">{page.page.title}</h1>
+          {!wide && createButton && <div className="mb-3 grid">{createButton}</div>}
+        </>
+      ) : (
+        <PageHeader title={page.page.title} sub={sub} actions={pageButtons} />
+      )}
       {page.list_kpis && (
         <ListKpiHeader
           key={resource.slug}
@@ -699,15 +757,27 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
             ) : undefined
           }
           trailing={
-            prefs.enabled ? (
-              <Button
-                kind="secondary"
-                className="h-[38px] shrink-0 max-md:px-3.5"
-                icon={<SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={2} />}
-                onClick={() => setCustomizerOpen(true)}
-              >
-                {t.tableCustomize}
-              </Button>
+            prefs.enabled || moreItems.length > 0 || buttonsInToolbar ? (
+              <>
+                {prefs.enabled && (
+                  <Button
+                    kind="secondary"
+                    className={cx("h-[38px] shrink-0", ROUND_ON_PHONES)}
+                    icon={<SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={2} />}
+                    onClick={() => setCustomizerOpen(true)}
+                  >
+                    <span className="max-md:sr-only">{t.tableCustomize}</span>
+                  </Button>
+                )}
+                {moreItems.length > 0 && (
+                  <Menu
+                    label={t.moreActions}
+                    items={moreItems}
+                    triggerClassName="size-10 shrink-0 bg-panel text-ink shadow-ctl"
+                  />
+                )}
+                {buttonsInToolbar}
+              </>
             ) : undefined
           }
         />

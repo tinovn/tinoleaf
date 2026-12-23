@@ -82,14 +82,27 @@ export function LinkActionButton({ action, url, kind = "secondary", size }: Link
 export function HeaderLinkButton({ action, base, kind = "secondary" }: { action: CustomAction; base: string; kind?: ButtonKind }) {
   if (!isSafeHeaderUrl(action.url)) return null;
   if (!action.url.startsWith("/")) return <ExternalHeaderLink action={action} url={action.url} kind={kind} />;
-  const inPanel = action.url === base || ["/", "?"].some((next) => action.url!.startsWith(base + next));
-  if (!inPanel || action.new_tab) return <LinkActionButton action={action} url={action.url} kind={kind} />;
+  if (!isPanelUrl(action.url, base) || action.new_tab) return <LinkActionButton action={action} url={action.url} kind={kind} />;
   return (
     <Button kind={kind} icon={actionIcon(action.icon, "md")} href={action.url}>
       {action.label}
     </Button>
   );
 }
+
+/** The same link as an item of the menu that holds the page's buttons on a phone. */
+export function buildHeaderLinkMenuItem(action: CustomAction, base: string, newTabText: string): MenuItem | null {
+  if (!isSafeHeaderUrl(action.url)) return null;
+  const inPlace = !action.new_tab && isPanelUrl(action.url, base);
+  return {
+    key: `custom:${action.name}`,
+    label: inPlace ? action.label : <NativeLinkLabel label={action.label} newTab={action.new_tab} newTabText={newTabText} />,
+    icon: actionIcon(action.icon, "md"),
+    href: action.url,
+  };
+}
+
+const isPanelUrl = (url: string, base: string) => url === base || ["/", "?"].some((next) => url.startsWith(base + next));
 
 function ExternalHeaderLink({ action, url, kind }: { action: CustomAction; url: string; kind: ButtonKind }) {
   const t = useText();

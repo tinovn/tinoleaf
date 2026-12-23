@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  Breadcrumbs,
   Button,
   Card,
   EmptyState,
@@ -34,8 +33,9 @@ import {
   type UnknownNode,
 } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
-import { clusterBreadcrumb, resourceNavIcon } from "../shell/cluster-nav";
+import { resourceNavIcon } from "../shell/cluster-nav";
 import { RelationManagersSection } from "../relations/relation-section";
+import { PageTrail } from "./page-trail";
 import { TrashedBanner } from "./trashed-banner";
 
 export interface ViewPageActionContext {
@@ -252,15 +252,9 @@ function ViewHeader({
   icon?: DuoIconName;
   actions?: ReactNode;
 }) {
-  const resource = page.page.resource;
   return (
     <>
-      {resource && (
-        <Breadcrumbs
-          className="mb-3"
-          items={[...clusterBreadcrumb(page), [resource.label, pageHref(page.panel.path, resource.slug)], [page.page.title]]}
-        />
-      )}
+      <PageTrail page={page} />
       <PageHeader title={page.page.title} icon={icon} hue={icon ? "green" : undefined} actions={actions} />
     </>
   );

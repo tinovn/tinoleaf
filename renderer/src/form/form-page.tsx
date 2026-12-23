@@ -7,7 +7,6 @@ import { Check, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from "react";
 import {
   Banner,
-  Breadcrumbs,
   Button,
   Card,
   FormGrid,
@@ -45,7 +44,7 @@ import {
 } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
 import { LoadingState } from "../states/loading-state";
-import { clusterBreadcrumb } from "../shell/cluster-nav";
+import { PageTrail } from "../pages/page-trail";
 import { CONTEXT_CHANGED_EVENT, type ContextChangedDetail } from "../shell/context-picker";
 import { TrashedBanner } from "../pages/trashed-banner";
 import { RelationManagersSection } from "../relations/relation-section";
@@ -167,15 +166,9 @@ function EditForm({ page, form, resource, recordKey }: { page: Page; form: Form;
 }
 
 function FormHeader({ page, actions }: { page: Page; actions?: ReactNode }) {
-  const resource = page.page.resource;
   return (
     <>
-      {resource && (
-        <Breadcrumbs
-          className="mb-3"
-          items={[...clusterBreadcrumb(page), [resource.label, pageHref(page.panel.path, resource.slug)], [page.page.title]]}
-        />
-      )}
+      <PageTrail page={page} />
       <PageHeader title={page.page.title} actions={actions} />
     </>
   );

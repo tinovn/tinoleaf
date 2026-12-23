@@ -1,7 +1,7 @@
 // Filter toolbar of a list or relation table composed from tino-ui primitives:
 // - Row 1 (primary): search box + filter trigger ("Bộ lọc" popover/drawer or single inline select) + optional
 //   `trailing` slot (e.g., "Tuỳ chỉnh bảng") aligned to the right edge at every viewport width (below `md`: search
-//   on line 1, filter trigger left + `trailing` right on line 2). Keyboard Tab order follows visual order.
+//   with round filter and `trailing` buttons beside it). Keyboard Tab order follows visual order.
 // - Row 2 (secondary, when status chips and/or `date_range` filters exist): chips on the left (shrinking with
 //   horizontal scroll when narrow) and labeled `DateRangeFilter` controls flush right at `md`+, stacked below `md`.
 // - Row 3 (active strip): removable active filter pills + "Xoá lọc".
@@ -10,7 +10,7 @@
 // because `SentenceFilterBuilder` already exposes "Xoá điều kiện" + "Áp dụng" and the active strip has "Xoá lọc".
 import { useQueries } from "@tanstack/react-query";
 import { ListFilter, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   Button,
@@ -44,15 +44,12 @@ import {
 } from "./advanced-filter-query-utils";
 import { LazySection } from "../../lazy/lazy-boundary";
 import { listOverlaysLoader } from "../../lazy/loaders";
+import { useWideScreen } from "../../use-wide-screen";
 import { useImeSafeSearch } from "./use-ime-safe-search";
 import { defaultFilterValue, isSearchableTable, resetListFilters, setFilterRules, setTrashed, type ListState } from "./use-list-params";
 
-const subWide = (cb: () => void) => {
-  const mq = window.matchMedia?.("(min-width: 768px)");
-  mq?.addEventListener("change", cb);
-  return () => mq?.removeEventListener("change", cb);
-};
-const isWideNow = () => window.matchMedia?.("(min-width: 768px)").matches ?? window.innerWidth >= 768;
+/** Below `md` a toolbar button is a circle of 40 px on the row of the search box: its label stays for screen readers. */
+export const ROUND_ON_PHONES = "max-md:relative max-md:size-10 max-md:justify-center max-md:px-0";
 
 interface CollapsedFilterPanelProps {
   selects: FilterBarSelect[];
@@ -65,7 +62,7 @@ interface CollapsedFilterPanelProps {
 
 function CollapsedFilterPanel({ selects, collapsedCount, widePopover, labels, onClear, children }: CollapsedFilterPanelProps) {
   const [open, setOpen] = useState(false);
-  const isWide = useSyncExternalStore(subWide, isWideNow);
+  const isWide = useWideScreen();
   const panelId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useFloating<HTMLDivElement>(open && isWide, buttonRef, "bottom-start");
@@ -136,6 +133,7 @@ function CollapsedFilterPanel({ selects, collapsedCount, widePopover, labels, on
         onClick={() => setOpen((v) => !v)}
         className={cx(
           "inline-flex h-[38px] shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium text-ink whitespace-nowrap ring-inset transition-colors",
+          ROUND_ON_PHONES,
           FOCUS_RING,
           collapsedCount > 0 ? "bg-brand-50 ring-brand-ink hover:bg-brand-100" : "bg-panel ring-line-2 hover:ring-ink-4",
           open ? "ring-[1.5px] ring-brand-ink" : "ring-1",
@@ -146,11 +144,11 @@ function CollapsedFilterPanel({ selects, collapsedCount, widePopover, labels, on
           className={cx("size-4 shrink-0", open || collapsedCount > 0 ? "text-brand-ink" : "text-ink-2")}
           strokeWidth={2}
         />
-        <span>{labels.filtersButton}</span>
+        <span className="max-md:sr-only">{labels.filtersButton}</span>
         {collapsedCount > 0 && (
           <>
             {" "}
-            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-fill px-1.5 text-xs leading-none font-semibold text-on-brand tabular-nums">
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-fill px-1.5 text-xs leading-none font-semibold text-on-brand tabular-nums max-md:absolute max-md:-top-1 max-md:-right-1">
               {collapsedCount}
             </span>
           </>
@@ -274,10 +272,13 @@ export function ListFilters({
     });
   }
 
-  const collapseSelects = selects.length >= 2 || hasAdvancedFilters;
+  const wide = useWideScreen();
+  // On a phone every filter, date ranges too, waits behind the round button.
+  const datesInPanel = !wide && dateRangeFilters.length > 0;
+  const collapseSelects = selects.length >= 2 || hasAdvancedFilters || datesInPanel || (!wide && selects.length > 0);
   const activeRules = state.rules?.rules ?? [];
   const collapsedCount = collapseSelects
-    ? selectFilters.filter((f) => (state.filters[f.name] ?? "") !== (defaultFilterValue(f) ?? "")).length +
+    ? [...selectFilters, ...(datesInPanel ? dateRangeFilters : [])].filter((f) => (state.filters[f.name] ?? "") !== (defaultFilterValue(f) ?? "")).length +
       (table.soft_deletes && state.trashed ? 1 : 0) +
       activeRules.length
     : 0;
@@ -420,7 +421,7 @@ export function ListFilters({
       className={cx("min-w-0 space-y-2.5", className)}
     >
       {(hasSearch || collapseSelects || selects.length > 0 || Boolean(trailing)) && (
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 max-md:flex-nowrap max-md:gap-2">
           {hasSearch && (
             <SearchBox
               variant="filter"
@@ -428,7 +429,7 @@ export function ListFilters({
               onChange={search.onChange}
               placeholder={table.search_placeholder ?? searchPlaceholder ?? t.listSearch(searchable)}
               delay={300}
-              className="min-w-0 flex-[0_1_320px] max-desk:flex-[1_1_100%]"
+              className="min-w-0 flex-[0_1_320px] max-md:flex-[1_1_0] md:max-desk:flex-[1_1_100%]"
             />
           )}
           {collapseSelects ? (
@@ -437,8 +438,9 @@ export function ListFilters({
               collapsedCount={collapsedCount}
               widePopover={hasAdvancedFilters}
               labels={labels}
-              onClear={showActive && selects.length > 0 ? clearAllFilters : undefined}
+              onClear={showActive && (selects.length > 0 || datesInPanel) ? clearAllFilters : undefined}
             >
+              {datesInPanel && dateRangeControls}
               {sentenceBuilder}
             </CollapsedFilterPanel>
           ) : (
@@ -451,15 +453,19 @@ export function ListFilters({
                 disabled={s.disabled}
                 onChange={(e) => s.onChange(e.target.value)}
                 options={s.options}
-                className={cx("md:w-auto md:min-w-36 md:max-w-60", trailing ? "max-md:min-w-0 max-md:flex-1" : "max-md:w-full")}
+                className="md:w-auto md:min-w-36 md:max-w-60"
               />
             ))
           )}
-          {trailing && <div className="ml-auto flex shrink-0 items-center gap-2">{trailing}</div>}
+          {trailing && (
+            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 max-md:shrink-0 max-md:flex-nowrap">
+              {trailing}
+            </div>
+          )}
         </div>
       )}
 
-      {(shortcuts || chipFilter || dateRangeControls) && (
+      {(shortcuts || chipFilter || (dateRangeControls && !datesInPanel)) && (
         <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-2.5">
           {shortcuts ? (
             <div className="max-w-full min-w-0 max-md:w-full md:flex-[1_0_auto]">{shortcuts}</div>
@@ -474,7 +480,7 @@ export function ListFilters({
               />
             )
           )}
-          {dateRangeControls && (
+          {dateRangeControls && !datesInPanel && (
             <div className="flex flex-col gap-2.5 md:ml-auto md:shrink-0 md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-2">
               {dateRangeControls}
             </div>

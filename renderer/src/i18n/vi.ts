@@ -125,6 +125,7 @@ export const vi = {
   filterAll: "Tất cả",
   filterAllOf: (label: string) => `${label}: tất cả`,
   filterKeyword: "Từ khoá",
+  moreActions: "Thêm",
   rowActions: (name: string) => `Thao tác cho ${name}`,
   edit: "Sửa",
   delete: "Xoá",

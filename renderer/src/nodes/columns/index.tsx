@@ -92,7 +92,8 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
   };
 }
 
-// The first cell of a DataTable wraps, so a table with many columns squeezes it to its longest word. A hidden line of
+// A name keeps to one line and ends in an ellipsis when its column is narrower. Breaking anywhere, clamped to one line,
+// does that without `nowrap`, whose minimum width is the whole name. A hidden line of
 // the same text, no higher than 0 and no wider than 240 px, holds the column open: short codes stay narrow and long
 // names get 240 px, more when the table has room. It is CSS content of a hidden box, so neither screen readers nor
 // text search meet the name twice. Phone cards have no columns to hold.
@@ -104,13 +105,23 @@ function withNaturalWidth(column: TextColumn, cell: TableColumn<Row>["cell"]): T
   const naturalWidthCell = (row: Row) => {
     const value = cellValue(row, column.name);
     if (isEmpty(value)) return cell(row);
+    const { display, truncated } = truncateGraphemes(String(value), column.limit);
     return (
-      <span className={NATURAL_WIDTH} data-natural={truncateGraphemes(String(value), column.limit).display}>
-        {cell(row)}
+      <span className={NATURAL_WIDTH} data-natural={display} title={truncated ? undefined : String(value)}>
+        <span className="md:line-clamp-1 md:break-all">{cell(row)}</span>
       </span>
     );
   };
   return naturalWidthCell;
+}
+
+/** Marks a cell with nothing to show or edit: on a phone's cards it goes together with its label (styles.css). */
+function withEmptyMark(column: Column, { cell, sub }: TableColumn<Row>, ctx: CellContext): TableColumn<Row>["cell"] {
+  const markedCell = (row: Row) => {
+    const empty = column.type !== "image" && isEmpty(cellValue(row, column.name)) && !sub?.(row);
+    return empty && !asInlineEditableColumn(column, row, ctx) ? <span data-empty-cell="" /> : cell(row);
+  };
+  return markedCell;
 }
 
 /** Known columns as DataTable columns, and the types this renderer does not know. An image column placed
@@ -136,6 +147,7 @@ export function tableColumns(
     if (known.length === 0 && column.type === "text" && !column.description && !column.note) {
       tableColumn.cell = withNaturalWidth(column, tableColumn.cell);
     }
+    if (known.length > 0) tableColumn.cell = withEmptyMark(column, tableColumn, ctx);
     known.push(tableColumn);
   }
   return { columns: known, unknown };

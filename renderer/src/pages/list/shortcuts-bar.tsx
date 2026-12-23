@@ -110,7 +110,10 @@ export function ShortcutsBar({
       icon: tab.icon && isDuoIconName(tab.icon) ? <DuoIcon name={tab.icon} className="size-4" /> : undefined,
       count: tab.badge
         ? tabCounts.data
-          ? formatNumber(tabCounts.data.counts[tab.slug] ?? 0, locale)
+          ? // Nothing to count needs no pill.
+            tabCounts.data.counts[tab.slug]
+            ? formatNumber(tabCounts.data.counts[tab.slug]!, locale)
+            : undefined
           : tabCounts.isError
             ? undefined
             : COUNT_LOADING_PLACEHOLDER

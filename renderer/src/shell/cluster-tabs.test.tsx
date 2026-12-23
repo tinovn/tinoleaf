@@ -158,6 +158,48 @@ describe("cluster tabs", () => {
     expect(panel.parentElement!.contains(await tablist())).toBe(true);
   });
 
+  it("leaves the title to the tab: a hidden h1, the count beside the open tab, buttons on the search row", async () => {
+    const user = userEvent.setup();
+    const { router } = renderPanel(
+      "/admin/categories",
+      routes((page) => {
+        if (page.table) {
+          page.table.csv_export = { max_rows: 5000 };
+          page.page.can.create = true;
+        }
+        return page;
+      }),
+    );
+    const title = await screen.findByRole("heading", { level: 1, name: "Danh mục" });
+    expect(title.className).toBe("sr-only");
+    const row = await tablist();
+    await waitFor(() => expect(within(row).getByRole("tab", { name: /Danh mục/ }).textContent).toBe("Danh mục 1"));
+    const toolbar = screen.getByRole("group", { name: /^Bộ lọc/ });
+    expect(within(toolbar).getByRole("button", { name: "Xuất CSV" })).toBeTruthy();
+    expect(within(toolbar).getByRole("button", { name: /^Tạo / })).toBeTruthy();
+    // The count belongs to the open tab only.
+    await user.click(within(row).getByRole("tab", { name: "Nhân viên" }));
+    expect(router.current()).toBe("/admin/staff");
+    await waitFor(() => expect(within(row).getByRole("tab", { name: /Nhân viên/ }).textContent).toBe("Nhân viên 1"));
+    expect(within(row).getByRole("tab", { name: "Danh mục" }).textContent).toBe("Danh mục");
+  });
+
+  it("shows no pill for a tab with nothing to count", async () => {
+    renderPanel(
+      "/admin/categories",
+      routes((page) => {
+        page.cluster!.sections[0]!.items[1]!.badge = 0;
+        return page;
+      }),
+    );
+    expect(within(await tablist()).getByRole("tab", { name: /Nhân viên/ }).textContent).toBe("Nhân viên");
+  });
+
+  it("keeps the record name as the title of its page inside the group", async () => {
+    renderPanel("/admin/categories/1/edit", routes());
+    expect((await screen.findByRole("heading", { level: 1, name: /Bánh kem/ })).className).not.toContain("sr-only");
+  });
+
   it("passes axe", async () => {
     const { container } = renderPanel("/admin/categories", routes());
     await screen.findByText("Bánh kem");
