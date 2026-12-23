@@ -396,7 +396,14 @@ export type SectionItem = Field | Fieldset;
  * via the `definition` "Entry".
  */
 export type Entry =
-  TextEntry | NumberEntry | MoneyEntry | BadgeEntry | BooleanEntry | DateEntry | ImageEntry | JsonEntry;
+  TextEntry | NumberEntry | MoneyEntry | BadgeEntry | BooleanEntry | DateEntry | ImageEntry | JsonEntry | AppEntry;
+/**
+ * Name of a React component registered by the host application through mount({ blocks }). An unregistered name draws the unsupported-node placeholder; the rest of the page keeps working (schema/v1 1.21).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "AppComponentName".
+ */
+export type AppComponentName = string;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Widget".
@@ -427,7 +434,7 @@ export type RelationKind = "has_many" | "belongs_to_many";
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "CustomPageBlock".
  */
-export type CustomPageBlock = CustomPageWidgetGroup | CustomPageTableBlock | CustomPageFormBlock;
+export type CustomPageBlock = CustomPageWidgetGroup | CustomPageTableBlock | CustomPageFormBlock | CustomPageAppBlock;
 /**
  * Built-in dashboard period preset identifier.
  *
@@ -697,6 +704,10 @@ export interface ClusterNav {
    * @minItems 1
    */
   sections: [ClusterSection, ...ClusterSection[]];
+  /**
+   * Absent = secondary navigation in a side column. "tabs" = one horizontal row of tabs above the content, declared with Panel::tabs (schema/v1 1.21).
+   */
+  layout?: "tabs";
 }
 /**
  * What the current user may do on this page. Hidden in the interface AND refused by the server.
@@ -765,6 +776,10 @@ export interface PageMeta {
    * True when viewing or editing a soft-deleted record.
    */
   trashed?: boolean;
+  /**
+   * Absent = default page frame. "full" = no page header, no padding, the blocks fill the height left under the top bar (schema/v1 1.21).
+   */
+  layout?: "full";
 }
 /**
  * Response of GET {path}/_schema?page=<page id>.
@@ -2102,6 +2117,21 @@ export interface JsonEntry {
   placeholder?: string;
 }
 /**
+ * A React component of the host application on a record view page. Always takes the whole row; its props come from InfolistRecord._props[name] (schema/v1 1.21).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "AppEntry".
+ */
+export interface AppEntry {
+  type: "app";
+  name: FieldName;
+  /**
+   * Optional heading above the component; absent = no heading.
+   */
+  label?: string;
+  component: AppComponentName;
+}
+/**
  * Data: GET {path}/_widgets/{id} returns StatsData.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2324,6 +2354,27 @@ export interface CustomPageFormBlock {
   form: Form;
   submit_label?: string;
   can_save: boolean;
+}
+/**
+ * A React component of the host application embedded inside a custom page (schema/v1 1.21).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CustomPageAppBlock".
+ */
+export interface CustomPageAppBlock {
+  type: "app";
+  id: Slug;
+  component: AppComponentName;
+  props: AppProps;
+}
+/**
+ * JSON props built by the server for the current user; never carries data the user may not see (schema/v1 1.21).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "AppProps".
+ */
+export interface AppProps {
+  [k: string]: unknown;
 }
 /**
  * Page-level period picker configuration emitted on a dashboard Page.
@@ -2730,6 +2781,12 @@ export interface InfolistRecord {
    * Authorized record-level header actions (with per-record link URLs resolved) when quick_view is enabled (schema/v1 1.20); omitted when quick_view is off or no actions are permitted.
    */
   actions?: CustomAction[];
+  /**
+   * Props of AppEntry entries (entry name -> JSON built by the server for this record and user); omitted when the infolist has no app entry (schema/v1 1.21).
+   */
+  _props?: {
+    [k: string]: AppProps;
+  };
 }
 /**
  * Response of POST (201) and PATCH (200) on _records.

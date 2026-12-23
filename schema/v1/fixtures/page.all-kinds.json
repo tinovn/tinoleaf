@@ -877,6 +877,12 @@
             "label": "Metadata",
             "span": "full",
             "placeholder": "Empty"
+          },
+          {
+            "type": "app",
+            "name": "host_panel",
+            "label": "Host component",
+            "component": "demo.record"
           }
         ]
       },
@@ -1152,6 +1158,15 @@
       },
       "submit_label": "Save note",
       "can_save": false
+    },
+    {
+      "type": "app",
+      "id": "block-app",
+      "component": "demo.panel",
+      "props": {
+        "title": "Host component",
+        "limit": 10
+      }
     }
   ],
   "list_kpis": {

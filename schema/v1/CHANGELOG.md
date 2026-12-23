@@ -6,6 +6,13 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.21 · 23/12/2026 · màn React của ứng dụng, trang tràn khung, nhóm trang dạng thẻ
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.20`:
+- **Màn React của ứng dụng (`CustomPageAppBlock`, `AppEntry`, `AppComponentName`, `AppProps`, `InfolistRecord._props`):** thêm khối `{ "type": "app", id, component, props }` vào `CustomPageBlock` và mục `{ "type": "app", name, label?, component }` vào `Entry`. `component` là tên trong sổ đăng ký mà ứng dụng truyền cho `mount({ blocks })`; tên không có trong sổ thì vẽ ô "chưa hỗ trợ", phần còn lại của trang vẫn chạy. `props` là JSON do máy chủ dựng cho đúng người xem; với trang chi tiết thì nằm ở `InfolistRecord._props[name]` (vắng khi infolist không có mục `app`). `AppEntry` luôn chiếm cả hàng, `label` tuỳ chọn.
+- **Trang tràn khung (`PageMeta.layout`):** `"full"` bỏ tiêu đề trang và lề, khối chiếm hết chiều cao còn lại dưới thanh trên; vắng khi ở mặc định.
+- **Nhóm trang dạng thẻ (`ClusterNav.layout`):** `"tabs"` vẽ một hàng thẻ ngang phía trên nội dung thay cho cột bên; vắng khi là cột bên như trước. `sections` khi đó là một nhóm không nhãn, đúng thứ tự khai báo.
+- **Fixture:** thêm `page.app.json`, `page.tabs.json`, `infolist-record.app.json` và cập nhật `page.all-kinds.json`.
+
 ## 1.20 · 22/12/2026 · nâng cấp biểu mẫu, dải KPI đầu danh sách và ngăn kéo xem nhanh
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.19`:
 - **P11 · Nâng cấp biểu mẫu (`Form.create_another`, `Form.no_unsaved_warning`, `Form.no_floating_save_bar`, `ChoiceWithDescription.{icon,color}`, `RadioField.buttons`, `TextField.no_character_count`, `TextareaField.no_character_count`, `FileUploadField.no_constraints_hint`, `*.keep_on_create_another`):** mở rộng `Form` thêm các cờ `{ "const": true }` vắng khi ở mặc định: `create_another?: true` (chỉ phát ở trang `create` khi `can.create` đúng và resource bật), `no_unsaved_warning?: true`, `no_floating_save_bar?: true`. Mở rộng `ChoiceWithDescription` thêm `icon?: Icon` và `color?: Color`; mở rộng `RadioField` thêm `buttons?: true` (vẽ `ChoiceButtons`, loại trừ lẫn nhau với `cards`). Mở rộng `TextField` và `TextareaField` thêm `no_character_count?: true`; mở rộng `FileUploadField` thêm `no_constraints_hint?: true`; mở rộng 14 nhánh `*Field` không phải tệp tải lên thêm `keep_on_create_another?: true` (cấm trên `FileUploadField` và trường nhạy cảm).
