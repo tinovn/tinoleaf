@@ -37,9 +37,22 @@ The server validates `rule.field` against `Table.advanced_filters` and `rule.op`
 | `text` | `NewTextFilterField`, `NewBelongsToFilterField` | `eq`, `neq`, `contains` (Vietnamese accent-insensitive), `is_empty`, `is_not_empty` |
 | `number` | `NewNumberFilterField` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty` |
 | `money` | `NewMoneyFilterField` (`.Currency("VND")`) | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty` |
-| `date` | `NewDateFilterField` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty` |
+| `date` | `NewDateFilterField` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty`, `today`, `past`, `upcoming`, `next_days` |
 | `select` | `NewSelectFilterField` (`.Option(..)`) | `eq` (must belong to `options`), `neq`, `is_empty`, `is_not_empty` |
 | `boolean` | `NewBooleanFilterField` | `eq` (`true` / `false`) |
+
+### Relative to today (`today`, `past`, `upcoming`, `next_days`) {#relative-to-today}
+
+`date` fields have four more operators that need no fixed date, so a saved shortcut such as "Expires in the next 7 days" is right on whatever day it is opened:
+
+| Operator | Label | Matching records |
+| --- | --- | --- |
+| `today` | is today | Today |
+| `past` | has passed | Before today |
+| `upcoming` | is upcoming | Today or later |
+| `next_days` (`value` from `1` to `3650`) | in the next N days | From today to the end of the Nth day after today |
+
+The browser sends only the operator name and the number of days. The server works out "today" in the panel's timezone, so at 01:30 on 24 December in Vietnam it is 24 December, although it is still the 23rd in UTC. On a column with a time, the whole of today belongs to `today` and `upcoming`, including the hours already gone. Using these operators on a field that is not a `date` returns `422`.
 
 ## Security and `WhereGroup` isolation {#security}
 

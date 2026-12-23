@@ -13,6 +13,7 @@ For apps that read their tables from their own database and write through anothe
 - **Writes without a transaction** (Rust): `const TRANSACTIONAL: bool = false;` on a `Resource`. Tinoleaf then opens no database transaction around `create`, `update`, `delete`, inline cell edits, custom actions, and trash actions, so no connection is held while they wait for the network. The checks keep their order. Nothing is undone when a write stops half-way: the write functions deal with that themselves. `Panel::check` refuses `import_csv(..)` on such a resource. Default: `true`, as before.
 - **`CsvExport::on_exported(hook)`** (Rust): an `async fn(&User, ExportReport)` that runs once the file is complete and before it is sent. `ExportReport` has the row count, whether the masked columns hold full values, and the tab, search, filters, advanced filter, selected keys, and sort in use. When the hook returns an error, no file is sent.
 - **`TableTab::default_sort(column, direction)`** (Rust): the order of the rows while a tab is open and the viewer has not clicked a column. The header arrow follows the open tab. Go and PHP have the type of the new field, `TableTabSpec.default_sort`.
+- **Advanced filters relative to today** (Rust, Go, PHP): date fields can be filtered by "today", "has passed", "is upcoming", and "in the next N days". The server works out today in the panel's timezone; the browser sends only the operator and the number of days. "Upcoming" and "in the next N days" include today.
 
 ## [0.4.0] - 2026-12-23
 

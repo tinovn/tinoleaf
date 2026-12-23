@@ -6,10 +6,11 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
-## 1.22 · 23/12/2026 · thứ tự riêng của tab
+## 1.22 · 23/12/2026 · thứ tự riêng của tab, lọc ngày so với hôm nay
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.21`:
 - **Thứ tự riêng của tab (`TableTabSpec.default_sort`):** một `Sort`, thứ tự dòng khi tab đang mở và người dùng chưa bấm cột nào, thay cho `Table.default_sort`; vắng thì theo bảng. Renderer vẽ mũi tên theo thứ tự này. Phần khai báo hiện chỉ có ở bản Rust; Go và PHP có kiểu.
-- **Fixture:** cập nhật `page.all-kinds.json`.
+- **Lọc ngày so với hôm nay (`FilterRuleOp`):** thêm `today`, `past`, `upcoming` (không kèm `value`) và `next_days` (`value` là số nguyên `1..=3650`), chỉ cho trường `kind: "date"`. Máy chủ tính hôm nay theo múi giờ của panel; trình duyệt chỉ gửi tên toán tử và số ngày. Có ở cả ba bản. Renderer cũ gặp toán tử lạ trong địa chỉ thì bỏ bộ lọc nâng cao đó, như với mọi giá trị không hợp lệ.
+- **Fixture:** cập nhật `page.all-kinds.json` và `filter-query.orders.json`.
 
 ## 1.21 · 23/12/2026 · màn React của ứng dụng, trang tràn khung, nhóm trang dạng thẻ, màu số đếm, trang chủ theo người dùng
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.20`:

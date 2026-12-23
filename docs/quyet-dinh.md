@@ -212,3 +212,4 @@ Sếp 21/12: thêm bản cho Laravel PHP, không dựng demo công khai trên `t
 - **`on_exported` chạy trước khi gửi tệp:** hook dùng để ghi nhật ký kiểm toán; chạy sau thì tệp đã ra ngoài mà nhật ký có thể thiếu.
 - **Tab có thứ tự riêng không dùng chung với `.reorderable(..)`:** kéo thả chỉ đúng khi dòng nằm theo cột thứ tự.
 - **Phần khai báo chỉ có ở bản Rust**, theo cùng lý do ở §18. Go và PHP có kiểu `TableTabSpec.default_sort`.
+- **Bộ lọc ngày so với hôm nay tính theo ngày, không theo giờ:** `past` là trước hôm nay, `upcoming` là từ hôm nay, nên hai toán tử chia đôi mọi bản ghi có ngày và khớp với các toán tử ngày sẵn có. Có ở cả ba bản vì chúng dùng chung danh sách toán tử; máy chủ đổi chúng thành phép so với ngày cụ thể trước khi dựng câu truy vấn.
