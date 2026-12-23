@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{EditProduct, NewProduct, Product, User, assert_schema, category, product, user};
+use common::{EditProduct, NewProduct, Product, ProductResource, User, assert_schema, category, product, user};
 use laravel::db::Builder;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -29,7 +29,6 @@ impl<const BROKEN: bool> Resource for Payslips<BROKEN> {
         table
             .column(if BROKEN { month.mask(1, 1) } else { month })
             .filter(MonthFilter::make(Product::sku).label("Tháng"))
-            .csv_export()
     }
     fn form(form: Form<Product>) -> Form<Product> {
         ProductResource::form(form)
@@ -98,7 +97,7 @@ async fn months_travel_raw_and_name_their_record_in_words(app: Application) {
         .get("/admin/_schema?page=payslips")
         .acting_as(&user("admin").await)
         .await
-        .json::<Value>();
+        .json();
     assert_schema("Page", &page);
     assert_eq!(page["table"]["columns"][0]["month"], true);
     assert_eq!(

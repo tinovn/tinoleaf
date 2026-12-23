@@ -174,6 +174,7 @@ describe("cluster tabs", () => {
     expect(title.className).toBe("sr-only");
     const row = await tablist();
     await waitFor(() => expect(within(row).getByRole("tab", { name: /Danh mục/ }).textContent).toBe("Danh mục 1"));
+    expect(within(row).getByRole("tab", { name: /Danh mục/ }).className).toContain("text-off");
     const toolbar = screen.getByRole("group", { name: /^Bộ lọc/ });
     expect(within(toolbar).getByRole("button", { name: "Xuất CSV" })).toBeTruthy();
     expect(within(toolbar).getByRole("button", { name: /^Tạo / })).toBeTruthy();

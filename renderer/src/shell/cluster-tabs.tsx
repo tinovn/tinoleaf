@@ -31,7 +31,12 @@ export function ClusterTabs({ cluster, base, current, full, children }: ClusterT
     (page, count) => setCounted((prev) => (prev?.page === page && prev.count === count ? prev : { page, count })),
     [],
   );
-  const countOf = (page: string) => (page === open && counted?.page === page ? counted.count : undefined);
+  // A count the menu item already carries (work to do) says more than the number of records, which stays gray.
+  const shown = items.map((item) =>
+    item.badge === undefined && item.page === open && counted?.page === open
+      ? { ...item, badge: counted.count, badge_color: "neutral" as const }
+      : item,
+  );
 
   // The same elements in every case, so the open page is not mounted again when the row appears or the frame changes.
   // A full page leaves the frame its line (a 1px inset shadow at the top and left) and its rounded corner.
@@ -42,19 +47,18 @@ export function ClusterTabs({ cluster, base, current, full, children }: ClusterT
       }
     >
       {hasTabs && (
-        <BadgeTonesContext.Provider value={badgeTones(items, (page) => pageHref(base, page))}>
+        <BadgeTonesContext.Provider value={badgeTones(shown, (page) => pageHref(base, page))}>
           <PageTabs
             label={cluster!.label}
             idPrefix={id}
             activation="manual"
             value={open ?? ""}
-            tabs={items.map((item) => ({
+            tabs={shown.map((item) => ({
               value: item.page,
               label: item.label,
               href: pageHref(base, item.page),
-              // A count the menu item already carries (work to do) says more than the number of records.
               // Nothing to count needs no pill.
-              count: badgeText(item.badge ?? countOf(item.page)) || undefined,
+              count: badgeText(item.badge) || undefined,
             }))}
             // The negative margins undo the 1px of the box, so the row does not move between a full page and a padded one.
             className={cx(full && "-mt-px mb-0 -ml-px shrink-0 p-(--page-pad) pb-0")}

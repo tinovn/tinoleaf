@@ -338,10 +338,14 @@ export function ListFilters({
             presetOptions.find((o) => o.value === activePreset)?.label ?? presetOptions[0]!.label;
 
           return (
-            <div key={f.name} className="flex flex-col gap-2 md:flex-row md:items-center">
+            <div key={f.name} className={cx("flex flex-col gap-2", !datesInPanel && "md:flex-row md:items-center")}>
               {/* The preset select already says the name: "Ngày đặt: tất cả". */}
-              {!f.presets && (
-                <span className="text-xs font-medium text-ink-3 md:text-[13px] md:whitespace-nowrap">{f.label}</span>
+              {datesInPanel ? (
+                <span className="text-[13px] font-semibold text-ink-2">{f.label}</span>
+              ) : (
+                !f.presets && (
+                  <span className="text-xs font-medium text-ink-3 md:text-[13px] md:whitespace-nowrap">{f.label}</span>
+                )
               )}
               {f.presets && (
                 <div className="relative max-md:w-full md:inline-grid md:max-w-60">
@@ -352,7 +356,7 @@ export function ListFilters({
                     {activePresetLabel}
                   </span>
                   <SelectInput
-                    variant="filter"
+                    variant={datesInPanel ? "field" : "filter"}
                     aria-label={t.filterDatePresetLabel(f.label)}
                     value={activePreset}
                     options={presetOptions}
@@ -369,7 +373,7 @@ export function ListFilters({
                 </div>
               )}
               <DateRangeInput
-                variant="filter"
+                variant={datesInPanel ? "field" : "filter"}
                 label={f.label}
                 from={from}
                 to={to}

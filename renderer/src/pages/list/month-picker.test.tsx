@@ -43,7 +43,7 @@ describe("months", () => {
     await user.click(screen.getByRole("button", { name: "11/2026" }));
     await waitFor(() => expect(new URLSearchParams(router.current().split("?")[1]).get("filter[month]")).toBe("2026-11"));
     await waitFor(() =>
-      expect(sent.some(({ url }) => url.searchParams.get("filter[month]") === "2026-11")).toBe(true),
+      expect(sent("GET", "_rows/products").some(({ url }) => url.searchParams.get("filter[month]") === "2026-11")).toBe(true),
     );
     // The picker closes, and its button names the month.
     await user.click(await screen.findByRole("button", { name: "Tháng: 11/2026" }));
