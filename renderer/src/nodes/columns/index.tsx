@@ -1,7 +1,7 @@
 // Schema column → tino-ui DataTable column. Columns of an unknown type are left out (http-contract.md §1); the
 // list page reports them with UnsupportedNode.
 import type { Column as TableColumn } from "../../tino-ui";
-import { isKnownColumn, type Column, type Row, type UnknownNode } from "../../schema";
+import { isKnownColumn, type Column, type Row, type TextColumn, type UnknownNode } from "../../schema";
 import { BadgeCell } from "./badge-cell";
 import { cellValue, isEmpty, type CellContext } from "./cell-props";
 import { DateCell } from "./date-cell";
@@ -10,7 +10,7 @@ import { InlineEditPopover, asInlineEditableColumn } from "./inline-edit-popover
 import { InlineToggle, asInlineToggle } from "./inline-toggle";
 import { MoneyCell } from "./money-cell";
 import { NumberCell } from "./number-cell";
-import { TextCell } from "./text-cell";
+import { TextCell, truncateGraphemes } from "./text-cell";
 import { ToggleCell } from "./toggle-cell";
 
 export type { CellContext } from "./cell-props";
@@ -71,6 +71,26 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
   };
 }
 
+// The first cell of a DataTable wraps, so a table with many columns squeezes it to its longest word. A hidden line of
+// the same text, no higher than 0 and no wider than 240 px, holds the column open: short codes stay narrow and long
+// names get 240 px, more when the table has room. It is CSS content of a hidden box, so neither screen readers nor
+// text search meet the name twice. Phone cards have no columns to hold.
+const NATURAL_WIDTH =
+  "block md:before:invisible md:before:block md:before:h-0 md:before:w-max md:before:max-w-60 md:before:overflow-hidden md:before:content-[attr(data-natural)]";
+
+/** `cell` of the first text column, at least as wide as its text up to 240 px. */
+function withNaturalWidth(column: TextColumn, cell: TableColumn<Row>["cell"]): TableColumn<Row>["cell"] {
+  return (row) => {
+    const value = cellValue(row, column.name);
+    if (isEmpty(value)) return cell(row);
+    return (
+      <span className={NATURAL_WIDTH} data-natural={truncateGraphemes(String(value), column.limit).display}>
+        {cell(row)}
+      </span>
+    );
+  };
+}
+
 /** Known columns as DataTable columns, and the types this renderer does not know. An image column placed
  * first, before a text column, becomes that column's thumbnail (`lead`), as the design system's list puts the
  * tile beside the name: the name stays the first cell, also on a phone's cards. */
@@ -90,6 +110,10 @@ export function tableColumns(
   for (const column of thumbnail ? nodes.slice(1) : nodes) {
     const tableColumn = toTableColumn(column, ctx);
     if (thumbnail && column === second) tableColumn.lead = (row) => cellOf(thumbnail, row, ctx);
+    // With a `description` the name already keeps to one line (Column.sub).
+    if (known.length === 0 && column.type === "text" && !column.description) {
+      tableColumn.cell = withNaturalWidth(column, tableColumn.cell);
+    }
     known.push(tableColumn);
   }
   return { columns: known, unknown };
