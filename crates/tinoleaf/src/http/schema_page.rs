@@ -11,8 +11,8 @@ use super::support::{forbidden, not_found};
 use crate::i18n::Text;
 use crate::panel::{ClusterSpec, GroupItem, NavMember, Panel, PanelNavEntry, Panels};
 use crate::schema::{
-    BulkAction, Can, ClusterNav, ClusterSection, GlobalSearchConfig, Icon, NavGroup, NavItem, NotificationsConfig,
-    Page, PageKind, PageLayout, PageMeta, RowAction,
+    BulkAction, Can, ClusterNav, ClusterSection, Color, GlobalSearchConfig, Icon, NavGroup, NavItem,
+    NotificationsConfig, Page, PageKind, PageLayout, PageMeta, RowAction,
 };
 
 #[laravel::query]
@@ -274,6 +274,10 @@ pub(crate) async fn show<U: Authenticatable>(
     let meta_kind = meta.kind;
     let mut nav = build_navigation(&panel, &user).await;
     let cluster = cluster_slug.and_then(|slug| nav.clusters.remove(slug));
+    let redirect = match meta_kind {
+        PageKind::Dashboard => home_page(&panel, &user, &nav.groups),
+        _ => None,
+    };
     Ok(Json(Page {
         schema: crate::SCHEMA_VERSION,
         panel: panel.info(),
@@ -311,7 +315,7 @@ pub(crate) async fn show<U: Authenticatable>(
             _ => None,
         },
         list_kpis,
-        redirect: None,
+        redirect,
     }))
 }
 
@@ -336,6 +340,24 @@ pub(crate) fn global_search<U: Authenticatable>(panel: &Panel<U>, user: &U) -> O
         })
 }
 
+/// Where [`Panel::home`] sends the user: the page it names if they may open it, else the first item of their menu.
+fn home_page<U: Authenticatable>(panel: &Panel<U>, user: &U, menu: &[NavGroup]) -> Option<String> {
+    let page = panel.home.as_ref()?(user);
+    let opens = panel
+        .find_resource(&page)
+        .is_some_and(|resource| resource.can_view_any(user))
+        || panel
+            .find_custom_page(&page)
+            .is_some_and(|custom_page| custom_page.allows(user));
+    if opens {
+        return Some(page);
+    }
+    menu.iter()
+        .flat_map(|group| &group.items)
+        .next()
+        .map(|item| item.page.clone())
+}
+
 struct NavigationBuild {
     groups: Vec<NavGroup>,
     clusters: HashMap<String, ClusterNav>,
@@ -344,6 +366,7 @@ struct NavigationBuild {
 struct ResolvedCluster {
     nav: ClusterNav,
     badge: Option<u64>,
+    badge_color: Option<Color>,
 }
 
 impl ResolvedCluster {
@@ -354,7 +377,7 @@ impl ResolvedCluster {
             page: self.nav.slug.clone(),
             icon: self.nav.icon,
             badge: self.badge,
-            badge_color: None,
+            badge_color: self.badge_color,
         }
     }
 }
@@ -376,7 +399,9 @@ async fn resolve_nav_member<U: Authenticatable>(member: &NavMember<U>, user: &U)
                 page: meta.slug,
                 icon: Some(resource.icon()),
                 badge,
-                badge_color: None,
+                badge_color: badge
+                    .filter(|count| *count > 0)
+                    .and_then(|_| resource.navigation_badge_color(user)),
             })
         }
         NavMember::CustomPage(page) => {
@@ -392,16 +417,29 @@ async fn resolve_nav_member<U: Authenticatable>(member: &NavMember<U>, user: &U)
                 page: page.slug.clone(),
                 icon: Some(page.icon),
                 badge,
-                badge_color: None,
+                badge_color: badge.filter(|count| *count > 0).and_then(|_| page.badge_color(user)),
             })
         }
     }
 }
 
-/// Builds a cluster's visible secondary navigation and sums the badges of its visible members in one pass.
+/// How much a color asks for attention, to pick the one a menu item shows for several pages.
+fn strength(color: Color) -> u8 {
+    match color {
+        Color::Danger => 4,
+        Color::Warning => 3,
+        Color::Info => 2,
+        Color::Success => 1,
+        Color::Neutral => 0,
+    }
+}
+
+/// Builds a cluster's visible secondary navigation, sums the badges of its visible members and keeps their
+/// strongest color, in one pass.
 async fn resolve_cluster<U: Authenticatable>(cluster: &ClusterSpec<U>, user: &U) -> Option<ResolvedCluster> {
     let mut sections = Vec::new();
     let mut badge_sum: Option<u64> = None;
+    let mut badge_color = None;
     for section in &cluster.sections {
         let mut items = Vec::new();
         for member in &section.members {
@@ -411,6 +449,10 @@ async fn resolve_cluster<U: Authenticatable>(cluster: &ClusterSpec<U>, user: &U)
             if let Some(count) = item.badge {
                 badge_sum = Some(badge_sum.unwrap_or(0).saturating_add(count));
             }
+            badge_color = badge_color
+                .into_iter()
+                .chain(item.badge_color)
+                .max_by_key(|color| strength(*color));
             items.push(item);
         }
         if !items.is_empty() {
@@ -432,11 +474,12 @@ async fn resolve_cluster<U: Authenticatable>(cluster: &ClusterSpec<U>, user: &U)
             layout: cluster.layout,
         },
         badge: badge_sum,
+        badge_color,
     })
 }
 
-/// The dashboard, then each group or menu cluster with the items the user may list; empty entries are left out.
-/// Badges are read on every call, once per visible resource or custom page.
+/// The dashboard unless the panel has a `home`, then each group or menu cluster with the items the user may list;
+/// empty entries are left out. Badges are read on every call, once per visible resource or custom page.
 async fn build_navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> NavigationBuild {
     let dashboard = NavItem {
         label: Text::Dashboard.get(panel.locale).to_owned(),
@@ -445,10 +488,13 @@ async fn build_navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> Nav
         badge: None,
         badge_color: None,
     };
-    let mut groups = vec![NavGroup {
-        label: None,
-        items: vec![dashboard],
-    }];
+    let mut groups = Vec::new();
+    if panel.home.is_none() {
+        groups.push(NavGroup {
+            label: None,
+            items: vec![dashboard],
+        });
+    }
     let mut clusters = HashMap::new();
     for entry in &panel.entries {
         match entry {
@@ -465,7 +511,7 @@ async fn build_navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> Nav
                         }
                     }
                 }
-                if group.label.is_none() && groups.len() == 1 {
+                if panel.home.is_none() && group.label.is_none() && groups.len() == 1 {
                     groups[0].items.extend(items);
                 } else if !items.is_empty() {
                     groups.push(NavGroup {

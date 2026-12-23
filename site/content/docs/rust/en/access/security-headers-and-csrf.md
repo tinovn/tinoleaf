@@ -22,7 +22,7 @@ Cache-Control: no-store
 
 ## Allowing more sources {#content-sources}
 
-Your own [React components](/docs/rust/en/panels/custom-pages#app-blocks) may need a WebSocket, a PDF in a frame, or an image from another site. Add those sources with `Panel::content_sources` (Rust version, since `0.4`):
+Your own [React components](/docs/rust/0.x/panels/custom-pages#app-blocks) may need a WebSocket, a PDF in a frame, or an image from another site. Add those sources with `Panel::content_sources` (Rust version, since `0.4`):
 
 ```rust check="Panel,ContentSources,content_sources,connect,media,img,worker,frame,new"
 Panel::make("admin").content_sources(

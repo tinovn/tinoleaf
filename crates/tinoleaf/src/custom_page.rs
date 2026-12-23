@@ -27,7 +27,7 @@ use crate::http::support::forbidden;
 use crate::panel::Panel;
 use crate::resource::{BoxFuture, Resource};
 use crate::schema::{
-    ActionResult, CustomAction, CustomPageAppBlock, CustomPageBlock, CustomPageFormBlock, CustomPageTableBlock,
+    ActionResult, Color, CustomAction, CustomPageAppBlock, CustomPageBlock, CustomPageFormBlock, CustomPageTableBlock,
     CustomPageWidgetGroup, Icon, Locale, RowAction,
 };
 use crate::table::{Table, TableSpec};
@@ -44,6 +44,7 @@ pub struct PageFormContext<U> {
 
 type AccessFn<U> = Arc<dyn Fn(&U) -> bool + Send + Sync>;
 type PropsFn<U> = Arc<dyn Fn(&U) -> Map<String, Value> + Send + Sync>;
+type BadgeColorFn<U> = Arc<dyn Fn(&U) -> Option<Color> + Send + Sync>;
 type BadgeFn<U> = Arc<dyn Fn(&U) -> BoxFuture<'static, laravel::Result<Option<u64>>> + Send + Sync>;
 
 /// One block declared on a [`CustomPage`], in declaration order.
@@ -92,6 +93,7 @@ pub struct CustomPage<U> {
     pub(crate) hidden_in_navigation: bool,
     pub(crate) can_access: Option<AccessFn<U>>,
     pub(crate) navigation_badge: Option<BadgeFn<U>>,
+    pub(crate) navigation_badge_color: Option<BadgeColorFn<U>>,
     pub(crate) header_actions: Vec<ErasedTableAction>,
     pub(crate) blocks: Vec<CustomPageBlockEntry<U>>,
     pub(crate) full: bool,
@@ -107,6 +109,7 @@ impl<U> Clone for CustomPage<U> {
             hidden_in_navigation: self.hidden_in_navigation,
             can_access: self.can_access.clone(),
             navigation_badge: self.navigation_badge.clone(),
+            navigation_badge_color: self.navigation_badge_color.clone(),
             header_actions: self.header_actions.clone(),
             blocks: self.blocks.clone(),
             full: self.full,
@@ -134,6 +137,7 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
             hidden_in_navigation: false,
             can_access: None,
             navigation_badge: None,
+            navigation_badge_color: None,
             header_actions: Vec::new(),
             blocks: Vec::new(),
             full: false,
@@ -179,6 +183,17 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
         Fut: Future<Output = laravel::Result<Option<u64>>> + Send + 'static,
     {
         self.navigation_badge = Some(Arc::new(move |user| Box::pin(badge(user))));
+        self
+    }
+
+    /// Color of the count, asked only when there is one above 0. The item of a cluster or `tabs(..)` takes the
+    /// strongest color among its pages.
+    #[must_use]
+    pub fn navigation_badge_color<F>(mut self, color: F) -> Self
+    where
+        F: Fn(&U) -> Option<Color> + Send + Sync + 'static,
+    {
+        self.navigation_badge_color = Some(Arc::new(color));
         self
     }
 
@@ -294,6 +309,10 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
             Some(f) => f(user).await,
             None => Ok(None),
         }
+    }
+
+    pub(crate) fn badge_color(&self, user: &U) -> Option<Color> {
+        self.navigation_badge_color.as_ref().and_then(|color| color(user))
     }
 
     pub(crate) fn visible_header_actions(&self, user: &U) -> Vec<CustomAction> {

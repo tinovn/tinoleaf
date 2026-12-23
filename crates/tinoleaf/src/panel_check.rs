@@ -518,6 +518,11 @@ impl<U: Send + Sync + 'static> Panel<U> {
             check_reorder(&format!("`{slug}` table"), resource.user_type(), &table).or_else(fail)?;
             check_csv(slug, resource.model(), resource.user_type(), &table, &form).or_else(fail)?;
         }
+        if self.home.is_some() && !self.widgets.is_empty() {
+            return fail(
+                "`home(..)` replaces the dashboard, so its widgets would never show; remove one of them.".into(),
+            );
+        }
         let mut widgets: HashSet<String> = HashSet::new();
         for widget in &self.widgets {
             let id = widget.0.id();

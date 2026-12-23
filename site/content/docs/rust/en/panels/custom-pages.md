@@ -56,11 +56,11 @@ CustomPage::make("inbox", "Inbox")
 - **Block ID:** the component name with `-` for `.`. To show one component twice, give each block an ID with `.app_block(id, component, props)`.
 - **Startup checks:** a badly written component name, two blocks with the same ID, or a missing `.can_access(..)` stops the app.
 
-On a record's view page, use [`AppEntry`](/docs/rust/en/infolists#app-entry). To let a component load from other sites, use [`content_sources`](/docs/rust/en/access/security-headers-and-csrf#content-sources).
+On a record's view page, use [AppEntry](/docs/rust/0.x/infolists#app-entry). To let a component load from other sites, use [content_sources](/docs/rust/0.x/access/security-headers-and-csrf#content-sources).
 
 ## Header actions and navigation badges {#header-actions-and-badges}
 
-- **Navigation badge (`.navigation_badge(fn)`):** receives `&U` and returns a future resolving to `laravel::Result<Option<u64>>`. Returning `Some(n)` with `n > 0` renders a count badge next to the sidebar item (and contributes to the parent cluster's aggregated badge when placed inside a cluster).
+- **Navigation badge (`.navigation_badge(fn)`):** receives `&U` and returns a future resolving to `laravel::Result<Option<u64>>`. Returning `Some(n)` with `n > 0` renders a count badge next to the sidebar item (and contributes to the parent cluster's aggregated badge when placed inside a cluster). `.navigation_badge_color(|user| Some(Color::Danger))` sets its color (since `0.4`).
 - **Hidden from menus (`.hidden_in_navigation()`):** omits the page from sidebar and cluster menus while keeping `{path}/{slug}` and all `can_access` policy gates active.
 - **Page header actions (`.header_action(HeaderAction::make(..) / HeaderAction::with_input::<In>(..))`):** rendered in `PageHeader` with optional confirmation dialogs, required reason inputs, typed dialog fields, or safe link actions (`.url(..)`). Running an action posts to `POST {path}/_pages/{page}/_actions/{action}`, shows the returned `toast`, and refreshes tables and widgets on the page without discarding unsaved typing inside open `PageForm` blocks.
 
