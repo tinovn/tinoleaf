@@ -15,7 +15,7 @@ use laravel::validation::invalid;
 use serde_json::{Map, Value};
 
 use super::actions::{BulkInput, MAX_IDS};
-use super::support::{fields_and_key, forbidden, not_found, parse_key, transaction};
+use super::support::{fields_and_key, forbidden, not_found, parse_key, writing};
 use super::uploads;
 use crate::form::Form;
 use crate::i18n::{Text, force_deleted_body, force_deleted_title, restored_body, restored_title};
@@ -90,8 +90,8 @@ pub(crate) fn is_trash_action(name: &str) -> bool {
 /// One of the four trash actions, checked in this order: the resource has soft deletes and the table
 /// declares the action (`404`); `view_any` (`403`); the body (`422` on the batch size) and the records,
 /// among those of `query(user)` in the trash (`404`, for the whole batch when one key is not); the policy
-/// before any write (`403` for one record; skipped and reported for a batch); then one transaction. A
-/// force delete that a foreign key refuses is rolled back with `409`.
+/// before any write (`403` for one record; skipped and reported for a batch); then one transaction (none when
+/// `R::TRANSACTIONAL` is `false`). A force delete that a foreign key refuses is rolled back with `409`.
 pub(crate) async fn run<R: Resource>(
     user: &R::User,
     locale: Locale,
@@ -162,9 +162,9 @@ pub(crate) async fn run<R: Resource>(
         return Err(forbidden());
     }
     let selected = models.len();
-    let (done, gone) = transaction::<R::Model, _>(async || {
+    let mut gone = Vec::new();
+    let done = writing::<R, _>(async || {
         let mut done = 0;
-        let mut gone = Vec::new();
         for mut model in models {
             if !allowed(&model) {
                 continue;
@@ -174,23 +174,27 @@ pub(crate) async fn run<R: Resource>(
                     UpdateBuilder::new(&mut model).set(column, None::<Timestamp>).await?;
                 }
                 Operation::ForceDelete => {
-                    gone.push(fields_and_key(&model, <R::Model as Model>::META.key.name())?.0);
+                    let (fields, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
                     R::delete(model).await?;
+                    gone.push(fields);
                 }
             }
             done += 1;
         }
-        Ok((done, gone))
+        Ok(done)
     })
-    .await
-    .map_err(|error| {
+    .await;
+    // Without a transaction the records deleted before a failure stay deleted.
+    if done.is_ok() || !R::TRANSACTIONAL {
+        forget::<R>(&gone).await;
+    }
+    let done = done.map_err(|error| {
         if operation == Operation::ForceDelete && is_foreign_key_violation(&error) {
             laravel::abort_with(409, Text::ForceDeleteConflict.get(locale))
         } else {
             error
         }
     })?;
-    forget::<R>(&gone).await;
     let skipped = selected - done;
     let (title, body) = match operation {
         Operation::Restore => (

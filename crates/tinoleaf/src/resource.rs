@@ -62,6 +62,24 @@ pub trait Resource: Send + Sync + 'static {
     /// Shows the "Save and add another" button on the create page when `can_create(user)` holds.
     /// Off by default so upgrading from 0.3.2 never changes save UI or JSON schema unexpectedly.
     const CREATE_ANOTHER: bool = false;
+    /// Runs each write in one database transaction on the model's connection. Default: `true`.
+    ///
+    /// Set `false` when `create`, `update`, `delete` or an action handler sends its writes to another
+    /// service: the transaction would hold a database connection for as long as the function waits for the
+    /// network. No transaction is then open while a create, an update, an inline cell edit, a delete, a custom
+    /// action or a trash action runs, on the resource's own pages and in a `has_many` relation manager of it.
+    /// The checks and their order stay the same, but nothing is undone when a write stops half-way:
+    /// - The write functions deal with that themselves, for example with an idempotency key.
+    /// - A record that has left `query(user)` after the write still answers `403`, and stays changed.
+    /// - A bulk delete or trash action that fails keeps what it did to the records before the failing one.
+    /// - [`CONFLICT_CHECK`](Self::CONFLICT_CHECK) compares versions without locking the row, so two saves at
+    ///   the same moment can both pass; the service has the last word.
+    ///
+    /// Tinoleaf still writes these to the database itself: `soft_delete_column`, the order column of a
+    /// reorderable table, the join table of a `belongs_to_many` field or relation, and the foreign key of a
+    /// `has_many` child. A CSV import keeps every row or none, which needs the transaction: `Panel::check`
+    /// refuses `import_csv(..)` on a resource with `TRANSACTIONAL = false`.
+    const TRANSACTIONAL: bool = true;
 
     /// Singular, such as `sản phẩm`.
     fn label() -> &'static str;
@@ -173,6 +191,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     #[allow(dead_code)]
     fn conflict_check(&self) -> bool;
     fn create_another(&self) -> bool;
+    fn transactional(&self) -> bool;
     fn meta(&self) -> ResourceMeta;
     /// `TypeId` and name of the model, to find the resource of a relationship's model.
     fn model(&self) -> (TypeId, &'static str);
@@ -423,6 +442,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn create_another(&self) -> bool {
         R::CREATE_ANOTHER
+    }
+
+    fn transactional(&self) -> bool {
+        R::TRANSACTIONAL
     }
 
     fn meta(&self) -> ResourceMeta {

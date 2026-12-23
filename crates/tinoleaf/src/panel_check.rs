@@ -517,6 +517,12 @@ impl<U: Send + Sync + 'static> Panel<U> {
             .or_else(fail)?;
             check_reorder(&format!("`{slug}` table"), resource.user_type(), &table).or_else(fail)?;
             check_csv(slug, resource.model(), resource.user_type(), &table, &form).or_else(fail)?;
+            if table.csv_import.is_some() && !resource.transactional() {
+                return fail(format!(
+                    "`{slug}` table: `import_csv(..)` keeps every row or none, which needs a transaction, but the \
+                     resource sets `TRANSACTIONAL = false`. Remove one of them."
+                ));
+            }
         }
         if self.home.is_some() && !self.widgets.is_empty() {
             return fail(

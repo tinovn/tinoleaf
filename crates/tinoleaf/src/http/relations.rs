@@ -21,7 +21,7 @@ use super::records::{
     apply_reorder, check_field_relations, find, in_scope, parse_reorder_keys, prepare_write, validate_with_deferred,
 };
 use super::rows::{self, RowsQuery};
-use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, transaction};
+use super::support::{current_user, fields_and_key, forbidden, locked, not_found, parse_key, transaction, writing};
 use super::{conflict, reorder_access, trash};
 use crate::form::FormSpec;
 use crate::i18n::{self, Text};
@@ -138,7 +138,7 @@ pub(crate) async fn has_many<R: Resource>(
             pin_input(request)?;
             let input: R::CreateInput = validate_with_deferred(request, prepared.deferred_errors).await?;
             check_field_relations(panel, &user, &form.fields, &prepared.body).await?;
-            let key = transaction::<R::Model, _>(async move || {
+            let key = writing::<R, _>(async move || {
                 let mut child = R::create(input).await?;
                 foreign.pin(&mut child, parent_key).await?;
                 in_scope::<R>(&user, &child).await
@@ -150,10 +150,8 @@ pub(crate) async fn has_many<R: Resource>(
             let form = form.ok_or_else(not_found)?;
             if R::CONFLICT_CHECK {
                 let parsed_key = parse_key::<<R::Model as Model>::Key>(child_key).ok_or_else(not_found)?;
-                let key = transaction::<R::Model, _>(async || {
-                    let child = R::query(&user)
-                        .filter(of_parent)
-                        .lock_for_update()
+                let key = writing::<R, _>(async || {
+                    let child = locked::<R>(R::query(&user).filter(of_parent))
                         .find(parsed_key)
                         .await?
                         .ok_or_else(not_found)?;
@@ -203,7 +201,7 @@ pub(crate) async fn has_many<R: Resource>(
             pin_input(request)?;
             let input: R::UpdateInput = validate_with_deferred(request, prepared.deferred_errors).await?;
             check_field_relations(panel, &user, &form.fields, &prepared.body).await?;
-            let key = transaction::<R::Model, _>(async move || {
+            let key = writing::<R, _>(async move || {
                 let mut child = R::update(child, input).await?;
                 foreign.pin(&mut child, parent_key).await?;
                 in_scope::<R>(&user, &child).await

@@ -15,7 +15,7 @@ use laravel::validation::{InvalidInput, ValidationError};
 use serde_json::{Map, Number, Value};
 
 use super::records::normalize_state_value;
-use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, transaction};
+use super::support::{current_user, fields_and_key, forbidden, locked, not_found, parse_key, writing};
 use super::{conflict, trash};
 use crate::column::ColumnSpec;
 use crate::field::{FieldSpec, evaluate_field_states};
@@ -93,13 +93,9 @@ pub(crate) async fn update_cell<R: Resource>(
     }
     let parsed_key = parse_key::<<R::Model as Model>::Key>(raw_key).ok_or_else(not_found)?;
 
-    let saved_key = transaction::<R::Model, _>(async || {
+    let saved_key = writing::<R, _>(async || {
         let query = trash::live::<R>(&user);
-        let query = if R::CONFLICT_CHECK {
-            query.lock_for_update()
-        } else {
-            query
-        };
+        let query = if R::CONFLICT_CHECK { locked::<R>(query) } else { query };
         let model = query.find(parsed_key).await?.ok_or_else(not_found)?;
         // Authorize BEFORE reading or validating the JSON body: 403 always wins over 400, 409, and 422.
         if !R::can_update(&user, &model) {
@@ -195,8 +191,8 @@ pub(crate) async fn update_cell<R: Resource>(
         });
         let input: R::UpdateInput = request.validate().await?;
 
-        // Single-column update inside the same transaction: never runs `save_joins` or upload
-        // synchronization, and rolls back with `403` if the updated record leaves `trash::live::<R>(&user)`.
+        // Single-column update inside the same transaction (when `R::TRANSACTIONAL`): never runs `save_joins` or
+        // upload synchronization, and rolls back with `403` if the updated record leaves `trash::live::<R>(&user)`.
         let updated = R::update(model, input).await?;
         let (_, key) = fields_and_key(&updated, <R::Model as Model>::META.key.name())?;
         let check_key = parse_key::<<R::Model as Model>::Key>(&key).ok_or_else(forbidden)?;
