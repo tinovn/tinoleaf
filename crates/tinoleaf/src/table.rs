@@ -547,7 +547,10 @@ impl ErasedTableSearch {
     /// another model.
     pub(crate) fn apply<M: 'static>(&self, builder: Builder<M>, text: &str) -> laravel::Result<Builder<M>> {
         let Some(search) = self.0.downcast_ref::<Box<TableSearchFn<M>>>() else {
-            return Err(laravel::abort_with(500, "Tinoleaf search: `search_using` is of another model."));
+            return Err(laravel::abort_with(
+                500,
+                "Tinoleaf search: `search_using` is of another model.",
+            ));
         };
         Ok(search(builder, text))
     }
