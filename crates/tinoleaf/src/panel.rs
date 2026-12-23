@@ -44,6 +44,7 @@ pub struct Panel<U> {
     pub(crate) timezone: String,
     pub(crate) access: Option<fn(&U) -> bool>,
     pub(crate) login_guard: Option<fn(&U) -> bool>,
+    pub(crate) home: Option<HomeFn<U>>,
     pub(crate) entries: Vec<PanelNavEntry<U>>,
     pub(crate) stray_cluster_section: Option<String>,
     pub(crate) widgets: Vec<DashboardWidget<U>>,
@@ -91,6 +92,9 @@ impl ContextPicker {
         }
     }
 }
+
+/// The page id of a user's home page: see [`Panel::home`].
+pub(crate) type HomeFn<U> = Arc<dyn Fn(&U) -> String + Send + Sync>;
 
 /// Loads a user by its auth id, as JSON, for the second step of a sign-in.
 pub(crate) type FindUser<U> = fn(Value) -> BoxFuture<'static, laravel::Result<Option<U>>>;
@@ -301,6 +305,7 @@ impl<U> Clone for Panel<U> {
             timezone: self.timezone.clone(),
             access: self.access,
             login_guard: self.login_guard,
+            home: self.home.clone(),
             entries: self.entries.clone(),
             stray_cluster_section: self.stray_cluster_section.clone(),
             widgets: self.widgets.clone(),
@@ -347,6 +352,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             timezone: "Asia/Ho_Chi_Minh".to_owned(),
             access: None,
             login_guard: None,
+            home: None,
             entries: Vec::new(),
             stray_cluster_section: None,
             widgets: Vec::new(),
@@ -468,6 +474,24 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn login_guard(mut self, guard: fn(&U) -> bool) -> Self {
         self.login_guard = Some(guard);
+        self
+    }
+
+    /// The page each user starts on instead of the dashboard, as the slug of a resource or a custom page:
+    ///
+    /// ```ignore
+    /// .home(|user: &User| if user.role == "support" { "inbox" } else { "orders" })
+    /// ```
+    ///
+    /// The menu then has no dashboard item. A user who may not open the page starts on the first item of their
+    /// menu. It cannot be combined with [`widget`](Self::widget): nobody would see the dashboard.
+    #[must_use]
+    pub fn home<F, S>(mut self, home: F) -> Self
+    where
+        F: Fn(&U) -> S + Send + Sync + 'static,
+        S: Into<String>,
+    {
+        self.home = Some(Arc::new(move |user| home(user).into()));
         self
     }
 
