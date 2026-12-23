@@ -72,7 +72,7 @@ infolist
 ```
 
 - The closure receives the record and the current user, and runs only for a record this user may view. Its props reach the browser, so include only what this user may see.
-- The component name follows the same rules as on [custom pages](/docs/rust/en/panels/custom-pages#app-blocks). `.label(..)` is optional. Use `.name(..)` when one component appears twice.
+- The component name follows the same rules as on [custom pages](/docs/rust/0.x/panels/custom-pages#app-blocks). `.label(..)` is optional. Use `.name(..)` when one component appears twice.
 - Startup fails on a badly written name, two entries of the same name, or a closure that takes another user type than the panel's.
 
 ## Startup checks (`Panel::check`) {#boot-checks}

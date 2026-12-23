@@ -56,7 +56,7 @@ CustomPage::make("inbox", "Hộp thư")
 - **ID của khối:** là tên component, thay `.` bằng `-`. Muốn hiện một component hai lần thì đặt ID riêng cho từng khối bằng `.app_block(id, component, props)`.
 - **Kiểm lúc khởi động:** tên component viết sai, hai khối trùng ID hoặc thiếu `.can_access(..)` làm ứng dụng dừng.
 
-Trên trang xem một bản ghi, dùng [`AppEntry`](/docs/rust/vi/infolists#app-entry). Muốn component tải dữ liệu từ trang khác, dùng [`content_sources`](/docs/rust/vi/access/security-headers-and-csrf#content-sources).
+Trên trang xem một bản ghi, dùng [AppEntry](/vi/docs/rust/0.x/infolists#app-entry). Muốn component tải dữ liệu từ trang khác, dùng [content_sources](/vi/docs/rust/0.x/access/security-headers-and-csrf#content-sources).
 
 ## Thao tác đầu trang và huy hiệu menu {#thao-tac-dau-trang-va-huy-hieu}
 

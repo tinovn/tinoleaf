@@ -56,7 +56,7 @@ CustomPage::make("inbox", "Inbox")
 - **Block ID:** the component name with `-` for `.`. To show one component twice, give each block an ID with `.app_block(id, component, props)`.
 - **Startup checks:** a badly written component name, two blocks with the same ID, or a missing `.can_access(..)` stops the app.
 
-On a record's view page, use [`AppEntry`](/docs/rust/en/infolists#app-entry). To let a component load from other sites, use [`content_sources`](/docs/rust/en/access/security-headers-and-csrf#content-sources).
+On a record's view page, use [AppEntry](/docs/rust/0.x/infolists#app-entry). To let a component load from other sites, use [content_sources](/docs/rust/0.x/access/security-headers-and-csrf#content-sources).
 
 ## Header actions and navigation badges {#header-actions-and-badges}
 

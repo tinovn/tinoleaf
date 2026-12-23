@@ -29,9 +29,9 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.timezone("...")` | `"Asia/Ho_Chi_Minh"` | Múi giờ IANA hiển thị ngày giờ và truyền vào `WidgetContext.timezone` |
 | `.access(fn)` | Bắt buộc | Hàm `fn(&U) -> bool` quyết định ai được phép vào panel (`view_panel`) |
 | `.login_guard(fn)` | Không (`true`) | Hàm `fn(&U) -> bool` kiểm trạng thái tài khoản (xác minh email, không bị khoá) lúc đăng nhập và trên mọi request |
-| `.sign_in(provider)` | Mật khẩu trong cơ sở dữ liệu | Kiểm đăng nhập bằng [dịch vụ khác](/docs/rust/vi/access/sign-in-and-sessions#sign-in-provider) (chỉ bản Rust, từ `0.4`) |
+| `.sign_in(provider)` | Mật khẩu trong cơ sở dữ liệu | Kiểm đăng nhập bằng [dịch vụ khác](/vi/docs/rust/0.x/access/sign-in-and-sessions#sign-in-provider) (chỉ bản Rust, từ `0.4`) |
 | `.login_ip_limit(n)` | `20` | Số lần thử đăng nhập theo địa chỉ trong 15 phút, cho cả bước mật khẩu và bước nhập mã |
-| `.content_sources(ContentSources::new()..)` | Chỉ cùng nguồn | [Thêm nguồn](/docs/rust/vi/access/security-headers-and-csrf#content-sources) vào Content Security Policy của panel |
+| `.content_sources(ContentSources::new()..)` | Chỉ cùng nguồn | [Thêm nguồn](/vi/docs/rust/0.x/access/security-headers-and-csrf#content-sources) vào Content Security Policy của panel |
 | `.navigation_group("...")` | Không nhóm | Mở một nhóm tiêu đề trên thanh bên; các `.resource::<R>()` phía sau nằm trong nhóm này (và đóng nhóm menu `cluster` nếu đang mở) |
 | `.cluster(slug, label, icon)` | — | Mở một nhóm menu (`cluster`) đứng riêng trong một `NavGroup` không tiêu đề; gom các `.resource::<R>()` phía sau vào menu con cho tới `.navigation_group(..)` hoặc `.cluster(..)` kế tiếp |
 | `.cluster_section("...")` | Phần không tiêu đề | Mở một phần có tiêu đề bên trong nhóm menu đang mở; resource khai báo trước phần đầu tiên nằm trong một phần không tiêu đề |

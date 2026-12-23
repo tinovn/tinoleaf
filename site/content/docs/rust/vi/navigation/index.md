@@ -10,7 +10,7 @@ Mục điều hướng giúp người vận hành di chuyển nhanh giữa mọi
 
 - **Thanh bên và nhãn tài nguyên:** gom nhóm tiêu đề bằng `.navigation_group("...")` trên `Panel`, đặt biểu tượng hai lớp qua `Resource::ICON` và hiển thị số đếm trực tiếp bằng `Resource::navigation_badge(user)`.
 - **Nhóm menu (`cluster`):** gom nhiều resource phụ dưới một mục duy nhất trên thanh bên bằng `.cluster(slug, label, icon)` và `.cluster_section("...")` trên `Panel`; xem chi tiết tại trang cấu hình `Panel`.
-- **Các trang dạng thẻ (`tabs`):** giữ một mục trong nhóm menu và hiện các trang của nó thành [hàng thẻ](/docs/rust/vi/panels#tabs) bằng `.tabs(slug, label, icon)` và `.end_tabs()`.
+- **Các trang dạng thẻ (`tabs`):** giữ một mục trong nhóm menu và hiện các trang của nó thành [hàng thẻ](/vi/docs/rust/0.x/panels#tabs) bằng `.tabs(slug, label, icon)` và `.end_tabs()`.
 - **Tìm kiếm toàn panel (`⌘K`):** mở nhanh từ bất kỳ trang nào để nhảy sang một mục trên menu (gõ không dấu) hoặc mở thẳng bản ghi khớp qua endpoint `GET {path}/_search`.
 
 :::cards

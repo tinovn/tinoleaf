@@ -29,9 +29,9 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 | `.timezone("...")` | `"Asia/Ho_Chi_Minh"` | IANA time zone used for displayed dates and passed to `WidgetContext.timezone` |
 | `.access(fn)` | Required | `fn(&U) -> bool` deciding who may enter the panel (`view_panel`) |
 | `.login_guard(fn)` | None (`true`) | `fn(&U) -> bool` enforcing account status rules (verified email, not locked/banned) on sign-in and every request |
-| `.sign_in(provider)` | Stored password | Checks sign-ins with [another service](/docs/rust/en/access/sign-in-and-sessions#sign-in-provider) (Rust version, since `0.4`) |
+| `.sign_in(provider)` | Stored password | Checks sign-ins with [another service](/docs/rust/0.x/access/sign-in-and-sessions#sign-in-provider) (Rust version, since `0.4`) |
 | `.login_ip_limit(n)` | `20` | Sign-in attempts per address in 15 minutes, for the password and for the code |
-| `.content_sources(ContentSources::new()..)` | Own origin only | [Adds sources](/docs/rust/en/access/security-headers-and-csrf#content-sources) to the panel's Content Security Policy |
+| `.content_sources(ContentSources::new()..)` | Own origin only | [Adds sources](/docs/rust/0.x/access/security-headers-and-csrf#content-sources) to the panel's Content Security Policy |
 | `.navigation_group("...")` | Ungrouped | Starts a titled sidebar menu group; subsequent `.resource::<R>()` calls belong to it (closing any active menu cluster) |
 | `.cluster(slug, label, icon)` | — | Starts a menu cluster in its own untitled sidebar group; subsequent `.resource::<R>()` calls join its secondary navigation until the next `.navigation_group(..)` or `.cluster(..)` |
 | `.cluster_section("...")` | Untitled section | Starts a titled sub-section inside the active menu cluster; resources before the first section belong to an untitled section |

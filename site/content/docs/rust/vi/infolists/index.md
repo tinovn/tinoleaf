@@ -72,7 +72,7 @@ infolist
 ```
 
 - Hàm nhận bản ghi và người dùng hiện tại, chỉ chạy với bản ghi người này được xem. Props đi tới trình duyệt, nên chỉ đưa thứ người này được xem.
-- Tên component theo cùng luật với [trang tuỳ biến](/docs/rust/vi/panels/custom-pages#app-blocks). `.label(..)` không bắt buộc. Dùng `.name(..)` khi một component xuất hiện hai lần.
+- Tên component theo cùng luật với [trang tuỳ biến](/vi/docs/rust/0.x/panels/custom-pages#app-blocks). `.label(..)` không bắt buộc. Dùng `.name(..)` khi một component xuất hiện hai lần.
 - Ứng dụng dừng lúc khởi động khi tên viết sai, hai mục trùng tên, hoặc hàm nhận kiểu người dùng khác với kiểu của panel.
 
 ## Kiểm tra lúc khởi động (`Panel::check`) {#kiem-tra-khoi-dong}
