@@ -204,7 +204,7 @@ export type SummaryKind = "sum" | "avg" | "min" | "max";
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Filter".
  */
-export type Filter = SelectFilter | TernaryFilter | DateRangeFilter;
+export type Filter = SelectFilter | TernaryFilter | DateRangeFilter | MonthFilter;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "RowAction".
@@ -1031,10 +1031,14 @@ export interface TextColumn {
    */
   limit?: number;
   /**
-   * When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download").
+   * When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download"). "external" (1.23): _urls holds a complete https:// address, or http:// when the server allows it, without user info; the renderer opens it in a new tab and marks it as leaving the panel.
    */
-  link?: "page" | "download";
+  link?: "page" | "download" | "external";
   editable?: EditableCellSpec;
+  /**
+   * The value is a month as YYYY-MM, shown as 11/2026 in the panel's language; sorting, filters and CSV keep the stored value (schema/v1 1.23). Omitted when false.
+   */
+  month?: true;
   /**
    * Server masks sensitive characters before emitting Row values (schema/v1 1.19); omitted when false.
    */
@@ -1292,6 +1296,17 @@ export interface DateRangeFilter {
   min_date?: string;
   max_date?: string;
   presets?: true;
+}
+/**
+ * Sent as filter[name]=YYYY-MM, chosen in a month picker (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "MonthFilter".
+ */
+export interface MonthFilter {
+  type: "month";
+  name: FieldName;
+  label: string;
 }
 /**
  * Confirmation dialog shown before running a custom action.
@@ -2086,9 +2101,9 @@ export interface TextEntry {
   span?: "full";
   placeholder?: string;
   /**
-   * When present and InfolistRecord._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download").
+   * When present and InfolistRecord._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download"). "external" (1.23): _urls holds a complete https:// address, or http:// when the server allows it, without user info; the renderer opens it in a new tab and marks it as leaving the panel.
    */
-  link?: "page" | "download";
+  link?: "page" | "download" | "external";
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2663,7 +2678,7 @@ export interface Row {
     [k: string]: string;
   };
   /**
-   * Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
+   * Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), or, for link "external" (1.23), complete https:// or http:// addresses without user info.
    */
   _urls?: {
     [k: string]: string;
@@ -2898,7 +2913,7 @@ export interface InfolistRecord {
     [k: string]: Scalar;
   };
   /**
-   * Same-origin relative URLs for TextEntry entries with link (entry name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
+   * Same-origin relative URLs for TextEntry entries with link (entry name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), or, for link "external" (1.23), complete https:// or http:// addresses without user info.
    */
   _urls?: {
     [k: string]: string;

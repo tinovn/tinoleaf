@@ -2,7 +2,9 @@
 
 mod common;
 
-use common::{EditProduct, NewProduct, Product, ProductResource, User, assert_schema, category, product, user};
+use common::{
+    CategoryResource, EditProduct, NewProduct, Product, ProductResource, User, assert_schema, category, product, user,
+};
 use laravel::db::Builder;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -66,6 +68,7 @@ fn panel<const BROKEN: bool>() -> Panel<User> {
     Panel::make("admin")
         .access(common::can_use_panel)
         .resource::<Payslips<BROKEN>>()
+        .resource::<CategoryResource>()
 }
 
 fn app() -> Application {
@@ -75,10 +78,7 @@ fn app() -> Application {
 
 async fn rows(app: &Application, query: &str) -> Value {
     let admin = user("admin").await;
-    let response = app
-        .get(&format!("/admin/_rows/payslips{query}"))
-        .acting_as(&admin)
-        .await;
+    let response = app.get(format!("/admin/_rows/payslips{query}")).acting_as(&admin).await;
     response.assert_ok();
     response.json()
 }
@@ -131,7 +131,8 @@ async fn the_filter_keeps_one_month_and_refuses_anything_else(app: Application) 
     assert_eq!(rows(&app, "?filter[sku]=").await["total"], 3);
     for bad in ["2026-13", "2026", "2026-2", "abc"] {
         let response = app
-            .get(&format!("/admin/_rows/payslips?filter[sku]={bad}"))
+            .get(format!("/admin/_rows/payslips?filter[sku]={bad}"))
+            .header("accept", "application/json")
             .acting_as(&user("admin").await)
             .await;
         response.assert_status(422);

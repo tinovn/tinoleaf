@@ -18,7 +18,7 @@ use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
     BulkAction, ClusterLayout, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldCondition,
     FieldKind, FieldSpan, FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection, SectionItem,
-    VnTextFormat,
+    TextLink, VnTextFormat,
 };
 use crate::table::TableSpec;
 use crate::upload_security::{MAX_KB, RASTER_IMAGES, refused_type, valid_directory};
@@ -397,10 +397,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 if matches!(entry.schema.kind, EntryKind::Image { .. }) {
                     check_image_source(slug, "infolist entry", &entry.schema.name, &form).or_else(fail)?;
                 }
-                if matches!(entry.schema.kind, EntryKind::Text { link: Some(_), .. }) && entry.url.is_none() {
+                if let EntryKind::Text { link: Some(link), .. } = &entry.schema.kind
+                    && entry.url.is_none()
+                {
+                    let option = link_option(*link);
                     return fail(format!(
-                        "`{slug}` infolist: text entry `{}` uses `.download()` or `.external_url()` \
-                         without `.url(..)`; add `.url(|record| ...)`, or remove it.",
+                        "`{slug}` infolist: text entry `{}` uses `{option}` without `.url(..)`; add \
+                         `.url(|record| ...)` or remove `{option}`.",
                         entry.schema.name
                     ));
                 }
@@ -733,6 +736,14 @@ fn check_file_upload(
         }
     }
     Ok(())
+}
+
+/// The builder method behind a link that needs an address.
+fn link_option(link: TextLink) -> &'static str {
+    match link {
+        TextLink::External => ".external_url()",
+        TextLink::Page | TextLink::Download => ".download()",
+    }
 }
 
 /// An image column or entry shows the files of the form's `FileUpload` field of the same name.
@@ -1214,10 +1225,13 @@ fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), 
                     column.schema.name
                 ));
             }
-            if link.is_some() && column.url.is_none() {
+            if let Some(link) = &link
+                && column.url.is_none()
+            {
+                let option = link_option(*link);
                 return Err(format!(
-                    "{where_table}: text column `{}` uses `.download()` or `.external_url()` without `.url(..)`; add \
-                     `.url(|record| ...)`, or remove it.",
+                    "{where_table}: text column `{}` uses `{option}` without `.url(..)`; add `.url(|record| ...)` or \
+                     remove `{option}`.",
                     column.schema.name
                 ));
             }

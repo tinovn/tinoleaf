@@ -75,8 +75,10 @@ describe("cluster tabs", () => {
   it("draws the tabs in declared order above the page, the open one selected, and lights the menu item", async () => {
     renderPanel("/admin/categories", routes());
     const tabs = within(await tablist()).getAllByRole("tab");
+    // The count of the open tab comes with its rows.
+    await waitFor(() => expect(tabs[0]!.textContent).toBe("Danh mục 1"));
     expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("href"), tab.getAttribute("aria-selected")])).toEqual([
-      ["Danh mục", "/admin/categories", "true"],
+      ["Danh mục 1", "/admin/categories", "true"],
       ["Nhân viên", "/admin/staff", "false"],
     ]);
     const title = await screen.findByRole("heading", { level: 1, name: "Danh mục" });
@@ -84,22 +86,22 @@ describe("cluster tabs", () => {
     expect(menuItem().getAttribute("aria-current")).toBe("page");
     // No side column, no breadcrumb repeating the tab.
     expect(screen.queryByRole("navigation", { name: "Cài đặt" })).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "Đường dẫn" })).toBeNull();
-    expect(screen.getByRole("tabpanel", { name: "Danh mục" }).contains(title)).toBe(true);
+    expect(screen.queryByRole("navigation", { name: "Vị trí trang" })).toBeNull();
+    expect(screen.getByRole("tabpanel", { name: /^Danh mục/ }).contains(title)).toBe(true);
   });
 
   it("switches tabs without a page load, keeping the row and its focus while the next page loads", async () => {
     const user = userEvent.setup();
     const { router } = renderPanel("/admin/categories", routes());
     const row = await tablist();
-    act(() => within(row).getByRole("tab", { name: "Danh mục" }).focus());
+    act(() => within(row).getByRole("tab", { name: /^Danh mục/ }).focus());
     await user.keyboard("{ArrowRight}");
     expect(router.current()).toBe("/admin/categories");
     await user.keyboard("{Enter}");
     expect(router.current()).toBe("/admin/staff");
     await screen.findByRole("heading", { level: 1, name: "Nhân viên" });
     expect(await tablist()).toBe(row);
-    const staff = within(row).getByRole("tab", { name: "Nhân viên" });
+    const staff = within(row).getByRole("tab", { name: /^Nhân viên/ });
     expect(staff.getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(staff);
     expect(menuItem().getAttribute("aria-current")).toBe("page");

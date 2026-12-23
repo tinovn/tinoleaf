@@ -2,7 +2,9 @@
 
 mod common;
 
-use common::{EditProduct, NewProduct, Product, ProductResource, User, assert_schema, category, product, user};
+use common::{
+    CategoryResource, EditProduct, NewProduct, Product, ProductResource, User, assert_schema, category, product, user,
+};
 use laravel::db::Builder;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -79,6 +81,7 @@ fn panel<const BROKEN: bool>() -> Panel<User> {
     Panel::make("admin")
         .access(common::can_use_panel)
         .resource::<Posts<BROKEN>>()
+        .resource::<CategoryResource>()
 }
 
 fn app() -> Application {

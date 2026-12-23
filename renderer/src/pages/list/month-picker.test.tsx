@@ -36,7 +36,7 @@ describe("months", () => {
   it("shows 11/2026 in the column and filters by the stored value", async () => {
     const user = userEvent.setup();
     const { router, sent } = open("/admin/products?filter[month]=2025-12");
-    expect(within(await screen.findByRole("table")).getByText("11/2026")).toBeTruthy();
+    expect(await within(await screen.findByRole("table")).findByText("11/2026")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Tháng: 12/2025" }));
     expect(screen.getByRole("button", { name: "12/2025" }).getAttribute("aria-pressed")).toBe("true");
     await user.click(screen.getByRole("button", { name: "Năm sau" }));

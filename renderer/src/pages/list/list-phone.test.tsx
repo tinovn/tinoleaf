@@ -66,13 +66,15 @@ describe("list page on a phone", () => {
       ];
     }, rows);
     const row = (await screen.findByText("Bánh kem")).closest("tr")!;
-    const marked = [...row.querySelectorAll("td")].map((cell) => cell.querySelector("[data-empty-cell]") !== null);
-    expect(marked.slice(0, 3)).toEqual([false, true, false]);
+    const marked = row.querySelectorAll("[data-empty-cell]");
+    expect([...marked].map((mark) => mark.closest("td")!.cellIndex)).toEqual([
+      screen.getByText("Bánh kem").closest("td")!.cellIndex + 1,
+    ]);
   });
 
   it("leaves one way back above the title of a record page", async () => {
     renderPanel("/admin/products/1/edit");
-    const trail = await screen.findByRole("navigation", { name: "Đường dẫn" });
+    const trail = await screen.findByRole("navigation", { name: "Vị trí trang" });
     const links = within(trail).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["/admin/products"]);
     expect(trail.textContent).toBe(links[0]!.textContent);
