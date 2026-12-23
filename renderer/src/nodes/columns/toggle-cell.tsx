@@ -14,5 +14,5 @@ export function ToggleCell({ column, value, ctx }: CellProps<ToggleColumn>) {
   if (isEmpty(value)) return null;
   const checked = isOn(value);
   const state = checked ? ctx.text.valueYes : ctx.text.valueNo;
-  return <Switch checked={checked} onChange={noop} disabled label={`${column.label}: ${state}`} />;
+  return <Switch checked={checked} onChange={noop} disabled label={`${column.label}: ${state}`} className="align-middle" />;
 }

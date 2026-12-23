@@ -27,8 +27,8 @@ const BADGE_TONE: Record<Color, string> = {
 // open item keeps the design system's pill.
 const FRAME_TONE: Record<Color, string> = {
   success: "not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(--color-ok)_50%,var(--color-frame-ink))]",
-  warning: "not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(--color-warn-bar)_50%,var(--color-frame-ink))]",
-  danger: "not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(--color-bad-dot)_50%,var(--color-frame-ink))]",
+  warning: "not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(--color-warn-bar)_60%,var(--color-frame-ink))]",
+  danger: "not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(--color-bad-dot)_70%,var(--color-frame-ink))]",
   info: "not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(--color-info)_50%,var(--color-frame-ink))]",
   neutral: "",
 };

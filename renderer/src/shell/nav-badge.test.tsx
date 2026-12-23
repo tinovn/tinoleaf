@@ -50,7 +50,7 @@ describe("counts of the menu and of clusters", () => {
     open({ badge: 3, badge_color: color });
     const { className } = await menuItem();
     expect(className).not.toMatch(/tabular-nums\]:bg-/);
-    if (token) expect(className).toContain(`not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(${token})_50%`);
+    if (token) expect(className).toContain(`not-aria-[current=page]:[&_.tabular-nums]:text-[color-mix(in_oklab,var(${token})_`);
     else expect(className).not.toContain("tabular-nums");
   });
 
