@@ -242,6 +242,8 @@ pub enum ImageRounded {
 pub enum TextLink {
     Page,
     Download,
+    /// A page of another site, in a new tab (`schema/v1` 1.23).
+    External,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

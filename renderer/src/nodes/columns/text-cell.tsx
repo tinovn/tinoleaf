@@ -2,12 +2,13 @@
 // `limit` trims to N visible grapheme clusters with an ellipsis and wraps the truncated value in a tino-ui Tooltip;
 // `link` ("page" | "download") wraps the text in a plain `<a href>` in the ink colour, underlined on hover, with an icon
 // only for downloads (bypassing the SPA router) when `row._urls[name]`
-// passes `isSafeLinkUrl`. `description` is drawn by DataTable as the second line (Column.sub, see index.tsx).
-import { Download } from "lucide-react";
+// passes `isSafeLinkUrl`; "external" opens another site (`isSafeExternalUrl`) in a new tab, with an icon and words for
+// screen readers. `description` is drawn by DataTable as the second line (Column.sub, see index.tsx).
+import { Download, ExternalLink } from "lucide-react";
 import { CopyButton, cx, FOCUS_RING, Tooltip } from "../../tino-ui";
 import { formatMonth } from "../../format";
 import { lowerFirst } from "../../i18n";
-import { isSafeLinkUrl } from "../../router";
+import { isSafeExternalUrl, isSafeLinkUrl } from "../../router";
 import type { TextColumn } from "../../schema";
 import { isEmpty, type CellProps } from "./cell-props";
 
@@ -39,14 +40,18 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
   const { display, truncated } = truncateGraphemes(text, column.limit);
   const showTooltip = truncated && !column.masked;
   const rawUrl = column.link ? row._urls?.[column.name] : undefined;
-  const href = isSafeLinkUrl(rawUrl) ? rawUrl : undefined;
+  const external = column.link === "external";
+  const href = (external ? isSafeExternalUrl(rawUrl) : isSafeLinkUrl(rawUrl)) ? rawUrl : undefined;
 
   if (href) {
     const anchor = (
       <a
         href={href}
         download={column.link === "download" || undefined}
-        aria-label={showTooltip ? text : undefined}
+        target={external ? "_blank" : undefined}
+        rel={external ? "noopener noreferrer" : undefined}
+        title={external && !showTooltip ? text : undefined}
+        aria-label={showTooltip ? (external ? `${text} ${ctx.text.opensNewTab}` : text) : undefined}
         onClick={(e) => e.stopPropagation()}
         className={cx(
           "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm font-medium text-ink underline-offset-2 hover:underline",
@@ -56,6 +61,13 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
         <span className={cx("truncate", column.masked && "tabular-nums")}>{display}</span>
         {column.link === "download" && (
           <Download aria-hidden="true" className="size-3.5 shrink-0 text-ink-3" strokeWidth={2} />
+        )}
+        {external && (
+          <>
+            {" "}
+            <ExternalLink aria-hidden="true" className="size-3.5 shrink-0 text-ink-3" strokeWidth={2} />
+            <span className="sr-only">{ctx.text.opensNewTab}</span>
+          </>
         )}
       </a>
     );

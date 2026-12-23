@@ -21,7 +21,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 
 use crate::label::{default_label, relation_key};
-use crate::link_url::ErasedUrlResolver;
+use crate::link_url::{ErasedUrlResolver, LinkScope};
 use crate::row_extra::ErasedRecordFn;
 use crate::schema::{
     self, Breakpoint, CellNote, Choice, ColumnKind, EditableCellKind, EditableCellSpec, Hue, Icon, RowTile, TextLink,
@@ -232,6 +232,7 @@ pub struct TextColumn<M> {
     relation: Option<Relation>,
     url: Option<ErasedUrlResolver>,
     download: bool,
+    external: Option<LinkScope>,
     editable: bool,
     mask: Option<MaskMode>,
     month: bool,
@@ -253,6 +254,7 @@ impl<M: Model> TextColumn<M> {
             relation: None,
             url: None,
             download: false,
+            external: None,
             editable: false,
             mask: None,
             month: false,
@@ -359,6 +361,25 @@ impl<M: Model> TextColumn<M> {
     #[must_use]
     pub fn download(mut self) -> Self {
         self.download = true;
+        self.external = None;
+        self
+    }
+
+    /// Lets `.url(..)` open another site: each cell becomes a link in a new tab, marked as leaving the panel. Only
+    /// complete `https://` addresses pass; anything else (`http://`, `javascript:`, an address with a user name or
+    /// password, a broken one) stays plain text and is logged once per column in a request. Replaces `.download()`.
+    #[must_use]
+    pub fn external_url(mut self) -> Self {
+        self.external = Some(LinkScope::External { http: false });
+        self.download = false;
+        self
+    }
+
+    /// The same as [`external_url`](Self::external_url), and plain `http://` addresses pass too.
+    #[must_use]
+    pub fn external_url_with_http(mut self) -> Self {
+        self.external = Some(LinkScope::External { http: true });
+        self.download = false;
         self
     }
 
@@ -400,11 +421,13 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             Some(relation) => relation_key(relation.foreign_key, relation.title),
             None => column.base.column.to_owned(),
         };
-        let link = match (column.url.is_some(), column.download) {
-            (_, true) => Some(TextLink::Download),
-            (true, false) => Some(TextLink::Page),
-            (false, false) => None,
+        let link = match (column.external, column.download, column.url.is_some()) {
+            (Some(_), _, _) => Some(TextLink::External),
+            (None, true, _) => Some(TextLink::Download),
+            (None, false, true) => Some(TextLink::Page),
+            (None, false, false) => None,
         };
+        let scope = column.external.unwrap_or_default();
         let editable = column.editable.then_some(EditableCellSpec {
             kind: EditableCellKind::Text,
             required: false,
@@ -428,7 +451,7 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             month: column.month,
         };
         let mut spec = column.base.spec(name, kind, column.relation);
-        spec.url = column.url;
+        spec.url = column.url.map(|url| url.with_scope(scope));
         spec.editable = column.editable;
         spec.mask = column.mask;
         spec.schema.tile = column.tile.is_some();

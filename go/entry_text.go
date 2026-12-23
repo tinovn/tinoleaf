@@ -42,14 +42,7 @@ type TextEntry struct {
 func NewTextEntry[T any](field *T) *TextEntry {
 	e := &TextEntry{entryBase: newEntryBase(field)}
 	e.def.build = func(n nodeName) schema.Entry {
-		var link schema.TextLink
-		if e.def.url != nil {
-			if e.def.download {
-				link = schema.TextLinkDownload
-			} else {
-				link = schema.TextLinkPage
-			}
-		}
+		link := textLink(e.def.url, e.def.download, e.def.external)
 		return schema.TextEntry{
 			Name:        n.Name,
 			Label:       e.resolvedLabel(n.Label),
@@ -112,5 +105,22 @@ func (e *TextEntry) URL[M any](fn func(*M) string) *TextEntry {
 // Requires URL(..) to be set on the same entry.
 func (e *TextEntry) Download() *TextEntry {
 	e.def.download = true
+	e.def.external = linkSameSite
+	return e
+}
+
+// ExternalURL lets URL(..) open another site: the value becomes a link in a new tab, marked as leaving the panel.
+// Only complete https:// addresses pass; anything else (http://, javascript:, an address with a user name or
+// password, a broken one) stays plain text and is logged once per request. It replaces Download().
+func (e *TextEntry) ExternalURL() *TextEntry {
+	e.def.download = false
+	e.def.external = linkExternal
+	return e
+}
+
+// ExternalURLWithHTTP is ExternalURL, and plain http:// addresses pass too.
+func (e *TextEntry) ExternalURLWithHTTP() *TextEntry {
+	e.def.download = false
+	e.def.external = linkExternalWithHTTP
 	return e
 }

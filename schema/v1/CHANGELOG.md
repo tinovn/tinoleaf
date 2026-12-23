@@ -14,7 +14,8 @@ Chỉ thêm, tương thích ngược 100% với `1.0` → `1.22`:
 - **Tên bản ghi (`Row._title`):** có khi ô đầu của dòng không tự nói lên tên (ngày, liên kết, hoặc resource tự khai). Renderer dùng thay cho giá trị cột đầu. `PageMeta.title` của trang xem và sửa cùng một tên; không bao giờ chứa khoá dạng UUID hay ULID.
 - **Tháng (`TextColumn.month`, bộ lọc `month`):** giá trị là chữ dạng `YYYY-MM`. Renderer hiện `11/2026` hoặc `Nov 2026`; `filter[tên]=2026-11`, giá trị sai trả `422`. CSV và sắp xếp giữ giá trị gốc.
 - **Nút đầu trang là liên kết (`CustomAction.url` trong `Table.header_actions` và `Page.actions` của trang tuỳ biến):** nhận thêm địa chỉ `https://` tuyệt đối, luôn kèm `new_tab`. Action của dòng và của bản ghi vẫn chỉ nhận đường dẫn tương đối. `redirect` sau khi chạy action không đổi luật.
-- Phần khai báo hiện chỉ có ở bản Rust; Go và PHP có kiểu.
+- **Liên kết ra ngoài (`TextColumn.link` và `TextEntry.link` nhận thêm `"external"`):** `_urls` của mục đó là địa chỉ `https://` đầy đủ, hoặc `http://` khi máy chủ khai cho phép, không kèm tên người dùng hay mật khẩu. Renderer mở thẻ mới với `rel="noopener noreferrer"`. Có ở cả ba bản. Renderer cũ hiện chữ thường.
+- Các phần khai báo khác hiện chỉ có ở bản Rust; Go và PHP có kiểu.
 - **Fixture:** thêm `page.row-extras.json` và `rows.row-extras.json`.
 
 ## 1.22 · 23/12/2026 · thứ tự riêng của tab, lọc ngày so với hôm nay, bảng tự tìm, công tắc trên bảng, nhãn chữ thường

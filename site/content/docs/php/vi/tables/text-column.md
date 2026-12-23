@@ -123,6 +123,21 @@ Gắn liên kết cho từng ô bằng `->url(fn (Model $record): ?string)` (tr�
 - **Kiểm lúc khởi động:** gọi `->download()` mà không có `->url(..)` sẽ dừng khởi động tại `Panel::check()`.
 - **Xuất CSV:** luôn chỉ xuất giá trị văn bản của ô như cũ, không xuất URL.
 
+### `externalUrl` {#external-url}
+
+Đi cùng `->url(..)` để mở trang của nơi khác: giá trị thành liên kết mở thẻ mới (`rel="noopener noreferrer"`), có biểu tượng nhỏ và chữ cho người dùng trình đọc màn hình báo là mở ra ngoài. Địa chỉ dài được rút gọn, rê chuột vào thì thấy đủ.
+
+```php check="TextColumn,label,url,externalUrl"
+TextColumn::make('link')
+    ->label('Bài viết')
+    ->url(fn (Post $post): string => $post->link)
+    ->externalUrl();
+```
+
+- Chỉ nhận địa chỉ `https://` đầy đủ. `->externalUrlWithHttp()` nhận thêm `http://`.
+- `javascript:`, `data:`, đường dẫn trong ứng dụng, địa chỉ hỏng hoặc có tên người dùng, mật khẩu thì hiện chữ thường. Máy chủ ghi nhật ký tên cột và luật, mỗi lượt gọi một lần, không ghi địa chỉ vì có thể chứa mật khẩu. Trình duyệt kiểm lại lần nữa.
+- `->externalUrl()` thay cho `->download()`, và ứng dụng không khởi động nếu thiếu `->url(..)`. Tệp CSV vẫn giữ nguyên chữ đầy đủ của ô.
+
 ### `editable` {#editable}
 
 Bật sửa trực tiếp trong ô bằng `Popover` điều khiển (gửi `PATCH {path}/_records/{resource}/{key}/_cell`). Cột không được gắn `->belongsTo(..)` hay `->url(..)`, và phải có một `TextInput` cùng tên không khoá tĩnh trong `Resource::form()` để kế thừa `required`, `maxLength`, `disabledWhen` / `visibleWhen` và luật `Resource::rules($record)`.

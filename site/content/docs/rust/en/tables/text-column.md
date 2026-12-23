@@ -139,6 +139,21 @@ Turns each cell into a plain browser `<a href>` link that bypasses the SPA route
 
 Unsafe URLs or `None` are omitted from `_urls` (the cell renders as plain text) and the server logs a `warn` at most once per column per request.
 
+### `external_url` {#external-url}
+
+With `.url(..)`, opens a page of another site: the value becomes a link in a new tab (`rel="noopener noreferrer"`), with a small icon and words for screen readers that say it leaves the panel. A long address is cut with an ellipsis and shown in full on hover.
+
+```rust check="TextColumn,make,label,url,external_url"
+TextColumn::make(Post::link)
+    .label("Article")
+    .url(|post: &Post| Some(post.link.clone()))
+    .external_url()
+```
+
+- Only complete `https://` addresses pass. `.external_url_with_http()` also accepts `http://`.
+- `javascript:`, `data:`, a path of the app, a broken address, or one with a user name or password stays plain text. The server logs the column and the rule once per request, without the address, which may hold a password. The browser checks again.
+- `.external_url()` replaces `.download()`, and stops startup when there is no `.url(..)`. CSV exports keep the text of the cell in full.
+
 ### `editable` {#editable}
 
 Enables inline cell editing via a controlled `Popover` backed by `PATCH {path}/_records/{resource}/{key}/_cell`. The column must not carry `.belongs_to(..)` or `.url(..)`, and `Resource::form()` must contain a non-statically-disabled `TextInput` with the same name so `required`, `max_length`, `disabled_when` / `visible_when`, and `UpdateInput` rules apply automatically.

@@ -420,6 +420,16 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 		t.Fatalf("unmarshal page.all-kinds.json: %v", err)
 	}
 
+	// Only Rust builds month filters, so they stand in a fixture of their own.
+	raw, err = os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", "page.row-extras.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var extras schema.Page
+	if err := json.Unmarshal(raw, &extras); err != nil {
+		t.Fatalf("unmarshal page.row-extras.json: %v", err)
+	}
+
 	gotTypes := make(map[string]bool)
 	if page.Table != nil {
 		for _, col := range page.Table.Columns {
@@ -442,8 +452,10 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 				t.Fatalf("unexpected Column type %T", col)
 			}
 		}
-		for _, flt := range page.Table.Filters {
+		for _, flt := range append(page.Table.Filters, extras.Table.Filters...) {
 			switch flt.(type) {
+			case schema.MonthFilter:
+				gotTypes["filter:month"] = true
 			case schema.SelectFilter:
 				gotTypes["filter:select"] = true
 			case schema.TernaryFilter:
@@ -2402,7 +2414,7 @@ func TestZeroValues(t *testing.T) {
 			{"//evil.example", "protocol-relative URL"},
 			{"/a\\b", "backslash in URL"},
 			{"/a b", "space in URL"},
-			{"http://x", "absolute http URL"},
+			{"https://user:pass@x", "external URL with user info"},
 			{"", "empty URL"},
 			{"/a\tb", "tab in URL"},
 			{"/a\nb", "newline in URL"},

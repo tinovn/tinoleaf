@@ -446,6 +446,13 @@ final class ResourceInspector
                     );
                 }
 
+                if ($column->isExternal() && $column->getUrlResolver() === null) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where} table: column `{$column->name()}` sets externalUrl() without url(..); add ->url(..) or remove ->externalUrl().",
+                    );
+                }
+
                 if ($column->isSearchable() && ! PanelChecker::isPlainIdentifier($column->column())) {
                     throw PanelConfigurationException::forPanel(
                         $panelId,
@@ -1222,6 +1229,13 @@ final class ResourceInspector
                     throw PanelConfigurationException::forPanel(
                         $panelId,
                         "`{$slug}` infolist: entry `{$entry->name()}` sets download() without url(..); add ->url(..) or remove ->download().",
+                    );
+                }
+
+                if ($entry->isExternal() && $entry->getUrlResolver() === null) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "`{$slug}` infolist: entry `{$entry->name()}` sets externalUrl() without url(..); add ->url(..) or remove ->externalUrl().",
                     );
                 }
 

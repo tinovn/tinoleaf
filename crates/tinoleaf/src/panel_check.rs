@@ -399,8 +399,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 }
                 if matches!(entry.schema.kind, EntryKind::Text { link: Some(_), .. }) && entry.url.is_none() {
                     return fail(format!(
-                        "`{slug}` infolist: text entry `{}` uses `.download()` without `.url(..)`; add \
-                         `.url(|record| ...)` or remove `.download()`.",
+                        "`{slug}` infolist: text entry `{}` uses `.download()` or `.external_url()` \
+                         without `.url(..)`; add `.url(|record| ...)`, or remove it.",
                         entry.schema.name
                     ));
                 }
@@ -1216,8 +1216,8 @@ fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), 
             }
             if link.is_some() && column.url.is_none() {
                 return Err(format!(
-                    "{where_table}: text column `{}` uses `.download()` without `.url(..)`; add `.url(|record| ...)` \
-                     or remove `.download()`.",
+                    "{where_table}: text column `{}` uses `.download()` or `.external_url()` without `.url(..)`; add \
+                     `.url(|record| ...)`, or remove it.",
                     column.schema.name
                 ));
             }

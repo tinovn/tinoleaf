@@ -85,6 +85,8 @@ const (
 	TextLinkPage TextLink = "page"
 	// TextLinkDownload renders a plain <a href download> link bypassing the SPA router.
 	TextLinkDownload TextLink = "download"
+	// TextLinkExternal renders a link to another site, in a new tab (schema 1.23).
+	TextLinkExternal TextLink = "external"
 )
 
 // SummaryKind identifies an aggregate function declared on a NumberColumn or MoneyColumn (schema/v1 1.17).

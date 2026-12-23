@@ -14,7 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`Resource::record_title()`** (Rust): what names a record on its pages, in breadcrumbs, delete dialogs, row labels, and global search: `RecordTitle::new().related(Report::person_id, Person::name).column(Report::day)` gives "Trần Thu Hà, 21/12/2026".
 - **`HeaderAction::url(..)`** (Rust): a page-header button that opens a path of the app, with its query, or an `https://` address in a new tab. `can_run` still decides who sees it.
 - **`TextColumn::month()` and `MonthFilter`** (Rust): a text column holding `2026-11` shows `11/2026`, and its filter is a month picker. Sorting, filtering, and CSV keep the stored value.
-- **Go and PHP:** types for the new `schema/v1` `1.23` fields.
+- **Links to other sites from table cells and view pages** (Rust `.external_url()`, Go `.ExternalURL()`, PHP `->externalUrl()`): with `.url(..)`, a complete `https://` address opens in a new tab with a mark that it leaves the panel. `.external_url_with_http()` also lets `http://` through. `javascript:`, `data:`, broken addresses, and those with a user name or password stay plain text, and the log says which column dropped one.
+- **Go and PHP:** types for the other new `schema/v1` `1.23` fields.
 
 ### Changed
 

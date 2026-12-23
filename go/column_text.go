@@ -63,14 +63,7 @@ func NewTextColumn[T any](field *T) *TextColumn {
 		if c.def.description.valid() {
 			desc = n.Description
 		}
-		var link schema.TextLink
-		if c.def.url != nil {
-			if c.def.download {
-				link = schema.TextLinkDownload
-			} else {
-				link = schema.TextLinkPage
-			}
-		}
+		link := textLink(c.def.url, c.def.download, c.def.external)
 		var editable *schema.EditableCellSpec
 		if c.def.editable {
 			editable = &schema.EditableCellSpec{Kind: schema.EditableCellText}
@@ -182,6 +175,23 @@ func (c *TextColumn) URL[M any](fn func(*M) string) *TextColumn {
 // Requires URL(..) to be set on the same column.
 func (c *TextColumn) Download() *TextColumn {
 	c.def.download = true
+	c.def.external = linkSameSite
+	return c
+}
+
+// ExternalURL lets URL(..) open another site: each cell becomes a link in a new tab, marked as leaving the panel.
+// Only complete https:// addresses pass; anything else (http://, javascript:, an address with a user name or
+// password, a broken one) stays plain text and is logged once per request. It replaces Download().
+func (c *TextColumn) ExternalURL() *TextColumn {
+	c.def.download = false
+	c.def.external = linkExternal
+	return c
+}
+
+// ExternalURLWithHTTP is ExternalURL, and plain http:// addresses pass too.
+func (c *TextColumn) ExternalURLWithHTTP() *TextColumn {
+	c.def.download = false
+	c.def.external = linkExternalWithHTTP
 	return c
 }
 

@@ -399,6 +399,7 @@ describe("schema/v1 fixtures", () => {
     const validateTextCol = ajv.getSchema("tinoleaf#/$defs/TextColumn")!;
     expect(validateTextCol({ type: "text", name: "code", label: "Mã", link: "page" })).toBe(true);
     expect(validateTextCol({ type: "text", name: "code", label: "Mã", link: "download" })).toBe(true);
+    expect(validateTextCol({ type: "text", name: "code", label: "Mã", link: "external" })).toBe(true);
     expect(validateTextCol({ type: "text", name: "code", label: "Mã", link: "other" })).toBe(false);
 
     const validateTextEntry = ajv.getSchema("tinoleaf#/$defs/TextEntry")!;
@@ -413,7 +414,7 @@ describe("schema/v1 fixtures", () => {
       validateRow({
         _key: "1",
         _can: { update: true, delete: false },
-        _urls: { code: "/admin/orders/1", root: "/", long_url: maxUrl },
+        _urls: { code: "/admin/orders/1", root: "/", long_url: maxUrl, post: "https://example.com/bai-viet?a=@b" },
       }),
     ).toBe(true);
     expect(
@@ -437,7 +438,9 @@ describe("schema/v1 fixtures", () => {
       "//evil.example",
       "/a\\b",
       "/a b",
-      "http://x",
+      "https://user:pass@x",
+      "https:///x",
+      "ftp://x",
       "",
       "/a\tb",
       "/a\nb",

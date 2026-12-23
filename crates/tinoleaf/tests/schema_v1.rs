@@ -236,6 +236,9 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
     let mut used = BTreeSet::new();
     used.extend(types_of(&page["table"]["columns"], "column"));
     used.extend(types_of(&page["table"]["filters"], "filter"));
+    // Only Rust builds month filters, so they stand in a fixture of their own.
+    let extras = read_json(&schema_dir().join("fixtures/page.row-extras.json"));
+    used.extend(types_of(&extras["table"]["filters"], "filter"));
     used.extend(types_of(&page["table"]["actions"], "action"));
     used.extend(types_of(&page["table"]["bulk_actions"], "bulk_action"));
     for section in page["form"]["sections"].as_array().unwrap() {
@@ -2666,7 +2669,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         ("//evil.example", "protocol-relative URL"),
         ("/a\\b", "backslash in URL"),
         ("/a b", "space in URL"),
-        ("http://x", "absolute http URL"),
+        ("https://user:pass@x", "external URL with user info"),
         ("", "empty URL"),
         ("/a\tb", "tab in URL"),
         ("/a\nb", "newline in URL"),

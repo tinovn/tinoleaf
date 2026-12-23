@@ -328,6 +328,15 @@ final class ColumnsBuilderTest extends TestCase
         JsonSchema::assert('TextColumn', $dlJson);
         $this->assertSame('download', $this->decode($dlJson)['link']);
 
+        $external = TextColumn::make('link')->url(static fn (object $r): string => 'https://example.com')->externalUrl();
+        $externalJson = Json::encode($external->toSchema());
+        JsonSchema::assert('TextColumn', $externalJson);
+        $this->assertSame('external', $this->decode($externalJson)['link']);
+        $this->assertSame('https://example.com', $external->resolveSafeUrl(new \stdClass));
+        $this->assertFalse($external->allowsUrl('http://example.com'));
+        $this->assertArrayNotHasKey('url', $external->droppedUrlContext('https://user:pass@example.com'));
+        $this->assertTrue($external->externalUrlWithHttp()->allowsUrl('http://example.com'));
+
         // Download without URL does not emit link in schema, while preserving isDownload() for PanelChecker.
         $dlOnly = TextColumn::make('file_name')->download();
         $this->assertTrue($dlOnly->isDownload());

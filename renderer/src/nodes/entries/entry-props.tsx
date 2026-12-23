@@ -14,7 +14,7 @@ export interface EntryContext {
   resource?: string;
   /** Current record key (e.g. "12"). */
   recordKey?: string;
-  /** `InfolistRecord._urls`: safe relative URLs for `TextEntry` entries with `link`. */
+  /** `InfolistRecord._urls`: addresses for `TextEntry` entries with `link`. */
   urls?: Readonly<Record<string, string>>;
   /** `InfolistRecord._props`: props of `app` entries, by entry name. */
   appProps?: InfolistRecord["_props"];

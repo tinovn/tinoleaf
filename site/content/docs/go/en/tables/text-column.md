@@ -123,6 +123,21 @@ Links each cell to a per-record relative path via `.URL(func(*M) string)` (retur
 - **Boot checks:** calling `.Download()` without `.URL(..)` or passing a callback with the wrong model type `*M` stops startup.
 - **CSV export:** continues to export plain cell text only, never URLs.
 
+### `ExternalURL` {#external-url}
+
+With `.URL(..)`, opens a page of another site: the value becomes a link in a new tab (`rel="noopener noreferrer"`), with a small icon and words for screen readers that say it leaves the panel. A long address is cut with an ellipsis and shown in full on hover.
+
+```go check="TextColumn,Label,URL,ExternalURL"
+tinoleaf.NewTextColumn(&p.Link).
+	Label("Article").
+	URL(func(p *Post) string { return p.Link }).
+	ExternalURL()
+```
+
+- Only complete `https://` addresses pass. `.ExternalURLWithHTTP()` also accepts `http://`.
+- `javascript:`, `data:`, a path of the app, a broken address, or one with a user name or password stays plain text. The server logs the column and the rule once per request, without the address, which may hold a password. The browser checks again.
+- `.ExternalURL()` replaces `.Download()`, and stops startup when there is no `.URL(..)`. CSV exports keep the text of the cell in full.
+
 ### `Editable` {#editable}
 
 Enables inline cell editing via a controlled `Popover` backed by `PATCH {path}/_records/{resource}/{key}/_cell`. The column must not use `BelongsTo` or `.URL(..)`, and `Resource.Form` must contain a non-statically-disabled `TextInput` with the same name so `Required`, `MaxLength`, `DisabledWhen` / `VisibleWhen`, and `Update` rules apply automatically.

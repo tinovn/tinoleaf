@@ -88,6 +88,21 @@ Links the entry to a safe relative URL via `.URL(func(*M) string)` (return `""` 
 - **URL rule:** starts with `/`, second character not `/`, no `\`, no whitespace or control characters, at most `2048` characters. Unsafe URLs are dropped from `_urls` with a single `warn` log and re-checked by the renderer.
 - **Boot checks:** calling `.Download()` without `.URL(..)` or using a mismatched model type `*M` stops startup.
 
+### `ExternalURL` {#external-url}
+
+With `.URL(..)`, opens a page of another site: the value becomes a link in a new tab (`rel="noopener noreferrer"`), with a small icon and words for screen readers that say it leaves the panel.
+
+```go check="TextEntry,Label,URL,ExternalURL"
+tinoleaf.NewTextEntry(&p.Link).
+	Label("Article").
+	URL(func(p *Post) string { return p.Link }).
+	ExternalURL()
+```
+
+- Only complete `https://` addresses pass. `.ExternalURLWithHTTP()` also accepts `http://`.
+- `javascript:`, `data:`, a path of the app, a broken address, or one with a user name or password stays plain text. The server logs the entry and the rule once per request, without the address, which may hold a password. The browser checks again.
+- `.ExternalURL()` replaces `.Download()`, and stops startup when there is no `.URL(..)`.
+
 ### `ColumnSpanFull` {#column-span-full}
 
 Stretch the entry across all columns inside a 2- or 3-column `InfolistSection`.

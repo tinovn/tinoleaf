@@ -21,7 +21,7 @@ use crate::column::{ColumnSpec, Relation};
 use crate::commands::sensitive_fields;
 use crate::form::{Form, FormSpec};
 use crate::i18n::Text;
-use crate::link_url::checked_optional_url;
+use crate::link_url::{checked_optional_url, checked_scoped_url};
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{ColumnKind, ColumnSummaryValue, Row, RowAction, RowCan, Sort, SortDirection, SummaryKind};
@@ -746,8 +746,9 @@ async fn project_inner<R: Resource>(
                                 .iter()
                                 .any(|raw| crate::vn_rules::masked_url_leaks_raw(&candidate, raw)));
                     if !leaks
-                        && let Some(url) = checked_optional_url(
+                        && let Some(url) = checked_scoped_url(
                             Some(candidate),
+                            resolver.scope,
                             "column",
                             &column.schema.name,
                             &mut warned_url_columns,

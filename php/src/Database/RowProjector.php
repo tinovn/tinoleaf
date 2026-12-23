@@ -32,7 +32,6 @@ use Tinoleaf\Schema\Rows;
 use Tinoleaf\Schema\SummaryKind;
 use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Schema\ToggleColumn as SchemaToggleColumn;
-use Tinoleaf\Support\UrlRule;
 use Tinoleaf\Support\Values;
 use Tinoleaf\Support\VnRules;
 use Tinoleaf\Tables\Columns\Column;
@@ -46,7 +45,7 @@ use Tinoleaf\Tables\Table;
 
 /**
  * Projects Eloquent models into `$defs/Row` and `$defs/Rows` DTOs: only declared columns (plus
- * `TextColumn` descriptions), `_can`, `media`, `_urls` (checked by `UrlRule` with warn-once per column),
+ * `TextColumn` descriptions), `_can`, `media`, `_urls` (checked by `TextColumn::allowsUrl()` with warn-once per column),
  * `_action_urls`, and relationship titles loaded via `TargetResource::query($user)` + `canViewAny`.
  */
 final class RowProjector
@@ -274,7 +273,7 @@ final class RowProjector
                         }
 
                         if (! $leaks) {
-                            if (UrlRule::isSafeRelative($rawUrl)) {
+                            if ($column->allowsUrl($rawUrl)) {
                                 $urlsList[$i][$colName] = $rawUrl;
                             } elseif (! $warnedColumnUrl) {
                                 $warnedColumnUrl = true;
@@ -284,7 +283,7 @@ final class RowProjector
                                     'column' => $colName,
                                 ];
                                 if (! $column->isMasked()) {
-                                    $context['url'] = $rawUrl;
+                                    $context += $column->droppedUrlContext($rawUrl);
                                 }
                                 Log::warning('tinoleaf: ignored unsafe column URL', $context);
                             }

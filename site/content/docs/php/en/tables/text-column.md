@@ -123,6 +123,21 @@ Links each cell to a per-record relative path via `->url(fn (Model $record): ?st
 - **Boot checks:** calling `->download()` without `->url(..)` stops startup in `Panel::check()`.
 - **CSV export:** continues to export plain cell text only, never URLs.
 
+### `externalUrl` {#external-url}
+
+With `->url(..)`, opens a page of another site: the value becomes a link in a new tab (`rel="noopener noreferrer"`), with a small icon and words for screen readers that say it leaves the panel. A long address is cut with an ellipsis and shown in full on hover.
+
+```php check="TextColumn,label,url,externalUrl"
+TextColumn::make('link')
+    ->label('Article')
+    ->url(fn (Post $post): string => $post->link)
+    ->externalUrl();
+```
+
+- Only complete `https://` addresses pass. `->externalUrlWithHttp()` also accepts `http://`.
+- `javascript:`, `data:`, a path of the app, a broken address, or one with a user name or password stays plain text. The server logs the column and the rule once per request, without the address, which may hold a password. The browser checks again.
+- `->externalUrl()` replaces `->download()`, and stops startup when there is no `->url(..)`. CSV exports keep the text of the cell in full.
+
 ### `editable` {#editable}
 
 Enables inline cell editing via a controlled `Popover` backed by `PATCH {path}/_records/{resource}/{key}/_cell`. The column must not use `->belongsTo(..)` or `->url(..)`, and `Resource::form()` must contain a non-statically-disabled `TextInput` with the same name so `required`, `maxLength`, `disabledWhen` / `visibleWhen`, and `Resource::rules($record)` apply automatically.

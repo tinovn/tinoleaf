@@ -88,6 +88,21 @@ Gắn liên kết cho mục xem bằng `->url(fn (Model $record): ?string)` (tr�
 - **Luật URL:** bắt đầu bằng `/`, ký tự thứ hai không phải `/`, không chứa `\`, không chứa khoảng trắng hay ký tự điều khiển, dài tối đa `2048` ký tự. URL sai luật bị máy chủ bỏ khỏi `_urls` kèm một dòng `warn` và bộ hiển thị kiểm lại trước khi vẽ.
 - **Kiểm lúc khởi động:** gọi `->download()` khi chưa đặt `->url(..)` sẽ dừng khởi động tại `Panel::check()`.
 
+### `externalUrl` {#external-url}
+
+Đi cùng `->url(..)` để mở trang của nơi khác: giá trị thành liên kết mở thẻ mới (`rel="noopener noreferrer"`), có biểu tượng nhỏ và chữ cho người dùng trình đọc màn hình báo là mở ra ngoài.
+
+```php check="TextEntry,label,url,externalUrl"
+TextEntry::make('link')
+    ->label('Bài viết')
+    ->url(fn (Post $post): string => $post->link)
+    ->externalUrl();
+```
+
+- Chỉ nhận địa chỉ `https://` đầy đủ. `->externalUrlWithHttp()` nhận thêm `http://`.
+- `javascript:`, `data:`, đường dẫn trong ứng dụng, địa chỉ hỏng hoặc có tên người dùng, mật khẩu thì hiện chữ thường. Máy chủ ghi nhật ký tên trường và luật, mỗi lượt gọi một lần, không ghi địa chỉ vì có thể chứa mật khẩu. Trình duyệt kiểm lại lần nữa.
+- `->externalUrl()` thay cho `->download()`, và ứng dụng không khởi động nếu thiếu `->url(..)`.
+
 ### `columnSpanFull` {#column-span-full}
 
 Cho mục chiếm trọn một hàng ngang bên trong `InfolistSection` nhiều cột (`2` hoặc `3` cột).

@@ -741,7 +741,7 @@ func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], 
 						}
 					}
 					if !leaks {
-						if isSafeRelativeURL(rawURL) {
+						if col.external.allows(rawURL) {
 							if rows[i].URLs == nil {
 								rows[i].URLs = map[string]string{}
 							}
@@ -750,8 +750,11 @@ func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], 
 							warnedURL = true
 							if col.mask.enabled() {
 								slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL on masked column", "resource", c.m.slug, "column", col.name)
+							} else if col.external != linkSameSite {
+								// An address of another site may hold a password: it stays out of the log.
+								slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL", "resource", c.m.slug, "column", col.name, "rule", col.external.rule())
 							} else {
-								slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL", "resource", c.m.slug, "column", col.name, "url", rawURL)
+								slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL", "resource", c.m.slug, "column", col.name, "url", rawURL, "rule", col.external.rule())
 							}
 						}
 					}

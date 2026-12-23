@@ -128,6 +128,11 @@ abstract class Column
         return false;
     }
 
+    public function isExternal(): bool
+    {
+        return false;
+    }
+
     public function getDescriptionColumn(): ?string
     {
         return null;

@@ -27,7 +27,7 @@ use laravel::model::{Column, Model};
 use crate::app_component::ErasedRecordProps;
 use crate::column::Relation;
 use crate::label::{default_label, relation_key};
-use crate::link_url::ErasedUrlResolver;
+use crate::link_url::{ErasedUrlResolver, LinkScope};
 use crate::schema::{self, EntryKind, EntrySpan, TextLink};
 use crate::value::JsonStorage;
 
@@ -130,6 +130,7 @@ pub struct TextEntry<M> {
     relation: Option<Relation>,
     url: Option<ErasedUrlResolver>,
     download: bool,
+    external: Option<LinkScope>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -145,6 +146,7 @@ impl<M: Model> TextEntry<M> {
             relation: None,
             url: None,
             download: false,
+            external: None,
             model: PhantomData,
         }
     }
@@ -195,6 +197,25 @@ impl<M: Model> TextEntry<M> {
     #[must_use]
     pub fn download(mut self) -> Self {
         self.download = true;
+        self.external = None;
+        self
+    }
+
+    /// Lets `.url(..)` open another site: the value becomes a link in a new tab, marked as leaving the panel. Only
+    /// complete `https://` addresses pass; anything else (`http://`, `javascript:`, an address with a user name or
+    /// password, a broken one) stays plain text and is logged once per entry in a request. Replaces `.download()`.
+    #[must_use]
+    pub fn external_url(mut self) -> Self {
+        self.external = Some(LinkScope::External { http: false });
+        self.download = false;
+        self
+    }
+
+    /// The same as [`external_url`](Self::external_url), and plain `http://` addresses pass too.
+    #[must_use]
+    pub fn external_url_with_http(mut self) -> Self {
+        self.external = Some(LinkScope::External { http: true });
+        self.download = false;
         self
     }
 }
@@ -205,11 +226,13 @@ impl<M> From<TextEntry<M>> for InfolistEntry<M> {
             Some(relation) => relation_key(relation.foreign_key, relation.title),
             None => entry.base.column.to_owned(),
         };
-        let link = match (entry.url.is_some(), entry.download) {
-            (_, true) => Some(TextLink::Download),
-            (true, false) => Some(TextLink::Page),
-            (false, false) => None,
+        let link = match (entry.external, entry.download, entry.url.is_some()) {
+            (Some(_), _, _) => Some(TextLink::External),
+            (None, true, _) => Some(TextLink::Download),
+            (None, false, true) => Some(TextLink::Page),
+            (None, false, false) => None,
         };
+        let scope = entry.external.unwrap_or_default();
         let kind = EntryKind::Text {
             mono: entry.mono,
             copyable: entry.copyable,
@@ -217,7 +240,7 @@ impl<M> From<TextEntry<M>> for InfolistEntry<M> {
             link,
         };
         let mut spec = entry.base.spec(name, kind, entry.relation);
-        spec.url = entry.url;
+        spec.url = entry.url.map(|url| url.with_scope(scope));
         InfolistEntry::new(spec)
     }
 }

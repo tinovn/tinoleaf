@@ -123,6 +123,21 @@ Gắn liên kết cho từng ô bằng `.URL(func(*M) string)` (trả chuỗi r�
 - **Kiểm lúc khởi động:** gọi `.Download()` mà không có `.URL(..)` hoặc truyền sai kiểu model `*M` sẽ dừng khởi động.
 - **Xuất CSV:** luôn chỉ xuất giá trị văn bản của ô như cũ, không xuất URL.
 
+### `ExternalURL` {#external-url}
+
+Đi cùng `.URL(..)` để mở trang của nơi khác: giá trị thành liên kết mở thẻ mới (`rel="noopener noreferrer"`), có biểu tượng nhỏ và chữ cho người dùng trình đọc màn hình báo là mở ra ngoài. Địa chỉ dài được rút gọn, rê chuột vào thì thấy đủ.
+
+```go check="TextColumn,Label,URL,ExternalURL"
+tinoleaf.NewTextColumn(&p.Link).
+	Label("Bài viết").
+	URL(func(p *Post) string { return p.Link }).
+	ExternalURL()
+```
+
+- Chỉ nhận địa chỉ `https://` đầy đủ. `.ExternalURLWithHTTP()` nhận thêm `http://`.
+- `javascript:`, `data:`, đường dẫn trong ứng dụng, địa chỉ hỏng hoặc có tên người dùng, mật khẩu thì hiện chữ thường. Máy chủ ghi nhật ký tên cột và luật, mỗi lượt gọi một lần, không ghi địa chỉ vì có thể chứa mật khẩu. Trình duyệt kiểm lại lần nữa.
+- `.ExternalURL()` thay cho `.Download()`, và ứng dụng không khởi động nếu thiếu `.URL(..)`. Tệp CSV vẫn giữ nguyên chữ đầy đủ của ô.
+
 ### `Editable` {#editable}
 
 Bật sửa trực tiếp trong ô bằng `Popover` điều khiển (gửi `PATCH {path}/_records/{resource}/{key}/_cell`). Cột không được dùng `BelongsTo` hay `.URL(..)`, và phải có một `TextInput` cùng tên không khoá tĩnh trong `Resource.Form` để kế thừa `Required`, `MaxLength`, `DisabledWhen` / `VisibleWhen` và luật `Update`.

@@ -104,12 +104,21 @@ export function isSafeLinkUrl(url: unknown): url is string {
   return true;
 }
 
+/**
+ * Address of another site for a `TextColumn` or `TextEntry` with `link: "external"`: a complete `https://` one, or an
+ * `http://` one that the server let through, without user info, backslashes, whitespace or control characters.
+ */
+export function isSafeExternalUrl(url: unknown): url is string {
+  if (typeof url !== "string" || !/^https?:\/\/[^/?#@]+(?:[/?#]|$)/.test(url)) return false;
+  if (url.length > MAX_SAFE_LINK_URL_LENGTH || !isSafeLinkUrl(url.slice(url.indexOf("/") + 1))) return false;
+  if (!URL.canParse(url)) return false;
+  const { username, password } = new URL(url);
+  return !username && !password;
+}
+
 /** Address of a page-header link: a safe relative one, or an absolute https one without user info. */
 export function isSafeHeaderUrl(url: unknown): url is string {
-  if (typeof url !== "string" || !url.startsWith("https://")) return isSafeLinkUrl(url);
-  if (!isSafeLinkUrl(`/${url}`) || !URL.canParse(url)) return false;
-  const { protocol, username, password } = new URL(url);
-  return protocol === "https:" && !username && !password;
+  return isSafeLinkUrl(url) || (isSafeExternalUrl(url) && url.startsWith("https://"));
 }
 
 /**

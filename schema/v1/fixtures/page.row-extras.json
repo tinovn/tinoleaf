@@ -92,6 +92,25 @@
         "label": "Hạn gia hạn",
         "format": "date",
         "note": true
+      },
+      {
+        "type": "text",
+        "name": "period",
+        "label": "Tháng",
+        "month": true
+      },
+      {
+        "type": "text",
+        "name": "post_url",
+        "label": "Bài viết",
+        "link": "external"
+      }
+    ],
+    "filters": [
+      {
+        "type": "month",
+        "name": "period",
+        "label": "Tháng"
       }
     ]
   }

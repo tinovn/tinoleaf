@@ -88,6 +88,21 @@ Links the entry to a safe relative URL via `->url(fn (Model $record): ?string)` 
 - **URL rule:** starts with `/`, second character not `/`, no `\`, no whitespace or control characters, at most `2048` characters. Unsafe URLs are dropped from `_urls` with a single `warn` log and re-checked by the renderer.
 - **Boot checks:** calling `->download()` without `->url(..)` stops startup in `Panel::check()`.
 
+### `externalUrl` {#external-url}
+
+With `->url(..)`, opens a page of another site: the value becomes a link in a new tab (`rel="noopener noreferrer"`), with a small icon and words for screen readers that say it leaves the panel.
+
+```php check="TextEntry,label,url,externalUrl"
+TextEntry::make('link')
+    ->label('Article')
+    ->url(fn (Post $post): string => $post->link)
+    ->externalUrl();
+```
+
+- Only complete `https://` addresses pass. `->externalUrlWithHttp()` also accepts `http://`.
+- `javascript:`, `data:`, a path of the app, a broken address, or one with a user name or password stays plain text. The server logs the entry and the rule once per request, without the address, which may hold a password. The browser checks again.
+- `->externalUrl()` replaces `->download()`, and stops startup when there is no `->url(..)`.
+
 ### `columnSpanFull` {#column-span-full}
 
 Stretch the entry across all columns inside a 2- or 3-column `InfolistSection`.

@@ -101,6 +101,21 @@ Attaches a safe relative link to a text entry on the view page (sent in `Infolis
 
 Unsafe URLs or `None` are omitted from `_urls` (the entry renders as plain text) and the server logs a `warn` at most once per entry per request.
 
+### `external_url` {#external-url}
+
+With `.url(..)`, opens a page of another site: the value becomes a link in a new tab (`rel="noopener noreferrer"`), with a small icon and words for screen readers that say it leaves the panel.
+
+```rust check="TextEntry,make,label,url,external_url"
+TextEntry::make(Post::link)
+    .label("Article")
+    .url(|post: &Post| Some(post.link.clone()))
+    .external_url()
+```
+
+- Only complete `https://` addresses pass. `.external_url_with_http()` also accepts `http://`.
+- `javascript:`, `data:`, a path of the app, a broken address, or one with a user name or password stays plain text. The server logs the entry and the rule once per request, without the address, which may hold a password. The browser checks again.
+- `.external_url()` replaces `.download()`, and stops startup when there is no `.url(..)`.
+
 :::cards
 - infolists | Infolists | Organize `InfolistSection` cards and `.aside()` layouts.
 - tables/text-column | TextColumn | Matching text column for resource list tables.

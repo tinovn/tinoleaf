@@ -971,9 +971,10 @@
         "link": {
           "enum": [
             "page",
-            "download"
+            "download",
+            "external"
           ],
-          "description": "When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\")."
+          "description": "When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\"). \"external\" (1.23): _urls holds a complete https:// address, or http:// when the server allows it, without user info; the renderer opens it in a new tab and marks it as leaving the panel."
         },
         "editable": {
           "$ref": "#/$defs/EditableCellSpec"
@@ -3667,9 +3668,10 @@
         "link": {
           "enum": [
             "page",
-            "download"
+            "download",
+            "external"
           ],
-          "description": "When present and InfolistRecord._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\")."
+          "description": "When present and InfolistRecord._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\"). \"external\" (1.23): _urls holds a complete https:// address, or http:// when the server allows it, without user info; the renderer opens it in a new tab and marks it as leaving the panel."
         }
       },
       "required": [
@@ -4492,9 +4494,9 @@
           "additionalProperties": {
             "type": "string",
             "maxLength": 2048,
-            "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
+            "pattern": "^(/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?|https?://[^/?#@\\\\\\s\\x00-\\x1f\\x7f]+([/?#][^\\\\\\s\\x00-\\x1f\\x7f]*)?)$"
           },
-          "description": "Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars)."
+          "description": "Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), or, for link \"external\" (1.23), complete https:// or http:// addresses without user info."
         },
         "_action_urls": {
           "type": "object",
@@ -4771,9 +4773,9 @@
           "additionalProperties": {
             "type": "string",
             "maxLength": 2048,
-            "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
+            "pattern": "^(/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?|https?://[^/?#@\\\\\\s\\x00-\\x1f\\x7f]+([/?#][^\\\\\\s\\x00-\\x1f\\x7f]*)?)$"
           },
-          "description": "Same-origin relative URLs for TextEntry entries with link (entry name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars)."
+          "description": "Same-origin relative URLs for TextEntry entries with link (entry name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), or, for link \"external\" (1.23), complete https:// or http:// addresses without user info."
         },
         "can": {
           "$ref": "#/$defs/RowCan"

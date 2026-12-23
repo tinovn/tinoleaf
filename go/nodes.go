@@ -58,6 +58,7 @@ type columnDef struct {
 	hasLimit           bool
 	url                *recordURLFunc
 	download           bool
+	external           linkScope
 	editable           bool
 	editableOptionsSet bool
 	editableOptions    []schema.Choice
@@ -137,6 +138,7 @@ type entryDef struct {
 	jsonEntry   bool
 	url         *recordURLFunc
 	download    bool
+	external    linkScope
 	validateCol func(name string, col column) error
 	build       func(n nodeName) schema.Entry
 }

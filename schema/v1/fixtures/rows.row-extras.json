@@ -23,7 +23,12 @@
       "customer.name": "Nguyễn Tấn Lộc",
       "company.name": "Công ty Lộc Phát",
       "price": 1250000,
-      "due_on": "2026-12-27"
+      "due_on": "2026-12-27",
+      "period": "2026-12",
+      "post_url": "https://example.com/bai-viet?id=1",
+      "_urls": {
+        "post_url": "https://example.com/bai-viet?id=1"
+      }
     },
     {
       "_key": "2",

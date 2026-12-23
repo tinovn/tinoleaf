@@ -1598,6 +1598,9 @@ func checkColumnURLs(where string, cols []compiledColumn, modelType reflect.Type
 		if c.download && c.url == nil {
 			return fmt.Errorf("`%s` table: column `%s` sets Download() without URL(..); add .URL(..) or remove .Download().", where, c.name)
 		}
+		if c.external != linkSameSite && c.url == nil {
+			return fmt.Errorf("`%s` table: column `%s` sets ExternalURL() without URL(..); add .URL(..) or remove .ExternalURL().", where, c.name)
+		}
 		if c.url != nil && modelType != nil && c.url.modelType != modelType {
 			return fmt.Errorf("`%s` table: column `%s` URL(..) model type `%s` does not match table model `%s`.", where, c.name, c.url.modelType, modelType)
 		}
@@ -1609,6 +1612,9 @@ func checkEntryURLs(where string, entries []compiledEntry, modelType reflect.Typ
 	for _, e := range entries {
 		if e.download && e.url == nil {
 			return fmt.Errorf("`%s` infolist: entry `%s` sets Download() without URL(..); add .URL(..) or remove .Download().", where, e.name)
+		}
+		if e.external != linkSameSite && e.url == nil {
+			return fmt.Errorf("`%s` infolist: entry `%s` sets ExternalURL() without URL(..); add .URL(..) or remove .ExternalURL().", where, e.name)
 		}
 		if e.url != nil && modelType != nil && e.url.modelType != modelType {
 			return fmt.Errorf("`%s` infolist: entry `%s` URL(..) model type `%s` does not match resource model `%s`.", where, e.name, e.url.modelType, modelType)

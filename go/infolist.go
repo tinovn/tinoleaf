@@ -185,7 +185,7 @@ func (c *compiledResource[M, U]) projectInfolistRecord(
 		if rawURL == "" {
 			continue
 		}
-		if isSafeRelativeURL(rawURL) {
+		if entry.external.allows(rawURL) {
 			if urls == nil {
 				urls = map[string]string{}
 			}
@@ -195,7 +195,12 @@ func (c *compiledResource[M, U]) projectInfolistRecord(
 				warned = map[string]bool{}
 			}
 			warned[entry.name] = true
-			slog.WarnContext(ctx, "tinoleaf: ignored unsafe entry URL", "resource", c.m.slug, "entry", entry.name, "url", rawURL)
+			if entry.external != linkSameSite {
+				// An address of another site may hold a password: it stays out of the log.
+				slog.WarnContext(ctx, "tinoleaf: ignored unsafe entry URL", "resource", c.m.slug, "entry", entry.name, "rule", entry.external.rule())
+			} else {
+				slog.WarnContext(ctx, "tinoleaf: ignored unsafe entry URL", "resource", c.m.slug, "entry", entry.name, "url", rawURL, "rule", entry.external.rule())
+			}
 		}
 	}
 	out := schema.InfolistRecord{Key: key, Data: data, URLs: urls, Can: can}
