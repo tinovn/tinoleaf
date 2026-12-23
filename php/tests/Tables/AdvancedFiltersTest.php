@@ -495,6 +495,74 @@ final class AdvancedFiltersTest extends TestCase
             ->assertJsonValidationErrors(['rules']);
     }
 
+    public function test_rules_relative_to_today_follow_midnight_in_the_panels_timezone(): void
+    {
+        [$admin] = $this->users();
+        foreach ([
+            ['A-DAY-BEFORE', $this->tsHcm(2026, 12, 23, 23, 59, 59), '2026-12-23'],
+            ['B-DAY-START', $this->tsHcm(2026, 12, 24, 0, 0, 0), '2026-12-24'],
+            ['C-DAY-END', $this->tsHcm(2026, 12, 24, 23, 59, 59), '2026-12-24'],
+            ['D-SEVEN-DAYS', $this->tsHcm(2026, 12, 31, 23, 59, 59), '2026-12-31'],
+            ['E-EIGHT-DAYS', $this->tsHcm(2027, 1, 1, 0, 0, 0), '2027-01-01'],
+            ['F-NO-DELIVERY', $this->tsHcm(2026, 12, 1, 9, 0, 0), null],
+        ] as [$code, $placedAt, $deliveryDate]) {
+            AfOrderModel::create([
+                'code' => $code,
+                'branch' => 'HCM',
+                'status' => 'new',
+                'is_priority' => false,
+                'placed_at' => $placedAt,
+                'delivery_date' => $deliveryDate,
+            ]);
+        }
+        $query = static fn (array $rule): string => 'rules='.rawurlencode(
+            json_encode(['match' => 'all', 'rules' => [$rule]], JSON_THROW_ON_ERROR),
+        );
+        $codes = fn (array $rule): string => implode('', array_map(
+            static fn (string $code): string => $code[0],
+            $this->rowCodes($admin, $query($rule)),
+        ));
+
+        // 01:30 on 24/12 in Vietnam, still 23/12 in UTC.
+        $this->travelTo($this->tsHcm(2026, 12, 24, 1, 30, 0));
+        foreach (['placed_at' => 'AF', 'delivery_date' => 'A'] as $field => $past) {
+            $this->assertSame('BC', $codes(['field' => $field, 'op' => 'today']), $field);
+            $this->assertSame($past, $codes(['field' => $field, 'op' => 'past']), $field);
+            $this->assertSame('BCDE', $codes(['field' => $field, 'op' => 'upcoming']), $field);
+            $this->assertSame('BCD', $codes(['field' => $field, 'op' => 'next_days', 'value' => 7]), $field);
+            $this->assertSame('BCDE', $codes(['field' => $field, 'op' => 'next_days', 'value' => 8]), $field);
+        }
+
+        // One second before that midnight, on the same UTC day, today is 23/12.
+        $this->travelTo($this->tsHcm(2026, 12, 23, 23, 59, 59));
+        foreach (['placed_at', 'delivery_date'] as $field) {
+            $this->assertSame('A', $codes(['field' => $field, 'op' => 'today']), $field);
+            $this->assertSame('ABC', $codes(['field' => $field, 'op' => 'next_days', 'value' => 1]), $field);
+        }
+
+        foreach ([
+            ['field' => 'placed_at', 'op' => 'next_days'],
+            ['field' => 'placed_at', 'op' => 'next_days', 'value' => 0],
+            ['field' => 'placed_at', 'op' => 'next_days', 'value' => -7],
+            ['field' => 'placed_at', 'op' => 'next_days', 'value' => 1.5],
+            ['field' => 'placed_at', 'op' => 'next_days', 'value' => 3651],
+            ['field' => 'placed_at', 'op' => 'next_days', 'value' => '2026-12-24'],
+            ['field' => 'placed_at', 'op' => 'next_days', 'value' => 1, 'value_to' => 2],
+            ['field' => 'placed_at', 'op' => 'today', 'value' => '2026-12-24'],
+            ['field' => 'total', 'op' => 'next_days', 'value' => 7],
+            ['field' => 'items_count', 'op' => 'next_days', 'value' => 7],
+            ['field' => 'items_count', 'op' => 'today'],
+            ['field' => 'note', 'op' => 'past'],
+            ['field' => 'status', 'op' => 'upcoming'],
+            ['field' => 'is_priority', 'op' => 'today'],
+        ] as $bad) {
+            $this->actingAs($admin)
+                ->getJson('/admin/_rows/adv-orders?'.$query($bad))
+                ->assertStatus(422)
+                ->assertJsonValidationErrors(['rules']);
+        }
+    }
+
     /** @return array{0: User, 1: User, 2: User} */
     private function users(): array
     {

@@ -11,6 +11,7 @@ use crate::schema::{BadgeOption, Choice, Color, ColumnKind, EditableCellKind, Ed
 pub struct BadgeColumn<M> {
     base: ColumnBase,
     options: Vec<BadgeOption>,
+    plain: bool,
     editable: bool,
     editable_options: Option<Vec<Choice>>,
     model: PhantomData<fn() -> M>,
@@ -24,6 +25,7 @@ impl<M: Model> BadgeColumn<M> {
         Self {
             base: ColumnBase::new(column.name()),
             options: Vec::new(),
+            plain: false,
             editable: false,
             editable_options: None,
             model: PhantomData,
@@ -38,6 +40,14 @@ impl<M: Model> BadgeColumn<M> {
             label: label.into(),
             color,
         });
+        self
+    }
+
+    /// Shows the label as plain text, without the badge and its color (`schema/v1` 1.22): for kinds, groups and
+    /// cycles, which are not a status. Filters, inline editing and CSV exports work as with a badge.
+    #[must_use]
+    pub fn plain(mut self) -> Self {
+        self.plain = true;
         self
     }
 
@@ -88,6 +98,7 @@ impl<M> From<BadgeColumn<M>> for TableColumn<M> {
         let kind = ColumnKind::Badge {
             options: column.options,
             editable,
+            plain: column.plain,
         };
         let mut spec = column.base.spec(name, kind, None);
         spec.editable = column.editable;

@@ -35,6 +35,31 @@ impl Resource for OrderResource {
 | `.filename(name)` | `{slug}.csv` | Không rỗng, tối đa 120 ký tự, không chứa `/`, `\`, `..`, không ký tự điều khiển |
 | `.max_rows(n)` | `10_000` | Từ `1` đến `50_000` dòng |
 | `.can_export(fn)` | *Bắt buộc* | Thiếu `.can_export(...)` sẽ dừng ứng dụng lúc khởi động |
+| `.on_exported(hook)` | Không có | Kiểu `User` của hook phải khớp `Resource::User` |
+
+### Ghi nhật ký mỗi lần xuất (`on_exported`) {#on-exported}
+
+`.on_exported(hook)` nhận một `async fn(&User, ExportReport)`. Hook chạy khi tệp đã có đủ dòng và **trước** khi tệp được gửi đi; hook trả lỗi thì người dùng nhận lỗi đó và không có tệp nào được tải về. Không có giao dịch CSDL nào đang mở khi hook chạy.
+
+```rust check="CsvExport,ExportReport,make,can_export,on_exported"
+async fn record_export(user: &User, report: ExportReport) -> laravel::Result<()> {
+    AuditLog::record(user.id, "export", report.rows, report.unmasked).await
+}
+
+CsvExport::<User>::make()
+    .can_export(OrderPolicy::view_any)
+    .on_exported(record_export)
+```
+
+| Trường của `ExportReport` | Ý nghĩa |
+| --- | --- |
+| `rows` | Số bản ghi trong tệp, không tính dòng tiêu đề |
+| `unmasked` | `true` khi tệp chứa giá trị đầy đủ của các cột có che; `false` khi đã che hoặc bảng không có cột che |
+| `ids` | Khoá các dòng người dùng đã chọn; rỗng khi xuất cả danh sách |
+| `tab`, `search`, `filters`, `rules`, `trashed` | Tab đang mở, chữ tìm, bộ lọc, bộ lọc nâng cao và trạng thái thùng rác đã dùng |
+| `sort` | Thứ tự thật của các dòng: cột người xem bấm, không thì thứ tự mặc định của tab hoặc của bảng |
+
+`ExportReport` có `Serialize` nên ghi thẳng được thành JSON.
 
 ## Nhập CSV (`CsvImport`) {#nhap-csv}
 

@@ -1,8 +1,9 @@
-// Language the user reads the panel in: their choice kept in localStorage (`tinoleaf.locale`), else panel.locale.
+// Language the user reads the panel in: their choice kept in localStorage (`tinoleaf.locale`), else panel.locale;
+// a panel with `single_locale` is always in panel.locale.
 // Switching loads any non-default dictionary chunk before flipping state so the interface never flashes half-translated,
 // and sets <html lang> for screen readers and hyphenation.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Locale } from "../schema";
+import type { Locale, PanelInfo } from "../schema";
 import { ensureLocaleLoaded, isLocaleLoaded } from "./registry";
 
 const KEY = "tinoleaf.locale";
@@ -16,6 +17,11 @@ export function readStoredLocale(): Locale | null {
   }
 }
 
+/** The language to start in: the user's choice, unless the panel has one language only (`single_locale`). */
+export function initialLocale(panel: Pick<PanelInfo, "locale" | "single_locale">): Locale {
+  return (panel.single_locale ? null : readStoredLocale()) ?? panel.locale;
+}
+
 function persistLocale(next: Locale): void {
   try {
     window.localStorage.setItem(KEY, next);
@@ -25,10 +31,10 @@ function persistLocale(next: Locale): void {
 }
 
 export function useLocaleChoice(
-  panelLocale: Locale,
+  panel: Pick<PanelInfo, "locale" | "single_locale">,
   onLoadError?: () => void,
 ): [Locale, (next: Locale) => void] {
-  const desiredInitial = readStoredLocale() ?? panelLocale;
+  const desiredInitial = initialLocale(panel);
   const [locale, setLocale] = useState<Locale>(() => (isLocaleLoaded(desiredInitial) ? desiredInitial : "vi"));
   const requestSeq = useRef(0);
   const mountedRef = useRef(true);

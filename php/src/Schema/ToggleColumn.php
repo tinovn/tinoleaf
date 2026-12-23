@@ -6,7 +6,7 @@ namespace Tinoleaf\Schema;
 
 use JsonSerializable;
 
-/** Read-only boolean indicator table column ($defs/ToggleColumn). */
+/** Boolean switch table column, read-only unless `editable` ($defs/ToggleColumn). */
 final readonly class ToggleColumn implements Column, JsonSerializable
 {
     use SerializesToSchemaJson;
@@ -21,6 +21,7 @@ final readonly class ToggleColumn implements Column, JsonSerializable
         public bool $sortable = false,
         public bool $searchable = false,
         public ?Breakpoint $hide_below = null,
+        public ?EditableCellSpec $editable = null,
     ) {
         $this->type = self::TYPE;
     }

@@ -4,6 +4,52 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.1] - 2026-12-24
+
+Large tables that search with their own index, switches in the table, calmer tables and menus, and writes through another service (`schema/v1` `1.22`, additive).
+
+### Added
+
+- **Writes without a transaction** (Rust): `const TRANSACTIONAL: bool = false;` on a `Resource`. Tinoleaf then opens no database transaction around `create`, `update`, `delete`, inline cell edits, custom actions, and trash actions, so no connection is held while they wait for the network. The checks keep their order. Nothing is undone when a write stops half-way: the write functions deal with that themselves. `Panel::check` refuses `import_csv(..)` on such a resource. Default: `true`, as before.
+- **`CsvExport::on_exported(hook)`** (Rust): an `async fn(&User, ExportReport)` that runs once the file is complete and before it is sent. `ExportReport` has the row count, whether the masked columns hold full values, and the tab, search, filters, advanced filter, selected keys, and sort in use. When the hook returns an error, no file is sent.
+- **`TableTab::default_sort(column, direction)`** (Rust): the order of the rows while a tab is open and the viewer has not clicked a column. The header arrow follows the open tab. Go and PHP have the type of the new field, `TableTabSpec.default_sort`.
+- **Advanced filters relative to today** (Rust, Go, PHP): date fields can be filtered by "today", "has passed", "is upcoming", and "in the next N days". The server works out today in the panel's timezone; the browser sends only the operator and the number of days. "Upcoming" and "in the next N days" include today.
+- **`Table::search_using(|query, text| ..)`** (Rust): searches a table with your own condition, such as an indexed `tsvector` column, in place of the accent folding of every searchable column. It narrows rows, totals, column summaries, and CSV exports, inside `query(user)`. The search box shows without any `.searchable()` column; a table that has both does not start. Counts on tabs still ignore the search, and the panel-wide search is unchanged. Go and PHP have the type of the new field, `Table.searchable`.
+- **`Table::search_placeholder(text)`** (Rust): your own text in the empty search box, in place of the list of searchable columns.
+- **`ToggleColumn::editable()`** (Rust, Go, PHP): press the switch in the table to save it, with the same request and checks as the other editable columns. The switch is locked while it saves and goes back when the server refuses. Rows the user may not edit keep the read-only switch. The form needs a `Toggle` of the same name.
+- **`BadgeColumn::plain()` and `BadgeEntry::plain()`** (Rust, Go, PHP): the label as plain text, without the badge and its color, for kinds, groups, and cycles that are not a status.
+- **`Panel::login_footer(text)`** (Rust): your own line at the bottom of the sign-in pages, or none with `None`. `LoginHero::title("")` and `LoginHero::text("")` now drop the default copy beside the form.
+- **`Panel::hide_staff_badge()`** (Rust): `staff_area()` without the staff badge, on the top bar and the sign-in page.
+- **`Panel::single_locale()`** (Rust): a panel in one language, without the language switch.
+
+### Changed
+
+- **Renderer:**
+  - The first text column keeps the width of its text, up to 240 px, instead of shrinking to its longest word in tables with many columns. Phone cards are unchanged.
+  - Counts in the menu keep the neutral fill of the frame; `badge_color` colors the number only. Tabs and the cluster column are unchanged.
+  - Links in table cells are ink-colored text, underlined on hover, without a link icon. Downloads keep their icon.
+  - Date range filters with presets no longer show their name twice.
+  - The browser tab reads "Page · Panel".
+  - Tables without a bulk action have no checkboxes, unless their columns have summaries, which also total the ticked rows. Exporting what the filters match stays in the page header.
+
+### Fixed
+
+- **Renderer:** `_me` is requested once after signing in, not twice.
+- **Renderer:** a menu longer than the screen shows "More" and scrolls to the open item when the page opens, not only after a resize.
+
+## [go/v0.4.1] - 2026-12-24
+
+The Laravel Go version (`schema/v1` `1.22`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `ToggleColumn.Editable()`, `BadgeColumn.Plain()`, `BadgeEntry.Plain()`, and advanced filters relative to today, as in `0.4.1`.
+- Types for the other new schema fields: a tab's own order, a table's own search and its text, and the sign-in options. The builders for them exist only in the Rust version.
+
+### Changed
+
+- The renderer of `0.4.1`.
+
 ## [0.4.0] - 2026-12-23
 
 Host applications can plug their own React components, sign-in service, and content sources into a panel (`schema/v1` `1.21`, additive), on `laravel-rust` `0.5`.

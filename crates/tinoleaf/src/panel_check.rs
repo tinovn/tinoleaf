@@ -118,15 +118,20 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 return fail("login_hero label must be 1 to 40 characters.".into());
             }
             if let Some(title) = &hero.title
-                && (title.trim().is_empty() || title.chars().count() > 120)
+                && (blank_not_empty(title) || title.chars().count() > 120)
             {
-                return fail("login_hero title must be 1 to 120 characters.".into());
+                return fail("login_hero title must be empty (no title) or 1 to 120 characters.".into());
             }
             if let Some(text) = &hero.text
-                && (text.trim().is_empty() || text.chars().count() > 240)
+                && (blank_not_empty(text) || text.chars().count() > 240)
             {
-                return fail("login_hero text must be 1 to 240 characters.".into());
+                return fail("login_hero text must be empty (no text) or 1 to 240 characters.".into());
             }
+        }
+        if let Some(footer) = &self.brand.login_footer
+            && (blank_not_empty(footer) || footer.chars().count() > 200)
+        {
+            return fail("login_footer must be `None` (no line) or 1 to 200 characters.".into());
         }
         if !self.asset_prefix.is_empty() && !valid_asset_prefix(&self.asset_prefix) {
             return fail(format!(
@@ -462,6 +467,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 }
                 check_relation_column(&format!("`{slug}` table"), column).or_else(fail)?;
             }
+            check_table_search(&format!("`{slug}` table"), &table).or_else(fail)?;
             check_column_limits(&format!("`{slug}` table"), &table.columns).or_else(fail)?;
             check_masked_table(&format!("`{slug}` table"), &table).or_else(fail)?;
             check_summary_columns(
@@ -517,6 +523,12 @@ impl<U: Send + Sync + 'static> Panel<U> {
             .or_else(fail)?;
             check_reorder(&format!("`{slug}` table"), resource.user_type(), &table).or_else(fail)?;
             check_csv(slug, resource.model(), resource.user_type(), &table, &form).or_else(fail)?;
+            if table.csv_import.is_some() && !resource.transactional() {
+                return fail(format!(
+                    "`{slug}` table: `import_csv(..)` keeps every row or none, which needs a transaction, but the \
+                     resource sets `TRANSACTIONAL = false`. Remove one of them."
+                ));
+            }
         }
         if self.home.is_some() && !self.widgets.is_empty() {
             return fail(
@@ -1155,6 +1167,33 @@ fn check_depends_on(where_scope: &str, fields: &[FieldSpec]) -> Result<(), Strin
     Ok(())
 }
 
+fn check_table_search(where_table: &str, table: &TableSpec) -> Result<(), String> {
+    if let Some(text) = &table.schema.search_placeholder {
+        if text.trim().is_empty() || text.chars().count() > 100 {
+            return Err(format!(
+                "{where_table}: search_placeholder must be 1 to 100 characters."
+            ));
+        }
+        if table.search.is_none() && !table.columns.iter().any(|column| column.schema.searchable) {
+            return Err(format!(
+                "{where_table}: search_placeholder needs a search box; mark a column `.searchable()` or call \
+                 `.search_using(..)`."
+            ));
+        }
+    }
+    if table.search.is_none() {
+        return Ok(());
+    }
+    match table.columns.iter().find(|column| column.schema.searchable) {
+        Some(column) => Err(format!(
+            "{where_table}: `.search_using(..)` replaces the search of the columns, so `.searchable()` on column \
+             `{}` would do nothing; remove one of them.",
+            column.schema.name
+        )),
+        None => Ok(()),
+    }
+}
+
 fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), String> {
     for column in columns {
         if let ColumnKind::Text { limit, link, .. } = column.schema.kind {
@@ -1222,6 +1261,16 @@ fn check_masked_table(where_table: &str, table: &TableSpec) -> Result<(), String
         {
             return Err(format!(
                 "{where_table}: `default_sort` cannot target `.mask_vn_id()` column `{name}`."
+            ));
+        }
+        if let Some(tab) = table
+            .tabs
+            .iter()
+            .find(|tab| tab.default_sort_column == Some(column.source))
+        {
+            return Err(format!(
+                "{where_table}: tab `{}` `default_sort` cannot target `.mask_vn_id()` column `{name}`.",
+                tab.schema.slug
             ));
         }
         if let Some(filter) = table
@@ -1438,6 +1487,7 @@ fn check_editable_columns(
         match (&column.schema.kind, &field.schema.kind) {
             (ColumnKind::Text { .. }, FieldKind::Text { .. } | FieldKind::Textarea { .. }) => {}
             (ColumnKind::Number { .. }, FieldKind::Number { .. }) => {}
+            (ColumnKind::Toggle { .. }, FieldKind::Toggle) => {}
             (
                 ColumnKind::Money {
                     currency: col_curr,
@@ -2252,6 +2302,15 @@ fn check_reorder(
     resource_user: (std::any::TypeId, &'static str),
     table: &TableSpec,
 ) -> Result<(), String> {
+    if table.reorder.is_some()
+        && let Some(tab) = table.tabs.iter().find(|tab| tab.default_sort_column.is_some())
+    {
+        return Err(format!(
+            "{where_table}: tab `{}` has its own `default_sort`, but `.reorderable(..)` keeps the rows in the order \
+             the users drag them to. Remove one of them.",
+            tab.schema.slug
+        ));
+    }
     if let Some(before) = &table.before_reorder {
         if table.reorder.is_none() {
             return Err(format!(
@@ -2358,6 +2417,7 @@ fn check_relation_managers(
                 check_relation(&where_rel, col_rel, models)?;
             }
         }
+        check_table_search(&format!("`{where_rel}` table"), &rel.table)?;
         check_column_limits(&format!("`{where_rel}` table"), &rel.table.columns)?;
         check_masked_table(&format!("`{where_rel}` table"), &rel.table)?;
         check_no_editable_columns(&format!("`{where_rel}` table"), &rel.table.columns)?;
@@ -2958,6 +3018,7 @@ fn check_custom_pages<U: Send + Sync + 'static>(
                             check_relation(&where_block, rel, models)?;
                         }
                     }
+                    check_table_search(&where_block, table)?;
                     check_column_limits(&where_block, &table.columns)?;
                     check_masked_table(&where_block, table)?;
                     check_no_editable_columns(&where_block, &table.columns)?;
@@ -3078,6 +3139,11 @@ fn valid_path(path: &str) -> bool {
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
         })
+}
+
+/// Only white space: a mistake, where an empty text is a choice.
+fn blank_not_empty(text: &str) -> bool {
+    !text.is_empty() && text.trim().is_empty()
 }
 
 fn valid_color(color: &str) -> bool {

@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.4.0 (schema 1.21) và các hạng mục kế hoạch cho các bản tiếp theo.
+description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.4.1 (schema 1.22) và các hạng mục kế hoạch cho các bản tiếp theo.
 order: 132
 ---
 
-Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.4.0` (`v0.4.0`, `schema/v1` `1.21`, đồng bộ cùng Rust `v0.4.0` và Go `go/v0.4.0`) và kế hoạch cho giai đoạn tiếp theo.
+Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.4.1` (`v0.4.1`, `schema/v1` `1.22`, đồng bộ cùng Rust `v0.4.1` và Go `go/v0.4.1`) và kế hoạch cho giai đoạn tiếp theo.
+
+## Đã phát hành ở 0.4.1 {#da-phat-hanh-0-4-1}
+
+- **Bảng:** `ToggleColumn::editable()` lưu công tắc bấm ngay trên bảng, `BadgeColumn::plain()` hiện nhãn thành chữ thường, và lọc ngày so với hôm nay. Tên trong bảng nhiều cột giữ bề rộng dễ đọc. Schema `v1.22`; các phần còn lại của `0.4.1` ở bản Rust. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.4.0 {#da-phat-hanh-0-4-0}
 

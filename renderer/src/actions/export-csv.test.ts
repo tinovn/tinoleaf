@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListState } from "../pages/list/use-list-params";
 import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
+import type { Page } from "../schema";
 import { buildExportCsvParams, triggerBlobDownload } from "./export-csv";
 
 function ordersCsvRoutes(extra: Route[] = []): Route[] {
@@ -127,7 +128,12 @@ describe("CSV export on ListPage", () => {
         ? new Response("Mã đơn\r\n10482\r\n", { status: 200 })
         : undefined;
 
-    const { sent } = renderPanel("/admin/orders", ordersCsvRoutes([exportRoute]));
+    // Rows can be ticked because the table has a bulk action; the export of the ticked rows comes along.
+    const page = structuredClone(fixture("page.shop-orders-csv")) as Page;
+    page.page.can.delete = true;
+    page.table!.bulk_actions = [{ type: "bulk_delete" }];
+    const pageRoute: Route = (req) => (req.url.pathname === "/admin/_schema" ? json(page) : undefined);
+    const { sent } = renderPanel("/admin/orders", ordersCsvRoutes([exportRoute, pageRoute]));
     await screen.findByText("10482");
 
     const boxes = screen.getAllByRole("checkbox", { name: /Chọn hàng/ });

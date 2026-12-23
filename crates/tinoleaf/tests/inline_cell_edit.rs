@@ -224,7 +224,7 @@ impl Resource for CellItemResource {
                     .editable_options([("new", "Mới"), ("ship", "Đang giao"), ("paid", "Đã thanh toán")]),
             )
             .column(TextColumn::make(CellItem::promo_note).label("Ghi chú KM").editable())
-            .column(ToggleColumn::make(CellItem::on_sale).label("Khuyến mãi"))
+            .column(ToggleColumn::make(CellItem::on_sale).label("Khuyến mãi").editable())
             .action(EditAction)
             .action(DeleteAction)
             .action(RestoreAction)
@@ -277,7 +277,11 @@ impl Resource for CellItemResource {
                 ])
                 .required(),
         )
-        .field(Toggle::make(CellItem::on_sale).label("Khuyến mãi"))
+        .field(
+            Toggle::make(CellItem::on_sale)
+                .label("Khuyến mãi")
+                .disabled_when(When::eq(CellItem::status, "cancel")),
+        )
         .field(
             TextInput::make(CellItem::promo_note)
                 .label("Ghi chú KM")
@@ -588,6 +592,23 @@ fn panel_check_rejects_invalid_editable_columns() {
         .to_string();
     assert!(err.contains("incompatible"), "unexpected error: {err}");
 
+    // A switch in the table needs a `Toggle` in the form.
+    bad_resource!(
+        ToggleOverSelectEditable,
+        table = |t| t.column(ToggleColumn::make(CellItem::on_sale).editable()),
+        form = |f| f.field(Select::make(CellItem::on_sale).options([("true", "Có"), ("false", "Không")]))
+    );
+    let err = Panel::make("admin")
+        .access(can_use_panel)
+        .resource::<ToggleOverSelectEditable>()
+        .check()
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("`on_sale`") && err.contains("incompatible") && err.contains("`select`"),
+        "unexpected error: {err}"
+    );
+
     bad_resource!(
         BadBadgeOptionsEditable,
         table = |t| t.column(
@@ -716,6 +737,8 @@ async fn schema_and_rows_emit_editable_specs_and_per_row_editable_columns(app: A
     let status_col = cols.iter().find(|c| c["name"] == "status").unwrap();
     assert_eq!(status_col["editable"]["kind"], json!("select"));
     assert_eq!(status_col["editable"]["options"].as_array().unwrap().len(), 3);
+    let on_sale_col = cols.iter().find(|c| c["name"] == "on_sale").unwrap();
+    assert_eq!(on_sale_col["editable"], json!({"kind": "toggle"}));
 
     // 2. Inherited `RelationManager` strips `editable` from its columns and omits `editable_columns` on `_relations/.../_rows`.
     let cat_view = app
@@ -762,11 +785,11 @@ async fn schema_and_rows_emit_editable_specs_and_per_row_editable_columns(app: A
     };
     assert_eq!(
         by_key(normal.id)["_can"]["editable_columns"],
-        json!(["name", "branch", "price", "stock", "status"])
+        json!(["name", "branch", "price", "stock", "status", "on_sale"])
     );
     assert_eq!(
         by_key(sale_item.id)["_can"]["editable_columns"],
-        json!(["name", "branch", "price", "stock", "status", "promo_note"])
+        json!(["name", "branch", "price", "stock", "status", "promo_note", "on_sale"])
     );
     assert_eq!(
         by_key(cancelled.id)["_can"]["editable_columns"],
@@ -920,7 +943,7 @@ async fn cell_patch_enforces_security_order_csrf_and_validation(app: Application
 
     // 422 on non-editable column, unknown column, or unknown extra property.
     for bad_body in [
-        json!({"column": "on_sale", "value": true}),
+        json!({"column": "category_id", "value": 1}),
         json!({"column": "api_token", "value": "x"}),
         json!({"column": "unknown_col", "value": "x"}),
         json!({"column": "price", "value": 100, "extra": 1}),
@@ -1046,4 +1069,66 @@ async fn cell_patch_updates_single_column_rolls_back_out_of_scope_and_preserves_
 
     let after_rollback = CellItem::query().find(item.id).await.unwrap().unwrap();
     assert_eq!(after_rollback.branch, "hn");
+}
+
+#[laravel::test(app = cell_app)]
+async fn a_switch_in_the_table_turns_on_and_off_and_keeps_the_rules_of_the_form(app: Application) {
+    let staff = user("staff").await;
+    let viewer = user("viewer").await;
+    let cat = category("Bánh").await;
+    let make = async |status: &str, owner: Option<u64>| {
+        create!(CellItem {
+            category_id: cat.id,
+            name: "Bánh su",
+            branch: "hn",
+            price: 45_000,
+            stock: 10,
+            status: status,
+            on_sale: false,
+            owner_id: owner,
+        })
+        .await
+        .unwrap()
+    };
+    let mine = make("new", Some(staff.id)).await;
+    let paid = make("paid", Some(staff.id)).await;
+    let cancelled = make("cancel", Some(staff.id)).await;
+    let theirs = make("new", None).await;
+    let press = async |user: &User, id: u64, value: Value| {
+        app.patch(format!("/admin/_records/cell-items/{id}/_cell"))
+            .acting_as(user)
+            .json(json!({"column": "on_sale", "value": value}))
+            .await
+    };
+    let on_sale = async |id: u64| CellItem::query().find(id).await.unwrap().unwrap().on_sale;
+
+    for on in [true, true, false] {
+        let saved = press(&staff, mine.id, json!(on)).await;
+        saved.assert_ok();
+        assert_schema("Saved", &saved.json());
+        assert_eq!(on_sale(mine.id).await, on);
+    }
+
+    // Only true and false are values of a switch.
+    for value in [json!(null), json!("true"), json!(1)] {
+        let refused = press(&staff, mine.id, value.clone()).await;
+        refused.assert_status(422);
+        assert_schema("ValidationError", &refused.json());
+        assert_eq!(
+            refused.json()["errors"]["on_sale"],
+            json!(["Giá trị phải là đúng hoặc sai."]),
+            "{value}"
+        );
+    }
+
+    // Not allowed: by the policy (403), outside the scope (404), and locked by the form on this record (422).
+    press(&viewer, mine.id, json!(true)).await.assert_status(403);
+    press(&staff, paid.id, json!(true)).await.assert_status(403);
+    press(&staff, theirs.id, json!(true)).await.assert_status(404);
+    let locked = press(&staff, cancelled.id, json!(true)).await;
+    locked.assert_status(422);
+    assert!(locked.json()["errors"].get("on_sale").is_some());
+    for id in [mine.id, paid.id, theirs.id, cancelled.id] {
+        assert!(!on_sale(id).await, "record {id} did not change");
+    }
 }

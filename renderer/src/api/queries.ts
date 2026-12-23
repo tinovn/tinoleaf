@@ -112,8 +112,14 @@ export function useApi(): ApiClient {
 
 export function useMe() {
   const api = useApi();
-  // Re-checked when the tab regains focus: signing in as someone else in another tab reloads this one.
-  return useQuery({ queryKey: queryKeys.me(), queryFn: () => api.me(), refetchOnWindowFocus: true });
+  // Re-checked whenever the tab regains focus: signing in as someone else in another tab reloads this one. The answer
+  // the sign-in page just stored is not asked for again when the frame opens.
+  return useQuery({
+    queryKey: queryKeys.me(),
+    queryFn: () => api.me(),
+    staleTime: 10_000,
+    refetchOnWindowFocus: "always",
+  });
 }
 
 export function useSchema(page: string) {

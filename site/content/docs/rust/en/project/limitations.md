@@ -1,11 +1,11 @@
 ---
 title: Known limitations in 0.4
 navTitle: Known limitations
-description: Accepted scope boundaries and technical trade-offs in Tinoleaf 0.4.0, sourced from CHANGELOG.md and docs/quyet-dinh.md.
+description: Accepted scope boundaries and technical trade-offs in Tinoleaf 0.4.1, sourced from CHANGELOG.md and docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf `0.4.0` keeps its contracts explicit and predictable. Every constraint below is verified in the codebase, enforced at startup, or documented in `CHANGELOG.md` and `docs/quyet-dinh.md`.
+Tinoleaf `0.4.1` keeps its contracts explicit and predictable. Every constraint below is verified in the codebase, enforced at startup, or documented in `CHANGELOG.md` and `docs/quyet-dinh.md`.
 
 ## Framework and database drivers {#database-and-framework}
 
@@ -16,7 +16,7 @@ Tinoleaf `0.4.0` keeps its contracts explicit and predictable. Every constraint 
 ## Panels, resources, tables, and forms {#panels-and-resources}
 
 - **One resource per model within a panel:** multiple panels may share one user type side by side (such as `/admin` and `/warehouse`), and separate panels may each register a resource for the same model. Inside a single panel, relationship titles and `_options` look up target resources by model type, so `Panel::check` enforces at most one resource per model per panel (`crates/tinoleaf/src/panel_check.rs`, `docs/quyet-dinh.md` §9).
-- **Table, form, and upload bounds:** per-row relationship aggregate (`withCount`, `withSum`) and computed columns are not included (table footer summaries `sum`/`avg`/`min`/`max` are supported on `MoneyColumn` and `NumberColumn`); `per_page` accepts `10`, `25`, `50`, or `100`; forms accept `1` to `4` columns (plus `Tabs` and `Fieldset`) and infolists accept `1` to `3` columns; `FileUpload` is supported only on a resource's own form (not relation managers or action dialogs), and `MultiSelect::belongs_to_many` works only on resource forms; integer inputs do not cap values above `2^53 - 1`, and updates lock the row (`SELECT ... FOR UPDATE`) only on resources with `CONFLICT_CHECK` on (`CHANGELOG.md`, `docs/quyet-dinh.md` §7, §12, §13).
+- **Table, form, and upload bounds:** per-row relationship aggregate (`withCount`, `withSum`) and computed columns are not included (table footer summaries `sum`/`avg`/`min`/`max` are supported on `MoneyColumn` and `NumberColumn`); `per_page` accepts `10`, `25`, `50`, or `100`; forms accept `1` to `4` columns (plus `Tabs` and `Fieldset`) and infolists accept `1` to `3` columns; `FileUpload` is supported only on a resource's own form (not relation managers or action dialogs), and `MultiSelect::belongs_to_many` works only on resource forms; integer inputs do not cap values above `2^53 - 1`, and updates lock the row (`SELECT ... FOR UPDATE`) only on resources with `CONFLICT_CHECK` on and `TRANSACTIONAL` left on (`CHANGELOG.md`, `docs/quyet-dinh.md` §7, §12, §13).
 - **Dashboard widget queries:** `StatsWidget`, `TableWidget`, and `ChartWidget` closures execute on each dashboard load without built-in caching (`docs/quyet-dinh.md` §10).
 
 ## Authentication, profile, and code generators {#auth-and-generators}
@@ -30,5 +30,5 @@ Tinoleaf `0.4.0` keeps its contracts explicit and predictable. Every constraint 
 - guides/databases-and-search | Databases and search | Configure SQLite, PostgreSQL, and MySQL and index Vietnamese search.
 - panels/multiple-panels | Multiple panels | Run several panels side by side on the same user type.
 - access/profile-and-two-factor | Profile and two-step sign-in | Enable password changes, TOTP 2FA, and signed-in sessions.
-- project/roadmap | Roadmap | See shipped `0.4.0` features and planned items for `0.5+`.
+- project/roadmap | Roadmap | See shipped `0.4.1` features and planned items for `0.5+`.
 :::

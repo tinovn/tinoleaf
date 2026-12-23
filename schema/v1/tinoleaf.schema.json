@@ -263,15 +263,13 @@
         },
         "title": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 120,
-          "description": "Heading shown over the hero image; omitted uses the default title."
+          "description": "Heading shown over the hero image; omitted uses the default title, \"\" shows none (schema/v1 1.22)."
         },
         "text": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 240,
-          "description": "Supporting paragraph shown below the hero heading; omitted uses the default text."
+          "description": "Supporting paragraph shown below the hero heading; omitted uses the default text, \"\" shows none (schema/v1 1.22)."
         }
       },
       "required": [
@@ -306,6 +304,11 @@
         },
         "login_hero": {
           "$ref": "#/$defs/LoginHero"
+        },
+        "login_footer": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Line at the bottom of the sign-in pages; omitted uses the default line, \"\" shows none (schema/v1 1.22)."
         }
       },
       "required": [
@@ -427,6 +430,14 @@
         "compact_topbar": {
           "const": true,
           "description": "Move the language switch, theme toggle, and environment label into the account menu at all viewport widths; omitted when false."
+        },
+        "hide_staff_badge": {
+          "const": true,
+          "description": "Leave the staff badge out of the top bar and the sign-in page of a staff area, which keeps its dark frame (schema/v1 1.22); omitted when false."
+        },
+        "single_locale": {
+          "const": true,
+          "description": "The panel is in `locale` only: no language switch, and a language stored in the browser is ignored (schema/v1 1.22); omitted when false."
         },
         "context_picker": {
           "$ref": "#/$defs/ContextPickerRef"
@@ -869,7 +880,8 @@
         "text",
         "number",
         "money",
-        "select"
+        "select",
+        "toggle"
       ],
       "description": "Inline cell editor input kind derived from the column and its matching form field."
     },
@@ -1126,6 +1138,10 @@
         },
         "editable": {
           "$ref": "#/$defs/EditableCellSpec"
+        },
+        "plain": {
+          "const": true,
+          "description": "Show the label as plain text instead of a colored badge (schema/v1 1.22); omitted when false."
         }
       },
       "required": [
@@ -1138,7 +1154,7 @@
     },
     "ToggleColumn": {
       "type": "object",
-      "description": "Shows a boolean; not editable in the row.",
+      "description": "Shows a boolean as a switch. Rows whose _can.editable_columns has the column let the user press it (schema/v1 1.22); the others only show it.",
       "properties": {
         "type": {
           "const": "toggle"
@@ -1158,6 +1174,9 @@
         },
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
+        },
+        "editable": {
+          "$ref": "#/$defs/EditableCellSpec"
         }
       },
       "required": [
@@ -1394,8 +1413,13 @@
         "lte",
         "between",
         "is_empty",
-        "is_not_empty"
-      ]
+        "is_not_empty",
+        "today",
+        "past",
+        "upcoming",
+        "next_days"
+      ],
+      "description": "today, past, upcoming and next_days (schema/v1 1.22) are for date fields only. The server works out today in the panel's timezone: past = before today, upcoming = today or later, both without value; next_days = from today to value days later, value a whole number from 1 to 3650."
     },
     "FilterFieldSpec": {
       "type": "object",
@@ -1816,6 +1840,16 @@
         "quick_view": {
           "const": true,
           "description": "Enable the quick-view drawer on the resource list page via GET {path}/_infolist/{resource}/{key} (schema/v1 1.20); omitted when false."
+        },
+        "searchable": {
+          "const": true,
+          "description": "The server searches the table its own way (?q=): show the search box although no column is searchable (schema/v1 1.22). Omitted when false."
+        },
+        "search_placeholder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Text shown in the empty search box; omitted lists the searchable columns (schema/v1 1.22)."
         }
       },
       "required": [
@@ -3679,6 +3713,10 @@
             "full"
           ],
           "description": "Take the whole row of a multi-column infolist section."
+        },
+        "plain": {
+          "const": true,
+          "description": "Show the label as plain text instead of a colored badge (schema/v1 1.22); omitted when false."
         }
       },
       "required": [
@@ -5810,6 +5848,10 @@
         "is_all": {
           "const": true,
           "description": "Marks the unfiltered 'all records' tab (does not narrow R::query(user)). Omitted when false."
+        },
+        "default_sort": {
+          "$ref": "#/$defs/Sort",
+          "description": "Order of the rows while this tab is open and the user has not sorted by a column, instead of Table.default_sort (schema/v1 1.22). Absent = the order of the table."
         }
       },
       "required": [

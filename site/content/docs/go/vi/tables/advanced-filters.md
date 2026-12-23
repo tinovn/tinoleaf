@@ -37,9 +37,22 @@ Máy chủ chỉ chấp nhận các trường khai trong `Table.advanced_filters
 | `text` | `NewTextFilterField`, `NewBelongsToFilterField` | `eq`, `neq`, `contains` (tìm tiếng Việt không dấu), `is_empty`, `is_not_empty` |
 | `number` | `NewNumberFilterField` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty` |
 | `money` | `NewMoneyFilterField` (`.Currency("VND")`) | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty` |
-| `date` | `NewDateFilterField` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty` |
+| `date` | `NewDateFilterField` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty`, `today`, `past`, `upcoming`, `next_days` |
 | `select` | `NewSelectFilterField` (`.Option(..)`) | `eq` (thuộc `options`), `neq`, `is_empty`, `is_not_empty` |
 | `boolean` | `NewBooleanFilterField` | `eq` (`true` / `false`) |
+
+### So với hôm nay (`today`, `past`, `upcoming`, `next_days`) {#so-voi-hom-nay}
+
+Trường `date` có thêm bốn toán tử không cần chọn ngày cụ thể, nên một lối tắt đã lưu như "Hết hạn trong 7 ngày tới" luôn đúng theo ngày mở:
+
+| Toán tử | Chữ trên giao diện | Bản ghi khớp |
+| --- | --- | --- |
+| `today` | hôm nay | Ngày hôm nay |
+| `past` | đã qua | Trước hôm nay |
+| `upcoming` | sắp tới | Từ hôm nay trở đi |
+| `next_days` (`value` từ `1` đến `3650`) | trong N ngày tới | Từ hôm nay đến hết ngày thứ N sau hôm nay |
+
+Trình duyệt chỉ gửi tên toán tử và số ngày. Máy chủ tính "hôm nay" theo múi giờ của panel, nên lúc 01:30 sáng 24/12 ở Việt Nam là ngày 24/12 dù giờ UTC vẫn là 23/12. Với cột có giờ, cả ngày hôm nay thuộc `today` và `upcoming`, kể cả giờ đã trôi qua. Dùng các toán tử này trên trường không phải `date` trả `422`.
 
 ## Bảo mật và gom ngoặc `WhereGroup` {#bao-mat}
 

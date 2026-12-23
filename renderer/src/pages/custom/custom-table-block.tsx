@@ -35,6 +35,7 @@ import {
 import {
   defaultFilters,
   PER_PAGE,
+  isSearchableTable,
   resetListFilters,
   serializeFilterQuery,
   type ListState,
@@ -169,7 +170,7 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
     Object.values(displayState.filters).some((v) => v !== "") ||
     Boolean(displayState.rules?.rules.length);
   const hasFilterBar =
-    block.table.columns.some((c) => Boolean((c as { searchable?: boolean }).searchable)) ||
+    isSearchableTable(block.table) ||
     (block.table.filters?.length ?? 0) > 0 ||
     (block.table.advanced_filters?.length ?? 0) > 0;
 

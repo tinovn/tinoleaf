@@ -372,6 +372,18 @@ fn each_column_option_adds_only_its_own_key() {
             {"value": "off", "label": "Tắt", "color": "neutral"}
         ]})
     );
+    // A kind or a group is no status: the label alone, filtered and exported as before.
+    let plain = json!({"type": "badge", "name": "state", "label": "State", "plain": true, "options": [
+        {"value": "on", "label": "Bật", "color": "neutral"}
+    ]});
+    assert_eq!(
+        column(
+            BadgeColumn::make(Item::state)
+                .option("on", "Bật", Color::Neutral)
+                .plain()
+        ),
+        plain
+    );
     assert_eq!(
         column(
             ToggleColumn::make(Product::visible)

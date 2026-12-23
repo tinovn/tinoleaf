@@ -2,11 +2,11 @@
 title: ToggleColumn
 navTitle: ToggleColumn
 groupTitle: Cột bảng
-description: Cột công tắc chỉ đọc căn giữa cho cột boolean trong PHP, gắn nhãn trợ năng Có/Không rõ ràng.
+description: Cột công tắc căn giữa, chỉ đọc trừ khi bật sửa, cho cột boolean trong PHP, gắn nhãn trợ năng Có/Không rõ ràng.
 order: 50.5
 ---
 
-`ToggleColumn::make($column)` đọc cột boolean trên model Eloquent và vẽ một công tắc `Switch` ở chế độ chỉ đọc căn giữa cột, kèm nhãn trợ năng `"<Tên cột>: Có"` hoặc `"<Tên cột>: Không"`.
+`ToggleColumn::make($column)` đọc cột boolean trên model Eloquent và vẽ một công tắc `Switch` ở chế độ chỉ đọc căn giữa cột, kèm nhãn trợ năng `"<Tên cột>: Có"` hoặc `"<Tên cột>: Không"`. Gọi `->editable()` thì người dùng bấm được công tắc ngay trên bảng.
 
 :::showcase column-toggle
 
@@ -51,6 +51,18 @@ ToggleColumn::make('is_visible')->sortable();
 ```php check="ToggleColumn,hideBelow,Breakpoint"
 ToggleColumn::make('is_visible')->hideBelow(Breakpoint::Md);
 ```
+
+### `editable` {#editable}
+
+Cho người dùng bấm công tắc ngay trên bảng. Giá trị được lưu liền qua cùng yêu cầu `_cell` và cùng các bước kiểm như [sửa trực tiếp trong ô](tables/inline-editing), không mở hộp thoại.
+
+```php check="ToggleColumn,editable"
+ToggleColumn::make('is_visible')->editable();
+```
+
+- Form phải có trường `Toggle` cùng tên; loại trường khác thì ứng dụng không khởi động.
+- Trong lúc lưu, công tắc bị khoá. Máy chủ từ chối thì công tắc về trạng thái cũ và có thông báo nêu lý do.
+- Dòng người dùng không được sửa, và dòng bị `disabledWhen` hoặc `visibleWhen` của form khoá trường đó, vẫn là công tắc chỉ xem.
 
 ## Kiểm thử {#kiem-thu}
 

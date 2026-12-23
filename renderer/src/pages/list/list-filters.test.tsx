@@ -342,6 +342,56 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
     await waitFor(() => expect(panel.router.current()).toBe("/admin/orders"));
   });
 
+  it("sends only the operator and the number of days for conditions relative to today", async () => {
+    const user = userEvent.setup();
+    const pageDoc = advancedOrdersPage();
+    const panel = renderPanel("/admin/orders", [
+      (req) =>
+        req.method === "GET" && req.url.pathname === "/admin/_schema" && req.url.searchParams.get("page") === "orders"
+          ? json(pageDoc)
+          : undefined,
+      (req) => (req.url.pathname === "/admin/_rows/orders" ? json(fixture("rows.shop-orders")) : undefined),
+    ]);
+    expect(await screen.findByText("10482")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
+    const dialog = screen.getByRole("dialog", { name: "Bộ lọc" });
+    const select = (name: string) => within(dialog).getByRole("combobox", { name });
+
+    await user.click(await within(dialog).findByRole("button", { name: "Thêm điều kiện" }));
+    await user.selectOptions(select("Trường điều kiện 1"), "placed_at");
+    await user.selectOptions(select("Toán tử điều kiện 1"), "trong N ngày tới");
+    const days = within(dialog).getByRole("textbox", { name: "Giá trị điều kiện 1" }) as HTMLInputElement;
+    expect(days.value).toBe("7");
+    await user.clear(days);
+    await user.type(days, "0");
+    await user.click(within(dialog).getByRole("button", { name: "Áp dụng" }));
+    expect(within(dialog).getByRole("alert").textContent).toBe("Điền đủ giá trị hợp lệ trước khi áp dụng.");
+    await user.clear(days);
+    await user.type(days, "30");
+
+    await user.click(within(dialog).getByRole("button", { name: "Thêm điều kiện" }));
+    await user.selectOptions(select("Trường điều kiện 2"), "placed_at");
+    const labels = Array.from((select("Toán tử điều kiện 2") as HTMLSelectElement).options).map((o) => o.text);
+    expect(labels).toEqual(expect.arrayContaining(["hôm nay", "đã qua", "sắp tới", "trong N ngày tới"]));
+    await user.selectOptions(select("Toán tử điều kiện 2"), "đã qua");
+    expect(within(dialog).queryByRole("textbox", { name: "Giá trị điều kiện 2" })).toBeNull();
+    await expectNoAxeViolations(document.body, "Conditions relative to today");
+
+    await user.click(within(dialog).getByRole("button", { name: "Áp dụng" }));
+    const rules = JSON.stringify({
+      match: "all",
+      rules: [
+        { field: "placed_at", op: "next_days", value: 30 },
+        { field: "placed_at", op: "past" },
+      ],
+    });
+    await waitFor(() =>
+      expect(panel.sent("GET", "_rows/orders").some((r) => r.url.searchParams.get("rules") === rules)).toBe(true),
+    );
+    expect(screen.getByText(/trong 30 ngày tới$/)).toBeTruthy();
+    expect(screen.getByText(/\S đã qua$/)).toBeTruthy();
+  });
+
   it("builds Vietnamese sentence conditions, resets operator when field changes, removes individual chips, and passes axe", async () => {
     const user = userEvent.setup();
     const pageDoc = advancedOrdersPage();
@@ -474,8 +524,8 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
       </QueryClientProvider>,
     );
 
-    // 1. Visible label "Ngày đặt" appears while preserving accessible labels on preset combobox and DateRangeInput group.
-    expect(screen.getByText("Ngày đặt", { exact: true })).toBeTruthy();
+    // 1. With presets the select says the name, so no label stands beside it; both controls keep their accessible names.
+    expect(screen.queryByText("Ngày đặt", { exact: true })).toBeNull();
     expect(screen.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Ngày đặt" })).toBeTruthy();
 
@@ -526,5 +576,37 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByRole("button", { name: "Tuỳ chỉnh bảng" })).toBeTruthy();
+  });
+});
+
+describe("Table.searchable (schema/v1 1.22)", () => {
+  it("shows the search box although no column is searchable, and sends ?q=", async () => {
+    const user = userEvent.setup();
+    const page = structuredClone(fixture("page.shop-products-list")) as Page;
+    for (const column of page.table!.columns) delete column.searchable;
+    page.table!.filters = [];
+    const open = () =>
+      renderPanel("/admin/products", [
+        ({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined),
+      ]);
+
+    const without = open();
+    await screen.findByRole("heading", { level: 1, name: "Sản phẩm" });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    without.unmount();
+
+    page.table!.searchable = true;
+    const { router } = open();
+    const box = await screen.findByRole("searchbox");
+    expect(box.getAttribute("placeholder")).toBe("Tìm trong danh sách");
+    await user.type(box, "banh");
+    await waitFor(() => expect(router.current()).toBe("/admin/products?q=banh"));
+  });
+
+  it("shows the table's own text in the search box", async () => {
+    const page = structuredClone(fixture("page.shop-products-list")) as Page;
+    page.table!.search_placeholder = "Tìm tên bánh, mã";
+    renderPanel("/admin/products", [({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined)]);
+    expect((await screen.findByRole("searchbox")).getAttribute("placeholder")).toBe("Tìm tên bánh, mã");
   });
 });

@@ -1,15 +1,16 @@
 // Schema column → tino-ui DataTable column. Columns of an unknown type are left out (http-contract.md §1); the
 // list page reports them with UnsupportedNode.
 import type { Column as TableColumn } from "../../tino-ui";
-import { isKnownColumn, type Column, type Row, type UnknownNode } from "../../schema";
+import { isKnownColumn, type Column, type Row, type TextColumn, type UnknownNode } from "../../schema";
 import { BadgeCell } from "./badge-cell";
 import { cellValue, isEmpty, type CellContext } from "./cell-props";
 import { DateCell } from "./date-cell";
 import { ImageColumn } from "./image-column";
 import { InlineEditPopover, asInlineEditableColumn } from "./inline-edit-popover";
+import { InlineToggle, asInlineToggle } from "./inline-toggle";
 import { MoneyCell } from "./money-cell";
 import { NumberCell } from "./number-cell";
-import { TextCell } from "./text-cell";
+import { TextCell, truncateGraphemes } from "./text-cell";
 import { ToggleCell } from "./toggle-cell";
 
 export type { CellContext } from "./cell-props";
@@ -32,6 +33,7 @@ function cellOf(column: Column, row: Row, ctx: CellContext) {
     case "badge":
       return <BadgeCell column={column} value={value} row={row} ctx={ctx} />;
     case "toggle":
+      if (asInlineToggle(column, row, ctx)) return <InlineToggle column={column} value={value} row={row} ctx={ctx} />;
       return <ToggleCell column={column} value={value} row={row} ctx={ctx} />;
     case "date":
       return <DateCell column={column} value={value} row={row} ctx={ctx} />;
@@ -51,7 +53,7 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
     numeric: column.type === "number" || column.type === "money" || undefined,
     mono: (column.type === "text" && column.mono) || undefined,
     align: column.type === "toggle" ? "center" : undefined,
-    cardLabel: column.type === "badge" || column.type === "image" ? false : undefined,
+    cardLabel: (column.type === "badge" && !column.plain) || column.type === "image" ? false : undefined,
     sub: description
       ? (row) => {
           const value = cellValue(row, description);
@@ -67,6 +69,27 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
         }
       : undefined,
   };
+}
+
+// The first cell of a DataTable wraps, so a table with many columns squeezes it to its longest word. A hidden line of
+// the same text, no higher than 0 and no wider than 240 px, holds the column open: short codes stay narrow and long
+// names get 240 px, more when the table has room. It is CSS content of a hidden box, so neither screen readers nor
+// text search meet the name twice. Phone cards have no columns to hold.
+const NATURAL_WIDTH =
+  "block md:before:invisible md:before:block md:before:h-0 md:before:w-max md:before:max-w-60 md:before:overflow-hidden md:before:content-[attr(data-natural)]";
+
+/** `cell` of the first text column, at least as wide as its text up to 240 px. */
+function withNaturalWidth(column: TextColumn, cell: TableColumn<Row>["cell"]): TableColumn<Row>["cell"] {
+  const naturalWidthCell = (row: Row) => {
+    const value = cellValue(row, column.name);
+    if (isEmpty(value)) return cell(row);
+    return (
+      <span className={NATURAL_WIDTH} data-natural={truncateGraphemes(String(value), column.limit).display}>
+        {cell(row)}
+      </span>
+    );
+  };
+  return naturalWidthCell;
 }
 
 /** Known columns as DataTable columns, and the types this renderer does not know. An image column placed
@@ -88,6 +111,10 @@ export function tableColumns(
   for (const column of thumbnail ? nodes.slice(1) : nodes) {
     const tableColumn = toTableColumn(column, ctx);
     if (thumbnail && column === second) tableColumn.lead = (row) => cellOf(thumbnail, row, ctx);
+    // With a `description` the name already keeps to one line (Column.sub).
+    if (known.length === 0 && column.type === "text" && !column.description) {
+      tableColumn.cell = withNaturalWidth(column, tableColumn.cell);
+    }
     known.push(tableColumn);
   }
   return { columns: known, unknown };

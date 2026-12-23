@@ -50,7 +50,8 @@ pub enum TotpVerification {
 /// request's address (see [`RequestContext`](crate::RequestContext)). Anywhere else, or for another
 /// account, it returns an error rather than an answer.
 ///
-/// Custom actions and write hooks run in a database transaction, which a failing handler rolls back:
+/// Custom actions and write hooks run in a database transaction (unless the resource sets
+/// [`TRANSACTIONAL`](crate::Resource::TRANSACTIONAL) to `false`), which a failing handler rolls back:
 /// - The count of codes tried lives in the app's cache. With the `database` cache store it would roll back
 ///   with the transaction, so inside a transaction that store is refused with an error; use `redis` (or
 ///   `memory` for a single process).

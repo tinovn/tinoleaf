@@ -1,11 +1,11 @@
 ---
 title: Known limitations in 0.4
 navTitle: Known limitations
-description: Accepted scope boundaries and engineering trade-offs in Tinoleaf PHP 0.4.0, sourced from CHANGELOG.md and docs/quyet-dinh.md.
+description: Accepted scope boundaries and engineering trade-offs in Tinoleaf PHP 0.4.1, sourced from CHANGELOG.md and docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf PHP (`0.4.0`) shares `schema/v1` (`1.21`) with the Rust and Go editions, and the same features as Go. App components, tabs, home pages per user, count colors, and sign-in through another service have no PHP builders yet. The boundaries below are enforced by `Panel::check()`, `php artisan tinoleaf:check`, or documented in `CHANGELOG.md`.
+Tinoleaf PHP (`0.4.1`) shares `schema/v1` (`1.22`) with the Rust and Go editions, and the same features as Go. App components, tabs, home pages per user, count colors, sign-in through another service, a tab's own order, a table's own search and its text, the sign-in page options, the hook after a CSV export, and writes without a transaction have no PHP builders yet. The boundaries below are enforced by `Panel::check()`, `php artisan tinoleaf:check`, or documented in `CHANGELOG.md`.
 
 ## Framework and database {#db-and-framework}
 
@@ -28,5 +28,5 @@ Tinoleaf PHP (`0.4.0`) shares `schema/v1` (`1.21`) with the Rust and Go editions
 - guides/databases-and-search | Databases and search | Configure SQLite, PostgreSQL, MySQL, and Vietnamese search indexes.
 - panels/multiple-panels | Multiple panels | Mount multiple `PanelProvider` classes side by side.
 - access/profile-and-two-factor | Profile and two-factor auth | Enable password change, TOTP 2FA, and session management.
-- project/roadmap | Roadmap | Review `0.4.0` scope and upcoming work.
+- project/roadmap | Roadmap | Review `0.4.1` scope and upcoming work.
 :::

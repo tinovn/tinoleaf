@@ -35,6 +35,31 @@ impl Resource for OrderResource {
 | `.filename(name)` | `{slug}.csv` | Non-empty, at most 120 chars, no `/`, `\`, `..`, or control characters |
 | `.max_rows(n)` | `10_000` | Between `1` and `50_000` rows |
 | `.can_export(fn)` | *Required* | Omitting `.can_export(...)` fails panel startup |
+| `.on_exported(hook)` | None | The hook's `User` type must match `Resource::User` |
+
+### Recording each export (`on_exported`) {#on-exported}
+
+`.on_exported(hook)` takes an `async fn(&User, ExportReport)`. The hook runs once the file has all its rows and **before** it is sent; when the hook returns an error, the user gets that error and no file. No database transaction is open while the hook runs.
+
+```rust check="CsvExport,ExportReport,make,can_export,on_exported"
+async fn record_export(user: &User, report: ExportReport) -> laravel::Result<()> {
+    AuditLog::record(user.id, "export", report.rows, report.unmasked).await
+}
+
+CsvExport::<User>::make()
+    .can_export(OrderPolicy::view_any)
+    .on_exported(record_export)
+```
+
+| `ExportReport` field | Meaning |
+| --- | --- |
+| `rows` | Records in the file, without the header line |
+| `unmasked` | `true` when the file holds the full values of masked columns; `false` when they are masked or the table masks none |
+| `ids` | Keys of the rows the user selected; empty when the whole list is exported |
+| `tab`, `search`, `filters`, `rules`, `trashed` | The open tab, search text, filters, advanced filter, and trash state in use |
+| `sort` | The real order of the rows: the column the viewer clicked, else the default order of the tab or the table |
+
+`ExportReport` implements `Serialize`, so it can be stored as JSON as it is.
 
 ## CSV Import (`CsvImport`) {#csv-import}
 

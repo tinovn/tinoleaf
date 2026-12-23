@@ -153,9 +153,9 @@ describe("TextCell with link", () => {
     const anchor = screen.getByRole("link", { name: "10482" });
     expect(anchor.getAttribute("href")).toBe("/admin/orders/1");
     expect(anchor.hasAttribute("download")).toBe(false);
-    const svg = anchor.querySelector("svg");
-    expect(svg).toBeTruthy();
-    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    // Ink, underlined on hover, and no icon after the text.
+    expect(anchor.className.split(" ")).toEqual(expect.arrayContaining(["text-ink", "font-medium", "hover:underline"]));
+    expect(anchor.querySelector("svg")).toBeNull();
   });
 
   it("adds the download attribute when link is download", () => {

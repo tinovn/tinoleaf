@@ -202,3 +202,18 @@ Sếp 21/12: thêm bản cho Laravel PHP, không dựng demo công khai trên `t
 - **Trần theo địa chỉ của bước nhập mã đổi từ 5 lần / 5 phút sang cùng trần với bước mật khẩu (20 lần / 15 phút, đổi bằng `login_ip_limit`):** văn phòng ra Internet bằng một địa chỉ thì người thứ sáu bị chặn oan. Dò mã vẫn bị chặn bởi trần 5 lần / 5 phút theo tài khoản. Go và PHP chưa đổi.
 - **`content_sources` không có đường nới `script-src`, `style-src`, `frame-ancestors`:** ba chỉ thị đó là lớp chặn chèn mã và nhúng khung. Giá trị được kiểm theo cú pháp nguồn của CSP để không ai chèn được chỉ thị khác qua dấu `;`.
 - **`tabs` là một kiểu hiển thị của `ClusterNav`, không phải khái niệm mới:** renderer cũ gặp `layout` lạ vẫn vẽ cột bên và dùng được. Khác `cluster` ở chỗ mục nằm trong nhóm menu đang mở.
+
+## 19. Ứng dụng đọc CSDL của mình, ghi qua dịch vụ khác (23/12/2026)
+- **`Resource::TRANSACTIONAL` là hằng số của resource, không phải tuỳ chọn của từng hàm:** nơi ghi là đặc điểm của cả resource; để từng hàm tự chọn thì người viết dễ bật thiếu một đường (sửa ô, thao tác nhiều dòng). Mặc định `true`, ứng dụng cũ không đổi gì.
+- **Không có giao dịch thì không khoá dòng khi so phiên bản:** `SELECT … FOR UPDATE` ngoài giao dịch nhả khoá ngay, chỉ gây hiểu nhầm. Nơi nhận dữ liệu phải kiểm lần cuối.
+- **Nhập CSV bị từ chối lúc khởi động:** lời hứa "giữ tất cả hoặc không giữ dòng nào" dựa hẳn vào giao dịch.
+- **Kéo sắp xếp, gắn và gỡ `belongs_to_many` vẫn có giao dịch:** Tinoleaf tự ghi các bảng đó, không gọi hàm ghi của ứng dụng.
+- **Tệp tải lên giữ lại khi bản ghi đã ghi xong:** nếu `create` hoặc `update` đã trả về mà bước sau lỗi, bản ghi vẫn trỏ vào tệp mới nên không xoá tệp đó.
+- **`on_exported` chạy trước khi gửi tệp:** hook dùng để ghi nhật ký kiểm toán; chạy sau thì tệp đã ra ngoài mà nhật ký có thể thiếu.
+- **Tab có thứ tự riêng không dùng chung với `.reorderable(..)`:** kéo thả chỉ đúng khi dòng nằm theo cột thứ tự.
+- **Phần khai báo chỉ có ở bản Rust**, theo cùng lý do ở §18. Go và PHP có kiểu `TableTabSpec.default_sort`.
+- **Bộ lọc ngày so với hôm nay tính theo ngày, không theo giờ:** `past` là trước hôm nay, `upcoming` là từ hôm nay, nên hai toán tử chia đôi mọi bản ghi có ngày và khớp với các toán tử ngày sẵn có. Có ở cả ba bản vì chúng dùng chung danh sách toán tử; máy chủ đổi chúng thành phép so với ngày cụ thể trước khi dựng câu truy vấn.
+- **`search_using` thay hẳn cách tìm từng cột, không ghép với `.searchable()`:** ghép bằng `or` thì câu vẫn phải bỏ dấu từng dòng và mất chỉ mục, đúng thứ cần tránh. Khai cả hai thì dừng lúc khởi động. Số trên tab vẫn không theo ô tìm: `_tab-counts` không nhận điều kiện từ trình duyệt.
+- **Công tắc trên bảng lưu ngay, không qua hộp thoại:** chỉ có hai giá trị nên hộp thoại là thừa. Trong lúc lưu dùng `aria-disabled` thay `disabled` để người dùng bàn phím không mất chỗ đứng.
+- **Cột tên giữ bề rộng bằng một dòng ẩn trong CSS (`content: attr(..)`):** CSS không cho viết "tối thiểu bằng bề rộng chữ, trần 240 px" cho ô bảng, còn in chữ hai lần trong DOM thì trình đọc màn hình đọc hai lần.
+- **`login_footer`, câu bên cạnh form đăng nhập, `hide_staff_badge` và `single_locale` chỉ khai được ở bản Rust**, theo cùng lý do ở §18; công tắc trên bảng và nhãn chữ thường có ở cả ba bản vì cả ba đã có sửa ô tại chỗ và cột nhãn.

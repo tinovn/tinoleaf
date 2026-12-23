@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use super::options::{self, PendingOptionCheck, extract_option_values};
 use super::support::{
-    current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
+    current_user, fields_and_key, forbidden, locked, not_found, parse_key, related_titles, text, transaction, writing,
 };
 use super::{conflict, reorder_access, repeater_write, trash, uploads};
 use crate::action::ActionContext;
@@ -636,6 +636,12 @@ pub(crate) fn normalize_state_value(field: &FieldSpec, value: Value) -> Value {
     value
 }
 
+/// Whether the record a request wrote is still there, so that its files stay too: after a success, and, on a
+/// resource without a transaction, after a failure that came once the write function was done.
+fn is_kept<R: Resource>(saved: &laravel::Result<String>, written: bool) -> bool {
+    saved.is_ok() || (written && !R::TRANSACTIONAL)
+}
+
 pub(crate) async fn store<R: Resource>(
     panel: &Panel<R::User>,
     user: Arc<R::User>,
@@ -659,13 +665,15 @@ pub(crate) async fn store<R: Resource>(
     )
     .await?;
     files.copy().await?;
-    let saved = transaction::<R::Model, _>(async move || {
+    let mut written = false;
+    let saved = writing::<R, _>(async || {
         let model = R::create(input).await?;
+        written = true;
         save_joins::<R>(panel, &user, &fields, &model, &prepared.body).await?;
         in_scope::<R>(&user, &model).await
     })
     .await;
-    files.finish(saved.is_ok()).await;
+    files.finish(is_kept::<R>(&saved, written)).await;
     Ok(Saved { key: saved? })
 }
 
@@ -682,9 +690,9 @@ pub(crate) async fn update<R: Resource>(
         }
         let parsed_key = parse_key::<<R::Model as Model>::Key>(raw).ok_or_else(not_found)?;
         let mut copied_files: Option<uploads::FileChanges> = None;
-        let saved = transaction::<R::Model, _>(async || {
-            let model = R::query(&user)
-                .lock_for_update()
+        let mut written = false;
+        let saved = writing::<R, _>(async || {
+            let model = locked::<R>(R::query(&user))
                 .find(parsed_key)
                 .await?
                 .ok_or_else(not_found)?;
@@ -732,12 +740,13 @@ pub(crate) async fn update<R: Resource>(
             files.copy().await?;
             copied_files = Some(files);
             let model = R::update(model, input).await?;
+            written = true;
             save_joins::<R>(panel, &user, &fields, &model, &prepared.body).await?;
             in_scope::<R>(&user, &model).await
         })
         .await;
         if let Some(files) = copied_files {
-            files.finish(saved.is_ok()).await;
+            files.finish(is_kept::<R>(&saved, written)).await;
         }
         return Ok(Saved { key: saved? });
     }
@@ -762,13 +771,15 @@ pub(crate) async fn update<R: Resource>(
     )
     .await?;
     files.copy().await?;
-    let saved = transaction::<R::Model, _>(async move || {
+    let mut written = false;
+    let saved = writing::<R, _>(async || {
         let model = R::update(model, input).await?;
+        written = true;
         save_joins::<R>(panel, &user, &fields, &model, &prepared.body).await?;
         in_scope::<R>(&user, &model).await
     })
     .await;
-    files.finish(saved.is_ok()).await;
+    files.finish(is_kept::<R>(&saved, written)).await;
     Ok(Saved { key: saved? })
 }
 
@@ -803,7 +814,8 @@ pub(crate) async fn check_field_relations<U: Send + Sync + 'static>(
 }
 
 /// The key of a record just written, still inside the user's `query(user)`: a write must not move a
-/// record out of the user's scope (an owner column changed, say). `403` rolls the write back.
+/// record out of the user's scope (an owner column changed, say). `403` rolls the write back, when it runs in
+/// a transaction (`R::TRANSACTIONAL`).
 pub(crate) async fn in_scope<R: Resource>(user: &R::User, model: &R::Model) -> laravel::Result<String> {
     let (_, key) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
     let parsed = parse_key::<<R::Model as Model>::Key>(&key).ok_or_else(forbidden)?;

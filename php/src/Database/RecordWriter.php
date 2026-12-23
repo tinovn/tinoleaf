@@ -777,6 +777,11 @@ final class RecordWriter
 
                 return [$trimmed, null];
 
+            case EditableCellKind::Toggle:
+                return is_bool($rawValue)
+                    ? [$rawValue, null]
+                    : [null, I18n::get('repeater_expected_bool', $locale)];
+
             case EditableCellKind::Select:
                 if ($rawValue === null) {
                     return $spec->required ? [null, $requiredMsg()] : [null, null];

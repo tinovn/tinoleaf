@@ -339,7 +339,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
                 select_matcher: None,
             })
         }
-        ColumnKind::Toggle => Some(AdvancedFilterSpec {
+        ColumnKind::Toggle { .. } => Some(AdvancedFilterSpec {
             schema: FilterFieldSpec {
                 name: col.source.to_owned(),
                 label: col.schema.label.clone(),

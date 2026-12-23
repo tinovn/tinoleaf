@@ -2,11 +2,11 @@
 title: ToggleColumn
 navTitle: ToggleColumn
 groupTitle: Columns
-description: Centered read-only boolean switch column for BoolValue columns in Rust with explicit Yes/No accessibility labels.
+description: Centered boolean switch column, read-only unless editable, for BoolValue columns in Rust with explicit Yes/No accessibility labels.
 order: 50.5
 ---
 
-`ToggleColumn` binds to any `BoolValue` column (`bool` or `Option<bool>`) and renders a centered read-only `Switch` carrying an explicit accessible label (`"<Label>: Yes"` or `"<Label>: No"`). Rows are mutated through the edit form so every write passes full `UpdateInput` validation and policies.
+`ToggleColumn` binds to any `BoolValue` column (`bool` or `Option<bool>`) and renders a centered read-only `Switch` carrying an explicit accessible label (`"<Label>: Yes"` or `"<Label>: No"`). With `.editable()`, users press the switch in the table.
 
 :::showcase column-toggle
 
@@ -51,6 +51,18 @@ Hides the column below `Breakpoint::Md` (`768 px`) or `Breakpoint::Lg` (`1024 px
 ```rust check="ToggleColumn,Breakpoint,make,hide_below"
 ToggleColumn::make(Product::is_visible).hide_below(Breakpoint::Md)
 ```
+
+### `editable` {#editable}
+
+Lets the user press the switch in the table. The value is saved at once through the same `_cell` request and the same checks as [inline editing](tables/inline-editing), with no dialog.
+
+```rust check="ToggleColumn,make,editable"
+ToggleColumn::make(Product::is_visible).editable()
+```
+
+- The form needs a `Toggle` field of the same name; another kind of field stops the app at startup.
+- While the value is being saved, the switch is locked. When the server refuses, it goes back and a message says why.
+- Rows the user may not update, and rows where `disabled_when` or `visible_when` of the form locks the field, keep the read-only switch.
 
 ## Testing {#testing}
 

@@ -19,6 +19,7 @@ use Tinoleaf\Forms\Components\Radio;
 use Tinoleaf\Forms\Components\Select;
 use Tinoleaf\Forms\Components\Textarea;
 use Tinoleaf\Forms\Components\TextInput;
+use Tinoleaf\Forms\Components\Toggle;
 use Tinoleaf\Forms\Form;
 use Tinoleaf\Panel;
 use Tinoleaf\Schema\BadgeColumn as SchemaBadgeColumn;
@@ -44,12 +45,14 @@ use Tinoleaf\Schema\Table as SchemaTable;
 use Tinoleaf\Schema\TableCustomizableSpec;
 use Tinoleaf\Schema\TableDensity;
 use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
+use Tinoleaf\Schema\ToggleColumn as SchemaToggleColumn;
 use Tinoleaf\Support\UrlRule;
 use Tinoleaf\Tables\Columns\BadgeColumn;
 use Tinoleaf\Tables\Columns\Column;
 use Tinoleaf\Tables\Columns\MoneyColumn;
 use Tinoleaf\Tables\Columns\NumberColumn;
 use Tinoleaf\Tables\Columns\TextColumn;
+use Tinoleaf\Tables\Columns\ToggleColumn;
 use Tinoleaf\Tables\Filters\AdvancedFilterField;
 use Tinoleaf\Tables\Filters\Filter;
 use Tinoleaf\Tables\Filters\FilterQueryEvaluator;
@@ -368,6 +371,15 @@ final class Table
                     searchable: $column->searchable,
                     hide_below: $column->hide_below,
                     editable: null,
+                    plain: $column->plain,
+                );
+            } elseif ($column instanceof SchemaToggleColumn && $column->editable !== null) {
+                $stripped[] = new SchemaToggleColumn(
+                    name: $column->name,
+                    label: $column->label,
+                    sortable: $column->sortable,
+                    searchable: $column->searchable,
+                    hide_below: $column->hide_below,
                 );
             } else {
                 $stripped[] = $column;
@@ -1256,6 +1268,12 @@ final class Table
             }
 
             return null;
+        }
+
+        if ($column instanceof ToggleColumn) {
+            return $field instanceof Toggle
+                ? new EditableCellSpec(kind: EditableCellKind::Toggle, required: $field->isRequired())
+                : null;
         }
 
         if ($column instanceof BadgeColumn) {

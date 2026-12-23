@@ -68,6 +68,17 @@ BadgeColumn::make('status')
     ]);
 ```
 
+### `plain` {#plain}
+
+Hiện nhãn thành chữ thường, không có nền và màu. Dùng cho loại, nhóm, chu kỳ, là những thứ không phải trạng thái. Bộ lọc, sửa tại chỗ và xuất CSV chạy như với nhãn. `BadgeEntry` có cùng tuỳ chọn.
+
+```php check="BadgeColumn,Color,option,plain"
+BadgeColumn::make('unit')
+    ->option('box', 'Hộp', Color::Neutral)
+    ->option('piece', 'Cái', Color::Neutral)
+    ->plain();
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```php check="Json,Rows"

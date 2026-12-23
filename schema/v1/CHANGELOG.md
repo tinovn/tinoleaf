@@ -6,6 +6,17 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.22 · 23/12/2026 · thứ tự riêng của tab, lọc ngày so với hôm nay, bảng tự tìm, công tắc trên bảng, nhãn chữ thường
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.21`:
+- **Thứ tự riêng của tab (`TableTabSpec.default_sort`):** một `Sort`, thứ tự dòng khi tab đang mở và người dùng chưa bấm cột nào, thay cho `Table.default_sort`; vắng thì theo bảng. Renderer vẽ mũi tên theo thứ tự này. Phần khai báo hiện chỉ có ở bản Rust; Go và PHP có kiểu.
+- **Lọc ngày so với hôm nay (`FilterRuleOp`):** thêm `today`, `past`, `upcoming` (không kèm `value`) và `next_days` (`value` là số nguyên `1..=3650`), chỉ cho trường `kind: "date"`. Máy chủ tính hôm nay theo múi giờ của panel; trình duyệt chỉ gửi tên toán tử và số ngày. Có ở cả ba bản. Renderer cũ gặp toán tử lạ trong địa chỉ thì bỏ bộ lọc nâng cao đó, như với mọi giá trị không hợp lệ.
+- **Bảng tự tìm (`Table.searchable`):** `true` khi máy chủ lọc `q` bằng câu của ứng dụng (Rust `Table::search_using`); renderer hiện ô tìm dù không cột nào `searchable`. Vắng thì như trước. Phần khai báo hiện chỉ có ở bản Rust; Go và PHP có kiểu.
+- **Chữ trong ô tìm (`Table.search_placeholder`):** 1 đến 100 ký tự, thay câu tự ghép từ nhãn các cột. Phần khai báo hiện chỉ có ở bản Rust; Go và PHP có kiểu.
+- **Công tắc bấm được trên bảng (`ToggleColumn.editable`, `EditableCellKind` `toggle`):** cùng `EditableCellSpec`, `_can.editable_columns` và `PATCH …/_cell` như các cột sửa được khác; `value` chỉ nhận `true` hoặc `false` (khác thì `422`). Có ở cả ba bản. Renderer cũ vẫn vẽ công tắc chỉ xem.
+- **Nhãn dạng chữ thường (`BadgeColumn.plain`, `BadgeEntry.plain`):** `true` thì hiện nhãn thành chữ, không nền màu; `color` của lựa chọn vẫn bắt buộc nhưng không dùng. Có ở cả ba bản.
+- **Trang đăng nhập và khung (`Brand.login_footer`, `LoginHero.title`, `LoginHero.text`, `PanelInfo.hide_staff_badge`, `PanelInfo.single_locale`):** `login_footer` thay câu ở chân trang đăng nhập, `""` là không có dòng nào, vắng là câu mặc định; `title` và `text` nhận thêm `""` với nghĩa không hiện; `hide_staff_badge: true` bỏ nhãn của khu nhân viên trên thanh trên và trang đăng nhập; `single_locale: true` là panel chỉ dùng `locale`, không có nút đổi ngôn ngữ. Phần khai báo hiện chỉ có ở bản Rust; Go và PHP có kiểu.
+- **Fixture:** cập nhật `page.all-kinds.json` và `filter-query.orders.json`.
+
 ## 1.21 · 23/12/2026 · màn React của ứng dụng, trang tràn khung, nhóm trang dạng thẻ, màu số đếm, trang chủ theo người dùng
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.20`:
 - **Màn React của ứng dụng (`CustomPageAppBlock`, `AppEntry`, `AppComponentName`, `AppProps`, `InfolistRecord._props`):** thêm khối `{ "type": "app", id, component, props }` vào `CustomPageBlock` và mục `{ "type": "app", name, label?, component }` vào `Entry`. `component` là tên trong sổ đăng ký mà ứng dụng truyền cho `mount({ blocks })`; tên không có trong sổ thì vẽ ô "chưa hỗ trợ", phần còn lại của trang vẫn chạy. `props` là JSON do máy chủ dựng cho đúng người xem; với trang chi tiết thì nằm ở `InfolistRecord._props[name]` (vắng khi infolist không có mục `app`). `AppEntry` luôn chiếm cả hàng, `label` tuỳ chọn.

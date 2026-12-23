@@ -16,6 +16,24 @@ Mark any direct `TextColumn` with `.searchable()` to enable the table search inp
 - **Safety and limits:** SQL `LIKE` wildcards (`%`, `_`, `\`) are escaped on every dialect so literal characters match themselves, and `q` is capped at 100 Unicode characters (`422` if longer).
 - **`belongs_to` relationship columns:** columns using `.belongs_to(..)` (or `.relationship(..)`) support both `.searchable()` and `.sortable()` through subqueries scoped to `TargetResource::can_view_any(user)` and `TargetResource::query(user)` (zero row duplication, and automatically hidden/ignored when the user cannot view the target resource). See the Databases and search guide for foreign-key and title-column indexing tips.
 
+## Your own search condition {#search-using}
+
+Folding every searchable column reads every row, which is slow on large tables. `Table::search_using` replaces it with your own condition, for example on an indexed `tsvector` column:
+
+```rust check="search_using"
+table.search_using(|query, text| {
+    query.filter(raw!("products.search_index @@ websearch_to_tsquery('simple', {text})"))
+})
+```
+
+- `query` already holds `Resource::query(user)`, the trash state, and the open tab. Only add conditions to it. Values in `raw!` are bound, never pasted into the SQL.
+- `text` is trimmed and has 1 to 100 characters. An empty search does not call the closure.
+- The condition applies to rows, totals, column summaries, and CSV exports of the table, also in relation managers and on custom pages. Counts on tabs never depend on the search box.
+- The search box shows without any `.searchable()` column. A table with both does not start.
+- Set the text of the empty search box with `Table::search_placeholder("Search name or code")`, 1 to 100 characters.
+- Accents are up to you: fold the stored text and `text` the same way.
+- The panel-wide search (`globally_searchable_columns`) keeps its own search.
+
 ## `SelectFilter` and `.chips()` {#select-filter}
 
 `SelectFilter::make(Column)` filters rows where a column equals the chosen value:

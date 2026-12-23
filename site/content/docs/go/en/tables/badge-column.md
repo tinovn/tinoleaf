@@ -68,6 +68,17 @@ tinoleaf.NewBadgeColumn(&o.Status).
 	)
 ```
 
+### `Plain` {#plain}
+
+Shows the label as plain text, without the badge and its color. Use it for kinds, groups, and cycles, which are not a status. Filters, inline editing, and CSV exports work as with a badge. `BadgeEntry` has the same option.
+
+```go check="NewBadgeColumn,Option,Plain,ColorNeutral"
+tinoleaf.NewBadgeColumn(&p.Unit).
+	Option("box", "Box", schema.ColorNeutral).
+	Option("piece", "Piece", schema.ColorNeutral).
+	Plain()
+```
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK"

@@ -1,8 +1,9 @@
 // `text` column: the value as text (server text is never HTML). `mono` for codes; `copyable` adds a copy button;
 // `limit` trims to N visible grapheme clusters with an ellipsis and wraps the truncated value in a tino-ui Tooltip;
-// `link` ("page" | "download") wraps the text in a plain `<a href>` (bypassing the SPA router) when `row._urls[name]`
+// `link` ("page" | "download") wraps the text in a plain `<a href>` in the ink colour, underlined on hover, with an icon
+// only for downloads (bypassing the SPA router) when `row._urls[name]`
 // passes `isSafeLinkUrl`. `description` is drawn by DataTable as the second line (Column.sub, see index.tsx).
-import { Download, Link } from "lucide-react";
+import { Download } from "lucide-react";
 import { CopyButton, cx, FOCUS_RING, Tooltip } from "../../tino-ui";
 import { lowerFirst } from "../../i18n";
 import { isSafeLinkUrl } from "../../router";
@@ -38,7 +39,6 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
   const showTooltip = truncated && !column.masked;
   const rawUrl = column.link ? row._urls?.[column.name] : undefined;
   const href = isSafeLinkUrl(rawUrl) ? rawUrl : undefined;
-  const LinkIcon = column.link === "download" ? Download : Link;
 
   if (href) {
     const anchor = (
@@ -48,12 +48,14 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
         aria-label={showTooltip ? text : undefined}
         onClick={(e) => e.stopPropagation()}
         className={cx(
-          "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm text-brand-ink underline-offset-2 hover:underline",
+          "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm font-medium text-ink underline-offset-2 hover:underline",
           FOCUS_RING,
         )}
       >
         <span className={cx("truncate", column.masked && "tabular-nums")}>{display}</span>
-        <LinkIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
+        {column.link === "download" && (
+          <Download aria-hidden="true" className="size-3.5 shrink-0 text-ink-3" strokeWidth={2} />
+        )}
       </a>
     );
     const linked = showTooltip ? (

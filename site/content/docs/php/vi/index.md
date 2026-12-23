@@ -18,9 +18,9 @@ Tinoleaf cho Laravel PHP (`tinovn/tinoleaf`) giúp bạn khai báo resource, b�
 - **Mặc định từ chối qua Laravel Policy:** thiếu lớp Policy hoặc thiếu method tương ứng luôn bị từ chối (`false`); `tinoleaf:install` và `make:tinoleaf-resource` không ghi đè tệp cũ, bỏ qua trường nhạy cảm và sinh Policy trả `false` cho tới khi bạn chủ động mở quyền.
 - **Đóng gói sẵn giao diện React:** `TinoleafServiceProvider` phục vụ trực tiếp gói `php/dist/` qua `AssetController` tại `/vendor/tinoleaf/{file}`, không cần biên dịch frontend khi triển khai.
 
-## Ma trận hỗ trợ bản 0.4.0 {#ma-tran-ho-tro}
+## Ma trận hỗ trợ bản 0.4.1 {#ma-tran-ho-tro}
 
-| Thành phần | Hỗ trợ ở 0.4.0 | Mức kiểm chứng |
+| Thành phần | Hỗ trợ ở 0.4.1 | Mức kiểm chứng |
 | --- | --- | --- |
 | Laravel | `^13.0` (`laravel/framework`) | Kiểm thử qua Orchestra Testbench 11 & `php/examples/shop` |
 | PHP | `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`) | PHPUnit 13 + Larastan / PHPStan |

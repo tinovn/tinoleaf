@@ -11,6 +11,7 @@ import (
 type BadgeColumn struct {
 	columnBase
 	options []schema.BadgeOption
+	plain   bool
 }
 
 // NewBadgeColumn returns a badge column for a model field pointer of any type; its values are matched as
@@ -38,6 +39,7 @@ func NewBadgeColumn[T any](field *T) *BadgeColumn {
 			HideBelow: c.hideBelow,
 			Options:   options,
 			Editable:  editable,
+			Plain:     c.plain,
 		}
 	}
 	return c
@@ -85,5 +87,12 @@ func (c *BadgeColumn) EditableOptions(options ...schema.Choice) *BadgeColumn {
 	c.def.editable = true
 	c.def.editableOptionsSet = true
 	c.def.editableOptions = slices.Clone(options)
+	return c
+}
+
+// Plain shows the label as plain text, without the badge and its color (schema/v1 1.22): for kinds, groups
+// and cycles, which are not a status. Filters, inline editing and CSV exports work as with a badge.
+func (c *BadgeColumn) Plain() *BadgeColumn {
+	c.plain = true
 	return c
 }

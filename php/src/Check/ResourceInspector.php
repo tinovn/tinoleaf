@@ -25,6 +25,7 @@ use Tinoleaf\Forms\Components\Repeater;
 use Tinoleaf\Forms\Components\Select;
 use Tinoleaf\Forms\Components\Textarea;
 use Tinoleaf\Forms\Components\TextInput;
+use Tinoleaf\Forms\Components\Toggle;
 use Tinoleaf\Forms\Condition;
 use Tinoleaf\Forms\Form;
 use Tinoleaf\Infolists\Entries\ImageEntry;
@@ -64,6 +65,7 @@ use Tinoleaf\Schema\TagsField;
 use Tinoleaf\Schema\TextareaField;
 use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Schema\TextField;
+use Tinoleaf\Schema\ToggleColumn as SchemaToggleColumn;
 use Tinoleaf\Schema\ToggleField;
 use Tinoleaf\Schema\VnTextFormat;
 use Tinoleaf\Tables\Columns\BadgeColumn;
@@ -72,6 +74,7 @@ use Tinoleaf\Tables\Columns\ImageColumn;
 use Tinoleaf\Tables\Columns\MoneyColumn;
 use Tinoleaf\Tables\Columns\NumberColumn;
 use Tinoleaf\Tables\Columns\TextColumn;
+use Tinoleaf\Tables\Columns\ToggleColumn;
 use Tinoleaf\Tables\Filters\AdvancedFilterField;
 use Tinoleaf\Tables\Filters\Filter;
 use Tinoleaf\Tables\Filters\FilterQueryEvaluator;
@@ -526,7 +529,8 @@ final class ResourceInspector
                 ($column instanceof SchemaTextColumn
                     || $column instanceof SchemaNumberColumn
                     || $column instanceof SchemaMoneyColumn
-                    || $column instanceof SchemaBadgeColumn)
+                    || $column instanceof SchemaBadgeColumn
+                    || $column instanceof SchemaToggleColumn)
                 && $column->editable !== null
             ) {
                 $colName = $column->name;
@@ -788,6 +792,7 @@ final class ResourceInspector
                 || $column instanceof SchemaNumberColumn
                 || $column instanceof SchemaMoneyColumn
                 || $column instanceof SchemaBadgeColumn
+                || $column instanceof SchemaToggleColumn
             ) {
                 $isEditable = $column->editable !== null;
                 $colName = $column->name;
@@ -874,6 +879,17 @@ final class ResourceInspector
 
             if ($column instanceof NumberColumn || $column instanceof SchemaNumberColumn) {
                 if (! ($field instanceof NumberInput)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$whereTable}: editable column `{$colName}` is incompatible with form field `{$colName}` (kind `{$fieldKind}`).",
+                    );
+                }
+
+                continue;
+            }
+
+            if ($column instanceof ToggleColumn || $column instanceof SchemaToggleColumn) {
+                if (! ($field instanceof Toggle)) {
                     throw PanelConfigurationException::forPanel(
                         $panelId,
                         "{$whereTable}: editable column `{$colName}` is incompatible with form field `{$colName}` (kind `{$fieldKind}`).",

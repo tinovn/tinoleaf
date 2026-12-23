@@ -580,3 +580,73 @@ func TestSecurityAnyMatchNeverEscapesResourceScopeOrSoftDeletesAndRejectsBadRule
 		AssertStatus(422).
 		AssertJSONPathWhere[[]any]("errors.rules", func(v []any) bool { return len(v) > 0 })
 }
+
+func TestRulesRelativeToTodayFollowMidnightInThePanelsTimezone(t *testing.T) {
+	f := newAdvApp(t)
+	ctx := f.c.Context()
+	seed := []AdvOrder{
+		{Code: "A-DAY-BEFORE", PlacedAt: f.tsHCM(2026, 12, 23, 23, 59, 59), DeliveryDate: advDate(t, "2026-12-23")},
+		{Code: "B-DAY-START", PlacedAt: f.tsHCM(2026, 12, 24, 0, 0, 0), DeliveryDate: advDate(t, "2026-12-24")},
+		{Code: "C-DAY-END", PlacedAt: f.tsHCM(2026, 12, 24, 23, 59, 59), DeliveryDate: advDate(t, "2026-12-24")},
+		{Code: "D-SEVEN-DAYS", PlacedAt: f.tsHCM(2026, 12, 31, 23, 59, 59), DeliveryDate: advDate(t, "2026-12-31")},
+		{Code: "E-EIGHT-DAYS", PlacedAt: f.tsHCM(2027, 1, 1, 0, 0, 0), DeliveryDate: advDate(t, "2027-01-01")},
+		{Code: "F-NO-DELIVERY", PlacedAt: f.tsHCM(2026, 12, 1, 9, 0, 0)},
+	}
+	for i := range seed {
+		seed[i].Branch, seed[i].Status = "HCM", "new"
+		if err := model.Create(ctx, &seed[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	query := func(rule string) string {
+		return "rules=" + url.QueryEscape(`{"match":"all","rules":[`+rule+`]}`)
+	}
+	check := func(rule, want string) {
+		t.Helper()
+		got := ""
+		for _, code := range advRowCodes(t, f.admin, query(rule)) {
+			got += code[:1]
+		}
+		if got != want {
+			t.Errorf("%s: got %q, want %q", rule, got, want)
+		}
+	}
+
+	// 01:30 on 24/12 in Vietnam, still 23/12 in UTC.
+	f.admin.TravelTo(f.tsHCM(2026, 12, 24, 1, 30, 0))
+	for field, past := range map[string]string{"placed_at": "AF", "delivery_date": "A"} {
+		check(`{"field":"`+field+`","op":"today"}`, "BC")
+		check(`{"field":"`+field+`","op":"past"}`, past)
+		check(`{"field":"`+field+`","op":"upcoming"}`, "BCDE")
+		check(`{"field":"`+field+`","op":"next_days","value":7}`, "BCD")
+		check(`{"field":"`+field+`","op":"next_days","value":8}`, "BCDE")
+	}
+
+	// One second before that midnight, on the same UTC day, today is 23/12.
+	f.admin.TravelTo(f.tsHCM(2026, 12, 23, 23, 59, 59))
+	for _, field := range []string{"placed_at", "delivery_date"} {
+		check(`{"field":"`+field+`","op":"today"}`, "A")
+		check(`{"field":"`+field+`","op":"next_days","value":1}`, "ABC")
+	}
+
+	for _, bad := range []string{
+		`{"field":"placed_at","op":"next_days"}`,
+		`{"field":"placed_at","op":"next_days","value":0}`,
+		`{"field":"placed_at","op":"next_days","value":-7}`,
+		`{"field":"placed_at","op":"next_days","value":1.5}`,
+		`{"field":"placed_at","op":"next_days","value":3651}`,
+		`{"field":"placed_at","op":"next_days","value":"2026-12-24"}`,
+		`{"field":"placed_at","op":"next_days","value":1,"value_to":2}`,
+		`{"field":"placed_at","op":"today","value":"2026-12-24"}`,
+		`{"field":"total","op":"next_days","value":7}`,
+		`{"field":"items_count","op":"next_days","value":7}`,
+		`{"field":"items_count","op":"today"}`,
+		`{"field":"note","op":"past"}`,
+		`{"field":"status","op":"upcoming"}`,
+		`{"field":"is_priority","op":"today"}`,
+	} {
+		f.admin.Get("/admin/_rows/adv-orders?" + query(bad)).
+			AssertStatus(422).
+			AssertJSONPathWhere[[]any]("errors.rules", func(v []any) bool { return len(v) > 0 })
+	}
+}

@@ -192,7 +192,7 @@ export type Column = TextColumn | NumberColumn | MoneyColumn | BadgeColumn | Tog
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "EditableCellKind".
  */
-export type EditableCellKind = "text" | "number" | "money" | "select";
+export type EditableCellKind = "text" | "number" | "money" | "select" | "toggle";
 /**
  * Aggregate function declared on a NumberColumn or MoneyColumn.
  *
@@ -443,11 +443,26 @@ export type CustomPageBlock = CustomPageWidgetGroup | CustomPageTableBlock | Cus
  */
 export type PeriodPresetKind = "today" | "7d" | "30d" | "quarter" | "year";
 /**
+ * today, past, upcoming and next_days (schema/v1 1.22) are for date fields only. The server works out today in the panel's timezone: past = before today, upcoming = today or later, both without value; next_days = from today to value days later, value a whole number from 1 to 3650.
+ *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "FilterRuleOp".
  */
 export type FilterRuleOp =
-  "eq" | "neq" | "contains" | "gt" | "gte" | "lt" | "lte" | "between" | "is_empty" | "is_not_empty";
+  | "eq"
+  | "neq"
+  | "contains"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte"
+  | "between"
+  | "is_empty"
+  | "is_not_empty"
+  | "today"
+  | "past"
+  | "upcoming"
+  | "next_days";
 /**
  * Computed value or isolated failure state for one tile in ListKpisData (schema/v1 1.20).
  *
@@ -515,11 +530,11 @@ export interface LoginHero {
    */
   label?: string;
   /**
-   * Heading shown over the hero image; omitted uses the default title.
+   * Heading shown over the hero image; omitted uses the default title, "" shows none (schema/v1 1.22).
    */
   title?: string;
   /**
-   * Supporting paragraph shown below the hero heading; omitted uses the default text.
+   * Supporting paragraph shown below the hero heading; omitted uses the default text, "" shows none (schema/v1 1.22).
    */
   text?: string;
 }
@@ -546,6 +561,10 @@ export interface Brand {
    */
   login_scene?: true;
   login_hero?: LoginHero;
+  /**
+   * Line at the bottom of the sign-in pages; omitted uses the default line, "" shows none (schema/v1 1.22).
+   */
+  login_footer?: string;
 }
 /**
  * Top-bar working-context picker configuration pointing at an application-owned endpoint.
@@ -608,6 +627,14 @@ export interface PanelInfo {
    * Move the language switch, theme toggle, and environment label into the account menu at all viewport widths; omitted when false.
    */
   compact_topbar?: true;
+  /**
+   * Leave the staff badge out of the top bar and the sign-in page of a staff area, which keeps its dark frame (schema/v1 1.22); omitted when false.
+   */
+  hide_staff_badge?: true;
+  /**
+   * The panel is in `locale` only: no language switch, and a language stored in the browser is ignored (schema/v1 1.22); omitted when false.
+   */
+  single_locale?: true;
   context_picker?: ContextPickerRef;
 }
 /**
@@ -955,6 +982,14 @@ export interface Table {
    * Enable the quick-view drawer on the resource list page via GET {path}/_infolist/{resource}/{key} (schema/v1 1.20); omitted when false.
    */
   quick_view?: true;
+  /**
+   * The server searches the table its own way (?q=): show the search box although no column is searchable (schema/v1 1.22). Omitted when false.
+   */
+  searchable?: true;
+  /**
+   * Text shown in the empty search box; omitted lists the searchable columns (schema/v1 1.22).
+   */
+  search_placeholder?: string;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1095,6 +1130,10 @@ export interface BadgeColumn {
    */
   options: [BadgeOption, ...BadgeOption[]];
   editable?: EditableCellSpec;
+  /**
+   * Show the label as plain text instead of a colored badge (schema/v1 1.22); omitted when false.
+   */
+  plain?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1106,7 +1145,7 @@ export interface BadgeOption {
   color: Color;
 }
 /**
- * Shows a boolean; not editable in the row.
+ * Shows a boolean as a switch. Rows whose _can.editable_columns has the column let the user press it (schema/v1 1.22); the others only show it.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "ToggleColumn".
@@ -1121,6 +1160,7 @@ export interface ToggleColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  editable?: EditableCellSpec;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1903,6 +1943,14 @@ export interface TableTabSpec {
    * Marks the unfiltered 'all records' tab (does not narrow R::query(user)). Omitted when false.
    */
   is_all?: true;
+  default_sort?: Sort1;
+}
+/**
+ * Order of the rows while this tab is open and the user has not sorted by a column, instead of Table.default_sort (schema/v1 1.22). Absent = the order of the table.
+ */
+export interface Sort1 {
+  column: FieldName;
+  direction: SortDirection;
 }
 /**
  * Capability flags for user-saved shortcuts on a table; present only when both the panel and the table enable saved_views.
@@ -2059,6 +2107,10 @@ export interface BadgeEntry {
    * Take the whole row of a multi-column infolist section.
    */
   span?: "full";
+  /**
+   * Show the label as plain text instead of a colored badge (schema/v1 1.22); omitted when false.
+   */
+  plain?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema

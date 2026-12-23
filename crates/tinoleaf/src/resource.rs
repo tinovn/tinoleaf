@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 
 use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
 use crate::column::Relation;
+use crate::csv::ExportReport;
 use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
 use crate::http::relations::{self, RelationOp, RelationReply};
@@ -62,6 +63,24 @@ pub trait Resource: Send + Sync + 'static {
     /// Shows the "Save and add another" button on the create page when `can_create(user)` holds.
     /// Off by default so upgrading from 0.3.2 never changes save UI or JSON schema unexpectedly.
     const CREATE_ANOTHER: bool = false;
+    /// Runs each write in one database transaction on the model's connection. Default: `true`.
+    ///
+    /// Set `false` when `create`, `update`, `delete` or an action handler sends its writes to another
+    /// service: the transaction would hold a database connection for as long as the function waits for the
+    /// network. No transaction is then open while a create, an update, an inline cell edit, a delete, a custom
+    /// action or a trash action runs, on the resource's own pages and in a `has_many` relation manager of it.
+    /// The checks and their order stay the same, but nothing is undone when a write stops half-way:
+    /// - The write functions deal with that themselves, for example with an idempotency key.
+    /// - A record that has left `query(user)` after the write still answers `403`, and stays changed.
+    /// - A bulk delete or trash action that fails keeps what it did to the records before the failing one.
+    /// - [`CONFLICT_CHECK`](Self::CONFLICT_CHECK) compares versions without locking the row, so two saves at
+    ///   the same moment can both pass; the service has the last word.
+    ///
+    /// Tinoleaf still writes these to the database itself: `soft_delete_column`, the order column of a
+    /// reorderable table, the join table of a `belongs_to_many` field or relation, and the foreign key of a
+    /// `has_many` child. A CSV import keeps every row or none, which needs the transaction: `Panel::check`
+    /// refuses `import_csv(..)` on a resource with `TRANSACTIONAL = false`.
+    const TRANSACTIONAL: bool = true;
 
     /// Singular, such as `sản phẩm`.
     fn label() -> &'static str;
@@ -173,6 +192,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     #[allow(dead_code)]
     fn conflict_check(&self) -> bool;
     fn create_another(&self) -> bool;
+    fn transactional(&self) -> bool;
     fn meta(&self) -> ResourceMeta;
     /// `TypeId` and name of the model, to find the resource of a relationship's model.
     fn model(&self) -> (TypeId, &'static str);
@@ -347,7 +367,8 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         name: &'a str,
         op: RelationOp<'a>,
     ) -> BoxFuture<'a, laravel::Result<RelationReply>>;
-    /// `_export`: the rows `query` matches, or the `ids` it selects, as a CSV file of at most `max_rows`.
+    /// `_export`: the rows `query` matches, or the `ids` it selects, as a CSV file of at most `max_rows`, with
+    /// what it holds.
     fn export_csv<'a>(
         &'a self,
         panel: &'a Panel<U>,
@@ -356,7 +377,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         ids: Option<Vec<String>>,
         max_rows: u32,
         unmasked: bool,
-    ) -> BoxFuture<'a, laravel::Result<Vec<u8>>>;
+    ) -> BoxFuture<'a, laravel::Result<(Vec<u8>, ExportReport)>>;
     /// `_import`: one record for each row (line number, cells by column), all or none.
     fn import_csv<'a>(
         &'a self,
@@ -423,6 +444,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn create_another(&self) -> bool {
         R::CREATE_ANOTHER
+    }
+
+    fn transactional(&self) -> bool {
+        R::TRANSACTIONAL
     }
 
     fn meta(&self) -> ResourceMeta {
@@ -865,7 +890,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         ids: Option<Vec<String>>,
         max_rows: u32,
         unmasked: bool,
-    ) -> BoxFuture<'a, laravel::Result<Vec<u8>>> {
+    ) -> BoxFuture<'a, laravel::Result<(Vec<u8>, ExportReport)>> {
         Box::pin(csv::export_rows::<R>(panel, user, query, ids, max_rows, unmasked))
     }
 

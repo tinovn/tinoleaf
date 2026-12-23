@@ -18,8 +18,10 @@ import {
   ALLOWED_OPS_BY_KIND,
   FILTER_RULES_MAX_BYTES,
   FILTER_RULES_MAX_ITEMS,
+  isNextDaysCount,
   isValidCalendarIsoDate,
   operatorLabel,
+  opTakesValue,
   serializeFilterQuery,
   toFilterQuery,
   utf8ByteLength,
@@ -64,7 +66,11 @@ function draftsFromQuery(query: FilterQuery | undefined, fields: readonly Filter
     }));
 }
 
-function parseDraftScalar(raw: string, spec: FilterFieldSpec): Exclude<Scalar, null> | undefined {
+function parseDraftScalar(raw: string, spec: FilterFieldSpec, op: FilterRuleOp): Exclude<Scalar, null> | undefined {
+  if (op === "next_days") {
+    const days = Number(raw.trim());
+    return isNextDaysCount(days) ? days : undefined;
+  }
   if (spec.kind === "boolean") return raw !== "false";
   if (spec.kind === "select") {
     return raw && (!spec.options || spec.options.some((o) => o.value === raw)) ? raw : undefined;
@@ -127,6 +133,10 @@ export function SentenceFilterBuilder({
     updateRows((prev) =>
       prev.map((r) => {
         if (r.id !== id) return r;
+        // A number of days and a date do not carry over to each other.
+        if ((nextOp === "next_days") !== (r.op === "next_days")) {
+          return { ...r, op: nextOp, value: nextOp === "next_days" ? "7" : "", valueTo: "" };
+        }
         const fallback = defaultVal(spec);
         return { ...r, op: nextOp, value: r.value || fallback, valueTo: r.valueTo || fallback };
       }),
@@ -153,17 +163,17 @@ export function SentenceFilterBuilder({
 
     for (const row of rows) {
       const spec = findField(row.field);
-      if (spec && (row.op === "is_empty" || row.op === "is_not_empty")) {
+      if (spec && !opTakesValue(row.op)) {
         built.push({ field: spec.name, op: row.op });
         continue;
       }
-      const v1 = spec ? parseDraftScalar(row.value, spec) : undefined;
+      const v1 = spec ? parseDraftScalar(row.value, spec, row.op) : undefined;
       if (!spec || v1 === undefined) {
         badIds.add(row.id);
         continue;
       }
       if (row.op === "between") {
-        const v2 = parseDraftScalar(row.valueTo, spec);
+        const v2 = parseDraftScalar(row.valueTo, spec, row.op);
         if (v2 === undefined || !(v1 <= v2)) {
           badIds.add(row.id);
           if (v2 !== undefined) rangeOrderBad = true;
@@ -215,6 +225,19 @@ export function SentenceFilterBuilder({
                 ]
               : (spec.options ?? []).map((o) => ({ value: o.value, label: o.label }))
           }
+        />
+      );
+    }
+    if (row.op === "next_days") {
+      return (
+        <TextInput
+          aria-label={ariaLabel}
+          inputMode="numeric"
+          invalid={invalid}
+          maxLength={4}
+          unit={t.filterDaysUnit}
+          value={current}
+          onChange={(e) => handleValueChange(row.id, side, e.target.value.replace(/\D/g, ""))}
         />
       );
     }
@@ -279,7 +302,7 @@ export function SentenceFilterBuilder({
           {rows.map((row, idx) => {
             const spec = findField(row.field) ?? fields[0]!;
             const opOptions = ALLOWED_OPS_BY_KIND[spec.kind].map((op) => ({ value: op, label: operatorLabel(op, t) }));
-            const needsValue = row.op !== "is_empty" && row.op !== "is_not_empty";
+            const needsValue = opTakesValue(row.op);
             const invalid = invalidRowIds.has(row.id);
             const pos = idx + 1;
             const valueEl = (side: "value" | "valueTo", label: string, ph: string) =>

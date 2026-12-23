@@ -583,7 +583,7 @@ describe("RelationManagersSection on edit, create, and view pages", () => {
     try {
       const codeLink = await screen.findByRole("link", { name: "DH-10482" });
       expect(codeLink.getAttribute("href")).toBe("/admin/orders/101");
-      expect(codeLink.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+      expect(codeLink.querySelector("svg")).toBeNull();
       await user.click(codeLink);
       expect(seenDefaultPrevented).toBe(false);
       expect(navigateSpy).not.toHaveBeenCalled();

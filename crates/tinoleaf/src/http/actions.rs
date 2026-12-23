@@ -1,8 +1,8 @@
 //! `POST {path}/_action/{resource}/{action}` (`schema/v1/http-contract.md` §4): `bulk_delete` deletes the
 //! selected records the user may delete and reports how many; `restore`, `bulk_restore`, `force_delete` and
 //! `bulk_force_delete` are the trash actions (`trash::run`); any other name runs the resource's custom
-//! action of that name, after its checks, in one transaction. Deletes and custom actions take only records
-//! outside the trash.
+//! action of that name, after its checks, in one transaction (none when `Resource::TRANSACTIONAL` is
+//! `false`). Deletes and custom actions take only records outside the trash.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -14,7 +14,7 @@ use laravel::routing::Params;
 use laravel::validation::{InvalidInput, ValidationError, invalid};
 
 use super::records::{check_field_relations, merge_validation_result_with_deferred, prepare_action_data};
-use super::support::{current_user, forbidden, not_found, parse_key, transaction};
+use super::support::{current_user, forbidden, locked, not_found, parse_key, writing};
 use super::{conflict, options, trash};
 use crate::action::{ActionContext, ResolvedAction, resolve_resource_action};
 use crate::form::Form;
@@ -65,19 +65,23 @@ pub(crate) async fn bulk_delete<R: Resource>(
     }
     let selected = models.len();
     // All or nothing: a failure part way (a foreign key, say) rolls back the records already deleted.
-    let (deleted, gone) = transaction::<R::Model, _>(async || {
+    // Without a transaction the records deleted before the failure stay deleted.
+    let mut gone = Vec::new();
+    let deleted = writing::<R, _>(async || {
         let mut deleted = 0;
-        let mut gone = Vec::new();
         for model in models {
             if R::can_delete(user, &model) {
                 gone.extend(trash::delete::<R>(model).await?);
                 deleted += 1;
             }
         }
-        Ok((deleted, gone))
+        Ok(deleted)
     })
-    .await?;
-    trash::forget::<R>(&gone).await;
+    .await;
+    if deleted.is_ok() || !R::TRANSACTIONAL {
+        trash::forget::<R>(&gone).await;
+    }
+    let deleted = deleted?;
     let skipped = selected - deleted;
     Ok(ActionResult {
         notification: Notification {
@@ -101,8 +105,9 @@ pub(crate) async fn bulk_delete<R: Resource>(
 /// A custom action of `R`, checked in this order: the action exists (`404`); `view_any` (`403`); the
 /// record in `query(user)` (`404`) or the batch (`422` on its size, `404` for the whole batch when one
 /// key is out of scope); `can_run` (`403`, before any input is looked at); the reason and the dialog
-/// fields (`422`). The handler runs in one transaction on the model's connection; a single-record
-/// handler that moves the record out of `query(user)` is rolled back with `403`.
+/// fields (`422`). The handler runs in one transaction on the model's connection (none when
+/// `R::TRANSACTIONAL` is `false`); a single-record handler that moves the record out of `query(user)` is
+/// rolled back with `403`.
 pub(crate) async fn custom<R: Resource>(
     panel: &Panel<R::User>,
     user: Arc<R::User>,
@@ -128,13 +133,9 @@ pub(crate) async fn custom<R: Resource>(
         ResolvedAction::Record(action) => {
             let raw_key = body.key.as_deref().ok_or_else(not_found)?;
             let key = parse_key::<<R::Model as Model>::Key>(raw_key).ok_or_else(not_found)?;
-            transaction::<R::Model, _>(async || {
+            writing::<R, _>(async || {
                 let query = trash::live::<R>(&user);
-                let query = if R::CONFLICT_CHECK {
-                    query.lock_for_update()
-                } else {
-                    query
-                };
+                let query = if R::CONFLICT_CHECK { locked::<R>(query) } else { query };
                 let model = query.find(key.clone()).await?.ok_or_else(not_found)?;
                 if !action.can_run(&user, &model) {
                     return Err(forbidden());
@@ -244,7 +245,7 @@ pub(crate) async fn custom<R: Resource>(
             )
             .await?;
             let ctx = context(panel, &user, reason);
-            let mut result = transaction::<R::Model, _>(async move || {
+            let mut result = writing::<R, _>(async move || {
                 let mut result = action.run_batch(ctx, allowed, input).await?.into_result();
                 result.fill_form.clear();
                 Ok(result)
@@ -284,7 +285,7 @@ pub(crate) async fn custom<R: Resource>(
             )
             .await?;
             let ctx = context(panel, &user, reason);
-            transaction::<R::Model, _>(async move || {
+            writing::<R, _>(async move || {
                 let mut result = action.run(ctx, input).await?.into_result();
                 result.fill_form.clear();
                 Ok(result)

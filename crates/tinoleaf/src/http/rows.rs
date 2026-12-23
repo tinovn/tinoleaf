@@ -23,9 +23,9 @@ use crate::i18n::Text;
 use crate::link_url::checked_optional_url;
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ColumnKind, ColumnSummaryValue, Row, RowAction, RowCan, SortDirection, SummaryKind};
+use crate::schema::{ColumnKind, ColumnSummaryValue, Row, RowAction, RowCan, Sort, SortDirection, SummaryKind};
 use crate::search::{self, MAX_QUERY_CHARS, qualified};
-use crate::table::{Table, TableSpec};
+use crate::table::{TabSpec, Table, TableSpec};
 
 #[laravel::query]
 pub(crate) struct RowsQuery {
@@ -279,6 +279,31 @@ enum SortTarget<'a> {
     Relation(&'a Relation),
 }
 
+/// The order of the rows, and the name a reader knows its column by.
+struct AppliedSort<'a> {
+    name: &'a str,
+    target: SortTarget<'a>,
+    direction: SortDirection,
+}
+
+impl<'a> AppliedSort<'a> {
+    fn plain(column: &'static str, direction: SortDirection) -> Self {
+        Self {
+            name: column,
+            target: SortTarget::Plain(column),
+            direction,
+        }
+    }
+}
+
+/// The tab `slug` names, else the table's default one; `None` for an unknown slug or a table without tabs.
+pub(crate) fn open_tab<'a>(table: &'a TableSpec, slug: Option<&str>) -> Option<&'a TabSpec> {
+    let slug = slug
+        .filter(|slug| !slug.is_empty())
+        .or(table.schema.default_tab.as_deref())?;
+    table.tabs.iter().find(|tab| tab.schema.slug == slug)
+}
+
 pub(crate) fn find_sortable_column<'a>(table: &'a TableSpec, name: &str) -> Option<&'a ColumnSpec> {
     table
         .columns
@@ -292,29 +317,85 @@ pub(crate) fn find_sortable_column<'a>(table: &'a TableSpec, name: &str) -> Opti
         })
 }
 
-fn default_sort_target<'a, U: Send + Sync + 'static>(
+/// The order until the user sorts: the open tab's own, else the reorder column, else the table's, else by
+/// key, newest first. A default on a relationship the user may not list is passed over.
+fn default_sort<'a, U: Send + Sync + 'static>(
     panel: &Panel<U>,
     user: &U,
     table: &'a TableSpec,
+    tab: Option<&'a TabSpec>,
     key: &'static str,
-) -> (SortTarget<'a>, SortDirection) {
-    if let Some(reorder) = &table.reorder {
-        return (SortTarget::Plain(reorder.column), SortDirection::Asc);
-    }
-    if let (Some(col_source), Some(sort)) = (table.default_sort_column, &table.schema.default_sort) {
-        if let Some(rel_col) = table.columns.iter().find(|c| {
-            c.schema.sortable && c.relation.is_some() && (c.source == col_source || c.schema.name == sort.column)
-        }) && let Some(relation) = &rel_col.relation
-        {
-            return if relation.target_can_view_any(panel, user) {
-                (SortTarget::Relation(relation), sort.direction)
-            } else {
-                (SortTarget::Plain(key), SortDirection::Desc)
-            };
-        }
-        return (SortTarget::Plain(col_source), sort.direction);
-    }
-    (SortTarget::Plain(key), SortDirection::Desc)
+) -> AppliedSort<'a> {
+    let declared = |source: Option<&'static str>, sort: Option<&'a Sort>| {
+        let (source, sort) = (source?, sort?);
+        let related = table.columns.iter().find(|c| {
+            c.schema.sortable && c.relation.is_some() && (c.source == source || c.schema.name == sort.column)
+        });
+        let target = match related.and_then(|column| column.relation.as_ref()) {
+            Some(relation) if relation.target_can_view_any(panel, user) => SortTarget::Relation(relation),
+            Some(_) => return None,
+            None => SortTarget::Plain(source),
+        };
+        Some(AppliedSort {
+            name: &sort.column,
+            target,
+            direction: sort.direction,
+        })
+    };
+    tab.and_then(|tab| declared(tab.default_sort_column, tab.schema.default_sort.as_ref()))
+        .or_else(|| {
+            let reorder = table.reorder.as_ref()?;
+            Some(AppliedSort::plain(reorder.column, SortDirection::Asc))
+        })
+        .or_else(|| declared(table.default_sort_column, table.schema.default_sort.as_ref()))
+        .unwrap_or_else(|| AppliedSort::plain(key, SortDirection::Desc))
+}
+
+/// The order `query` asks for (`422` on an unknown column or direction), else the default one.
+fn resolve_sort<'a, U: Send + Sync + 'static>(
+    panel: &Panel<U>,
+    user: &U,
+    query: &RowsQuery,
+    table: &'a TableSpec,
+    key: &'static str,
+) -> laravel::Result<AppliedSort<'a>> {
+    let locale = panel.locale;
+    let direction = match query.dir.as_deref() {
+        None | Some("asc") => SortDirection::Asc,
+        Some("desc") => SortDirection::Desc,
+        Some(_) => invalid!(dir => Text::UnknownDirection.get(locale)),
+    };
+    let default = || default_sort(panel, user, table, open_tab(table, query.tab.as_deref()), key);
+    let Some(name) = &query.sort else {
+        return Ok(default());
+    };
+    let Some(column) = find_sortable_column(table, name) else {
+        invalid!(sort => Text::UnknownSort.get(locale));
+    };
+    let target = match &column.relation {
+        Some(relation) if relation.target_can_view_any(panel, user) => SortTarget::Relation(relation),
+        Some(_) => return Ok(default()),
+        None => SortTarget::Plain(column.source),
+    };
+    Ok(AppliedSort {
+        name: &column.schema.name,
+        target,
+        direction,
+    })
+}
+
+/// The order [`filtered`] gives the rows, by the column's name.
+pub(crate) fn applied_sort<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    query: &RowsQuery,
+    table: &TableSpec,
+) -> laravel::Result<Sort> {
+    let sort = resolve_sort(panel, user, query, table, <R::Model as Model>::META.key.name())?;
+    Ok(Sort {
+        column: sort.name.to_owned(),
+        direction: sort.direction,
+    })
 }
 
 /// `builder` narrowed by the trash state, search and filters `query` names on `table`, in the order it asks
@@ -337,30 +418,24 @@ pub(crate) fn filtered<R: Resource>(
         _ => invalid!(trashed => Text::UnknownTrashed.get(locale)),
     }
 
-    match query.tab.as_deref() {
-        Some(slug) if !slug.is_empty() => {
-            let Some(tab) = table.tabs.iter().find(|t| t.schema.slug == slug) else {
-                invalid!(tab => Text::UnknownTab.get(locale));
-            };
-            if !tab.schema.is_all {
-                builder = tab.apply::<R::Model, R::User>(builder, user);
-            }
+    match open_tab(table, query.tab.as_deref()) {
+        Some(tab) if !tab.schema.is_all => builder = tab.apply::<R::Model, R::User>(builder, user),
+        Some(_) => {}
+        None if query.tab.as_deref().is_some_and(|slug| !slug.is_empty()) => {
+            invalid!(tab => Text::UnknownTab.get(locale));
         }
-        _ => {
-            if let Some(def_slug) = &table.schema.default_tab
-                && let Some(tab) = table.tabs.iter().find(|t| t.schema.slug == *def_slug)
-                && !tab.schema.is_all
-            {
-                builder = tab.apply::<R::Model, R::User>(builder, user);
-            }
-        }
+        None => {}
     }
 
     if query.q.chars().count() > MAX_QUERY_CHARS {
         invalid!(q => Text::SearchTooLong.get(locale));
     }
     let q = query.q.trim();
-    if !q.is_empty() {
+    if !q.is_empty()
+        && let Some(search) = &table.search
+    {
+        builder = search.apply(builder, q)?;
+    } else if !q.is_empty() {
         let mut conditions = Vec::new();
         let searchable: Vec<&'static str> = table
             .columns
@@ -400,27 +475,8 @@ pub(crate) fn filtered<R: Resource>(
         Err(()) => invalid!(rules => Text::InvalidFilterRules.get(locale)),
     }
 
-    let direction = match query.dir.as_deref() {
-        None | Some("asc") => SortDirection::Asc,
-        Some("desc") => SortDirection::Desc,
-        Some(_) => invalid!(dir => Text::UnknownDirection.get(locale)),
-    };
-    let (sort_target, direction) = match &query.sort {
-        Some(name) => {
-            let Some(column_spec) = find_sortable_column(table, name) else {
-                invalid!(sort => Text::UnknownSort.get(locale));
-            };
-            match &column_spec.relation {
-                Some(relation) if relation.target_can_view_any(panel, user) => {
-                    (SortTarget::Relation(relation), direction)
-                }
-                Some(_) => default_sort_target(panel, user, table, key),
-                None => (SortTarget::Plain(column_spec.source), direction),
-            }
-        }
-        None => default_sort_target(panel, user, table, key),
-    };
-    match sort_target {
+    let AppliedSort { target, direction, .. } = resolve_sort(panel, user, query, table, key)?;
+    match target {
         SortTarget::Plain(sort) => {
             let order = |name: &str| match direction {
                 SortDirection::Asc => column(name).asc(),

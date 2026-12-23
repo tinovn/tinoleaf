@@ -18,6 +18,8 @@ final class BadgeColumn extends Column
     /** @var list<BadgeOption> */
     private array $options = [];
 
+    private bool $plain = false;
+
     private bool $editableOptionsSet = false;
 
     /** @var list<Choice> */
@@ -86,6 +88,17 @@ final class BadgeColumn extends Column
         return $this->editableOptions;
     }
 
+    /**
+     * Shows the label as plain text, without the badge and its color (`schema/v1` 1.22): for kinds, groups and
+     * cycles, which are not a status. Filters, inline editing and CSV exports work as with a badge.
+     */
+    public function plain(): self
+    {
+        $this->plain = true;
+
+        return $this;
+    }
+
     public function withoutEditable(): static
     {
         $clone = parent::withoutEditable();
@@ -107,6 +120,7 @@ final class BadgeColumn extends Column
             editable: $this->resolvedEditable ?? ($this->editable
                 ? new EditableCellSpec(kind: EditableCellKind::Select, options: $this->editableOptions)
                 : null),
+            plain: $this->plain,
         );
     }
 

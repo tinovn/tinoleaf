@@ -141,6 +141,8 @@ const (
 	EditableCellMoney EditableCellKind = "money"
 	// EditableCellSelect edits a BadgeColumn cell using a select input.
 	EditableCellSelect EditableCellKind = "select"
+	// EditableCellToggle edits a ToggleColumn cell with a switch, saved when pressed (schema/v1 1.22).
+	EditableCellToggle EditableCellKind = "toggle"
 )
 
 // EditableCellSpec describes the inline cell editor derived from a column and its matching form field.
@@ -277,6 +279,8 @@ type BadgeColumn struct {
 	HideBelow  Breakpoint        `json:"hide_below,omitempty"`
 	Options    []BadgeOption     `json:"options"`
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
+	// Plain shows the label as plain text instead of a colored badge (schema/v1 1.22).
+	Plain bool `json:"plain,omitzero"`
 }
 
 func (BadgeColumn) isColumn() {}
@@ -295,11 +299,12 @@ func (c *BadgeColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // ToggleColumn displays a read-only boolean indicator.
 type ToggleColumn struct {
-	Name       string     `json:"name"`
-	Label      string     `json:"label"`
-	Sortable   bool       `json:"sortable,omitzero"`
-	Searchable bool       `json:"searchable,omitzero"`
-	HideBelow  Breakpoint `json:"hide_below,omitempty"`
+	Name       string            `json:"name"`
+	Label      string            `json:"label"`
+	Sortable   bool              `json:"sortable,omitzero"`
+	Searchable bool              `json:"searchable,omitzero"`
+	HideBelow  Breakpoint        `json:"hide_below,omitempty"`
+	Editable   *EditableCellSpec `json:"editable,omitempty"`
 }
 
 func (ToggleColumn) isColumn() {}
@@ -552,6 +557,14 @@ const (
 	FilterOpLte FilterRuleOp = "lte"
 	// FilterOpBetween matches values within [Value, ValueTo].
 	FilterOpBetween FilterRuleOp = "between"
+	// FilterOpToday matches dates that are today in the panel's timezone (schema/v1 1.22). Date fields only.
+	FilterOpToday FilterRuleOp = "today"
+	// FilterOpPast matches dates before today (schema/v1 1.22). Date fields only.
+	FilterOpPast FilterRuleOp = "past"
+	// FilterOpUpcoming matches dates from today on (schema/v1 1.22). Date fields only.
+	FilterOpUpcoming FilterRuleOp = "upcoming"
+	// FilterOpNextDays matches dates from today to Value days later (schema/v1 1.22). Date fields only.
+	FilterOpNextDays FilterRuleOp = "next_days"
 	// FilterOpIsEmpty matches NULL values (and empty strings on direct text columns).
 	FilterOpIsEmpty FilterRuleOp = "is_empty"
 	// FilterOpIsNotEmpty matches non-NULL values (and non-empty strings on direct text columns).
@@ -697,6 +710,9 @@ type TableTabSpec struct {
 	Badge      bool   `json:"badge,omitzero"`
 	BadgeColor Color  `json:"badge_color,omitempty"`
 	IsAll      bool   `json:"is_all,omitzero"`
+	// DefaultSort is the order of the rows while the tab is open and the user has not sorted, instead of
+	// Table.DefaultSort (schema/v1 1.22). Only the Rust version declares it.
+	DefaultSort *Sort `json:"default_sort,omitempty"`
 }
 
 // SavedViewsCapability holds capability flags for user-saved shortcuts on Table.saved_views (schema/v1 1.16).
@@ -755,4 +771,9 @@ type Table struct {
 	DefaultTab      string                 `json:"default_tab,omitempty"`
 	SavedViews      *SavedViewsCapability  `json:"saved_views,omitempty"`
 	QuickView       bool                   `json:"quick_view,omitzero"`
+	// Searchable shows the search box although no column is searchable, for a server that searches the
+	// table its own way (schema/v1 1.22).
+	Searchable bool `json:"searchable,omitzero"`
+	// SearchPlaceholder is the text of the empty search box (schema/v1 1.22); empty lists the searchable columns.
+	SearchPlaceholder string `json:"search_placeholder,omitempty"`
 }

@@ -66,6 +66,8 @@ pub struct Table<M> {
     default_tab: Option<String>,
     saved_views: bool,
     quick_view: bool,
+    search: Option<ErasedTableSearch>,
+    search_placeholder: Option<String>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -98,6 +100,8 @@ impl<M> Default for Table<M> {
             default_tab: None,
             saved_views: false,
             quick_view: false,
+            search: None,
+            search_placeholder: None,
             model: PhantomData,
         }
     }
@@ -202,7 +206,8 @@ impl<M: Model> Table<M> {
         self
     }
 
-    /// Order of the rows until the user sorts. Default: by key, newest first.
+    /// Order of the rows until the user sorts. Default: by key, newest first. A tab can have its own
+    /// ([`TableTab::default_sort`]).
     #[must_use]
     pub fn default_sort<T>(mut self, column: Column<M, T>, direction: SortDirection) -> Self {
         self.default_sort = Some(Sort {
@@ -371,6 +376,37 @@ impl<M: Model> Table<M> {
         self
     }
 
+    /// Searches the table with your own condition instead of folding every `.searchable()` column, so that a
+    /// large table can use an index (`schema/v1` 1.22):
+    ///
+    /// ```ignore
+    /// table.search_using(|query, text| {
+    ///     query.filter(raw!("search_index @@ websearch_to_tsquery('simple', {text})"))
+    /// })
+    /// ```
+    ///
+    /// `query` already holds `R::query(user)`, the trash state and the open tab; the hook only adds a condition.
+    /// `text` is trimmed, never empty, and at most 100 characters. The hook decides for every row set the
+    /// table's search box narrows: rows, totals, column summaries and CSV exports. The search box shows without
+    /// any `.searchable()` column, and `Panel::check` refuses a table that has both.
+    /// `Resource::globally_searchable_columns` keeps its own search.
+    #[must_use]
+    pub fn search_using<F>(mut self, search: F) -> Self
+    where
+        F: Fn(Builder<M>, &str) -> Builder<M> + Send + Sync + 'static,
+    {
+        self.search = Some(ErasedTableSearch::new(search));
+        self
+    }
+
+    /// Text shown in the empty search box (`schema/v1` 1.22), 1 to 100 characters, such as
+    /// "Tìm tên sản phẩm, mã". Default: the labels of the `.searchable()` columns.
+    #[must_use]
+    pub fn search_placeholder(mut self, text: impl Into<String>) -> Self {
+        self.search_placeholder = Some(text.into());
+        self
+    }
+
     /// The table as schema v1.
     pub fn schema(&self) -> schema::Table {
         self.clone().into_spec().schema
@@ -383,13 +419,15 @@ impl<M: Model> Table<M> {
         if let (Some(state), Some(action)) = (&mut empty_state, &self.empty_action) {
             state.action = Some(action.clone());
         }
-        if let Some(sort) = &mut self.default_sort
-            && let Some(rel_col) = self
+        let tab_sorts = self.tabs.iter_mut().filter_map(|tab| tab.schema.default_sort.as_mut());
+        for sort in self.default_sort.iter_mut().chain(tab_sorts) {
+            if let Some(rel_col) = self
                 .columns
                 .iter()
                 .find(|c| c.relation.is_some() && c.schema.sortable && c.source == sort.column)
-        {
-            sort.column = rel_col.schema.name.clone();
+            {
+                sort.column = rel_col.schema.name.clone();
+            }
         }
         let explicit_advanced_names: Vec<String> = self
             .explicit_advanced_filters
@@ -427,6 +465,8 @@ impl<M: Model> Table<M> {
             default_tab,
             saved_views: None,
             quick_view: self.quick_view,
+            searchable: self.search.is_some(),
+            search_placeholder: self.search_placeholder,
         };
         let mut spec = TableSpec {
             schema,
@@ -449,6 +489,7 @@ impl<M: Model> Table<M> {
             locked_columns: self.locked_columns,
             tabs: self.tabs,
             saved_views: self.saved_views,
+            search: self.search,
         };
         spec.schema.customizable = spec.build_customizable_spec(false);
         spec
@@ -492,6 +533,37 @@ impl ReorderSpec {
 
     pub(crate) fn setter<M: 'static>(&self) -> Option<&Arc<dyn OrderSetter<M>>> {
         self.setter.downcast_ref::<Arc<dyn OrderSetter<M>>>()
+    }
+}
+
+type TableSearchFn<M> = dyn Fn(Builder<M>, &str) -> Builder<M> + Send + Sync;
+
+/// Type-erased `search_using` hook kept inside [`TableSpec`].
+#[derive(Clone)]
+pub(crate) struct ErasedTableSearch(Arc<dyn Any + Send + Sync>);
+
+impl fmt::Debug for ErasedTableSearch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ErasedTableSearch")
+    }
+}
+
+impl ErasedTableSearch {
+    fn new<M: 'static>(search: impl Fn(Builder<M>, &str) -> Builder<M> + Send + Sync + 'static) -> Self {
+        let search: Box<TableSearchFn<M>> = Box::new(search);
+        Self(Arc::new(search))
+    }
+
+    /// `builder` narrowed to the rows matching `text`. An error, never unfiltered rows, when the hook is of
+    /// another model.
+    pub(crate) fn apply<M: 'static>(&self, builder: Builder<M>, text: &str) -> laravel::Result<Builder<M>> {
+        let Some(search) = self.0.downcast_ref::<Box<TableSearchFn<M>>>() else {
+            return Err(laravel::abort_with(
+                500,
+                "Tinoleaf search: `search_using` is of another model.",
+            ));
+        };
+        Ok(search(builder, text))
     }
 }
 
@@ -573,6 +645,7 @@ pub(crate) struct TableSpec {
     pub(crate) locked_columns: Vec<String>,
     pub(crate) tabs: Vec<TabSpec>,
     pub(crate) saved_views: bool,
+    pub(crate) search: Option<ErasedTableSearch>,
 }
 
 #[allow(dead_code)] // Typed lookups used by the HTTP action dispatcher, row capability projection, and options endpoint.
@@ -660,12 +733,9 @@ impl TableSpec {
             {
                 col_schema.sortable = false;
                 col_schema.searchable = false;
-                if table
-                    .default_sort
-                    .as_ref()
-                    .is_some_and(|sort| sort.column == col_schema.name || sort.column == spec.source)
-                {
-                    table.default_sort = None;
+                let tab_sorts = table.tabs.iter_mut().map(|tab| &mut tab.default_sort);
+                for default_sort in std::iter::once(&mut table.default_sort).chain(tab_sorts) {
+                    default_sort.take_if(|sort| sort.column == col_schema.name || sort.column == spec.source);
                 }
             }
         }
@@ -720,6 +790,15 @@ impl TableSpec {
                     required: field.schema.required,
                     min: min.map(serde_json::Number::from),
                     max: max.map(serde_json::Number::from),
+                    step: None,
+                    max_length: None,
+                    options: None,
+                }),
+                (ColumnKind::Toggle { .. }, FieldKind::Toggle) => Some(EditableCellSpec {
+                    kind: EditableCellKind::Toggle,
+                    required: field.schema.required,
+                    min: None,
+                    max: None,
                     step: None,
                     max_length: None,
                     options: None,
@@ -871,6 +950,8 @@ impl ErasedTabQuery {
 #[derive(Clone, Debug)]
 pub(crate) struct TabSpec {
     pub(crate) schema: TableTabSpec,
+    /// The model column of `schema.default_sort`, for the server's `order by`.
+    pub(crate) default_sort_column: Option<&'static str>,
     pub(crate) query: Option<ErasedTabQuery>,
 }
 
@@ -918,7 +999,9 @@ impl<M: Model> TableTab<M, ()> {
                     badge: false,
                     badge_color: None,
                     is_all: true,
+                    default_sort: None,
                 },
+                default_sort_column: None,
                 query: None,
             },
             marker: PhantomData,
@@ -940,7 +1023,9 @@ impl<M: Model, U> TableTab<M, U> {
                     badge: false,
                     badge_color: None,
                     is_all: false,
+                    default_sort: None,
                 },
+                default_sort_column: None,
                 query: None,
             },
             marker: PhantomData,
@@ -958,6 +1043,18 @@ impl<M: Model, U> TableTab<M, U> {
     #[must_use]
     pub fn icon(mut self, icon: Icon) -> Self {
         self.spec.schema.icon = Some(icon);
+        self
+    }
+
+    /// Order of the rows while this tab is open and the user has not sorted by a column (`schema/v1` 1.22),
+    /// instead of [`Table::default_sort`]. A column the user sorts by wins, and stays when they change tab.
+    #[must_use]
+    pub fn default_sort<T>(mut self, column: Column<M, T>, direction: SortDirection) -> Self {
+        self.spec.schema.default_sort = Some(Sort {
+            column: column.name().to_owned(),
+            direction,
+        });
+        self.spec.default_sort_column = Some(column.name());
         self
     }
 

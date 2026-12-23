@@ -46,11 +46,24 @@ Table::<Product>::new()
     .default_tab("all")
 ```
 
+### Thứ tự riêng của một tab (`default_sort`) {#thu-tu-rieng}
+
+`.default_sort(column, direction)` trên `TableTab` đặt thứ tự dòng khi tab đó đang mở, thay cho `Table::default_sort`. Mũi tên ở tiêu đề cột theo đúng tab đang mở. Khi người xem bấm một cột thì thứ tự của người xem thắng, và giữ nguyên khi họ đổi sang tab khác:
+
+```rust check="TableTab,SortDirection,make,query,default_sort"
+TableTab::make("low-stock", "Sắp hết hàng")
+    .query(|q, _user: &User| q.where_lte(Product::stock, 5))
+    .default_sort(Product::stock, SortDirection::Asc)
+```
+
+`_rows` và `_export` không có `sort` cũng dùng thứ tự này.
+
 ## Kiểm tra lúc khởi động (`Panel::check`) {#panel-check}
 
 - Gọi `Table::saved_views()` trên một `Panel` chưa bật `Panel::saved_views(..)` sẽ dừng khởi động ngay với hướng dẫn rõ ràng.
 - Mỗi bảng khai tối đa `12` tab; `slug` phải theo khuôn kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`) và không trùng lặp; nhãn dài `1..=60` ký tự sau khi cắt khoảng trắng; `default_tab` phải khớp một `slug` đã khai.
 - Tab không phải `TableTab::all(..)` bắt buộc phải gắn `.query(..)`.
+- `default_sort` của tab không được trỏ vào cột `.mask_vn_id()`, và không dùng chung với `.reorderable(..)` (bảng đó luôn theo thứ tự kéo thả).
 - `RelationManager` kế thừa bảng từ resource đích sẽ tự động lược bỏ `tabs`, `default_tab` và `saved_views`; khai báo trực tiếp trên bảng riêng của `RelationManager` hoặc `PageTable` (`CustomPage`) sẽ bị `Panel::check` từ chối.
 
 ## Bảo mật phạm vi dữ liệu và hợp đồng HTTP {#bao-mat}

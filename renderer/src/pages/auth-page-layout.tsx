@@ -33,6 +33,7 @@ function LoginHeroImage({ src }: { src: string }) {
   );
 }
 
+// An empty title, text or footer of the panel means none; a missing one means the default.
 export function AuthPageLayout({ boot, theme, onToggleTheme, onLocale, children }: AuthPageProps & { children: ReactNode }) {
   const t = useText();
   const loginHero = boot.panel.brand.login_hero;
@@ -40,7 +41,8 @@ export function AuthPageLayout({ boot, theme, onToggleTheme, onLocale, children 
   const defaultChromeColor = resolvePaletteColors(panelAppearanceDefaults(boot.panel).palette, boot.panel.brand).chrome;
   return (
     <AuthLayout
-      area={boot.panel.area === "staff" ? "nhan-vien" : "khach"}
+      // The area only draws the staff badge here.
+      area={boot.panel.area === "staff" && !boot.panel.hide_staff_badge ? "nhan-vien" : "khach"}
       brand={{ logo: <PanelLogo brand={boot.panel.brand} />, name: boot.panel.brand.name }}
       hero={
         <AuthHero
@@ -60,19 +62,19 @@ export function AuthPageLayout({ boot, theme, onToggleTheme, onLocale, children 
                 ? boot.panel.brand.name
                 : t.loginHeroLabel
           }
-          title={loginHero ? loginHero.title || t.loginHeroTitle : t.loginHeroTitle}
-          text={loginHero ? loginHero.text || t.loginHeroText : t.loginHeroText}
+          title={loginHero?.title ?? t.loginHeroTitle}
+          text={loginHero?.text ?? t.loginHeroText}
         />
       }
       actions={
         <>
-          <LangSwitch onChange={onLocale} className="max-sm:hidden" />
+          {!boot.panel.single_locale && <LangSwitch onChange={onLocale} className="max-sm:hidden" />}
           <IconButton label={t.themeToggle} onClick={onToggleTheme}>
             <DuoIcon name={theme === "dark" ? "sun" : "moon"} className="size-5" />
           </IconButton>
         </>
       }
-      foot={t.loginFoot}
+      foot={boot.panel.brand.login_footer ?? t.loginFoot}
     >
       {children}
     </AuthLayout>

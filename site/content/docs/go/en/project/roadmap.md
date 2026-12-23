@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf go/v0.2.0 to go/v0.4.0 milestones and planned capabilities after go/v0.4.0, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf go/v0.2.0 to go/v0.4.1 milestones and planned capabilities after go/v0.4.1, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.4.0` (synchronized with Rust `v0.4.0` and PHP `v0.4.0`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.4.1` (synchronized with Rust `v0.4.1` and PHP `v0.4.1`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.4.1 {#shipped-in-0-4-1}
+
+- **Tables:** `ToggleColumn.Editable()` saves a switch pressed in the table, `BadgeColumn.Plain()` shows a label as plain text, and date filters can be relative to today. Names in wide tables keep a readable width. Schema `v1.22`; the other additions of `0.4.1` are in the Rust version. (`CHANGELOG.md`)
 
 ## Shipped in go/v0.4.0 {#shipped-in-0-4-0}
 

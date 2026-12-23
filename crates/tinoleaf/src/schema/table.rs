@@ -45,6 +45,8 @@ pub enum EditableCellKind {
     Number,
     Money,
     Select,
+    /// A switch, saved as soon as it is pressed (`schema/v1` 1.22).
+    Toggle,
 }
 
 /// Inline cell editing specification on a table column, derived from the matching form field.
@@ -93,8 +95,9 @@ impl Column {
             ColumnKind::Text { editable, .. }
             | ColumnKind::Number { editable, .. }
             | ColumnKind::Money { editable, .. }
-            | ColumnKind::Badge { editable, .. } => editable.as_ref(),
-            ColumnKind::Toggle | ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
+            | ColumnKind::Badge { editable, .. }
+            | ColumnKind::Toggle { editable } => editable.as_ref(),
+            ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
         }
     }
 
@@ -103,8 +106,9 @@ impl Column {
             ColumnKind::Text { editable, .. }
             | ColumnKind::Number { editable, .. }
             | ColumnKind::Money { editable, .. }
-            | ColumnKind::Badge { editable, .. } => Some(editable),
-            ColumnKind::Toggle | ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
+            | ColumnKind::Badge { editable, .. }
+            | ColumnKind::Toggle { editable } => Some(editable),
+            ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
         }
     }
 
@@ -115,7 +119,7 @@ impl Column {
             ColumnKind::Number { summaries, .. } | ColumnKind::Money { summaries, .. } => summaries,
             ColumnKind::Text { .. }
             | ColumnKind::Badge { .. }
-            | ColumnKind::Toggle
+            | ColumnKind::Toggle { .. }
             | ColumnKind::Date { .. }
             | ColumnKind::Image { .. } => &[],
         }
@@ -182,9 +186,19 @@ pub enum ColumnKind {
         options: Vec<BadgeOption>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         editable: Option<EditableCellSpec>,
+        /// Show the label as plain text instead of a colored badge (`schema/v1` 1.22); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        plain: bool,
     },
-    /// Shows a boolean; not editable in the row.
-    Toggle,
+    /// Shows a boolean as a switch, which the user can press on the rows that `editable` allows.
+    Toggle {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        editable: Option<EditableCellSpec>,
+    },
     Date {
         format: DateFormat,
         /// Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (`schema/v1` 1.19); omitted when false.
@@ -304,6 +318,14 @@ pub enum FilterRuleOp {
     Between,
     IsEmpty,
     IsNotEmpty,
+    /// Date fields: today in the panel's timezone (`schema/v1` 1.22).
+    Today,
+    /// Date fields: before today (`schema/v1` 1.22).
+    Past,
+    /// Date fields: today or later (`schema/v1` 1.22).
+    Upcoming,
+    /// Date fields: from today to `value` days later (`schema/v1` 1.22).
+    NextDays,
 }
 
 /// One field offered by a table's sentence-based advanced filter builder.
@@ -439,7 +461,7 @@ pub struct TablePreferencePayload {
 }
 
 /// One developer-defined preset tab in a table's shortcuts bar (`schema/v1` 1.16).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TableTabSpec {
     pub slug: String,
@@ -460,6 +482,10 @@ pub struct TableTabSpec {
         deserialize_with = "deserialize_const_true"
     )]
     pub is_all: bool,
+    /// Order of the rows while the tab is open and the user has not sorted, instead of `Table.default_sort`
+    /// (`schema/v1` 1.22).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_sort: Option<Sort>,
 }
 
 /// Capability flags for user-saved shortcuts on `Table.saved_views` (`schema/v1` 1.16).
@@ -568,4 +594,15 @@ pub struct Table {
         skip_serializing_if = "is_false"
     )]
     pub quick_view: bool,
+    /// The server searches the table its own way: show the search box although no column is `searchable`
+    /// (`schema/v1` 1.22); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub searchable: bool,
+    /// Text shown in the empty search box (`schema/v1` 1.22); `None` lists the searchable columns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_placeholder: Option<String>,
 }

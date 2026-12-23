@@ -165,20 +165,25 @@ fn panel_check_rejects_invalid_v1_13_configurations_and_accepts_bounds() {
             "login_hero label must be 1 to 40 characters",
         ),
         (
-            base().login_hero(LoginHero::new("/anh/hero.svg").title("")),
-            "login_hero title must be 1 to 120 characters",
+            base().login_hero(LoginHero::new("/anh/hero.svg").title(" ")),
+            "login_hero title must be empty (no title) or 1 to 120 characters",
         ),
         (
             base().login_hero(LoginHero::new("/anh/hero.svg").title("đ".repeat(121))),
-            "login_hero title must be 1 to 120 characters",
+            "login_hero title must be empty (no title) or 1 to 120 characters",
         ),
         (
             base().login_hero(LoginHero::new("/anh/hero.svg").text("\n")),
-            "login_hero text must be 1 to 240 characters",
+            "login_hero text must be empty (no text) or 1 to 240 characters",
         ),
         (
             base().login_hero(LoginHero::new("/anh/hero.svg").text("đ".repeat(241))),
-            "login_hero text must be 1 to 240 characters",
+            "login_hero text must be empty (no text) or 1 to 240 characters",
+        ),
+        (base().login_footer(Some(" ")), "login_footer must be `None`"),
+        (
+            base().login_footer(Some(&"đ".repeat(201))),
+            "login_footer must be `None`",
         ),
         (
             base().context_picker(ContextPicker::new("  ", "/quan-ly/_don-vi")),
@@ -214,4 +219,34 @@ fn panel_check_rejects_invalid_v1_13_configurations_and_accepts_bounds() {
         .context_picker(ContextPicker::new("đ".repeat(40), "/quan-ly/_don-vi-lam-viec"))
         .check()
         .expect("valid v1.13 panel at max character bounds must pass check()");
+}
+
+fn app_without_sign_in_texts() -> Application {
+    let provider = TinoleafServiceProvider::<TestRenderer>::new().panel(|| {
+        Panel::make("admin")
+            .staff_area()
+            .hide_staff_badge()
+            .single_locale()
+            .login_hero(LoginHero::new("/anh/hero.svg").title("").text(""))
+            .login_footer(None)
+            .access(can_use_panel)
+            .resource::<CategoryResource>()
+    });
+    configure_with(provider).create()
+}
+
+/// `schema/v1` 1.22: the panel may drop the default line and the default hero copy, not only replace them.
+#[laravel::test(app = app_without_sign_in_texts)]
+async fn boot_says_which_sign_in_texts_are_dropped(app: Application) {
+    let boot = extract_boot_json(&app.get("/admin/login").await.text());
+    assert_schema("Boot", &boot);
+    let brand = &boot["panel"]["brand"];
+    assert_eq!(brand["login_footer"], "");
+    assert_eq!(
+        brand["login_hero"],
+        json!({ "image_url": "/anh/hero.svg", "title": "", "text": "" })
+    );
+    assert_eq!(boot["panel"]["area"], "staff");
+    assert_eq!(boot["panel"]["hide_staff_badge"], true);
+    assert_eq!(boot["panel"]["single_locale"], true);
 }

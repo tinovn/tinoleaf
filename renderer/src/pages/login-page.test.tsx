@@ -93,6 +93,27 @@ describe("login page", () => {
     });
   });
 
+  it.each([
+    ["the dashboard", null, [""]],
+    ["the home page of the user", "products", ["", "products"]],
+  ])("asks for _me once and for each page once after signing in to %s", async (_, home, pages) => {
+    const user = userEvent.setup();
+    const { router, sent } = renderPanel("/admin/login", [
+      login(() => new Response(null, { status: 204 })),
+      ({ url }) =>
+        home && url.pathname === "/admin/_schema" && url.searchParams.get("page") === ""
+          ? json({ ...(fixture("page.home-redirect") as object), redirect: home })
+          : undefined,
+    ]);
+    await signIn(user);
+    await screen.findByRole("button", { name: /Tài khoản/ });
+    await waitFor(() => expect(router.current()).toBe(home ? `/admin/${home}` : "/admin"));
+    await screen.findByRole("heading", { level: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(sent("GET", "_schema").map(({ url }) => url.searchParams.get("page"))).toEqual(pages);
+    expect(sent("GET", "_me")).toHaveLength(1);
+  });
+
   it("a demo panel starts empty and lists its accounts as cards under the sign-in button", () => {
     const demo = fixture("boot.demo") as Boot;
     renderPanel("/admin/login", [], { ...demo, panel: { ...demo.panel, path: "/admin" } });
@@ -368,6 +389,23 @@ describe("login page", () => {
     expect(hero.textContent).toContain("Tiếng Việt trước, tiền tính bằng đồng, tìm không cần dấu.");
   });
 
+  it("drops the hero's title and text, and the footer, when the panel sends them empty", () => {
+    const withBrand = (brand: Partial<Boot["panel"]["brand"]>): Boot => ({
+      ...boot,
+      panel: { ...boot.panel, brand: { ...boot.panel.brand, ...brand } },
+    });
+    const image_url = "/anh/dang-nhap.svg";
+    const { unmount } = renderPanel("/admin/login", [], withBrand({ login_hero: { image_url }, login_footer: "© Tiệm bánh Lá" }));
+    expect(within(screen.getByRole("complementary")).getByRole("heading")).toBeTruthy();
+    expect(screen.getByText("© Tiệm bánh Lá")).toBeTruthy();
+    expect(screen.queryByText(/dựng bằng Tinoleaf/)).toBeNull();
+    unmount();
+
+    renderPanel("/admin/login", [], withBrand({ login_hero: { image_url, title: "", text: "" }, login_footer: "" }));
+    expect(screen.getByRole("complementary").textContent).toBe("");
+    expect(screen.queryByText(/dựng bằng Tinoleaf/)).toBeNull();
+  });
+
   it("leaves the hero image frame empty when login_hero image fails to load or is off-origin", () => {
     const compactBoot = fixture("boot.shop-compact") as Boot;
     const first = renderPanel("/admin/login", [], compactBoot);
@@ -490,6 +528,17 @@ describe("two-step sign-in", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Thử lại sau 5 phút.");
     expect(screen.getByLabelText("Mật khẩu")).toBeTruthy();
     expect(screen.queryByRole("list", { name: /bước/i })).toBeNull();
+  });
+
+  it("has no staff badge with hide_staff_badge, and no language switch in a panel of one language", () => {
+    const panel = { ...boot.panel, area: "staff" as const };
+    const { unmount } = renderPanel("/admin/login", [], { ...boot, panel });
+    expect(screen.getByText("NHÂN VIÊN")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "English" })).toBeTruthy();
+    unmount();
+    renderPanel("/admin/login", [], { ...boot, panel: { ...panel, hide_staff_badge: true, single_locale: true } });
+    expect(screen.queryByText("NHÂN VIÊN")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "English" })).toBeNull();
   });
 
   it("a staff panel shows the staff badge on the sign-in page", () => {

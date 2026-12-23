@@ -20,5 +20,7 @@ final readonly class Brand implements JsonSerializable
         #[ValueKind('const_true')]
         public bool $login_scene = false,
         public ?LoginHero $login_hero = null,
+        /** Line at the bottom of the sign-in pages (schema/v1 1.22): null is the default line, '' none. */
+        public ?string $login_footer = null,
     ) {}
 }

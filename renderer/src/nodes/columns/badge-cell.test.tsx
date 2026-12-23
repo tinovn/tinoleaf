@@ -61,3 +61,11 @@ it("renders nothing for an empty value", () => {
   expect(draw(undefined).firstChild).toBeNull();
   expect(draw("").firstChild).toBeNull();
 });
+
+it("plain shows the label, or the value without an option, and no badge", () => {
+  for (const [value, text] of [["paid", "Đã thanh toán"], ["archived", "archived"]]) {
+    const { container } = render(<BadgeCell column={{ ...column, plain: true }} value={value} row={row} ctx={ctx} />);
+    expect(container.textContent).toBe(text);
+    expect(container.children).toHaveLength(0);
+  }
+});

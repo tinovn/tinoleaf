@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use laravel::auth::{Auth, Authenticatable};
+use laravel::db::Builder;
 use laravel::model::Model;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -11,6 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::column::Relation;
 use crate::panel::Panel;
+use crate::resource::Resource;
 
 pub(crate) async fn current_user<U: Authenticatable>(auth: &Auth<U>) -> laravel::Result<U> {
     auth.user()
@@ -81,6 +83,26 @@ pub(crate) async fn transaction<M: Model, T>(work: impl AsyncFnOnce() -> laravel
         None => laravel::db::default_connection()?,
     };
     connection.transaction(async move |_| work().await).await
+}
+
+/// Runs `work`, the part of a request that calls the write functions of `R` or an action handler: in one
+/// [`transaction`], or with no transaction open when [`Resource::TRANSACTIONAL`] is `false`.
+pub(crate) async fn writing<R: Resource, T>(work: impl AsyncFnOnce() -> laravel::Result<T>) -> laravel::Result<T> {
+    if R::TRANSACTIONAL {
+        transaction::<R::Model, T>(work).await
+    } else {
+        work().await
+    }
+}
+
+/// `query`, locking the rows it reads until the transaction ends. Without a transaction there is nothing to
+/// hold a lock, so `query` is returned as it is.
+pub(crate) fn locked<R: Resource>(query: Builder<R::Model>) -> Builder<R::Model> {
+    if R::TRANSACTIONAL {
+        query.lock_for_update()
+    } else {
+        query
+    }
 }
 
 #[cfg(test)]

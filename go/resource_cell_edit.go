@@ -309,6 +309,12 @@ func validateCellScalar(
 			return nil, cellSingleFieldError(colName, textRepeaterExpectedString.in(locale))
 		}
 
+	case schema.EditableCellToggle:
+		if kind := raw.Kind(); kind != 't' && kind != 'f' {
+			return nil, cellSingleFieldError(colName, textRepeaterExpectedBool.in(locale))
+		}
+		return raw, nil
+
 	case schema.EditableCellSelect:
 		switch raw.Kind() {
 		case 'n':

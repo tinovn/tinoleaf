@@ -51,5 +51,10 @@ final readonly class Table implements JsonSerializable
         public ?SavedViewsCapability $saved_views = null,
         #[ValueKind('const_true')]
         public bool $quick_view = false,
+        /** The server searches the table its own way (schema/v1 1.22). */
+        #[ValueKind('const_true')]
+        public bool $searchable = false,
+        /** Text of the empty search box (schema/v1 1.22). */
+        public ?string $search_placeholder = null,
     ) {}
 }

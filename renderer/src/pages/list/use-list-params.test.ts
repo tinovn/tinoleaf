@@ -253,6 +253,10 @@ describe("DateRangeFilter and FilterQuery (?rules=)", () => {
       JSON.stringify({ match: "all", rules: [{ field: "total", op: "between", value: 500, value_to: 100 }] }),
       JSON.stringify({ match: "all", rules: [{ field: "placed_at", op: "eq", value: "2026-02-30" }] }),
       JSON.stringify({ match: "all", rules: [{ field: "status", op: "eq", value: "bogus" }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "placed_at", op: "next_days", value: 0 }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "placed_at", op: "next_days", value: 3651 }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "placed_at", op: "today", value: "2026-12-24" }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "total", op: "past" }] }),
       JSON.stringify({
         match: "all",
         rules: Array.from({ length: 11 }, () => ({ field: "note", op: "is_empty" })),
@@ -342,6 +346,51 @@ describe("preset tabs & saved views URL + baseline helpers (schema 1.16)", () =>
     expect(backToAll.q).toBe("");
     expect(backToAll.rules).toBeUndefined();
     expect(isListStateDirtyFromBaseline(backToAll, shortcutsTable, undefined)).toBe(false);
+  });
+});
+
+describe("the order of a tab (schema 1.22)", () => {
+  const tabbed: Table = {
+    ...table,
+    tabs: [
+      { slug: "all", label: "Tất cả", is_all: true },
+      { slug: "cheap", label: "Rẻ trước", default_sort: { column: "price", direction: "asc" } },
+      { slug: "low", label: "Sắp hết", default_sort: { column: "stock", direction: "asc" } },
+    ],
+    default_tab: "all",
+  };
+
+  it("sorts by the open tab until the user sorts, and keeps that order out of the URL", () => {
+    const all = read("", tabbed);
+    expect(all.sort).toEqual({ key: "name", dir: "asc" });
+    const cheap = selectPresetTab(all, tabbed, "cheap");
+    expect(cheap.sort).toEqual({ key: "price", dir: "asc" });
+    expect(writeListState(cheap, tabbed).toString()).toBe("tab=cheap");
+    expect(read("tab=cheap", tabbed).sort).toEqual({ key: "price", dir: "asc" });
+    expect(isListStateDirtyFromBaseline(cheap, tabbed, undefined)).toBe(false);
+    expect(selectPresetTab(cheap, tabbed, "all").sort).toEqual({ key: "name", dir: "asc" });
+  });
+
+  it("keeps the column the user clicked, in the URL and on the next tab", () => {
+    const clicked = { ...read("tab=cheap", tabbed), sort: { key: "name", dir: "asc" as const } };
+    expect(writeListState(clicked, tabbed).toString()).toBe("tab=cheap&sort=name&dir=asc");
+    expect(read("tab=cheap&sort=name&dir=asc", tabbed).sort).toEqual({ key: "name", dir: "asc" });
+    expect(toRowsParams(clicked, tabbed)).toMatchObject({ tab: "cheap", sort: "name", dir: "asc" });
+    const reversed = { ...clicked, sort: { key: "price", dir: "desc" as const } };
+    expect(selectPresetTab(reversed, tabbed, "all").sort).toEqual({ key: "price", dir: "desc" });
+  });
+
+  it("saves and restores a view against the order of its tab", () => {
+    const cheap = read("tab=cheap", tabbed);
+    expect(listStateToSavedViewState(cheap, tabbed)).not.toHaveProperty("sort");
+    const view: SavedViewItem = { id: "1", name: "Rẻ", is_shared: false, can_manage: true, state: { tab: "cheap" } };
+    expect(applySavedViewState(read("", tabbed), tabbed, view).sort).toEqual({ key: "price", dir: "asc" });
+  });
+
+  it("leaves an order by a column without a header arrow to the server", () => {
+    const low = read("tab=low", tabbed);
+    expect(low.sort).toEqual({ key: "stock", dir: "asc" });
+    expect(toRowsParams(low, tabbed)).toMatchObject({ tab: "low", sort: undefined, dir: undefined });
   });
 });
 

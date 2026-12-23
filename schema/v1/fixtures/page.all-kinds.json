@@ -139,7 +139,10 @@
       {
         "type": "toggle",
         "name": "enabled",
-        "label": "Enabled"
+        "label": "Enabled",
+        "editable": {
+          "kind": "toggle"
+        }
       },
       {
         "type": "date",
@@ -367,14 +370,20 @@
         "label": "Active",
         "icon": "check",
         "badge": true,
-        "badge_color": "success"
+        "badge_color": "success",
+        "default_sort": {
+          "column": "due_on",
+          "direction": "asc"
+        }
       }
     ],
     "default_tab": "all",
     "saved_views": {
       "can_share": true
     },
-    "quick_view": true
+    "quick_view": true,
+    "searchable": true,
+    "search_placeholder": "Search items"
   },
   "form": {
     "sections": [

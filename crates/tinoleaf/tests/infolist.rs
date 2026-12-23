@@ -106,6 +106,16 @@ fn new_entries_take_their_label_from_the_column_name() {
         json!({"type": "money", "name": "total", "label": "Total", "currency": "VND"})
     );
     assert_eq!(
+        entry(
+            BadgeEntry::make(Order::status)
+                .option("new", "Mới", Color::Neutral)
+                .plain()
+        ),
+        json!({"type": "badge", "name": "status", "label": "Status", "plain": true, "options": [
+            {"value": "new", "label": "Mới", "color": "neutral"}
+        ]})
+    );
+    assert_eq!(
         entry(BadgeEntry::make(Order::status)),
         json!({"type": "badge", "name": "status", "label": "Status", "options": []})
     );

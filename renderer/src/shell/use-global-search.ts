@@ -12,6 +12,7 @@ import { DUO, type DuoIconName, type SearchOption, type TopbarSearch } from "../
 import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { retryAfterText, useText } from "../i18n";
+import { isSearchableTable } from "../pages/list/use-list-params";
 import { pageHref, safeNext, useRouter, type Route } from "../router";
 import type { GlobalSearchHit, NavGroup, NavItem, Page } from "../schema";
 
@@ -34,7 +35,7 @@ function asDuoIcon(name: string | undefined): DuoIconName | undefined {
 }
 
 function tableHasSearch(page: Page | undefined): boolean {
-  return Boolean(page?.page.kind === "list" && page.table?.columns.some((c) => c.searchable));
+  return Boolean(page?.page.kind === "list" && page.table && isSearchableTable(page.table));
 }
 
 function isResourcePage(page: string): boolean {

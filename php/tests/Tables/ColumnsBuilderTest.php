@@ -9,6 +9,7 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
+use Tinoleaf\Infolists\Entries\BadgeEntry;
 use Tinoleaf\Schema\BadgeOption;
 use Tinoleaf\Schema\Breakpoint;
 use Tinoleaf\Schema\Choice;
@@ -185,6 +186,20 @@ final class ColumnsBuilderTest extends TestCase
             'currency' => 'VND',
             'decimals' => 0,
         ], $this->decode($moneyZeroDecimals));
+
+        $plain = [
+            'type' => 'badge',
+            'name' => 'state',
+            'label' => 'State',
+            'options' => [['value' => 'on', 'label' => 'On', 'color' => 'neutral']],
+            'plain' => true,
+        ];
+        $plainColumn = Json::encode(BadgeColumn::make('state')->option('on', 'On', Color::Neutral)->plain()->toSchema());
+        JsonSchema::assert('BadgeColumn', $plainColumn);
+        $this->assertSame($plain, $this->decode($plainColumn));
+        $plainEntry = Json::encode(BadgeEntry::make('state')->option('on', 'On', Color::Neutral)->plain()->toSchema());
+        JsonSchema::assert('BadgeEntry', $plainEntry);
+        $this->assertSame($plain, $this->decode($plainEntry));
 
         // BadgeColumn with no options marshals empty array (checked by PanelChecker at boot).
         $badgeEmpty = Json::encode(BadgeColumn::make('owner_id')->toSchema());

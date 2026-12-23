@@ -14,6 +14,8 @@ final class BadgeEntry extends Entry
     /** @var list<BadgeOption> */
     private array $options = [];
 
+    private bool $plain = false;
+
     public static function make(string $column): self
     {
         return new self($column);
@@ -45,6 +47,17 @@ final class BadgeEntry extends Entry
         return $this;
     }
 
+    /**
+     * Shows the label as plain text, without the badge and its color (`schema/v1` 1.22): for kinds, groups and
+     * cycles, which are not a status. The colors of the options are not used.
+     */
+    public function plain(): self
+    {
+        $this->plain = true;
+
+        return $this;
+    }
+
     /** @return list<BadgeOption> */
     public function getOptions(): array
     {
@@ -58,6 +71,7 @@ final class BadgeEntry extends Entry
             label: $this->resolvedLabel(),
             options: $this->options,
             span: $this->span,
+            plain: $this->plain,
         );
     }
 }

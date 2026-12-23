@@ -18,9 +18,9 @@ Tinoleaf for [Laravel Go](https://go.laravel.com) (`github.com/tinovn/tinoleaf/g
 - **Deny-by-default generators:** `tinoleaf:install` and `make:tinoleaf-resource` never overwrite files, omit sensitive fields, and generate `auth.Allow(false)` policies until you edit them.
 - **Static single binary:** `go:embed dist` packages the renderer inside your Go binary (`CGO_ENABLED=0` compatible), requiring no Node.js runtime on servers.
 
-## Support matrix in go/v0.4.0 {#support-matrix}
+## Support matrix in go/v0.4.1 {#support-matrix}
 
-| Requirement | Supported in go/v0.4.0 | Verification |
+| Requirement | Supported in go/v0.4.1 | Verification |
 | --- | --- | --- |
 | Laravel Go | `go.laravel.com v0.3.0` | Tested on `v0.3.0` |
 | Go | `1.27` | Tested on `1.27.1` (uses Go 1.27 generic methods) |
@@ -32,7 +32,7 @@ Tinoleaf for [Laravel Go](https://go.laravel.com) (`github.com/tinovn/tinoleaf/g
 
 ## How a panel fits together {#how-it-fits-together}
 
-1. Add the public Go module with `go get github.com/tinovn/tinoleaf/go@v0.4.0`.
+1. Add the public Go module with `go get github.com/tinovn/tinoleaf/go@v0.4.1`.
 2. Register `tinoleaf.New(...)` in `bootstrap/app.go` (plus `_ "github.com/tinovn/tinoleaf/go/sqlitefold"` on SQLite) and run `go run . tinoleaf:install`.
 3. Generate resources from your models with `go run . make:tinoleaf-resource Product --generate` and edit `policies/`.
 4. Create an administrator with `go run . make:tinoleaf-user` and open `/admin`.
