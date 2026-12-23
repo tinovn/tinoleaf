@@ -12,6 +12,7 @@ import { ensureLocaleLoaded, isLocaleLoaded } from "./i18n/registry";
 import { readStoredLocale } from "./i18n/use-locale";
 import { createRouter, goToLogin, parseRoute } from "./router";
 import { parseBoot, type Boot, type Me } from "./schema";
+import type { HostSearch } from "./shell/use-global-search";
 import { applyTheme, initialTheme } from "./shell/use-theme";
 import { applyAppearance, isAuthRoute, readStoredAppearance, resolveAppearance } from "./theme/appearance";
 
@@ -22,6 +23,8 @@ export interface MountOptions {
   topbarEnd?: ReactNode;
   /** Always on screen while signed in, kept across pages (incoming call, floating messages). */
   overlays?: ReactNode;
+  /** Search of the application: the top bar box shows on every page and lists its results after the menu matches. */
+  search?: HostSearch;
   /** A user is known: after signing in, or when the page opens on a live session. Once per session. */
   onSignedIn?: (me: Me) => void;
   /** The session is over: signed out, or it expired and the login page opened. */
@@ -49,6 +52,7 @@ function render(root: HTMLElement, boot: Boot, options: MountOptions) {
         blocks={options.blocks}
         topbarEnd={options.topbarEnd}
         overlays={options.overlays}
+        search={options.search}
       />
     </StrictMode>,
   );

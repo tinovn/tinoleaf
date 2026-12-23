@@ -15,6 +15,7 @@ import { LoginPage } from "./pages/login-page";
 import { ResetPasswordPage } from "./pages/reset-password-page";
 import { SchemaPage } from "./pages/schema-page";
 import { PanelShell } from "./shell/panel-shell";
+import type { HostSearch } from "./shell/use-global-search";
 import { useTheme } from "./shell/use-theme";
 import { isAuthRoute, useAppearance } from "./theme/appearance";
 import { pageIdOf, parseRoute, RouterContext, useLocation, type Router } from "./router";
@@ -31,6 +32,7 @@ export interface AppProps {
   blocks?: AppBlocks;
   topbarEnd?: ReactNode;
   overlays?: ReactNode;
+  search?: HostSearch;
 }
 
 const NO_BLOCKS: AppBlocks = {};
@@ -51,7 +53,7 @@ function LocaleLoadErrorToast({ count }: { count: number }) {
   return null;
 }
 
-export function App({ boot, router, api, queryClient, blocks = NO_BLOCKS, topbarEnd, overlays }: AppProps) {
+export function App({ boot, router, api, queryClient, blocks = NO_BLOCKS, topbarEnd, overlays, search }: AppProps) {
   const location = useLocation(router);
   const route = parseRoute(location.pathname, boot.panel.path, boot.password_reset === true);
   const link = useMemo(() => createRouterLink(router), [router]);
@@ -106,6 +108,7 @@ export function App({ boot, router, api, queryClient, blocks = NO_BLOCKS, topbar
                     appearance={appearance}
                     topbarEnd={topbarEnd}
                     overlays={overlays}
+                    search={search}
                   >
                     <AppBlocksContext.Provider value={blocks}>
                       {pageId === null ? <NotFoundState /> : <SchemaPage key={pageId} pageId={pageId} />}

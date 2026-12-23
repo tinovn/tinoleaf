@@ -3,9 +3,11 @@
 import { mount } from '@tinoleaf/renderer';
 import '@tinoleaf/renderer/styles.css';
 import { lazy } from 'react';
+import { searchOrders } from './search-orders';
 
 mount({
     blocks: {
         'shop.demo': lazy(() => import('./shift-note')),
     },
+    search: { placeholder: 'Tìm đơn hàng theo mã, tên khách', load: searchOrders },
 });

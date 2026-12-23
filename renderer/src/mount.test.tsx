@@ -88,6 +88,11 @@ describe("mount", () => {
     expect(await screen.findByText("Khối của ứng dụng")).toBeTruthy();
   });
 
+  it("shows the search box of the application", async () => {
+    start("/admin", { search: { placeholder: "Tìm khách", load: () => Promise.resolve([]) } });
+    await waitFor(() => expect(document.querySelector('[aria-keyshortcuts="Meta+K Control+K"]')?.textContent).toContain("Tìm khách"));
+  });
+
   it("puts topbarEnd right before the account button", async () => {
     start("/admin", { topbarEnd: <button type="button">Vào ca</button> });
     const extra = await screen.findByRole("button", { name: "Vào ca" });

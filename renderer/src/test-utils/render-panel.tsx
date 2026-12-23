@@ -60,7 +60,7 @@ export function renderPanel(
   path: string,
   routes: Route[] = [],
   panelBoot: Boot = boot,
-  host: Pick<AppProps, "blocks" | "topbarEnd" | "overlays"> = {},
+  host: Pick<AppProps, "blocks" | "topbarEnd" | "overlays" | "search"> = {},
 ) {
   window.history.replaceState(null, "", path);
   const requests: SentRequest[] = [];

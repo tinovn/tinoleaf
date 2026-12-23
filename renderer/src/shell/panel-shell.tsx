@@ -1,6 +1,6 @@
 // Frame of every signed-in page (design: showcase tinoleaf frame): tino-ui AppFrame + Sidebar + Topbar. The menu
 // comes from `navigation` of the current page's schema (the last one stays while the next page loads); the open
-// item follows the route. The top bar shows global search (`⌘K`) only when `page.global_search` is present, along with
+// item follows the route. The top bar shows global search (`⌘K`) only when `page.global_search` or `mount({ search })` is present, along with
 // language and theme switches, and the account menu with the language group and sign-out. The sidebar collapses (kept
 // in localStorage) and is a drawer at ≤ 1024 px (tino-ui). A staff panel (`panel.area = "staff"`) uses the staff frame
 // (design system docs/dung-trong-app.md §5): staff badge, environment chip, roles in the account menu. A panel with a
@@ -36,7 +36,7 @@ import { isFullPage } from "./page-layout";
 import { PanelContext } from "./panel-context";
 import { PanelSwitcher } from "./panel-switcher";
 import { setNavigationRefresher, withNavigationOf } from "./refresh-navigation";
-import { useGlobalSearch } from "./use-global-search";
+import { useGlobalSearch, type HostSearch } from "./use-global-search";
 import type { Theme, ThemeMode } from "./use-theme";
 import type { AppearanceController } from "../theme/appearance";
 import { LazyOverlay } from "../lazy/lazy-boundary";
@@ -117,6 +117,7 @@ export interface PanelShellProps {
   /** Host application parts, drawn once the user is known (MountOptions). */
   topbarEnd?: ReactNode;
   overlays?: ReactNode;
+  search?: HostSearch;
   children: ReactNode;
 }
 
@@ -133,6 +134,7 @@ export function PanelShell({
   appearance,
   topbarEnd,
   overlays,
+  search,
   children,
 }: PanelShellProps) {
   const t = useText();
@@ -158,6 +160,7 @@ export function PanelShell({
     route,
     pathname,
     page: schema.data,
+    host: search,
   });
 
   useEffect(() => {
