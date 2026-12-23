@@ -21,9 +21,8 @@
     "types": ["vite/client", "node"],
     "paths": {
       "@tino/ui": ["../renderer/src/tino-ui/index.ts"],
-      "@renderer/*": ["../renderer/src/*"],
-      "@schema/*": ["../schema/v1/*"]
+      "@renderer/*": ["../renderer/src/*"]
     }
   },
-  "include": ["src", "scripts", "e2e", "vite.config.ts", "../schema/v1/types.gen.ts"]
+  "include": ["src", "scripts", "e2e", "vite.config.ts"]
 }

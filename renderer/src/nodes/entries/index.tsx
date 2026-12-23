@@ -1,6 +1,7 @@
-// Registry of read-only infolist entry nodes (8 types of schema v1.7). Unknown entry types from a newer server
+// Registry of read-only infolist entry nodes (8 types of schema v1.7, `app` of 1.21). Unknown entry types from a newer server
 // degrade to UnsupportedNode while the rest of the view page renders normally.
 import { isKnownEntry, type Entry, type Scalar, type UnknownNode } from "../../schema";
+import { AppBlock } from "../../pages/custom/app-block";
 import { UnsupportedNode } from "../unsupported-node";
 import { BadgeEntryView } from "./badge-entry";
 import { BooleanEntryView } from "./boolean-entry";
@@ -52,5 +53,16 @@ export function EntryNode({ entry, value, ctx }: EntryNodeProps) {
       return <ImageEntryView entry={entry} value={value} ctx={ctx} />;
     case "json":
       return <JsonEntryView entry={entry} value={asScalar(value)} ctx={ctx} />;
+    case "app":
+      if (!ctx.page) return <UnsupportedNode type={entry.component} where="app component" />;
+      return (
+        <AppBlock
+          // The quick-view drawer steps through records: each one gets its own instance.
+          key={ctx.recordKey}
+          component={entry.component}
+          props={ctx.appProps?.[entry.name] ?? {}}
+          page={ctx.page}
+        />
+      );
   }
 }

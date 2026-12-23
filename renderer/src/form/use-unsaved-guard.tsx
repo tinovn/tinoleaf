@@ -307,8 +307,9 @@ export function useUnsavedGuard({
   const handleDiscardAndSignIn = useCallback(() => {
     bypassLeaveGuard();
     abortAllUploads?.();
+    api.endSession();
     goToLogin(router, panel.path);
-  }, [abortAllUploads, bypassLeaveGuard, panel.path, router]);
+  }, [abortAllUploads, api, bypassLeaveGuard, panel.path, router]);
 
   const handleReloadPage = useCallback(() => {
     bypassLeaveGuard();

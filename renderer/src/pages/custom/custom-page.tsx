@@ -1,6 +1,8 @@
 // Standalone custom page (`page.kind === "custom"`, schema v1.14):
 // - Optional cluster breadcrumbs, PageHeader (title, description, custom header actions + ActionDialog),
-//   and PageGrid rendering `widgets`, `table`, and `form` blocks in declaration order.
+//   and PageGrid rendering `widgets`, `table`, `form`, and `app` blocks in declaration order.
+// - `layout: "full"` (schema v1.21): only the blocks, filling the frame under the top bar. Header actions are not drawn.
+import type { ReactNode } from "react";
 import { Breadcrumbs, Button, EmptyState, PageGrid, PageHeader, cx } from "../../tino-ui";
 import { ActionDialog, actionIcon } from "../../actions/action-dialog";
 import { LinkActionButton } from "../../actions/link-action";
@@ -11,6 +13,7 @@ import { WidgetNode } from "../../nodes/widgets";
 import type { WidgetContext } from "../../nodes/widgets/widget-props";
 import { isSafeLinkUrl } from "../../router";
 import type {
+  CustomPageAppBlock,
   CustomPageBlock,
   CustomPageFormBlock,
   CustomPageTableBlock,
@@ -20,6 +23,8 @@ import type {
   Widget,
 } from "../../schema";
 import { clusterBreadcrumb, resourceNavIcon } from "../../shell/cluster-nav";
+import { isFullPage } from "../../shell/page-layout";
+import { AppBlock } from "./app-block";
 import { CustomFormBlock } from "./custom-form-block";
 import { CustomTableBlock } from "./custom-table-block";
 
@@ -63,6 +68,14 @@ function isFormBlock(block: CustomPageBlock | UnknownNode): block is CustomPageF
     block.type === "form" &&
     typeof (block as Partial<CustomPageFormBlock>).id === "string" &&
     typeof (block as Partial<CustomPageFormBlock>).form === "object"
+  );
+}
+
+function isAppBlock(block: CustomPageBlock | UnknownNode): block is CustomPageAppBlock {
+  return (
+    block.type === "app" &&
+    typeof (block as Partial<CustomPageAppBlock>).id === "string" &&
+    typeof (block as Partial<CustomPageAppBlock>).component === "string"
   );
 }
 
@@ -118,6 +131,61 @@ export function CustomPageView({ page, pageId }: CustomPageViewProps) {
   const blocks = (page.blocks ?? []) as ReadonlyArray<CustomPageBlock | UnknownNode>;
   const widgetCtx: WidgetContext = { locale, timezone, text: t, base: path };
   const breadcrumbs = clusterBreadcrumb(page);
+  const full = isFullPage(page);
+
+  /** One block without its place on the page, so both frames draw the same thing. */
+  const renderBlock = (block: CustomPageBlock | UnknownNode): ReactNode => {
+    if (isWidgetsBlock(block)) {
+      const widgets = block.widgets as ReadonlyArray<Widget | UnknownNode>;
+      const whole = computeWholeRows(widgets);
+      return (
+        <div className="space-y-3">
+          {block.title && (
+            <h2 className="text-base font-semibold tracking-[-0.01em] text-ink">{block.title}</h2>
+          )}
+          <div className="grid grid-cols-(--cols-split) items-stretch gap-6">
+            {widgets.map((widget, wi) => (
+              <section
+                key={`${String(widget.id)}:${wi}`}
+                aria-label={(widget as { title?: string }).title}
+                className={cx("flex h-full min-w-0 flex-col", whole[wi] && "col-span-full")}
+              >
+                <WidgetNode widget={widget} ctx={widgetCtx} />
+              </section>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    if (isTableBlock(block)) return <CustomTableBlock page={page} pageId={pageId} block={block} />;
+    if (isFormBlock(block)) return <CustomFormBlock page={page} pageId={pageId} block={block} />;
+    if (isAppBlock(block)) {
+      return <AppBlock component={block.component} props={block.props} page={page.page} full={full} />;
+    }
+    return <UnsupportedNode type={String(block.type)} where="block" />;
+  };
+  const blockKey = (block: CustomPageBlock | UnknownNode, index: number) =>
+    `${String(block.type)}:${String((block as { id?: unknown }).id)}:${index}`;
+
+  if (full) {
+    return (
+      <div className="absolute inset-0 flex flex-col overflow-y-auto">
+        <h1 className="sr-only">{page.page.title}</h1>
+        {blocks.map((block, index) => (
+          <div
+            key={blockKey(block, index)}
+            className={
+              isAppBlock(block)
+                ? cx("relative flex-1 overflow-auto", blocks.length > 1 ? "min-h-96" : "min-h-0")
+                : "shrink-0 p-(--page-pad)"
+            }
+          >
+            {renderBlock(block)}
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -131,54 +199,9 @@ export function CustomPageView({ page, pageId }: CustomPageViewProps) {
         </div>
       ) : (
         <PageGrid>
-          {blocks.map((block, index) => {
-            if (isWidgetsBlock(block)) {
-              const widgets = block.widgets as ReadonlyArray<Widget | UnknownNode>;
-              const whole = computeWholeRows(widgets);
-              return (
-                <PageGrid.Full key={`widgets:${block.id}:${index}`}>
-                  <div className="space-y-3">
-                    {block.title && (
-                      <h2 className="text-base font-semibold tracking-[-0.01em] text-ink">{block.title}</h2>
-                    )}
-                    <div className="grid grid-cols-(--cols-split) items-stretch gap-6">
-                      {widgets.map((widget, wi) => (
-                        <section
-                          key={`${String(widget.id)}:${wi}`}
-                          aria-label={(widget as { title?: string }).title}
-                          className={cx("flex h-full min-w-0 flex-col", whole[wi] && "col-span-full")}
-                        >
-                          <WidgetNode widget={widget} ctx={widgetCtx} />
-                        </section>
-                      ))}
-                    </div>
-                  </div>
-                </PageGrid.Full>
-              );
-            }
-
-            if (isTableBlock(block)) {
-              return (
-                <PageGrid.Full key={`table:${block.id}:${index}`}>
-                  <CustomTableBlock page={page} pageId={pageId} block={block} />
-                </PageGrid.Full>
-              );
-            }
-
-            if (isFormBlock(block)) {
-              return (
-                <PageGrid.Full key={`form:${block.id}:${index}`}>
-                  <CustomFormBlock page={page} pageId={pageId} block={block} />
-                </PageGrid.Full>
-              );
-            }
-
-            return (
-              <PageGrid.Full key={`unknown:${String(block.type)}:${index}`}>
-                <UnsupportedNode type={String(block.type)} where="block" />
-              </PageGrid.Full>
-            );
-          })}
+          {blocks.map((block, index) => (
+            <PageGrid.Full key={blockKey(block, index)}>{renderBlock(block)}</PageGrid.Full>
+          ))}
         </PageGrid>
       )}
       <ActionDialog

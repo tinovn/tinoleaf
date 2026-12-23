@@ -11,9 +11,10 @@ import type { ClusterNav, Page } from "../schema";
 
 const FALLBACK_CURRENT = "__cluster_current__";
 
-/** Leading breadcrumb entry for a page inside a cluster, pointing to the cluster root page. */
+/** Leading breadcrumb entry for a page inside a cluster, pointing to the cluster root page. None for tabs: the row
+ * above the page already says it. */
 export function clusterBreadcrumb(page: Page): Array<[string, string?]> {
-  if (!page.cluster) return [];
+  if (!page.cluster || page.cluster.layout === "tabs") return [];
   return [[page.cluster.label, pageHref(page.panel.path, page.cluster.slug)]];
 }
 

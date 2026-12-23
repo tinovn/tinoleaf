@@ -633,9 +633,10 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     ],
   );
 
+  const breadcrumbs = clusterBreadcrumb(page);
   return (
     <>
-      {page.cluster && <Breadcrumbs className="mb-3" items={[...clusterBreadcrumb(page), [page.page.title]]} />}
+      {breadcrumbs.length > 0 && <Breadcrumbs className="mb-3" items={[...breadcrumbs, [page.page.title]]} />}
       <PageHeader title={page.page.title} sub={sub} actions={headerActions} />
       {page.list_kpis && (
         <ListKpiHeader

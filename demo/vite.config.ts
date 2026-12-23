@@ -6,7 +6,6 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-const schemaDir = fileURLToPath(new URL("../schema/v1", import.meta.url));
 const rendererSrcDir = fileURLToPath(new URL("../renderer/src", import.meta.url));
 const tinoUiEntry = fileURLToPath(new URL("../renderer/src/tino-ui/index.ts", import.meta.url));
 
@@ -17,7 +16,6 @@ export default defineConfig({
     alias: {
       "@tino/ui": tinoUiEntry,
       "@renderer": rendererSrcDir,
-      "@schema": schemaDir,
     },
   },
   server: {
