@@ -41,6 +41,7 @@ export const vi = {
   loginRecoverySub: "Nhập một trong các mã khôi phục đã lưu khi bật xác thực hai bước. Mỗi mã chỉ dùng được một lần.",
   loginRecoveryLabel: "Mã khôi phục",
   loginCodeSubmit: "Xác nhận",
+  loginCodeAgain: "Cần thêm một mã nữa. Nhập mã mới để tiếp tục.",
   loginCodeMissing: "Nhập đủ mã rồi bấm Xác nhận.",
   loginUseRecovery: "Dùng mã khôi phục",
   loginUseApp: "Dùng mã từ ứng dụng xác thực",

@@ -669,7 +669,9 @@ export function createApiClient(options: ApiClientOptions) {
     login: (body: LoginRequest) =>
       request<LoginChallengeResponse | undefined>("POST", "_login", { body, guest: true }),
 
-    loginTwoFactor: (code: string) => request<void>("POST", "_login/2fa", { body: { code }, guest: true }),
+    /** 204 signs in; the same 200 as `login` when one more code is needed (Boot.external_sign_in). */
+    loginTwoFactor: (code: string) =>
+      request<LoginChallengeResponse | undefined>("POST", "_login/2fa", { body: { code }, guest: true }),
 
     /** The same 200 whether or not the email has an account (http-contract.md §4). */
     forgotPassword: (body: ForgotPasswordRequest) =>

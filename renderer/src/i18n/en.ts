@@ -44,6 +44,7 @@ export const en: Text = {
   loginRecoverySub: "Enter one of the recovery codes you saved when you turned on two-step sign-in. Each code works once.",
   loginRecoveryLabel: "Recovery code",
   loginCodeSubmit: "Confirm",
+  loginCodeAgain: "One more code is needed. Enter the new code to continue.",
   loginCodeMissing: "Enter the whole code, then press Confirm.",
   loginUseRecovery: "Use a recovery code",
   loginUseApp: "Use a code from the authenticator app",
