@@ -28,6 +28,17 @@ Implement the optional `navigation_badge(user)` method on `Resource` to display 
 - Returning `Ok(None)` hides the badge; returning `Ok(Some(count))` renders the count pill (`tabular-nums`).
 - If `navigation_badge` returns an `Err(..)`, Tinoleaf reports the error once through `laravel::report` and omits the badge rather than failing the entire page load.
 
+Set the color of the count with `navigation_badge_color(user)` (Rust version, since `0.4`):
+
+```rust check="Resource,navigation_badge_color,Color"
+fn navigation_badge_color(_user: &User) -> Option<Color> {
+    Some(Color::Warning)
+}
+```
+
+- It is asked only when the count is above 0. `None`, the default, keeps the usual color.
+- The item of a cluster or [tabs](/docs/rust/0.x/panels#tabs) shows the strongest color among its pages that have a count: danger, then warning, info, success, neutral.
+
 ## Hiding a resource from navigation (`HIDDEN_IN_NAVIGATION`) {#hidden-in-navigation}
 
 Set `const HIDDEN_IN_NAVIGATION: bool = true;` on `Resource` for auxiliary resources (such as tags or lookup tables) that should remain reachable by direct URL, global search, and relationship fields without cluttering the sidebar:

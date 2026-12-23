@@ -29,6 +29,7 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.timezone("...")` | `"Asia/Ho_Chi_Minh"` | Múi giờ IANA hiển thị ngày giờ và truyền vào `WidgetContext.timezone` |
 | `.access(fn)` | Bắt buộc | Hàm `fn(&U) -> bool` quyết định ai được phép vào panel (`view_panel`) |
 | `.login_guard(fn)` | Không (`true`) | Hàm `fn(&U) -> bool` kiểm trạng thái tài khoản (xác minh email, không bị khoá) lúc đăng nhập và trên mọi request |
+| `.home(fn)` | Trang tổng quan | Trang [mỗi người bắt đầu](#home) (chỉ bản Rust, từ `0.4`) |
 | `.sign_in(provider)` | Mật khẩu trong cơ sở dữ liệu | Kiểm đăng nhập bằng [dịch vụ khác](/vi/docs/rust/0.x/access/sign-in-and-sessions#sign-in-provider) (chỉ bản Rust, từ `0.4`) |
 | `.login_ip_limit(n)` | `20` | Số lần thử đăng nhập theo địa chỉ trong 15 phút, cho cả bước mật khẩu và bước nhập mã |
 | `.content_sources(ContentSources::new()..)` | Chỉ cùng nguồn | [Thêm nguồn](/vi/docs/rust/0.x/access/security-headers-and-csrf#content-sources) vào Content Security Policy của panel |
@@ -118,6 +119,20 @@ Panel::make("admin")
 - **Quyền:** mục mở thẻ đầu tiên người dùng được xem, và ẩn khi không còn thẻ nào.
 - **Số đếm:** mỗi thẻ hiện số của nó, mục menu hiện tổng.
 - **Địa chỉ:** mỗi trang giữ URL riêng. `slug` của mục theo cùng các kiểm tra lúc khởi động như `cluster`.
+
+## Trang chủ theo người dùng (`home`) {#home}
+
+Mặc định ai cũng bắt đầu ở trang tổng quan. `.home(fn)` chọn trang riêng cho từng người, bằng slug của một resource hoặc trang tuỳ biến (chỉ bản Rust, từ `0.4`):
+
+```rust check="Panel,home"
+Panel::make("admin")
+    .access(AdminPolicy::view_panel)
+    .home(|user: &User| if user.role == "support" { "inbox" } else { "orders" })
+```
+
+- Menu không còn mục "Tổng quan", mở địa chỉ của panel là tới trang đã chọn.
+- Ai không vào được trang đó thì bắt đầu ở mục đầu tiên trên menu của họ. Slug không tồn tại cũng tính như vậy.
+- `.home(..)` thay cho trang tổng quan, nên ứng dụng dừng lúc khởi động nếu panel còn khai `.widget(..)`.
 
 ## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
 

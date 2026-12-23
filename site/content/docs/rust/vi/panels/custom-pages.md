@@ -60,7 +60,7 @@ Trên trang xem một bản ghi, dùng [AppEntry](/vi/docs/rust/0.x/infolists#ap
 
 ## Thao tác đầu trang và huy hiệu menu {#thao-tac-dau-trang-va-huy-hieu}
 
-- **Huy hiệu số đếm (`.navigation_badge(fn)`):** nhận `&U` và trả future `laravel::Result<Option<u64>>`. Khi trả `Some(n)` với `n > 0`, số đếm hiện cạnh mục menu trên thanh bên (và cộng vào tổng huy hiệu của `cluster` nếu trang nằm trong nhóm menu).
+- **Huy hiệu số đếm (`.navigation_badge(fn)`):** nhận `&U` và trả future `laravel::Result<Option<u64>>`. Khi trả `Some(n)` với `n > 0`, số đếm hiện cạnh mục menu trên thanh bên (và cộng vào tổng huy hiệu của `cluster` nếu trang nằm trong nhóm menu). `.navigation_badge_color(|user| Some(Color::Danger))` đặt màu cho số đó (từ `0.4`).
 - **Ẩn khỏi menu (`.hidden_in_navigation()`):** giấu trang khỏi thanh bên và menu con của `cluster`, nhưng vẫn giữ nguyên URL `{path}/{slug}` và toàn bộ cổng kiểm quyền `can_access`.
 - **Nút hành động đầu trang (`.header_action(HeaderAction::make(..) / HeaderAction::with_input::<In>(..))`):** hiển thị trên `PageHeader`, hỗ trợ hộp xác nhận, lý do bắt buộc, biểu mẫu hộp thoại hoặc hành động liên kết (`.url(..)`). Khi bấm, bộ hiển thị gọi `POST {path}/_pages/{page}/_actions/{action}`, hiển thị `toast` và làm mới dữ liệu bảng/widget trên trang mà không xoá nội dung người dùng đang gõ dở trên `PageForm`.
 

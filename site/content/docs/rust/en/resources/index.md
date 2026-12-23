@@ -74,4 +74,5 @@ No endpoint trusts the browser interface:
 | `can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete` | Functions | Required server-side authorization checks (no permissive defaults) |
 | `create`, `update`, `delete` | Async functions | Model persistence hooks preserving ORM events and timestamps |
 | `navigation_badge(user)` | Optional async fn | Optional live counter displayed beside the menu item (`Ok(None)` by default) |
+| `navigation_badge_color(user)` | Optional fn | Color of that counter (`None` by default; since `0.4`) |
 | `relations()` | Optional fn | `Vec<RelationManager<Self::Model, Self::User>>` rendered below edit and view pages (empty by default) |
