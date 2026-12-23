@@ -5,7 +5,7 @@ description: Build standalone operational screens (kind = "custom") on a Rust Pa
 order: 83
 ---
 
-When an admin screen does not map to the CRUD lifecycle of a single record — such as **Shift operations**, a reconciliation desk, or an operational preferences screen — declare a `CustomPage<U>` and register it with `.custom_page(..)`. Custom pages emit pure `schema/v1` JSON (`page.kind = "custom"`), composing three standard building blocks (`widgets`, `table`, `form`) on the Tino Design System grid without server-supplied raw HTML or inline scripts.
+When an admin screen does not map to the CRUD lifecycle of a single record — such as **Shift operations**, a reconciliation desk, or an operational preferences screen — declare a `CustomPage<U>` and register it with `.custom_page(..)`. Custom pages emit pure `schema/v1` JSON (`page.kind = "custom"`), composing standard building blocks (`widgets`, `table`, `form`) and your own React components (`app`) on the Tino Design System grid without server-supplied raw HTML or inline scripts.
 
 :::showcase custom-page
 
@@ -28,7 +28,7 @@ Panel::make("admin")
     .custom_page(store_preferences_page())
 ```
 
-## The three block types (`blocks`) {#block-types}
+## The block types (`blocks`) {#block-types}
 
 Blocks render in the exact order chained on `CustomPage<U>`:
 
@@ -37,6 +37,26 @@ Blocks render in the exact order chained on `CustomPage<U>`:
 | `.widgets(id, [..])` / `.widgets_titled(id, title, [..])` | `type: "widgets"` | `GET {path}/_widgets/{widget}` | Renders `StatsWidget<U>`, `ChartWidget<U>`, and `TableWidget<R>`. Widgets failing `widget.visible(user)` are filtered out (empty groups are omitted). |
 | `.table(PageTable::<R>::make(id, title) ..)` | `type: "table"` | `GET {path}/_pages/{page}/_tables/{block}` | Read-only table bound to a `Resource` registered on the same panel. Always enforces `R::can_view_any(user)` and `R::query(user)` before `.narrow(fn)`. Multiple tables on one page paginate, search, and filter independently without clobbering the page URL. |
 | `.form(PageForm::<In, U>::make(id, title) ..)` | `type: "form"` | `GET \| PUT {path}/_pages/{page}/_forms/{block}` | Standalone typed form hydrated by `.fill(fn)` and validated/saved via `.save(fn)` (plus `_options/{field}` for relationship selects). When `can_save(user)` returns `false` or `.save(..)` is omitted, every control renders read-only and the Save button is hidden. |
+| `.app(component, props)` / `.app_block(id, component, props)` | `type: "app"` | — | Draws a React component your app registered under that name. See below. |
+
+## Your own React components {#app-blocks}
+
+For a screen that widgets, tables, and forms cannot express, draw a React component of your own (Rust version, since `0.4`):
+
+```rust check="CustomPage,make,can_access,full,app"
+CustomPage::make("inbox", "Inbox")
+    .can_access(SupportPolicy::reply)
+    .full()
+    .app("support.inbox", |user: &User| json!({ "view": "waiting", "agent": user.id }))
+```
+
+- **Names:** `component` is lowercase letters and digits in parts joined by `.` or `-`. Register it under the same name in `mount({ blocks })` of a renderer bundle you build yourself. A name the bundle does not know shows an "unsupported" box; the rest of the page works.
+- **Props:** the closure receives the current user on every `_schema` request and returns a JSON object. The props reach the browser, so include only what this user may see.
+- **`.full()`:** draws the page without its header and padding, over the whole height under the top bar. The description and header actions are not drawn.
+- **Block ID:** the component name with `-` for `.`. To show one component twice, give each block an ID with `.app_block(id, component, props)`.
+- **Startup checks:** a badly written component name, two blocks with the same ID, or a missing `.can_access(..)` stops the app.
+
+On a record's view page, use [`AppEntry`](/docs/rust/en/infolists#app-entry). To let a component load from other sites, use [`content_sources`](/docs/rust/en/access/security-headers-and-csrf#content-sources).
 
 ## Header actions and navigation badges {#header-actions-and-badges}
 

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::action::CustomAction;
-use super::common::{Icon, Locale, is_false};
+use super::common::{Color, Icon, Locale, is_false};
 use super::form::Form;
 use super::infolist::Infolist;
 use super::notification::NotificationsConfig;
@@ -238,6 +238,9 @@ pub struct NavItem {
     /// Count next to the item, computed on each `_schema` request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge: Option<u64>,
+    /// Color of the count, only with a badge above 0 (`schema/v1` 1.21).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge_color: Option<Color>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -445,4 +448,7 @@ pub struct Page {
     /// Fixed business KPI strip and optional collapsed detail charts on a resource list page (`schema/v1` 1.20).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list_kpis: Option<ListKpisSpec>,
+    /// Page id the renderer opens instead, on the root page of a panel with `Panel::home` (`schema/v1` 1.21).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub redirect: Option<String>,
 }

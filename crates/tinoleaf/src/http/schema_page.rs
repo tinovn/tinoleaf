@@ -311,6 +311,7 @@ pub(crate) async fn show<U: Authenticatable>(
             _ => None,
         },
         list_kpis,
+        redirect: None,
     }))
 }
 
@@ -353,6 +354,7 @@ impl ResolvedCluster {
             page: self.nav.slug.clone(),
             icon: self.nav.icon,
             badge: self.badge,
+            badge_color: None,
         }
     }
 }
@@ -374,6 +376,7 @@ async fn resolve_nav_member<U: Authenticatable>(member: &NavMember<U>, user: &U)
                 page: meta.slug,
                 icon: Some(resource.icon()),
                 badge,
+                badge_color: None,
             })
         }
         NavMember::CustomPage(page) => {
@@ -389,6 +392,7 @@ async fn resolve_nav_member<U: Authenticatable>(member: &NavMember<U>, user: &U)
                 page: page.slug.clone(),
                 icon: Some(page.icon),
                 badge,
+                badge_color: None,
             })
         }
     }
@@ -439,6 +443,7 @@ async fn build_navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> Nav
         page: String::new(),
         icon: Some(Icon::Gauge),
         badge: None,
+        badge_color: None,
     };
     let mut groups = vec![NavGroup {
         label: None,

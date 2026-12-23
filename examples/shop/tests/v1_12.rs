@@ -51,6 +51,7 @@ fn expected_shop_nav(fixture_nav: &Value) -> Value {
                     "page": "shift-ops",
                     "icon": "activity",
                 }));
+                items.push(json!({ "label": "Sổ ca", "page": "so-ca", "icon": "doc" }));
             }
         }
     }

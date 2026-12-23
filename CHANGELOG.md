@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Host applications can plug their own React components, sign-in service, and content sources into a panel (`schema/v1` `1.21`, additive), on `laravel-rust` `0.5`.
+
+### Added
+
+- **React components of the app** (Rust): `CustomPage::app(component, props)` draws one on a custom page, `AppEntry` on a record's view page and in the quick view. The server builds the props for the current user. `CustomPage::full()` gives the page the whole area under the top bar.
+- **Pages as tabs** (Rust): `Panel::tabs(slug, label, icon)` puts one item inside the open menu group and shows its pages as a row of tabs. It opens the first tab the user may see, adds up their badges, and hides when there is none. `Panel::cluster` is unchanged.
+- **Sign-in through another service** (Rust): `Panel::sign_in(provider)` with the `SignInProvider` trait checks the password and the code. Attempt limits, the new session ID, `access`, and `login_guard` still apply. "Remember me" is hidden and ignored. The app does not start when a panel of the same user type uses `Profile::two_factor(..)`.
+- **`Panel::login_ip_limit(n)`** (Rust): sign-in attempts per address in 15 minutes. Default: 20, as before.
+- **`Panel::content_sources(..)`** (Rust): adds sources to `connect-src`, `media-src`, `img-src`, `worker-src`, and `frame-src` of the panel's Content Security Policy. Scripts, styles, and framing cannot be loosened.
+- **Go and PHP:** types for the new `schema/v1` nodes and fields. The builders above exist only in the Rust version.
+
+### Changed
+
+- **Rust: requires `laravel-rust` `0.5`** (`>=0.5.0, <0.6`). Update the framework in the same step as Tinoleaf and read its upgrade guide for your own code. Of its ten breaking changes since `0.3`, one affected this repository:
+
+  | Version | Breaking change | In Tinoleaf |
+  | --- | --- | --- |
+  | `0.4` | Validation rules take an array of choices | **Applied:** `one_of([..])` in Shop and the tests |
+  | `0.4` | Models have a `load_where` method | Does not apply: no field or method of that name |
+  | `0.4` | `Ulid` is a lowercase type of its own | Does not apply: not used |
+  | `0.4` | `TypesenseEngine` has `embedding_api_key` | Does not apply: not used |
+  | `0.4` | Scoped route bindings require a relationship | Does not apply: panel routes do not bind models |
+  | `0.4` | `RequestGuard::user` takes `&mut Request` | Does not apply: no custom guard |
+  | `0.4` | `S3Disk` has new fields | Does not apply: never built by hand |
+  | `0.5` | Dispatching a job returns an `Option` | Does not apply: no job is dispatched |
+  | `0.5` | `retry_on_lost_connection` was removed | Does not apply: never called |
+  | `0.5` | `config::app::App` has locale fields | Does not apply: never built by hand |
+
+- **Rust: users who chose "Remember me" sign in once more** after the update, because `laravel-rust` `0.4` rejects the older cookies.
+- **Rust: the per-address limit of the two-factor code step** is now the same as for passwords (20 in 15 minutes, separate counter) instead of 5 in 5 minutes, so colleagues behind one address no longer block each other. The limit of 5 codes in 5 minutes per account stays.
+- **Rust types:** `schema::Entry.label` is now an `Option`. `PageMeta`, `ClusterNav`, `InfolistRecord`, and `Boot` have new fields. This matters only to code that builds these types by hand.
+
 ## [0.3.3] - 2026-12-22
 
 Business numbers above lists, a quick-view drawer, and safer forms (`schema/v1` `1.20`, additive).

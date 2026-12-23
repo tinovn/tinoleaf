@@ -3006,6 +3006,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
                 page: "tags".to_owned(),
                 icon: None,
                 badge: None,
+                badge_color: None,
             }],
         }],
         layout: None,
@@ -3028,6 +3029,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
                     page: "tags".to_owned(),
                     icon: Some(Icon::Tag),
                     badge: Some(3),
+                    badge_color: None,
                 }],
             },
             ClusterSection {
@@ -3037,6 +3039,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
                     page: "staff".to_owned(),
                     icon: Some(Icon::Users),
                     badge: None,
+                    badge_color: None,
                 }],
             },
         ],
@@ -3099,6 +3102,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
         blocks: vec![],
         period: None,
         list_kpis: None,
+        redirect: None,
     };
     let page_no_cluster_val = serde_json::to_value(&page_without_cluster).unwrap();
     assert!(page_no_cluster_val.get("cluster").is_none());

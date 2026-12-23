@@ -73,6 +73,10 @@ jobs:
       # Includes tests/schema_v1.rs: every schema/v1 fixture passes the JSON Schema and reads into the Rust
       # types and back unchanged.
       - run: cargo test --workspace --locked
+      # The two crates as an app gets them: the workspace build above hides a feature they need but do not ask for,
+      # because Shop turns on every database driver.
+      - name: Library crates on their own
+        run: cargo build -p tinoleaf -p tinoleaf-react --lib --locked --features laravel-rust/database-postgres
       - name: Demo scripts syntax
         run: bash -n scripts/demo/build-bundles.sh scripts/demo/reset.sh
 
