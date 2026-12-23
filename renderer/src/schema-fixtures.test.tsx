@@ -1209,9 +1209,10 @@ describe("Page fixtures render", () => {
         </ApiContext.Provider>
       </QueryClientProvider>,
     );
-    if (page.page.kind === "cluster") {
-      const firstPage = page.cluster!.sections[0]!.items[0]!.page;
-      await waitFor(() => expect(router.current()).toBe(pageHref(page.panel.path, firstPage)));
+    const opens =
+      page.redirect ?? (page.page.kind === "cluster" ? page.cluster!.sections[0]!.items[0]!.page : undefined);
+    if (opens !== undefined) {
+      await waitFor(() => expect(router.current()).toBe(pageHref(page.panel.path, opens)));
       expect(screen.getByRole("status", { name: "Đang tải" })).toBeTruthy();
       return;
     }
