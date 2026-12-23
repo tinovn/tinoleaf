@@ -123,6 +123,8 @@ export const vi = {
   listTotal: (count: string, label: string) => `${count} ${label}`,
   listEmptyTitle: (label: string) => `Chưa có ${label}`,
   filterAll: "Tất cả",
+  previousYear: "Năm trước",
+  nextYear: "Năm sau",
   filterAllOf: (label: string) => `${label}: tất cả`,
   filterKeyword: "Từ khoá",
   moreActions: "Thêm",

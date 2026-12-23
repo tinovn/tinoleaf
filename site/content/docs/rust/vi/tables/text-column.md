@@ -107,6 +107,18 @@ TextColumn::make(Product::sku).copyable()
 TextColumn::make(Product::sku).hide_below(Breakpoint::Md)
 ```
 
+### `month` {#month}
+
+Dùng cho cột chữ lưu tháng dạng `2026-11`. Ô hiện `11/2026` ở tiếng Việt và `Nov 2026` ở tiếng Anh, còn sắp xếp và xuất CSV giữ giá trị gốc. `MonthFilter` thêm bộ chọn tháng cho cùng cột đó, gửi lên dạng `?filter[<cột>]=2026-11`:
+
+```rust check="Table,TextColumn,month,sortable,MonthFilter,make,label"
+Table::new()
+    .column(TextColumn::make(Payslip::month).label("Tháng").month().sortable())
+    .filter(MonthFilter::make(Payslip::month).label("Tháng"))
+```
+
+`.month()` không dùng chung với `.relationship(..)`, `.editable()` hay `.mask*(..)`; `Panel::check()` sẽ từ chối.
+
 ### `limit` {#limit}
 
 Cắt ngắn hiển thị ô ở tối đa `n` ký tự (`1..=500`, `Panel::check` dừng khởi động nếu ngoài khoảng này) kèm tooltip xem đủ nội dung khi rê chuột hoặc focus. Máy chủ luôn giữ nguyên toàn bộ văn bản trong `_rows`, `TableWidget` và xuất CSV.

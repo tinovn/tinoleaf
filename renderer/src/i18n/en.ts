@@ -125,6 +125,8 @@ export const en: Text = {
   listTotal: (count, label) => `${count} ${label}`,
   listEmptyTitle: (label) => `No ${label} yet`,
   filterAll: "All",
+  previousYear: "Previous year",
+  nextYear: "Next year",
   filterAllOf: (label) => `${label}: all`,
   filterKeyword: "Keyword",
   moreActions: "More",

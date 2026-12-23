@@ -5,6 +5,7 @@
 // passes `isSafeLinkUrl`. `description` is drawn by DataTable as the second line (Column.sub, see index.tsx).
 import { Download } from "lucide-react";
 import { CopyButton, cx, FOCUS_RING, Tooltip } from "../../tino-ui";
+import { formatMonth } from "../../format";
 import { lowerFirst } from "../../i18n";
 import { isSafeLinkUrl } from "../../router";
 import type { TextColumn } from "../../schema";
@@ -34,7 +35,7 @@ export function truncateGraphemes(text: string, limit: number | undefined): { di
 
 export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
   if (isEmpty(value)) return null;
-  const text = String(value);
+  const text = column.month ? formatMonth(String(value), ctx.locale) : String(value);
   const { display, truncated } = truncateGraphemes(text, column.limit);
   const showTooltip = truncated && !column.masked;
   const rawUrl = column.link ? row._urls?.[column.name] : undefined;

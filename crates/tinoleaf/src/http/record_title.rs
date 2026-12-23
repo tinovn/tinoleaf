@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 
 use super::support::{fields_and_key, related_titles, text};
 use crate::column::{ColumnSpec, Relation};
+use crate::filter::month::parse_month;
 use crate::panel::Panel;
 use crate::record_title::TitlePart;
 use crate::resource::Resource;
@@ -66,6 +67,11 @@ pub(crate) async fn record_titles<R: Resource>(
                 true => table.columns.iter().find_map(|column| names.column(column, fields)),
                 false => Some(declared.join(", ")),
             };
+            // A name that opens with its month starts as a sentence does.
+            let name = name.map(|name| match name.starts_with("tháng ") {
+                true => capitalized(&name),
+                false => name,
+            });
             name.unwrap_or_else(|| match is_machine_code(key) {
                 true => capitalized(R::label()),
                 false => format!("{} {key}", R::label()),
@@ -81,8 +87,9 @@ pub(crate) fn browser_names_rows<R: Resource>(table: &TableSpec) -> bool {
         .iter()
         .find(|column| !matches!(column.schema.kind, ColumnKind::Image { .. }));
     R::record_title().parts.is_empty()
-        && first
-            .is_some_and(|column| column.relation.is_none() && matches!(column.schema.kind, ColumnKind::Text { .. }))
+        && first.is_some_and(|column| {
+            column.relation.is_none() && matches!(column.schema.kind, ColumnKind::Text { month: false, .. })
+        })
 }
 
 struct Names<'a> {
@@ -130,6 +137,7 @@ impl Names<'_> {
             return self.readable(&Value::String(mode.apply(raw)));
         }
         let label = columns.find_map(|column| match &column.schema.kind {
+            ColumnKind::Text { month: true, .. } => value.as_str().and_then(|raw| self.month(raw)),
             ColumnKind::Badge { options, .. } => {
                 let raw = text(value);
                 options
@@ -152,6 +160,18 @@ impl Names<'_> {
             return None;
         }
         Some(self.date(raw).unwrap_or_else(|| raw.to_owned()))
+    }
+
+    /// `2026-11` of a month column, in words that stand well inside a name.
+    fn month(&self, raw: &str) -> Option<String> {
+        let (year, month) = parse_month(raw)?;
+        Some(match self.locale {
+            Locale::Vi => format!("tháng {month}/{year}"),
+            Locale::En => Date::new(year.parse().ok()?, i8::try_from(month).ok()?, 1)
+                .ok()?
+                .strftime("%B %Y")
+                .to_string(),
+        })
     }
 
     /// `2026-12-21` and moments as a date in the panel's language and time zone.

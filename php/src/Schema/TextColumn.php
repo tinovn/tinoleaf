@@ -36,6 +36,9 @@ final readonly class TextColumn implements Column, JsonSerializable
         /** Rows may carry an icon tile before this column (schema/v1 1.23). */
         #[ValueKind('const_true')]
         public bool $tile = false,
+        /** The value is a month as YYYY-MM (schema/v1 1.23). */
+        #[ValueKind('const_true')]
+        public bool $month = false,
     ) {
         $this->type = self::TYPE;
     }

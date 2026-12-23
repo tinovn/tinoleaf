@@ -30,7 +30,8 @@ import {
 } from "../../tino-ui";
 import { queryKeys, useApi } from "../../api/queries";
 import { lowerFirst, useText } from "../../i18n";
-import type { Choice, DateRangeFilter, Filter, Locale, Table } from "../../schema";
+import { formatMonth } from "../../format";
+import type { Choice, DateRangeFilter, Filter, Locale, MonthFilter, Table } from "../../schema";
 import {
   detectDateRangePreset,
   encodeDateRangeFilterValue,
@@ -45,6 +46,7 @@ import {
 import { LazySection } from "../../lazy/lazy-boundary";
 import { listOverlaysLoader } from "../../lazy/loaders";
 import { useWideScreen } from "../../use-wide-screen";
+import { MonthGrid, MonthPicker } from "./month-picker";
 import { useImeSafeSearch } from "./use-ime-safe-search";
 import { defaultFilterValue, isSearchableTable, resetListFilters, setFilterRules, setTrashed, type ListState } from "./use-list-params";
 
@@ -232,7 +234,7 @@ export function ListFilters({
           { value: "true", label: f.true_label ?? t.valueYes },
           { value: "false", label: f.false_label ?? t.valueNo },
         ]
-      : f.type === "date_range"
+      : f.type === "date_range" || f.type === "month"
         ? []
         : (f.options ?? loaded[remote.indexOf(f)]?.data?.data ?? []);
 
@@ -244,7 +246,8 @@ export function ListFilters({
     ? undefined
     : filters.find((f) => f.type === "select" && f.display === "chips" && f.options);
   const dateRangeFilters = filters.filter((f): f is DateRangeFilter => f.type === "date_range");
-  const selectFilters = filters.filter((f) => f !== chipFilter && f.type !== "date_range");
+  const monthFilters = filters.filter((f): f is MonthFilter => f.type === "month");
+  const selectFilters = filters.filter((f) => f !== chipFilter && f.type !== "date_range" && f.type !== "month");
   const searchable = table.columns.filter((c) => c.searchable).map((c) => lowerFirst(c.label, locale));
   const hasSearch = isSearchableTable(table);
   const set = (name: string) => (value: string) => setState(setFilter(state, name, value));
@@ -275,10 +278,11 @@ export function ListFilters({
   const wide = useWideScreen();
   // On a phone every filter, date ranges too, waits behind the round button.
   const datesInPanel = !wide && dateRangeFilters.length > 0;
-  const collapseSelects = selects.length >= 2 || hasAdvancedFilters || datesInPanel || (!wide && selects.length > 0);
+  const choosers = selects.length + monthFilters.length;
+  const collapseSelects = choosers >= 2 || hasAdvancedFilters || datesInPanel || (!wide && choosers > 0);
   const activeRules = state.rules?.rules ?? [];
   const collapsedCount = collapseSelects
-    ? [...selectFilters, ...(datesInPanel ? dateRangeFilters : [])].filter((f) => (state.filters[f.name] ?? "") !== (defaultFilterValue(f) ?? "")).length +
+    ? [...selectFilters, ...monthFilters, ...(datesInPanel ? dateRangeFilters : [])].filter((f) => (state.filters[f.name] ?? "") !== (defaultFilterValue(f) ?? "")).length +
       (table.soft_deletes && state.trashed ? 1 : 0) +
       activeRules.length
     : 0;
@@ -294,7 +298,9 @@ export function ListFilters({
     const chipLabel =
       f.type === "date_range"
         ? formatDateRangeChip(f.label, value, locale, t)
-        : `${f.label}: ${choicesOf(f).find((c) => c.value === value)?.label ?? value}`;
+        : f.type === "month"
+          ? `${f.label}: ${formatMonth(value, locale)}`
+          : `${f.label}: ${choicesOf(f).find((c) => c.value === value)?.label ?? value}`;
     if (chipLabel) pushActive(f.name, chipLabel, () => set(f.name)(""));
   }
   if (table.soft_deletes && state.trashed) {
@@ -420,7 +426,7 @@ export function ListFilters({
       aria-label={t.listFilters(lowerFirst(label, locale))}
       className={cx("min-w-0 space-y-2.5", className)}
     >
-      {(hasSearch || collapseSelects || selects.length > 0 || Boolean(trailing)) && (
+      {(hasSearch || collapseSelects || choosers > 0 || Boolean(trailing)) && (
         <div className="flex flex-wrap items-center gap-2.5 max-md:flex-nowrap max-md:gap-2">
           {hasSearch && (
             <SearchBox
@@ -438,13 +444,20 @@ export function ListFilters({
               collapsedCount={collapsedCount}
               widePopover={hasAdvancedFilters}
               labels={labels}
-              onClear={showActive && (selects.length > 0 || datesInPanel) ? clearAllFilters : undefined}
+              onClear={showActive && (choosers > 0 || datesInPanel) ? clearAllFilters : undefined}
             >
+              {monthFilters.map((f) => (
+                <div key={f.name} role="group" aria-label={f.label} className="space-y-1.5">
+                  <span className="block text-[13px] font-semibold text-ink-2">{f.label}</span>
+                  <MonthGrid value={state.filters[f.name] ?? ""} onChange={set(f.name)} locale={locale} timezone={timezone} />
+                </div>
+              ))}
               {datesInPanel && dateRangeControls}
               {sentenceBuilder}
             </CollapsedFilterPanel>
           ) : (
-            selects.map((s) => (
+            <>
+            {selects.map((s) => (
               <SelectInput
                 key={s.key}
                 variant="filter"
@@ -455,7 +468,18 @@ export function ListFilters({
                 options={s.options}
                 className="md:w-auto md:min-w-36 md:max-w-60"
               />
-            ))
+            ))}
+            {monthFilters.map((f) => (
+              <MonthPicker
+                key={f.name}
+                label={f.label}
+                value={state.filters[f.name] ?? ""}
+                onChange={set(f.name)}
+                locale={locale}
+                timezone={timezone}
+              />
+            ))}
+            </>
           )}
           {trailing && (
             <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 max-md:shrink-0 max-md:flex-nowrap">

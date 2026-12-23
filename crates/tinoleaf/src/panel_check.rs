@@ -1232,6 +1232,15 @@ fn check_masked_columns(where_table: &str, columns: &[ColumnSpec]) -> Result<(),
             continue;
         };
         let name = column.schema.name.as_str();
+        if matches!(column.schema.kind, ColumnKind::Text { month: true, .. })
+            && (column.relation.is_some() || column.editable || column.mask.is_some())
+        {
+            return Err(format!(
+                "{where_table}: column `{}` with `.month()` cannot also use `.relationship(..)`, `.editable()` or \
+                 `.mask*(..)`.",
+                column.schema.name
+            ));
+        }
         if matches!(column.schema.kind, ColumnKind::Text { copyable: true, .. }) {
             return Err(format!(
                 "{where_table}: masked text column `{name}` cannot use `.copyable()`; remove `.copyable()`."

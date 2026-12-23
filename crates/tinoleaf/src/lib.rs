@@ -68,7 +68,7 @@ pub use field::{
     MoneyInput, MultiSelect, NumberInput, OptionsContext, Radio, Repeater, Select, TagsInput, TextInput, Textarea,
     Toggle, Untyped, When,
 };
-pub use filter::{DateRangeFilter, FilterField, SelectFilter, TableFilter, TernaryFilter};
+pub use filter::{DateRangeFilter, FilterField, MonthFilter, SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Fieldset, Form, Section, Tab, Tabs};
 pub use infolist::{Infolist, InfolistSection};
 pub use list_kpis::{ListKpi, ListKpiValue, ListKpis};
@@ -112,10 +112,10 @@ pub mod prelude {
         DateColumn, DateEntry, DatePicker, DateRangeFilter, DateTimePicker, DeleteAction, EditAction, ExportReport,
         Fieldset, FileUpload, FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist,
         InfolistSection, JsonEntry, JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput,
-        MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext,
-        PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RecordTitle, RelationManager, Repeater,
-        ResolvedPeriod, Resource, ResourceAction, RestoreAction, SavedViews, Section, Select, SelectFilter, SignIn,
-        SignInProvider, SignInRequest, Stat, StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs,
+        MonthFilter, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm,
+        PageFormContext, PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RecordTitle, RelationManager,
+        Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, SavedViews, Section, Select, SelectFilter,
+        SignIn, SignInProvider, SignInRequest, Stat, StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs,
         TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput,
         Untyped, ViewAction, When, WidgetContext,
     };

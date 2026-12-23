@@ -234,6 +234,7 @@ pub struct TextColumn<M> {
     download: bool,
     editable: bool,
     mask: Option<MaskMode>,
+    month: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -254,6 +255,7 @@ impl<M: Model> TextColumn<M> {
             download: false,
             editable: false,
             mask: None,
+            month: false,
             model: PhantomData,
         }
     }
@@ -298,6 +300,14 @@ impl<M: Model> TextColumn<M> {
     #[must_use]
     pub fn mono(mut self) -> Self {
         self.mono = true;
+        self
+    }
+
+    /// The column holds months as `2026-11`: cells show `11/2026` in the panel's language, while sorting,
+    /// [`MonthFilter`](crate::MonthFilter), and CSV exports keep the stored value (`schema/v1` 1.23).
+    #[must_use]
+    pub fn month(mut self) -> Self {
+        self.month = true;
         self
     }
 
@@ -415,6 +425,7 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             link,
             editable,
             masked: column.mask.is_some(),
+            month: column.month,
         };
         let mut spec = column.base.spec(name, kind, column.relation);
         spec.url = column.url;

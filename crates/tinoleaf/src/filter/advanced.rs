@@ -442,6 +442,6 @@ fn derive_from_filter(filter: &FilterSpec) -> Option<AdvancedFilterSpec> {
                 select_matcher: None,
             })
         }
-        FilterKind::Select { .. } => None,
+        FilterKind::Select { .. } | FilterKind::Month => None,
     }
 }

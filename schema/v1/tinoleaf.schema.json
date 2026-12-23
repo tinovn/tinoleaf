@@ -978,6 +978,10 @@
         "editable": {
           "$ref": "#/$defs/EditableCellSpec"
         },
+        "month": {
+          "const": true,
+          "description": "The value is a month as YYYY-MM, shown as 11/2026 in the panel's language; sorting, filters and CSV keep the stored value (schema/v1 1.23). Omitted when false."
+        },
         "masked": {
           "const": true,
           "description": "Server masks sensitive characters before emitting Row values (schema/v1 1.19); omitted when false."
@@ -1306,6 +1310,9 @@
         },
         {
           "$ref": "#/$defs/DateRangeFilter"
+        },
+        {
+          "$ref": "#/$defs/MonthFilter"
         }
       ]
     },
@@ -1413,6 +1420,28 @@
         },
         "presets": {
           "const": true
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "MonthFilter": {
+      "type": "object",
+      "description": "Sent as filter[name]=YYYY-MM, chosen in a month picker (schema/v1 1.23).",
+      "properties": {
+        "type": {
+          "const": "month"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [

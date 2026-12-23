@@ -107,6 +107,18 @@ Hides the column below `Breakpoint::Md` (`768 px`) or `Breakpoint::Lg` (`1024 px
 TextColumn::make(Product::sku).hide_below(Breakpoint::Md)
 ```
 
+### `month` {#month}
+
+For a text column that stores months as `2026-11`. Cells show `11/2026` in Vietnamese and `Nov 2026` in English, while sorting and CSV exports keep the stored value. `MonthFilter` adds a month picker for the same column, sent as `?filter[<column>]=2026-11`:
+
+```rust check="Table,TextColumn,month,sortable,MonthFilter,make,label"
+Table::new()
+    .column(TextColumn::make(Payslip::month).label("Month").month().sortable())
+    .filter(MonthFilter::make(Payslip::month).label("Month"))
+```
+
+`.month()` cannot be combined with `.relationship(..)`, `.editable()`, or `.mask*(..)`; `Panel::check()` refuses it.
+
 ### `limit` {#limit}
 
 Truncates the rendered cell text to `n` characters (`1..=500`, enforced at boot by `Panel::check`) with the full text available on hover or focus. The server always sends the full untruncated text in `_rows`, `TableWidget`, and CSV exports.

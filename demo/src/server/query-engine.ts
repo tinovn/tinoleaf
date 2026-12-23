@@ -353,6 +353,8 @@ export function filterAndSortRecords(
       }
       const expected = paramVal === "true";
       rows = rows.filter((rec) => Boolean(rec[name]) === expected);
+    } else if (spec.type === "month") {
+      rows = rows.filter((rec) => rec[name] === paramVal);
     } else if (spec.type === "date_range") {
       const sepIdx = paramVal.indexOf("..");
       if (sepIdx < 0) {

@@ -196,6 +196,8 @@ type TextColumn struct {
 	Note bool `json:"note,omitzero"`
 	// Tile: rows may carry an icon tile before this column (schema/v1 1.23).
 	Tile bool `json:"tile,omitzero"`
+	// Month: the value is a month as YYYY-MM (schema/v1 1.23).
+	Month bool `json:"month,omitzero"`
 }
 
 func (TextColumn) isColumn() {}
@@ -448,6 +450,12 @@ func unmarshalFilter(raw jsontext.Value, opts json.Options) (Filter, error) {
 			return nil, err
 		}
 		return v, nil
+	case "month":
+		var v MonthFilter
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
 	default:
 		return nil, fmt.Errorf("schema: unknown filter type %q", typ)
 	}
@@ -533,6 +541,26 @@ func (f DateRangeFilter) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (f *DateRangeFilter) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias DateRangeFilter
 	return unmarshalTagged(dec, "date_range", (*alias)(f))
+}
+
+// MonthFilter filters rows by one month sent as filter[name]=YYYY-MM (schema/v1 1.23).
+type MonthFilter struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+}
+
+func (MonthFilter) isFilter() {}
+
+// MarshalJSONTo encodes MonthFilter with "type": "month".
+func (f MonthFilter) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias MonthFilter
+	return marshalTagged(enc, "month", alias(f))
+}
+
+// UnmarshalJSONFrom decodes MonthFilter and checks that "type" is "month".
+func (f *MonthFilter) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias MonthFilter
+	return unmarshalTagged(dec, "month", (*alias)(f))
 }
 
 // FilterFieldKind classifies a field declared in Table.AdvancedFilters.

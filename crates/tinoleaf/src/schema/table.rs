@@ -158,6 +158,13 @@ pub enum ColumnKind {
             skip_serializing_if = "is_false"
         )]
         masked: bool,
+        /// The value is a month as `YYYY-MM`, shown as `11/2026` (`schema/v1` 1.23); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        month: bool,
     },
     Number {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -296,6 +303,8 @@ pub enum FilterKind {
         #[serde(default, skip_serializing_if = "is_false")]
         presets: bool,
     },
+    /// One month as `YYYY-MM` (`schema/v1` 1.23).
+    Month,
 }
 
 /// Kind of a field declared in [`Table::advanced_filters`].

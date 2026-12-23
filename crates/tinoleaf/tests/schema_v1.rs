@@ -1432,6 +1432,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
                     link: None,
                     editable: None,
                     masked: false,
+                    month: false,
                 },
             }],
             filters: Vec::new(),
@@ -1718,6 +1719,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             link: None,
             editable: None,
             masked: false,
+            month: false,
         },
     };
     let col_no_limit_json = serde_json::to_value(&text_col_no_limit).unwrap();
@@ -1742,6 +1744,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             link: None,
             editable: None,
             masked: false,
+            month: false,
         },
     };
     let col_limit_json = serde_json::to_value(&text_col_limit).unwrap();
@@ -2040,6 +2043,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             link: None,
             editable: None,
             masked: false,
+            month: false,
         },
     };
     let plain_table = Table {
@@ -2448,6 +2452,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
                 link: Some(link),
                 editable: None,
                 masked: false,
+                month: false,
             },
         };
         let col_val = serde_json::to_value(&col).unwrap();

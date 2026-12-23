@@ -144,7 +144,7 @@ export function tableColumns(
     const tableColumn = toTableColumn(column, ctx);
     if (thumbnail && column === second) tableColumn.lead = (row) => cellOf(thumbnail, row, ctx);
     // With a `description` the name already keeps to one line (Column.sub).
-    if (known.length === 0 && column.type === "text" && !column.description && !column.note) {
+    if (known.length === 0 && column.type === "text" && !column.description && !column.note && !column.month) {
       tableColumn.cell = withNaturalWidth(column, tableColumn.cell);
     }
     if (known.length > 0) tableColumn.cell = withEmptyMark(column, tableColumn, ctx);
