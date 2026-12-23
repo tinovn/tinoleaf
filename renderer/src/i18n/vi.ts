@@ -558,6 +558,8 @@ export const vi = {
     "Ứng dụng có thể vừa được cập nhật hoặc kết nối mạng bị gián đoạn. Thử lại hoặc tải lại trang.",
   chunkRetry: "Thử lại",
   chunkReloadPage: "Tải lại trang",
+  appBlockFailedTitle: "Không mở được phần này",
+  appBlockFailedText: "Các phần khác của trang vẫn dùng được. Thử lại, nếu vẫn lỗi thì tải lại trang.",
   // Dải số liệu đầu danh sách (1.20)
   listKpisLabel: "Chỉ số vận hành",
   listKpisTileError: "Không tải được",

@@ -548,6 +548,8 @@ export const en: Text = {
     "The application may have been updated or the network connection was interrupted. Try again or reload the page.",
   chunkRetry: "Try again",
   chunkReloadPage: "Reload page",
+  appBlockFailedTitle: "This part could not be opened",
+  appBlockFailedText: "The rest of the page still works. Try again, or reload the page if it keeps failing.",
   // List header KPI strip (1.20)
   listKpisLabel: "Operational metrics",
   listKpisTileError: "Unavailable",

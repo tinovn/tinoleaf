@@ -36,6 +36,7 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   if (path === "_me") return json(fixture("me.admin"));
   if (path === "_schema") {
     const page = url.searchParams.get("page");
+    if (page === "shift-ops") return json(fixture("page.app"));
     return json(fixture(page === "products" ? "page.shop-products-list" : "page.shop-dashboard"));
   }
   if (path === "_rows/products") return json(fixture("rows.shop-products"));
@@ -80,6 +81,11 @@ describe("mount", () => {
     document.body.append(root);
     expect(() => mount()).toThrow("no data-boot");
     expect(root.textContent).toContain("no data-boot");
+  });
+
+  it("draws the registered blocks", async () => {
+    start("/admin/shift-ops", { blocks: { "support.inbox": () => <p>Khối của ứng dụng</p> } });
+    expect(await screen.findByText("Khối của ứng dụng")).toBeTruthy();
   });
 
   it("puts topbarEnd right before the account button", async () => {

@@ -37,9 +37,9 @@ const FIELD_TYPES = new Set<string>([
   "json",
   "repeater",
 ]);
-const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date", "image", "json"]);
+const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date", "image", "json", "app"]);
 const WIDGET_TYPES = new Set<string>(["stats", "table", "chart"]);
-const CUSTOM_PAGE_BLOCK_TYPES = new Set<string>(["widgets", "table", "form"]);
+const CUSTOM_PAGE_BLOCK_TYPES = new Set<string>(["widgets", "table", "form", "app"]);
 
 /** A node whose `type` this renderer does not know (a newer server): drawn as UnsupportedNode. */
 export interface UnknownNode {

@@ -70,6 +70,12 @@ function sectionColumns(section: InfolistSection, infolist: Infolist, compact = 
   return compact && cols === 3 ? 2 : cols;
 }
 
+/** Label of an entry. An `app` entry may have none: screen readers then get the section title. */
+function EntryTerm({ entry, section, className }: { entry: Entry; section: InfolistSection; className: string }) {
+  if (entry.label) return <dt className={className}>{entry.label}</dt>;
+  return <dt className="sr-only">{section.title ?? entry.name}</dt>;
+}
+
 function InfolistSectionCard({
   section,
   infolist,
@@ -94,7 +100,8 @@ function InfolistSectionCard({
           {entries.map((entry, j) => {
             const known = isKnownEntry(entry);
             const key = known ? entry.name : `unknown-${j}`;
-            const stacked = known && entry.type === "json";
+            const app = known && entry.type === "app";
+            const stacked = app || (known && entry.type === "json");
             return (
               <div
                 key={key}
@@ -107,8 +114,8 @@ function InfolistSectionCard({
               >
                 {known ? (
                   <>
-                    <dt className="text-ink-3">{entry.label}</dt>
-                    <dd className={cx("min-w-0 font-semibold text-ink", stacked ? "w-full" : "text-right")}>
+                    <EntryTerm entry={entry} section={section} className="text-ink-3" />
+                    <dd className={cx("min-w-0 text-ink", !app && "font-semibold", stacked ? "w-full" : "text-right")}>
                       <EntryNode entry={entry} value={data[entry.name]} ctx={ctx} />
                     </dd>
                   </>
@@ -141,8 +148,8 @@ function InfolistSectionCard({
               <div key={key} className={cx("flex min-w-0 flex-col gap-1", full && "col-span-full")}>
                 {known ? (
                   <>
-                    <dt className="text-[12.5px] font-medium text-ink-3">{entry.label}</dt>
-                    <dd className="min-w-0 font-semibold text-ink">
+                    <EntryTerm entry={entry} section={section} className="text-[12.5px] font-medium text-ink-3" />
+                    <dd className={cx("min-w-0 text-ink", entry.type !== "app" && "font-semibold")}>
                       <EntryNode entry={entry} value={data[entry.name]} ctx={ctx} />
                     </dd>
                   </>
@@ -291,8 +298,10 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
       resource: resource?.slug,
       recordKey,
       urls: record.data?._urls,
+      appProps: record.data?._props,
+      page: page.page,
     }),
-    [locale, timezone, t, path, resource?.slug, recordKey, record.data?._urls],
+    [locale, timezone, t, path, resource?.slug, recordKey, record.data?._urls, record.data?._props, page.page],
   );
 
   if (!resource || recordKey === undefined) {

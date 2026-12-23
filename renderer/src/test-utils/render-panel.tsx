@@ -6,7 +6,7 @@ import { render } from "@testing-library/react";
 import { createApiClient } from "../api/client";
 import { createQueryClient } from "../api/queries";
 import { createSessionGuard } from "../api/session-guard";
-import { App } from "../app";
+import { App, type AppProps } from "../app";
 import { createRouter, goToLogin } from "../router";
 import type { Boot } from "../schema";
 
@@ -56,7 +56,12 @@ function defaults(req: SentRequest): Response {
   return json({ message: "Not Found" }, 404);
 }
 
-export function renderPanel(path: string, routes: Route[] = [], panelBoot: Boot = boot) {
+export function renderPanel(
+  path: string,
+  routes: Route[] = [],
+  panelBoot: Boot = boot,
+  host: Pick<AppProps, "blocks" | "topbarEnd" | "overlays"> = {},
+) {
   window.history.replaceState(null, "", path);
   const requests: SentRequest[] = [];
   const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -79,7 +84,9 @@ export function renderPanel(path: string, routes: Route[] = [], panelBoot: Boot 
     fetch,
     cookie: () => "XSRF-TOKEN=t",
   });
-  const utils = render(<App boot={panelBoot} router={router} api={api} queryClient={createQueryClient()} />);
+  const utils = render(
+    <App boot={panelBoot} router={router} api={api} queryClient={createQueryClient()} {...host} />,
+  );
   const sent = (method: string, path: string) =>
     requests.filter((r) => r.method === method && r.url.pathname === `/admin/${path}`);
   return { ...utils, router, requests, sent };
