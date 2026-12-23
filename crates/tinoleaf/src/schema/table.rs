@@ -186,6 +186,13 @@ pub enum ColumnKind {
         options: Vec<BadgeOption>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         editable: Option<EditableCellSpec>,
+        /// Show the label as plain text instead of a colored badge (`schema/v1` 1.22); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        plain: bool,
     },
     /// Shows a boolean as a switch, which the user can press on the rows that `editable` allows.
     Toggle {

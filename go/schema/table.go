@@ -279,6 +279,8 @@ type BadgeColumn struct {
 	HideBelow  Breakpoint        `json:"hide_below,omitempty"`
 	Options    []BadgeOption     `json:"options"`
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
+	// Plain shows the label as plain text instead of a colored badge (schema/v1 1.22).
+	Plain bool `json:"plain,omitzero"`
 }
 
 func (BadgeColumn) isColumn() {}

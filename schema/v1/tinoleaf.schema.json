@@ -1127,6 +1127,10 @@
         },
         "editable": {
           "$ref": "#/$defs/EditableCellSpec"
+        },
+        "plain": {
+          "const": true,
+          "description": "Show the label as plain text instead of a colored badge (schema/v1 1.22); omitted when false."
         }
       },
       "required": [
@@ -3692,6 +3696,10 @@
             "full"
           ],
           "description": "Take the whole row of a multi-column infolist section."
+        },
+        "plain": {
+          "const": true,
+          "description": "Show the label as plain text instead of a colored badge (schema/v1 1.22); omitted when false."
         }
       },
       "required": [

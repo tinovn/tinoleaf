@@ -6,6 +6,7 @@ namespace Tinoleaf\Schema;
 
 use JsonSerializable;
 use Tinoleaf\Schema\Attributes\ListOf;
+use Tinoleaf\Schema\Attributes\ValueKind;
 
 /** Table column rendering enum values as colored badges ($defs/BadgeColumn). */
 final readonly class BadgeColumn implements Column, JsonSerializable
@@ -26,6 +27,8 @@ final readonly class BadgeColumn implements Column, JsonSerializable
         public bool $searchable = false,
         public ?Breakpoint $hide_below = null,
         public ?EditableCellSpec $editable = null,
+        #[ValueKind('const_true')]
+        public bool $plain = false,
     ) {
         $this->type = self::TYPE;
     }

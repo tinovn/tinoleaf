@@ -687,6 +687,24 @@ func TestBuilderDefaultsAndOmittedFlags(t *testing.T) {
 		}
 	})
 
+	t.Run("Plain badges keep their options", func(t *testing.T) {
+		name := nodeName{Name: "state", Label: "State"}
+		column := NewBadgeColumn(&item.State).Option("on", "On", schema.ColorNeutral).Plain()
+		entry := NewBadgeEntry(&item.State).Option("on", "On", schema.ColorNeutral).Plain()
+		_, gotColumn := marshalAndCheck(t, "BadgeColumn", column.columnDef().build(name))
+		_, gotEntry := marshalAndCheck(t, "BadgeEntry", entry.entryDef().build(name))
+		want := map[string]any{
+			"type":    "badge",
+			"name":    "state",
+			"label":   "State",
+			"plain":   true,
+			"options": []any{map[string]any{"value": "on", "label": "On", "color": "neutral"}},
+		}
+		if !reflect.DeepEqual(gotColumn, want) || !reflect.DeepEqual(gotEntry, want) {
+			t.Fatalf("got column %#v and entry %#v, want %#v", gotColumn, gotEntry, want)
+		}
+	})
+
 	t.Run("MoneyInput defaults to VND and min 0", func(t *testing.T) {
 		node := NewMoneyInput(&item.CompareAtPrice).fieldDef().build(nodeName{Name: "compare_at_price", Label: "Compare at price"})
 		raw, got := marshalAndCheck(t, "MoneyField", node)

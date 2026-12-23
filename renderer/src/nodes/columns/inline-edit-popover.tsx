@@ -136,6 +136,7 @@ function renderTriggerDisplay(column: EditableColumn, value: Scalar | undefined,
     case "badge": {
       const raw = String(value);
       const opt = column.options.find((o) => o.value === raw);
+      if (column.plain) return <span className="min-w-0 truncate">{opt?.label ?? raw}</span>;
       if (!opt) return <StatusBadge tone="off">{raw}</StatusBadge>;
       return <StatusBadge tone={BADGE_TONE[opt.color]}>{opt.label}</StatusBadge>;
     }

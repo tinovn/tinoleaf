@@ -53,7 +53,7 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
     numeric: column.type === "number" || column.type === "money" || undefined,
     mono: (column.type === "text" && column.mono) || undefined,
     align: column.type === "toggle" ? "center" : undefined,
-    cardLabel: column.type === "badge" || column.type === "image" ? false : undefined,
+    cardLabel: (column.type === "badge" && !column.plain) || column.type === "image" ? false : undefined,
     sub: description
       ? (row) => {
           const value = cellValue(row, description);

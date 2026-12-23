@@ -371,6 +371,7 @@ final class Table
                     searchable: $column->searchable,
                     hide_below: $column->hide_below,
                     editable: null,
+                    plain: $column->plain,
                 );
             } elseif ($column instanceof SchemaToggleColumn && $column->editable !== null) {
                 $stripped[] = new SchemaToggleColumn(

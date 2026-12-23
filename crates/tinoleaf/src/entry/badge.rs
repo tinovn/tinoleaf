@@ -11,6 +11,7 @@ use crate::schema::{BadgeOption, Color, EntryKind};
 pub struct BadgeEntry<M> {
     base: EntryBase,
     options: Vec<BadgeOption>,
+    plain: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -22,6 +23,7 @@ impl<M: Model> BadgeEntry<M> {
         Self {
             base: EntryBase::new(column.name()),
             options: Vec::new(),
+            plain: false,
             model: PhantomData,
         }
     }
@@ -36,12 +38,23 @@ impl<M: Model> BadgeEntry<M> {
         });
         self
     }
+
+    /// Shows the label as plain text, without the badge and its color (`schema/v1` 1.22): for kinds, groups and
+    /// cycles, which are not a status. The colors of the options are not used.
+    #[must_use]
+    pub fn plain(mut self) -> Self {
+        self.plain = true;
+        self
+    }
 }
 
 impl<M> From<BadgeEntry<M>> for InfolistEntry<M> {
     fn from(entry: BadgeEntry<M>) -> Self {
         let name = entry.base.column.to_owned();
-        let kind = EntryKind::Badge { options: entry.options };
+        let kind = EntryKind::Badge {
+            options: entry.options,
+            plain: entry.plain,
+        };
         InfolistEntry::new(entry.base.spec(name, kind, None))
     }
 }

@@ -9,6 +9,7 @@ export function BadgeEntryView({ entry, value }: EntryProps<BadgeEntry>) {
   if (isEmpty(value)) return <EmptyValue />;
   const text = String(value);
   const option = entry.options.find((o) => o.value === text);
+  if (entry.plain) return <>{option?.label ?? text}</>;
   if (!option) return <StatusBadge tone="off">{text}</StatusBadge>;
   return <StatusBadge tone={TONE[option.color]}>{option.label}</StatusBadge>;
 }

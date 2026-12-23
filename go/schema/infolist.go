@@ -175,6 +175,8 @@ type BadgeEntry struct {
 	Label   string        `json:"label"`
 	Options []BadgeOption `json:"options"`
 	Span    EntrySpan     `json:"span,omitempty"`
+	// Plain shows the label as plain text instead of a colored badge (schema/v1 1.22).
+	Plain bool `json:"plain,omitzero"`
 }
 
 func (BadgeEntry) isEntry() {}

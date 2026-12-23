@@ -84,6 +84,13 @@ pub enum EntryKind {
     },
     Badge {
         options: Vec<BadgeOption>,
+        /// Show the label as plain text instead of a colored badge (`schema/v1` 1.22); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        plain: bool,
     },
     Boolean {
         #[serde(default, skip_serializing_if = "Option::is_none")]
