@@ -15,6 +15,7 @@ const LINK: u8 = 0;
 const DATE: u8 = 1;
 const NUMBER: u8 = 2;
 const DECLARED: u8 = 3;
+const CODE: u8 = 4;
 
 struct Goods<const CASE: u8>;
 
@@ -35,6 +36,9 @@ impl<const CASE: u8> Resource for Goods<CASE> {
     fn table(table: Table<Product>) -> Table<Product> {
         let table = match CASE {
             LINK => table.column(TextColumn::make(Product::category_id).relationship(Category::name)),
+            CODE => table
+                .column(TextColumn::make(Product::sku).searchable())
+                .column(TextColumn::make(Product::name)),
             NUMBER => table.column(MoneyColumn::make(Product::price)),
             _ => table.column(DateColumn::make(Product::created_at)),
         };
@@ -163,6 +167,18 @@ async fn a_first_column_that_is_a_link_names_the_record(app: Application) {
 async fn a_first_column_that_is_a_date_is_written_in_the_panels_language_and_time_zone(app: Application) {
     let item = seed().await;
     assert_eq!(name_everywhere(&app, &user("admin").await, &item).await, "21/12/2026");
+}
+
+#[laravel::test(app = app::<CODE>)]
+async fn a_first_column_that_is_empty_or_a_uuid_leaves_the_name_to_the_next_one(app: Application) {
+    let kind = category("Bánh").await;
+    product("Bánh kem", "cca022ea-6f0b-4a55-9d43-0d2f7c1be901", &kind, None, true).await;
+    let admin = user("admin").await;
+    let rows = json(&app, &admin, "/admin/_rows/goods").await;
+    assert_eq!(rows["data"][0]["_title"], "Bánh kem");
+    product("Bánh mì", "BM-1", &kind, None, true).await;
+    let rows = json(&app, &admin, "/admin/_rows/goods?q=BM").await;
+    assert_eq!(rows["data"][0].get("_title"), None, "the first cell already says it");
 }
 
 #[laravel::test(app = app::<NUMBER>)]

@@ -825,7 +825,7 @@ async fn hidden_or_masked_first_column_never_leaks_into_infolist_or_title(app: A
     assert!(!rows.text().contains("079195001234"), "raw id_card leaked in _rows");
     assert_eq!(rows.json()["data"][0]["sku"], json!("********1234"));
 
-    // `_infolist` omits `sku` (hidden from infolist) AND `title` falls back to `hồ sơ {id}` —
+    // `_infolist` omits `sku` (hidden from infolist) AND `title` skips it for the next readable column —
     // zero occurrence of `079195001234` anywhere in the response body!
     let info = get(
         &app,
@@ -841,7 +841,8 @@ async fn hidden_or_masked_first_column_never_leaks_into_infolist_or_title(app: A
     );
     let body = info.json();
     assert_schema("InfolistRecord", &body);
-    assert_eq!(body["title"], json!(format!("hồ sơ {}", rec.id)));
+    assert_eq!(body["title"], json!("Nguyễn Văn A"));
+    assert_eq!(rows.json()["data"][0]["_title"], json!("Nguyễn Văn A"));
     assert!(body["data"].get("sku").is_none());
     assert_eq!(body["data"]["name"], json!("Nguyễn Văn A"));
 }

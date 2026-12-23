@@ -13,7 +13,7 @@ use crate::filter::month::parse_month;
 use crate::panel::Panel;
 use crate::record_title::TitlePart;
 use crate::resource::Resource;
-use crate::schema::{ColumnKind, Locale};
+use crate::schema::{ColumnKind, Locale, Row};
 use crate::table::{Table, TableSpec};
 
 type Titles<'a> = HashMap<(&'static str, &'static str), HashMap<String, Value>>;
@@ -80,16 +80,23 @@ pub(crate) async fn record_titles<R: Resource>(
         .collect())
 }
 
-/// Whether the browser names the rows of `R` well by itself: the first column is text it shows as it is.
-pub(crate) fn browser_names_rows<R: Resource>(table: &TableSpec) -> bool {
+/// Whether the browser names `rows` well by itself: the first column is text it shows as it is, in every row.
+pub(crate) fn browser_names_rows<R: Resource>(table: &TableSpec, rows: &[Row]) -> bool {
     let first = table
         .columns
         .iter()
         .find(|column| !matches!(column.schema.kind, ColumnKind::Image { .. }));
-    R::record_title().parts.is_empty()
-        && first.is_some_and(|column| {
-            column.relation.is_none() && matches!(column.schema.kind, ColumnKind::Text { month: false, .. })
-        })
+    let Some(first) = first.filter(|column| {
+        column.relation.is_none()
+            && column.mask.is_none()
+            && matches!(column.schema.kind, ColumnKind::Text { month: false, .. })
+    }) else {
+        return false;
+    };
+    let readable = |value: Option<&Value>| {
+        value.is_some_and(|value| !value.is_null() && !text(value).trim().is_empty() && !is_machine_code(&text(value)))
+    };
+    R::record_title().parts.is_empty() && rows.iter().all(|row| readable(row.values.get(&first.schema.name)))
 }
 
 struct Names<'a> {
@@ -107,10 +114,14 @@ impl Names<'_> {
         }
     }
 
-    /// The value of a table column when a person can read it as a name: text, a date, a label, or a related title.
+    /// The value of a table column when a person can read it as a name: text, a date, a label, or a related title. A
+    /// masked value names no one.
     fn column(&self, column: &ColumnSpec, fields: &Map<String, Value>) -> Option<String> {
         if let Some(link) = &column.relation {
             return self.related(link, fields);
+        }
+        if column.mask.is_some() {
+            return None;
         }
         match column.schema.kind {
             ColumnKind::Text { .. } | ColumnKind::Date { .. } | ColumnKind::Badge { .. } => {

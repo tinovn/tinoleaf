@@ -158,7 +158,7 @@ pub(crate) async fn name_rows<R: Resource>(
     models: &[R::Model],
     rows: &mut [Row],
 ) -> laravel::Result<()> {
-    if browser_names_rows::<R>(table) {
+    if browser_names_rows::<R>(table, rows) {
         return Ok(());
     }
     for (row, title) in rows.iter_mut().zip(record_titles::<R>(panel, user, models).await?) {
