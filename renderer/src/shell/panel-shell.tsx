@@ -176,6 +176,17 @@ export function PanelShell({
     });
   }, [api, pageId, queryClient]);
 
+  // Browser tab: "Page · Panel", and the panel alone while no page is known or after signing out. The next page's name
+  // comes with its schema, so the old one stays while it loads.
+  const brandName = boot.panel.brand.name;
+  const pageTitle = pageId === null ? undefined : schema.data?.page.title;
+  useEffect(() => {
+    document.title = pageTitle ? `${pageTitle} · ${brandName}` : brandName;
+    return () => {
+      document.title = brandName;
+    };
+  }, [pageTitle, brandName]);
+
   const signOut = () => {
     const target = loginHref(base);
     router.requestLeave(target, async (commitLeave) => {

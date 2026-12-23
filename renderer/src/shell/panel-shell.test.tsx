@@ -2,7 +2,7 @@
 // light/dark kept, the page for an account without `view_panel`, and the brand rule (no app logo off-origin).
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Boot, Page } from "../schema";
@@ -46,6 +46,18 @@ describe("panel frame", () => {
     expect(products.getAttribute("aria-current")).toBe("page");
     expect(within(nav).getByRole("link", { name: /Tổng quan/ }).getAttribute("href")).toBe("/admin");
     expect(within(nav).getByText("Bán hàng")).toBeTruthy();
+  });
+
+  it("names the browser tab after the page and the panel, and after the panel alone once signed out", async () => {
+    const user = userEvent.setup();
+    const { router } = renderPanel("/admin/products");
+    await screen.findByRole("heading", { level: 1, name: "Sản phẩm" });
+    expect(document.title).toBe(`Sản phẩm · ${boot.panel.brand.name}`);
+    act(() => router.navigate("/admin/products/create"));
+    await waitFor(() => expect(document.title).toBe(`Thêm sản phẩm · ${boot.panel.brand.name}`));
+    await user.click(await screen.findByRole("button", { name: /Tài khoản/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Đăng xuất" }));
+    await waitFor(() => expect(document.title).toBe(boot.panel.brand.name));
   });
 
   it("signs out from the account menu: _logout, then the login page", async () => {
