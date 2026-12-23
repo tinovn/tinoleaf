@@ -1,0 +1,61 @@
+// Pages of a cluster drawn as tabs (`ClusterNav.layout = "tabs"`, schema/v1 1.21): one PageTabs row above the page.
+// Part of the shell, not of the page, so the row stays (with its focus and scroll position) while the next tab loads.
+import { useId, type ReactNode } from "react";
+import { PageTabs, cx, pageTabPanelProps } from "../tino-ui";
+import { pageHref } from "../router";
+import type { ClusterNav } from "../schema";
+import { BadgeTonesContext, badgeText, badgeTones } from "./nav-badge";
+
+export interface ClusterTabsProps {
+  /** The open page's cluster; undefined draws the page alone. */
+  cluster: ClusterNav | undefined;
+  base: string;
+  /** Resource or page slug of the route, matching `NavItem.page` of its tab. */
+  current: string | null;
+  /** The open page fills the frame (isFullPage). */
+  full: boolean;
+  children: ReactNode;
+}
+
+export function ClusterTabs({ cluster, base, current, full, children }: ClusterTabsProps) {
+  const id = useId();
+  const items = cluster?.layout === "tabs" ? cluster.sections.flatMap((section) => section.items) : [];
+  // A single tab says nothing the menu item and the page title do not say.
+  const hasTabs = items.length > 1;
+  const open = hasTabs && items.some((item) => item.page === current) ? current : null;
+
+  // The same elements in every case, so the open page is not mounted again when the row appears or the frame changes.
+  // A full page leaves the frame its line (a 1px inset shadow at the top and left) and its rounded corner.
+  return (
+    <div
+      className={
+        full ? "absolute inset-0 top-px left-px flex flex-col overflow-hidden rounded-(--frame-r)" : "contents"
+      }
+    >
+      {hasTabs && (
+        <BadgeTonesContext.Provider value={badgeTones(items, (page) => pageHref(base, page))}>
+          <PageTabs
+            label={cluster!.label}
+            idPrefix={id}
+            activation="manual"
+            value={open ?? ""}
+            tabs={items.map((item) => ({
+              value: item.page,
+              label: item.label,
+              href: pageHref(base, item.page),
+              count: badgeText(item.badge),
+            }))}
+            // The negative margins undo the 1px of the box, so the row does not move between a full page and a padded one.
+            className={cx(full && "-mt-px mb-0 -ml-px shrink-0 p-(--page-pad) pb-0")}
+          />
+        </BadgeTonesContext.Provider>
+      )}
+      <div
+        className={full ? "relative min-h-0 flex-1" : "contents"}
+        {...(open !== null ? pageTabPanelProps(id, open) : {})}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

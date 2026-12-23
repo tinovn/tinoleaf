@@ -462,6 +462,24 @@ describe("two-step sign-in", () => {
     await waitFor(() => expect(sent("POST", "_login/2fa")[0]?.body).toEqual({ code: "7k3qd-m9xab" }));
   });
 
+  it("asks again with an empty box when the server needs one more code", async () => {
+    const user = userEvent.setup();
+    let codes = 0;
+    const { sent, router } = renderPanel("/admin/login", [
+      challenge,
+      code(() => (++codes === 1 ? json(fixture("login-challenge-response.2fa")) : new Response(null, { status: 204 }))),
+    ]);
+    await signIn(user);
+    await screen.findByRole("heading", { level: 1, name: "Nhập mã xác thực" });
+    await user.keyboard("123456");
+    expect((await screen.findByRole("status")).textContent).toContain("Cần thêm một mã nữa.");
+    expect(router.current()).toBe("/admin/login");
+    // Typed with no click: the emptied first box has the focus.
+    await user.keyboard("654321");
+    await waitFor(() => expect(sent("POST", "_login/2fa").map((req) => req.body)).toEqual([{ code: "123456" }, { code: "654321" }]));
+    await waitFor(() => expect(router.current()).toBe("/admin"));
+  });
+
   it("429 on the code goes back to the password with the wait", async () => {
     const user = userEvent.setup();
     const body = fixture("error.too-many-attempts");
@@ -477,5 +495,84 @@ describe("two-step sign-in", () => {
   it("a staff panel shows the staff badge on the sign-in page", () => {
     renderPanel("/admin/login", [], fixture("boot.staff") as Boot);
     expect(screen.getAllByText("NHÂN VIÊN").length).toBeGreaterThan(0);
+  });
+});
+
+describe("sign-in checked by the app (Boot.external_sign_in)", () => {
+  const external = fixture("boot.external-sign-in") as Boot;
+  const refusal = { message: "Dữ liệu không hợp lệ.", errors: { email: ["Tài khoản đang tạm khoá."] } };
+
+  it("has no Remember me and never sends it", async () => {
+    const user = userEvent.setup();
+    const { sent } = renderPanel("/admin/login", [login(() => new Response(null, { status: 204 }))], external);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await signIn(user);
+    await waitFor(() => expect(sent("POST", "_login")).toHaveLength(1));
+    expect(sent("POST", "_login")[0]?.body).toEqual({ email: "minhanh@example.com", password: "sai-mat-khau" });
+  });
+
+  it("keeps the forgot password link", () => {
+    renderPanel("/admin/login", [], { ...external, password_reset: true });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("link", { name: "Quên mật khẩu?" })).toBeTruthy();
+  });
+
+  it("shows the refusal under the email box, until the next try", async () => {
+    const user = userEvent.setup();
+    let refused = true;
+    renderPanel(
+      "/admin/login",
+      [login(() => (refused ? json(refusal, 422) : json(fixture("error.too-many-attempts"), 429, { "Retry-After": "300" })))],
+      external,
+    );
+    await signIn(user);
+    const text = await screen.findByText("Tài khoản đang tạm khoá.");
+    const email = screen.getByLabelText("Email");
+    expect(email.getAttribute("aria-describedby")).toBe(text.id);
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getAllByRole("alert")).toEqual([text]);
+
+    refused = false;
+    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Thử lại sau 5 phút.");
+    expect(screen.queryByText("Tài khoản đang tạm khoá.")).toBeNull();
+    expect(email.getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it.each([
+    ["the 6 boxes", false],
+    ["the recovery code box", true],
+  ])("shows the refusal of a code under %s", async (_name, recovery) => {
+    const user = userEvent.setup();
+    const wrong = { message: "Dữ liệu không hợp lệ.", errors: { code: ["Mã đã hết hạn, xin mã mới."] } };
+    renderPanel(
+      "/admin/login",
+      [
+        login(() => json(fixture("login-challenge-response.2fa"))),
+        ({ url }) => (url.pathname === "/admin/_login/2fa" ? json(wrong, 422) : undefined),
+      ],
+      external,
+    );
+    await signIn(user);
+    await screen.findByRole("heading", { level: 1, name: "Nhập mã xác thực" });
+    if (recovery) await user.click(screen.getByRole("button", { name: "Dùng mã khôi phục" }));
+    await user.keyboard(recovery ? "7k3qd-m9xab{Enter}" : "000000");
+    const text = await screen.findByText("Mã đã hết hạn, xin mã mới.");
+    expect(screen.getAllByRole("alert")).toEqual([text]);
+    const box = recovery ? screen.getByLabelText("Mã khôi phục") : screen.getAllByRole("textbox")[0]!;
+    expect(box.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Quay lại đăng nhập" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("leaves the refusal in the banner when the panel checks the password itself", async () => {
+    const user = userEvent.setup();
+    renderPanel("/admin/login", [login(() => json(refusal, 422))]);
+    await signIn(user);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Tài khoản đang tạm khoá.");
+    expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Ghi nhớ đăng nhập" })).toBeTruthy();
   });
 });

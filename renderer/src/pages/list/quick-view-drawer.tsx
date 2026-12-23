@@ -122,6 +122,21 @@ export function QuickViewDrawer({
     [table.actions],
   );
 
+  const viewedKey = record?.key ?? recordKey ?? undefined;
+  const viewedTrashed = Boolean(record?.can.trashed);
+  const syntheticViewPage = useMemo<Page>(
+    () => ({
+      ...page,
+      page: {
+        ...page.page,
+        kind: "view",
+        record_key: viewedKey,
+        trashed: viewedTrashed,
+      },
+    }),
+    [page, viewedKey, viewedTrashed],
+  );
+
   const entryCtx = useMemo<EntryContext>(
     () => ({
       locale,
@@ -129,23 +144,12 @@ export function QuickViewDrawer({
       text: t,
       panelPath: path,
       resource: resourceSlug,
-      recordKey: record?.key ?? recordKey ?? undefined,
+      recordKey: viewedKey,
       urls: record?._urls,
+      appProps: record?._props,
+      page: syntheticViewPage.page,
     }),
-    [locale, timezone, t, path, resourceSlug, record?.key, recordKey, record?._urls],
-  );
-
-  const syntheticViewPage = useMemo<Page>(
-    () => ({
-      ...page,
-      page: {
-        ...page.page,
-        kind: "view",
-        record_key: record?.key ?? recordKey ?? undefined,
-        trashed: Boolean(record?.can.trashed),
-      },
-    }),
-    [page, record?.key, record?.can.trashed, recordKey],
+    [locale, timezone, t, path, resourceSlug, viewedKey, record?._urls, record?._props, syntheticViewPage],
   );
 
   const mergedActions = useMemo<CustomAction[]>(() => {

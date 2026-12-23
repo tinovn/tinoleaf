@@ -6,8 +6,10 @@
 //! (`TextColumn::make(Product::name)`), so a typo fails `cargo build`.
 
 mod action;
+mod app_component;
 mod column;
 mod commands;
+mod content_sources;
 mod csv;
 mod custom_page;
 mod entry;
@@ -34,6 +36,7 @@ mod resource;
 pub mod saved_views;
 pub mod schema;
 mod search;
+mod sign_in;
 mod table;
 pub mod table_preferences;
 pub mod two_factor;
@@ -51,10 +54,12 @@ pub use action::{
 pub use column::{
     BadgeColumn, DateColumn, ImageColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn,
 };
+pub use content_sources::ContentSources;
 pub use csv::{CsvExport, CsvImport};
 pub use custom_page::{CustomPage, PageForm, PageFormContext, PageTable};
 pub use entry::{
-    BadgeEntry, BooleanEntry, DateEntry, ImageEntry, InfolistEntry, JsonEntry, MoneyEntry, NumberEntry, TextEntry,
+    AppEntry, BadgeEntry, BooleanEntry, DateEntry, ImageEntry, InfolistEntry, JsonEntry, MoneyEntry, NumberEntry,
+    TextEntry,
 };
 pub use field::{
     ActionField, CheckboxList, DatePicker, DateTimePicker, FileUpload, FormField, IntoConditionValue, JsonInput,
@@ -81,6 +86,7 @@ pub use schema::{
     SavedViewsListResponse, SummaryKind, TabCountsResponse, TableCustomizableSpec, TableDensity,
     TablePreferencePayload, TableTabSpec,
 };
+pub use sign_in::{SignIn, SignInProvider, SignInRequest};
 pub use table::{Table, TableTab};
 pub use widget::{
     ChartData, ChartSeries, ChartWidget, DashboardPeriod, DashboardWidget, PeriodKind, PeriodQuery, ResolvedPeriod,
@@ -97,16 +103,17 @@ pub mod prelude {
         SummaryKind, TableDensity, WidgetSpan,
     };
     pub use crate::{
-        Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
-        BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries, ChartWidget, CheckboxList,
-        ContextPicker, CsvExport, CsvImport, CustomPage, DashboardPeriod, DateColumn, DateEntry, DatePicker,
-        DateRangeFilter, DateTimePicker, DeleteAction, EditAction, Fieldset, FileUpload, FilterField,
-        ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection, JsonEntry,
-        JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
-        NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext, PageTable, Panel,
-        PasswordReset, PeriodKind, Profile, Radio, RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction,
-        RestoreAction, SavedViews, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableTab,
-        TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn,
-        TypedInput, Untyped, ViewAction, When, WidgetContext,
+        Action, ActionContext, ActionField, ActionOutcome, AppEntry, BadgeColumn, BadgeEntry, BooleanEntry,
+        BulkCustomAction, BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries,
+        ChartWidget, CheckboxList, ContentSources, ContextPicker, CsvExport, CsvImport, CustomPage, DashboardPeriod,
+        DateColumn, DateEntry, DatePicker, DateRangeFilter, DateTimePicker, DeleteAction, EditAction, Fieldset,
+        FileUpload, FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist,
+        InfolistSection, JsonEntry, JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput,
+        MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext,
+        PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RelationManager, Repeater, ResolvedPeriod,
+        Resource, ResourceAction, RestoreAction, SavedViews, Section, Select, SelectFilter, SignIn, SignInProvider,
+        SignInRequest, Stat, StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs, TagsInput, TernaryFilter,
+        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When,
+        WidgetContext,
     };
 }

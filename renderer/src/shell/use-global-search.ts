@@ -4,6 +4,8 @@
 // - Accent-insensitive quick navigation matches from `navigation` shown first, followed by `_search` hits;
 // - Enter without a highlighted item applies `?q=` to the current searchable list page, or jumps to the first
 //   searchable resource in `navigation` with `?q=`.
+// - A host application may bring its own search (mount({ search })): the box then shows on every page, its `load`
+//   answers in place of `_search`, and Enter never jumps to another page unless the page has `global_search`.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DUO, type DuoIconName, type SearchOption, type TopbarSearch } from "../tino-ui";
@@ -11,7 +13,7 @@ import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { retryAfterText, useText } from "../i18n";
 import { pageHref, safeNext, useRouter, type Route } from "../router";
-import type { NavGroup, NavItem, Page } from "../schema";
+import type { GlobalSearchHit, NavGroup, NavItem, Page } from "../schema";
 
 const DEBOUNCE_MS = 180;
 const CACHE_STALE_MS = 15_000;
@@ -45,12 +47,24 @@ interface FlatNavEntry {
   foldedLabel: string;
 }
 
+/** Search of the host application, used in place of the panel's `_search`. */
+export interface HostSearch {
+  placeholder?: string;
+  /**
+   * Results for a trimmed query of 1 to 100 characters. `signal` aborts when the user types on or leaves the page.
+   * Hits whose `href` is outside the panel are dropped; a rejection shows the usual "search failed" text.
+   */
+  load: (query: string, signal: AbortSignal) => Promise<GlobalSearchHit[]>;
+}
+
 export interface UseGlobalSearchParams {
   panelId: string;
   base: string;
   route: Route;
   pathname: string;
   page: Page | undefined;
+  /** MountOptions.search. */
+  host?: HostSearch;
 }
 
 export function useGlobalSearch({
@@ -59,6 +73,7 @@ export function useGlobalSearch({
   route,
   pathname,
   page,
+  host,
 }: UseGlobalSearchParams): TopbarSearch | undefined {
   const t = useText();
   const api = useApi();
@@ -66,7 +81,7 @@ export function useGlobalSearch({
   const queryClient = useQueryClient();
 
   const globalSearch = page?.global_search;
-  const hasGlobalSearch = Boolean(globalSearch);
+  const hasGlobalSearch = Boolean(globalSearch ?? host);
 
   // Key search input state by pathname so navigating to a result clears the previous query without an effect setState.
   const [searchState, setSearchState] = useState(() => ({ path: pathname, live: "", debounced: "" }));
@@ -99,7 +114,7 @@ export function useGlobalSearch({
 
   const searchQuery = useQuery({
     queryKey: queryKeys.globalSearch(panelId, debouncedQuery),
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal }): Promise<{ hits: readonly GlobalSearchHit[] }> => {
       const controller = new AbortController();
       abortRef.current = controller;
       const forwardAbort = () => {
@@ -111,6 +126,7 @@ export function useGlobalSearch({
         signal.addEventListener("abort", forwardAbort, { once: true });
       }
       try {
+        if (host) return { hits: await host.load(debouncedQuery, controller.signal) };
         return await api.globalSearch(debouncedQuery, controller.signal);
       } finally {
         signal.removeEventListener("abort", forwardAbort);
@@ -194,6 +210,7 @@ export function useGlobalSearch({
         router.navigate(`${pageHref(base, route.resource)}${queryPart}`);
         return;
       }
+      if (host && !globalSearch) return;
       const currentListSlug = route.name === "list" ? route.resource : null;
       const target = flatNav.find(({ item }) => {
         if (!isResourcePage(item.page)) return false;
@@ -208,7 +225,7 @@ export function useGlobalSearch({
         router.navigate(`${pageHref(base, target.item.page)}${queryPart}`);
       }
     },
-    [base, cancelPending, flatNav, page, queryClient, route, router],
+    [base, cancelPending, flatNav, globalSearch, host, page, queryClient, route, router],
   );
 
   const options = useCallback(
@@ -249,11 +266,11 @@ export function useGlobalSearch({
     [base, debouncedQuery, flatNav, resourceIcons, searchQuery.data, t.globalSearchPage],
   );
 
-  if (!globalSearch) {
+  if (!hasGlobalSearch) {
     return undefined;
   }
 
-  const placeholder = globalSearch.placeholder?.trim() || t.globalSearchPlaceholder;
+  const placeholder = host?.placeholder?.trim() || globalSearch?.placeholder?.trim() || t.globalSearchPlaceholder;
   const isDebouncing = liveQuery.length > 0 && liveQuery !== debouncedQuery && !tooLong;
   const loading = !tooLong && debouncedQuery.length > 0 && debouncedQuery === liveQuery && searchQuery.isFetching;
 

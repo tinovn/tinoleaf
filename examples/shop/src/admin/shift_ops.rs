@@ -17,7 +17,7 @@ const SHIFT_HANDOVER_KEY: &str = "shop:shift_handover";
 #[laravel::input]
 #[validate(authenticated)]
 pub struct ShiftHandoverInput {
-    #[validate(required, one_of("morning", "evening"))]
+    #[validate(required, one_of(["morning", "evening"]))]
     pub shift: String,
     #[validate(required, max_length(500))]
     pub note: String,

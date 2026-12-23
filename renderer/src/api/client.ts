@@ -47,7 +47,7 @@ import type {
 } from "../schema";
 import { SCHEMA_VERSION } from "../schema";
 import { isSafeLinkUrl, normalizeBase, segment } from "../router";
-import { ApiError, parseRetryAfter } from "./errors";
+import { ApiError, isApiError, parseRetryAfter } from "./errors";
 import type { SessionGuard, SessionHoldHooks } from "./session-guard";
 import { readXsrfToken } from "./xsrf";
 
@@ -669,7 +669,9 @@ export function createApiClient(options: ApiClientOptions) {
     login: (body: LoginRequest) =>
       request<LoginChallengeResponse | undefined>("POST", "_login", { body, guest: true }),
 
-    loginTwoFactor: (code: string) => request<void>("POST", "_login/2fa", { body: { code }, guest: true }),
+    /** 204 signs in; the same 200 as `login` when one more code is needed (Boot.external_sign_in). */
+    loginTwoFactor: (code: string) =>
+      request<LoginChallengeResponse | undefined>("POST", "_login/2fa", { body: { code }, guest: true }),
 
     /** The same 200 whether or not the email has an account (http-contract.md §4). */
     forgotPassword: (body: ForgotPasswordRequest) =>
@@ -704,8 +706,17 @@ export function createApiClient(options: ApiClientOptions) {
     holdPage: (hooks?: SessionHoldHooks) => guard.hold(hooks),
 
     async logout(): Promise<void> {
-      await request<void>("POST", "_logout", { guest: true });
+      try {
+        await request<void>("POST", "_logout", { guest: true });
+      } catch (error) {
+        // The session was already over: signed out all the same.
+        if (isApiError(error, "unauthenticated")) guard.reset();
+        throw error;
+      }
       guard.reset();
     },
+
+    /** The user gave up an expired session (left the held page for the login page). */
+    endSession: () => guard.reset(),
   };
 }

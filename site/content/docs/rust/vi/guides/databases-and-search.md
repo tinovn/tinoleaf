@@ -14,7 +14,7 @@ Crate `tinoleaf` chỉ bật tính năng cơ sở `database` của `laravel-rust
 ```toml file="Cargo.toml"
 [dependencies]
 # Chọn một hoặc nhiều driver: database-sqlite, database-postgres, database-mysql
-laravel-rust = { version = ">=0.3.0, <0.4", default-features = false, features = ["database-postgres", "inertia", "minijinja"] }
+laravel-rust = { version = ">=0.5.0, <0.6", default-features = false, features = ["database-postgres", "inertia", "minijinja"] }
 ```
 
 Khai báo `DB_CONNECTION` và `DATABASE_URL` trong `.env` (xem mẫu đầy đủ tại `examples/shop/.env.postgres.example` và `examples/shop/.env.mysql.example`):

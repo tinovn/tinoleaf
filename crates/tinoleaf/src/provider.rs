@@ -1,4 +1,4 @@
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -99,6 +99,7 @@ impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
 
     async fn boot(&self, _app: &Container) -> laravel::Result<()> {
         check_cache_store()?;
+        check_two_factor_owner(&self.panels)?;
         let mut seen: Vec<(String, String)> = Vec::new();
         for entry in &self.panels {
             let (id, path, password_reset, check) = entry.check();
@@ -126,6 +127,27 @@ impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
         }
         Ok(())
     }
+}
+
+/// One session serves every panel of a user type. A code Tinoleaf asks for at one of them would be skipped by
+/// signing in at another whose provider does not know of it, so the two do not go together.
+fn check_two_factor_owner(panels: &[Box<dyn PanelEntry>]) -> laravel::Result<()> {
+    let owners: Vec<TwoFactorOwner> = panels.iter().map(|entry| entry.two_factor_owner()).collect();
+    for provider in owners.iter().filter(|owner| owner.sign_in) {
+        if let Some(own) = owners
+            .iter()
+            .find(|owner| owner.two_factor && owner.user == provider.user)
+        {
+            return Err(laravel::abort_with(
+                500,
+                format!(
+                    "Tinoleaf: the panel `{}` signs in through `sign_in(..)`, which would skip the code that `two_factor(..)` of the panel `{}` asks for; remove `two_factor(..)` from that profile and let the provider ask for the code.",
+                    provider.id, own.id
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Login attempts are counted in the default cache store: `discard` would turn the limit off, and
@@ -180,6 +202,17 @@ trait PanelEntry: Send + Sync {
     fn build(&self, totp_cipher: Option<Arc<dyn TotpSecretCipher>>) -> BuiltPanel;
     /// Id, path, whether it offers password reset, and the result of [`Panel::check`].
     fn check(&self) -> (String, String, bool, Result<(), crate::PanelError>);
+    /// Who asks for the second step of its sign-in.
+    fn two_factor_owner(&self) -> TwoFactorOwner;
+}
+
+struct TwoFactorOwner {
+    id: String,
+    user: TypeId,
+    /// The app's own provider ([`Panel::sign_in`]).
+    sign_in: bool,
+    /// Tinoleaf, for the profiles with `two_factor(..)`.
+    two_factor: bool,
 }
 
 /// Adds a built panel's routes, given every panel of the app.
@@ -218,5 +251,15 @@ where
             panel.password_reset.is_some(),
             panel.check(),
         )
+    }
+
+    fn two_factor_owner(&self) -> TwoFactorOwner {
+        let panel = (self.make)();
+        TwoFactorOwner {
+            user: TypeId::of::<U>(),
+            sign_in: panel.sign_in.is_some(),
+            two_factor: panel.profile.is_some_and(|profile| profile.two_factor_issuer.is_some()),
+            id: panel.id,
+        }
     }
 }

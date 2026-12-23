@@ -12,5 +12,6 @@ interface CustomPageBlock
         'widgets' => CustomPageWidgetGroup::class,
         'table' => CustomPageTableBlock::class,
         'form' => CustomPageFormBlock::class,
+        'app' => CustomPageAppBlock::class,
     ];
 }

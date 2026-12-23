@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.3.3 (schema 1.20) và các hạng mục kế hoạch cho các bản tiếp theo.
+description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.4.0 (schema 1.21) và các hạng mục kế hoạch cho các bản tiếp theo.
 order: 132
 ---
 
-Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.3.3` (`v0.3.3`, `schema/v1` `1.20`, đồng bộ cùng Rust `v0.3.3` và Go `go/v0.3.3`) và kế hoạch cho giai đoạn tiếp theo.
+Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.4.0` (`v0.4.0`, `schema/v1` `1.21`, đồng bộ cùng Rust `v0.4.0` và Go `go/v0.4.0`) và kế hoạch cho giai đoạn tiếp theo.
+
+## Đã phát hành ở 0.4.0 {#da-phat-hanh-0-4-0}
+
+- **Schema `v1.21`:** có kiểu dữ liệu cho component của ứng dụng, trang dạng thẻ, màu số đếm và trang chủ, cùng bộ hiển thị như bản Rust; phần khai báo các tính năng đó chỉ có ở bản Rust. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.3.3 {#da-phat-hanh-0-3-3}
 
@@ -45,5 +49,5 @@ Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `
 
 :::cards
 - project | Tổng quan dự án | Xem ma trận tương thích hiện tại của bản PHP, Go và Rust.
-- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.3`.
+- project/limitations | Giới hạn đã biết ở 0.4 | Xem các giới hạn phạm vi hiện hành ở `0.4.0`.
 :::

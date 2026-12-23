@@ -3,7 +3,7 @@
 Mỗi mục: quyết định, lý do, ngày. Mục mới thêm ở cuối.
 
 ## 1. Phiên bản framework và Rust (14/12/2026)
-- `laravel-rust = ">=0.3.0, <0.4"`. Ngày 14/12 crates.io vẫn chỉ có 0.3.0 (08/12); trước 1.0 mỗi minor có thể phá API (0.1 → 0.2 → 0.3 trong 8 ngày). Nâng minor: đọc `UPGRADE.md` của framework, chạy canary, ghi lý do vào đây. Canary thứ Hai hằng tuần chạy tay, không commit `Cargo.lock` của canary, không có job `cargo update` tự động.
+- **Đã đổi ở 0.4.0: `>=0.5.0, <0.6`, xem §18.** `laravel-rust = ">=0.3.0, <0.4"`. Ngày 14/12 crates.io vẫn chỉ có 0.3.0 (08/12); trước 1.0 mỗi minor có thể phá API (0.1 → 0.2 → 0.3 trong 8 ngày). Nâng minor: đọc `UPGRADE.md` của framework, chạy canary, ghi lý do vào đây. Canary thứ Hai hằng tuần chạy tay, không commit `Cargo.lock` của canary, không có job `cargo update` tự động.
 - Rust ≥ 1.99, `rust-toolchain.toml` ghim 1.99.1 (bản framework 0.3 đòi).
 
 ## 2. Kết quả spike ngày 1 (14/12/2026)
@@ -192,3 +192,13 @@ Sếp 21/12: thêm bản cho Laravel PHP, không dựng demo công khai trên `t
   - `RateLimiter::increment()` trả số đếm sau khi tăng, dùng để lấy lượt trước khi kiểm mật khẩu (store `database` tăng trong giao dịch có khoá dòng).
   - `opis/json-schema` (2020-12) kiểm đạt toàn bộ `schema/v1/fixtures`; `php/tests/Support/JsonSchema.php` là bộ kiểm dùng chung cho mọi test.
   - Bẫy: `json_encode([])` ra `[]`, object rỗng phải là `stdClass`; `rtest` đồng bộ cả việc xoá `vendor/` nên mọi lệnh cổng bắt đầu bằng `composer install`.
+
+## 18. Tinoleaf 0.4: lên laravel-rust 0.5, chỗ nối cho ứng dụng (23/12/2026)
+- **`laravel-rust = ">=0.5.0, <0.6"`.** Có ứng dụng dùng Tinoleaf làm khung web và chạy trên framework 0.5; mỗi ứng dụng chỉ có một bản `laravel-rust`, nên Tinoleaf phải lên cùng. Lên thẳng 0.5 thay vì dừng ở 0.4 vì hai bản cộng lại có mười thay đổi phá API mà repo này chỉ dính một: `one_of(..)` trong `#[validate]` phải nhận mảng (`one_of([..])`). Giữ `<0.6` theo luật ở §1.
+- **Việc framework đổi mà người dùng Tinoleaf thấy:** cookie "ghi nhớ đăng nhập" cấp trước khi lên 0.4 hết hiệu lực, phải đăng nhập lại một lần. Mất kết nối CSDL thì framework chạy lại câu lệnh ngoài giao dịch một lần, kể cả lệnh ghi; lệnh ghi bản ghi có sẵn của Tinoleaf (form, thao tác, nhập CSV, quan hệ) chạy trong giao dịch nên không bị chạy lại; hàm `save` và `handle` của trang tuỳ biến thì ứng dụng tự mở giao dịch.
+- **Chỗ nối cho ứng dụng chỉ có phần máy chủ ở bản Rust:** khối `app`, `AppEntry`, `CustomPage::full`, `Panel::tabs`, `Panel::home`, màu số đếm, `Panel::sign_in`, `Panel::content_sources`. Hiện mới có một ứng dụng cần chúng, viết bằng Rust; làm thêm cho Go và PHP lúc này là mã không ai dùng mà vẫn phải bảo trì và kiểm bảo mật. Hợp đồng JSON thì chung: Go và PHP có đủ kiểu của `schema/v1` 1.21 và đọc được mọi fixture, nên khi có ứng dụng cần, chỉ phải viết phần khai báo.
+- **Đăng nhập qua nơi khác là một trait, không phải một bộ hàm tuỳ chọn:** ba bước (mật khẩu, mã, đăng xuất) dùng chung trạng thái của một dịch vụ. Giới hạn thử, đổi id phiên, `access`, `login_guard` nằm ngoài trait để ứng dụng không quên được. `SignIn` không in nội dung khi `Debug`, để `pending` không lọt vào nhật ký.
+- **Cấm `sign_in` cùng `Profile::two_factor` trên các panel cùng kiểu người dùng:** một phiên dùng cho mọi panel của kiểu đó, nên đăng nhập qua provider sẽ vào được panel đòi mã mà không ai hỏi mã. Dừng lúc khởi động thay vì hỏi hai loại mã.
+- **Trần theo địa chỉ của bước nhập mã đổi từ 5 lần / 5 phút sang cùng trần với bước mật khẩu (20 lần / 15 phút, đổi bằng `login_ip_limit`):** văn phòng ra Internet bằng một địa chỉ thì người thứ sáu bị chặn oan. Dò mã vẫn bị chặn bởi trần 5 lần / 5 phút theo tài khoản. Go và PHP chưa đổi.
+- **`content_sources` không có đường nới `script-src`, `style-src`, `frame-ancestors`:** ba chỉ thị đó là lớp chặn chèn mã và nhúng khung. Giá trị được kiểm theo cú pháp nguồn của CSP để không ai chèn được chỉ thị khác qua dấu `;`.
+- **`tabs` là một kiểu hiển thị của `ClusterNav`, không phải khái niệm mới:** renderer cũ gặp `layout` lạ vẫn vẽ cột bên và dùng được. Khác `cluster` ở chỗ mục nằm trong nhóm menu đang mở.

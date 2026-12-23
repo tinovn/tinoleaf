@@ -56,6 +56,25 @@ Infolist::new()
 | `.columns(u8)` | Override entry columns (`1`, `2`, or `3`) for this section |
 | `.entry(..)` | Append any of the eight `Entry` builders (`TextEntry`, `NumberEntry`, `MoneyEntry`, `BadgeEntry`, `BooleanEntry`, `DateEntry`, `ImageEntry`, `JsonEntry`) in declaration order |
 
+## Your own React component (`AppEntry`) {#app-entry}
+
+`AppEntry` draws a React component of your app on the view page and in the quick view (Rust version, since `0.4`). It always takes the whole row.
+
+```rust check="Infolist,AppEntry,TextEntry,make,entry,new,label"
+infolist
+    .entry(TextEntry::make(Order::code).label("Order code"))
+    .entry(
+        AppEntry::new("support.documents", |order: &Order, user: &User| {
+            json!({ "order": order.id, "can_upload": OrderPolicy::update(user, order) })
+        })
+        .label("Documents"),
+    )
+```
+
+- The closure receives the record and the current user, and runs only for a record this user may view. Its props reach the browser, so include only what this user may see.
+- The component name follows the same rules as on [custom pages](/docs/rust/0.x/panels/custom-pages#app-blocks). `.label(..)` is optional. Use `.name(..)` when one component appears twice.
+- Startup fails on a badly written name, two entries of the same name, or a closure that takes another user type than the panel's.
+
 ## Startup checks (`Panel::check`) {#boot-checks}
 
 When the panel boots, `Panel::check` enforces two infolist invariants automatically:

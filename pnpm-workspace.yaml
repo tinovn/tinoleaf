@@ -2,3 +2,4 @@ packages:
   - renderer
   - site
   - demo
+  - examples/shop/panel

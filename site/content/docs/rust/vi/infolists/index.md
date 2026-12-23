@@ -56,6 +56,25 @@ Infolist::new()
 | `.columns(u8)` | Ghi đè số cột (`1`, `2` hoặc `3`) riêng cho section này |
 | `.entry(..)` | Thêm một trong tám loại `Entry` (`TextEntry`, `NumberEntry`, `MoneyEntry`, `BadgeEntry`, `BooleanEntry`, `DateEntry`, `ImageEntry`, `JsonEntry`) theo thứ tự khai báo |
 
+## Component React của bạn (`AppEntry`) {#app-entry}
+
+`AppEntry` vẽ một component React của ứng dụng trên trang xem chi tiết và trong ngăn xem nhanh (chỉ bản Rust, từ `0.4`). Mục này luôn chiếm cả hàng.
+
+```rust check="Infolist,AppEntry,TextEntry,make,entry,new,label"
+infolist
+    .entry(TextEntry::make(Order::code).label("Mã đơn"))
+    .entry(
+        AppEntry::new("support.documents", |order: &Order, user: &User| {
+            json!({ "order": order.id, "can_upload": OrderPolicy::update(user, order) })
+        })
+        .label("Chứng từ"),
+    )
+```
+
+- Hàm nhận bản ghi và người dùng hiện tại, chỉ chạy với bản ghi người này được xem. Props đi tới trình duyệt, nên chỉ đưa thứ người này được xem.
+- Tên component theo cùng luật với [trang tuỳ biến](/vi/docs/rust/0.x/panels/custom-pages#app-blocks). `.label(..)` không bắt buộc. Dùng `.name(..)` khi một component xuất hiện hai lần.
+- Ứng dụng dừng lúc khởi động khi tên viết sai, hai mục trùng tên, hoặc hàm nhận kiểu người dùng khác với kiểu của panel.
+
 ## Kiểm tra lúc khởi động (`Panel::check`) {#kiem-tra-khoi-dong}
 
 Khi khởi chạy panel, `Panel::check` kiểm tra tự động hai quy tắc cho infolist:

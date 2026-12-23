@@ -20,6 +20,26 @@ Cache-Control: no-store
 - **Không script nội tuyến, không tải nguồn ngoài:** trang khung HTML hoàn toàn không chứa `<script>` hay `<style>` nội tuyến; ảnh logo đặt qua `.logo_url(..)` bắt buộc phục vụ từ cùng origin (`'self'`).
 - **Không ảnh hưởng route ngoài `{path}`:** các trang cửa hàng hoặc API bên ngoài đường dẫn panel giữ nguyên cấu hình header của ứng dụng.
 
+## Cho phép thêm nguồn {#content-sources}
+
+[Component React](/vi/docs/rust/0.x/panels/custom-pages#app-blocks) của bạn có thể cần WebSocket, xem PDF trong khung hoặc ảnh từ trang khác. Thêm các nguồn đó bằng `Panel::content_sources` (chỉ bản Rust, từ `0.4`):
+
+```rust check="Panel,ContentSources,content_sources,connect,media,img,worker,frame,new"
+Panel::make("admin").content_sources(
+    ContentSources::new()
+        .connect("wss://chat.example.com")
+        .media("blob:")
+        .img("https:")
+        .worker("blob:")
+        .frame("blob: https://pay.example.com"),
+)
+```
+
+- **Chỉ năm chỉ thị này thêm được:** `connect-src`, `media-src`, `img-src`, `worker-src` và `frame-src`. Không có cách nới `script-src`, `style-src` hay `frame-ancestors`.
+- **Nguồn của chính panel luôn được giữ**, nên bạn chỉ khai phần thêm. Mỗi phương thức nhận nhiều nguồn, cách nhau bằng dấu cách.
+- **Giá trị hợp lệ:** `'self'`, một giao thức như `blob:`, hoặc một máy chủ kèm giao thức, cổng, đường dẫn tuỳ chọn. Giá trị khác làm ứng dụng dừng lúc khởi động, kể cả `;`, `'unsafe-inline'` và `self` thiếu dấu nháy.
+- **Tệp tải lên giữ chính sách `sandbox` riêng**, chặt hơn.
+
 ## Bảo vệ CSRF và cơ chế làm mới token {#csrf}
 
 Các route của panel dùng nguyên middleware `PreventRequestForgery` của `laravel-rust`:

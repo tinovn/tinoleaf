@@ -28,6 +28,17 @@ Cài đặt hàm tuỳ chọn `navigation_badge(user)` trên `Resource` để hi
 - Trả `Ok(None)` sẽ ẩn nhãn số; trả `Ok(Some(count))` sẽ hiện viên số đếm (`tabular-nums`).
 - Nếu truy vấn trong `navigation_badge` gặp lỗi `Err(..)`, Tinoleaf ghi lỗi qua `laravel::report` và bỏ qua viên số chứ không làm hỏng trang quản trị của người dùng.
 
+Đặt màu cho số đếm bằng `navigation_badge_color(user)` (chỉ bản Rust, từ `0.4`):
+
+```rust check="Resource,navigation_badge_color,Color"
+fn navigation_badge_color(_user: &User) -> Option<Color> {
+    Some(Color::Warning)
+}
+```
+
+- Hàm chỉ được gọi khi số đếm lớn hơn 0. `None`, giá trị mặc định, giữ màu thường dùng.
+- Mục của `cluster` hoặc [hàng thẻ](/vi/docs/rust/0.x/panels#tabs) lấy màu mạnh nhất trong các trang đang có số: danger, rồi warning, info, success, neutral.
+
 ## Ẩn resource khỏi menu với `HIDDEN_IN_NAVIGATION` {#hidden-in-navigation}
 
 Đặt `const HIDDEN_IN_NAVIGATION: bool = true;` trên `Resource` cho các resource phụ (ví dụ nhãn, từ điển danh mục nhỏ) chỉ cần mở qua đường dẫn trực tiếp, tìm kiếm toàn panel hoặc làm đích cho quan hệ mà không làm chật thanh menu:

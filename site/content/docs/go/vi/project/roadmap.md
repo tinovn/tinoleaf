@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.3.3 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.4.0 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.3.3` (đồng bộ với Rust `v0.3.3` và PHP `v0.3.3`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.4.0` (đồng bộ với Rust `v0.4.0` và PHP `v0.4.0`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở go/v0.4.0 {#da-phat-hanh-0-4-0}
+
+- **Schema `v1.21`:** có kiểu dữ liệu cho component của ứng dụng, trang dạng thẻ, màu số đếm và trang chủ, cùng bộ hiển thị như bản Rust; phần khai báo các tính năng đó chỉ có ở bản Rust. (`CHANGELOG.md`)
 
 ## Đã phát hành ở go/v0.3.3 {#da-phat-hanh-0-3-3}
 
@@ -89,12 +93,12 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.
 - **Tải tệp, nhiều panel, thông báo, hồ sơ và 2FA:** tải tệp/ảnh theo bước trung gian có kiểm tra magic bytes, đặt nhiều panel cạnh nhau cùng kiểu người dùng trong `tinoleaf.New(panels...)` kèm màu thương hiệu, hộp thư thông báo lưu trong cơ sở dữ liệu, trang hồ sơ đổi mật khẩu, xác thực hai bước TOTP (`tinoleaf:reset-2fa`), danh sách phiên đăng nhập và khu nhân viên (`schema/v1` `1.5`–`1.6`, `CHANGELOG.md`).
 - **Phát hành đồng bộ Rust và Go:** `go/v0.2.0` và `v0.2.0` ra mắt cùng bộ tính năng, cùng hợp đồng `schema/v1` `1.6` và gói giao diện nhúng trùng từng byte (`go/README.md`, `README.md`, `CHANGELOG.md`).
 
-## Kế hoạch sau go/v0.3 {#ke-hoach-sau-0-3-0}
+## Kế hoạch sau go/v0.4 {#ke-hoach-sau-0-4-0}
 
 - **Hạng mục tiếp theo và đồng bộ bản Go:** phân trang rút gọn, gộp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, chặn trần `2^53 - 1` ở Go và Rust, cookie thiết bị đã biết hoặc lệnh mở khoá tài khoản, và giữ đồng bộ bản Go với các phiên bản `go.laravel.com`, Rust và PHP kế tiếp (`README.md` mục Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.3.3` và `v0.3.3`.
-- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `go/v0.3.3`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.4.0` và `v0.4.0`.
+- project/limitations | Giới hạn đã biết ở 0.4 | Xem các giới hạn phạm vi hiện hành ở `go/v0.4.0`.
 :::

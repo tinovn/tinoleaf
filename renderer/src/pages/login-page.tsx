@@ -4,6 +4,9 @@
 // code (design system docs/dung-trong-app.md §6): the 6-digit code of the app, or one recovery code, sent to
 // _login/2fa. The steps indicator shows only then, never before the server said there is a code step. 429 on the
 // code drops the waiting sign-in on the server, so the page goes back to the password.
+// _login/2fa may answer the same 200 when one more code is needed: the typed code is cleared and asked for again.
+// With Boot.external_sign_in the app checks sign-ins itself: no "Remember me" (the server ignores it), and the text of
+// a refusal shows under the email box or the code box instead of in the banner.
 // With Boot.password_reset, "Forgot password?" next to "Remember me" opens {path}/forgot-password.
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -42,13 +45,24 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The server's text under the email box or the code box; only with Boot.external_sign_in.
+  const [fieldError, setFieldError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The demo card whose sign-in is running, to show its busy state.
   const [demoBusy, setDemoBusy] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("password");
   const [code, setCode] = useState("");
   const [codeInvalid, setCodeInvalid] = useState(false);
+  // How many more codes the server asked for after the first one.
+  const [codeRound, setCodeRound] = useState(0);
   const base = boot.panel.path;
+  const external = boot.external_sign_in === true;
+
+  const showError = (err: unknown, field: "email" | "code") => {
+    const refused = external && isApiError(err, "validation") ? err.fieldErrors[field]?.[0] : undefined;
+    if (refused) setFieldError(refused);
+    else setError(loginError(t, err));
+  };
 
   const signedIn = async () => {
     // Nothing cached from before the sign-in may be shown to this session.
@@ -61,22 +75,26 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
     setStep("password");
     setCode("");
     setCodeInvalid(false);
+    setCodeRound(0);
+    setFieldError(null);
     setError(message);
   };
 
   const signIn = async (credentials: { email: string; password: string }) => {
     setBusy(true);
     setError(null);
+    setFieldError(null);
     try {
       const challenge = await api.login({ ...credentials, ...(remember ? { remember: true } : {}) });
       if (challenge?.two_factor_required) {
         setStep("app");
         setCode("");
+        setCodeRound(0);
         return;
       }
       await signedIn();
     } catch (err) {
-      setError(loginError(t, err));
+      showError(err, "email");
     } finally {
       setBusy(false);
       setDemoBusy(null);
@@ -100,6 +118,7 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
   const sendCode = async (value: string) => {
     if (busy) return;
     const typed = value.trim();
+    setFieldError(null);
     if (step === "app" ? typed.length !== 6 : typed === "") {
       setError(t.loginCodeMissing);
       setCodeInvalid(true);
@@ -108,14 +127,21 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
     setBusy(true);
     setError(null);
     try {
-      await api.loginTwoFactor(typed);
+      const challenge = await api.loginTwoFactor(typed);
+      if (challenge?.two_factor_required) {
+        setStep("app");
+        setCode("");
+        setCodeInvalid(false);
+        setCodeRound((round) => round + 1);
+        return;
+      }
       await signedIn();
     } catch (err) {
       if (isApiError(err, "throttled")) {
         backToPassword(loginError(t, err));
         return;
       }
-      setError(loginError(t, err));
+      showError(err, "code");
       setCodeInvalid(true);
       setCode("");
     } finally {
@@ -127,8 +153,15 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
     setStep(step === "app" ? "recovery" : "app");
     setCode("");
     setCodeInvalid(false);
+    setFieldError(null);
     setError(null);
   };
+
+  const fieldErrorText = fieldError && (
+    <p id={`${id}-field-error`} role="alert" className="text-[13px] leading-normal text-bad">
+      {fieldError}
+    </p>
+  );
 
   return (
     <AuthPageLayout boot={boot} {...frame}>
@@ -148,8 +181,11 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
             noValidate
           >
             {error && <Banner tone="bad" role="alert" title={error} />}
+            {!error && !fieldError && codeRound > 0 && <Banner tone="info" role="status" title={t.loginCodeAgain} />}
             {step === "app" ? (
               <OtpInput
+                // Mounted again for each code the server asks for, so the first box has the focus.
+                key={codeRound}
                 autoFocus
                 value={code}
                 invalid={codeInvalid}
@@ -176,6 +212,7 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
                   spellCheck={false}
                   maxLength={24}
                   aria-invalid={codeInvalid || undefined}
+                  aria-describedby={fieldError ? `${id}-field-error` : undefined}
                   value={code}
                   onChange={(e) => {
                     setCodeInvalid(false);
@@ -184,6 +221,7 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
                 />
               </div>
             )}
+            {fieldErrorText}
             <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
               {t.loginCodeSubmit}
             </Button>
@@ -213,9 +251,13 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
             type="email"
             autoComplete="username"
             required
+            invalid={fieldError !== null}
+            aria-invalid={fieldError !== null || undefined}
+            aria-describedby={fieldError ? `${id}-field-error` : undefined}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+          {fieldErrorText}
         </div>
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-semibold" htmlFor={`${id}-password`}>
@@ -231,8 +273,10 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
           />
         </div>
         {boot.password_reset ? (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <Checkbox checked={remember} onChange={setRemember} label={t.loginRemember} />
+          <div
+            className={cx("flex flex-wrap items-center gap-x-4 gap-y-2", external ? "justify-end" : "justify-between")}
+          >
+            {!external && <Checkbox checked={remember} onChange={setRemember} label={t.loginRemember} />}
             <Link
               href={`${normalizeBase(base)}/forgot-password`}
               className={cx("rounded-tile text-sm font-semibold text-brand-ink hover:underline", FOCUS_RING)}
@@ -241,7 +285,7 @@ export function LoginPage({ boot, router, next, ...frame }: LoginPageProps) {
             </Link>
           </div>
         ) : (
-          <Checkbox checked={remember} onChange={setRemember} label={t.loginRemember} />
+          !external && <Checkbox checked={remember} onChange={setRemember} label={t.loginRemember} />
         )}
         <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
           {t.loginSubmit}

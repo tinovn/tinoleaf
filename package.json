@@ -6,7 +6,7 @@
   "scripts": {
     "build:embed": "node scripts/build-embed.mjs",
     "check:dist": "node scripts/check-dist.mjs",
-    "schema:types": "json2ts --input schema/v1/tinoleaf.schema.json --output schema/v1/types.gen.ts --unreachableDefinitions --additionalProperties false --bannerComment \"/* Generated from schema/v1/tinoleaf.schema.json by json-schema-to-typescript (pnpm schema:types). Do not edit. */\"",
+    "schema:types": "json2ts --input schema/v1/tinoleaf.schema.json --output renderer/src/schema/types.gen.ts --unreachableDefinitions --additionalProperties false --bannerComment \"/* Generated from schema/v1/tinoleaf.schema.json by json-schema-to-typescript (pnpm schema:types). Do not edit. */\" && cp renderer/src/schema/types.gen.ts schema/v1/types.gen.ts",
     "e2e": "bash scripts/e2e.sh"
   },
   "devDependencies": {

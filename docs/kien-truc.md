@@ -73,6 +73,11 @@ IP, theo tài khoản và IP, rồi theo tài khoản (nguyên tử, trước kh
 → `view_panel` và `login_guard` → sai ở bất kỳ bước nào trả **cùng một** `422` → đúng thì đổi id phiên, cookie ghi
 nhớ chỉ khi được yêu cầu, `204`. Bộ đếm nằm ở cache mặc định của app (`laravel::rate_limit`).
 
+Panel có `sign_in(provider)` (`src/sign_in.rs`) thì ứng dụng trả lời thay `Auth::validate`; giới hạn thử, `view_panel`,
+`login_guard` và việc đổi id phiên không đổi. Dữ liệu chờ mã nằm trong phiên dưới
+`tinoleaf.{panel}.pending_sign_in`, hết hạn sau 5 phút. Bị từ chối hoặc lỗi thì phần provider ghi vào phiên được
+hoàn lại.
+
 ## 5. Header bảo mật
 
 `SecurityHeaders` (`src/http/headers.rs`) đặt **đầu** nhóm `web`, lọc theo `{path}`, nên có trên mọi phản hồi của
@@ -80,6 +85,9 @@ panel kể cả lỗi của framework (`401`, `403` CSRF, `404`, `422`, `429`): 
 `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: same-origin`. CSRF là middleware của framework, giữ nguyên; renderer chép cookie `XSRF-TOKEN`
 sang header `X-XSRF-TOKEN` (`http-contract.md` §3).
+
+`Panel::content_sources` (`src/content_sources.rs`) chỉ thêm được vào `connect-src`, `media-src`, `img-src`,
+`worker-src`, `frame-src`; chính sách `sandbox` của tệp tải lên không đổi.
 
 ## 6. Trang khung
 
@@ -92,6 +100,7 @@ rồi `_schema?page=` của trang đang mở (trang tổng quan có page id rỗ
 | Mô-đun | Việc |
 |---|---|
 | `panel.rs`, `panel_check.rs`, `provider.rs` | khai panel, kiểm lúc khởi động, provider |
+| `app_component.rs`, `sign_in.rs`, `content_sources.rs` | chỗ nối cho ứng dụng: component React, nơi kiểm đăng nhập, nguồn thêm vào CSP |
 | `resource.rs`, `table.rs`, `form.rs`, `column*`, `field*`, `filter.rs`, `action.rs`, `widget/` | builder và trait `Resource` |
 | `value.rs`, `label.rs`, `i18n.rs` | kiểu giá trị mà builder nhận, nhãn, chữ của Tinoleaf theo ngôn ngữ panel |
 | `schema/` | kiểu Rust của schema v1 (phát ra JSON) |

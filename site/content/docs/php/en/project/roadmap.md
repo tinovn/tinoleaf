@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Full feature scope of Tinoleaf PHP 0.3.3 (schema 1.20) and planned follow-up work.
+description: Full feature scope of Tinoleaf PHP 0.4.0 (schema 1.21) and planned follow-up work.
 order: 132
 ---
 
-This page summarizes what shipped in Tinoleaf PHP `0.3.3` (`v0.3.3`, `schema/v1` `1.20`, aligned with Rust `v0.3.3` and Go `go/v0.3.3`) alongside planned next steps.
+This page summarizes what shipped in Tinoleaf PHP `0.4.0` (`v0.4.0`, `schema/v1` `1.21`, aligned with Rust `v0.4.0` and Go `go/v0.4.0`) alongside planned next steps.
+
+## Shipped in 0.4.0 {#shipped-in-0-4-0}
+
+- **Schema `v1.21`:** types for app components, tabs, count colors, and home pages, and the same renderer as the Rust version, where the builders for them are. (`CHANGELOG.md`)
 
 ## Shipped in 0.3.3 {#shipped-in-0-3-3}
 
@@ -45,5 +49,5 @@ This page summarizes what shipped in Tinoleaf PHP `0.3.3` (`v0.3.3`, `schema/v1`
 
 :::cards
 - project | Project overview | Review the current compatibility matrix across PHP, Go, and Rust.
-- project/limitations | Known limitations in 0.3 | Current accepted boundaries in `0.3.3`.
+- project/limitations | Known limitations in 0.4 | Current accepted boundaries in `0.4.0`.
 :::

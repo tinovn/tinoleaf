@@ -247,7 +247,7 @@ pub struct CustomerCreateInput {
     pub tax_code: Option<String>,
     #[validate(max_length(255))]
     pub id_card: Option<String>,
-    #[validate(required, one_of("vip", "new", "regular"))]
+    #[validate(required, one_of(["vip", "new", "regular"]))]
     pub tier: String,
 }
 
@@ -265,6 +265,6 @@ pub struct CustomerUpdateInput {
     pub tax_code: Sometimes<Option<String>>,
     #[validate(max_length(255))]
     pub id_card: Sometimes<Option<String>>,
-    #[validate(required, one_of("vip", "new", "regular"))]
+    #[validate(required, one_of(["vip", "new", "regular"]))]
     pub tier: Sometimes<String>,
 }

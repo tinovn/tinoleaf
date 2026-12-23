@@ -1,5 +1,6 @@
-// A page drawn from `_schema?page=<id>`: loading, error, cluster redirect, or the page of its kind (wrapped in
-// ClusterLayout when `page.cluster` is present).
+// A page drawn from `_schema?page=<id>`: loading, error, redirect (`page.redirect`, or a
+// cluster root to its first page), or the page of its kind (wrapped in
+// ClusterLayout when `page.cluster` is a side column).
 import { useEffect } from "react";
 import { useSchema } from "../api/queries";
 import { FormPage } from "../form/form-page";
@@ -15,17 +16,15 @@ import { ViewPage } from "./view-page";
 import { LazySection } from "../lazy/lazy-boundary";
 import { accountViewsLoader } from "../lazy/loaders";
 
-function ClusterRedirect({ page }: { page: Page }) {
+/** Opens `to` (a page id) in place of the current address, so Back skips the page that redirects. */
+function Redirect({ page, to }: { page: Page; to: string }) {
   const router = useRouter();
-  const firstPage = page.cluster?.sections.find((s) => s.items.length > 0)?.items[0]?.page;
   useEffect(() => {
-    if (firstPage === undefined) return;
-    const target = pageHref(page.panel.path, firstPage);
+    const target = pageHref(page.panel.path, to);
     if (target !== router.current()) {
       router.navigate(target, { replace: true });
     }
-  }, [firstPage, page.panel.path, router]);
-  if (firstPage === undefined) return <NotFoundState />;
+  }, [to, page.panel.path, router]);
   return <LoadingState />;
 }
 
@@ -54,9 +53,14 @@ export function SchemaPage({ pageId }: { pageId: string }) {
   // A failed background refetch keeps the page on screen (an open form keeps what was typed).
   if (schema.data === undefined) return <ApiErrorView error={schema.error} onRetry={() => void schema.refetch()} />;
   const page = schema.data;
-  if (page.page.kind === "cluster") return <ClusterRedirect page={page} />;
+  if (page.redirect !== undefined) return <Redirect page={page} to={page.redirect} />;
+  if (page.page.kind === "cluster") {
+    const firstPage = page.cluster?.sections.find((s) => s.items.length > 0)?.items[0]?.page;
+    return firstPage === undefined ? <NotFoundState /> : <Redirect page={page} to={firstPage} />;
+  }
   const content = renderPage(page, pageId);
-  if (page.cluster) {
+  // A cluster drawn as tabs has its row in the shell (ClusterTabs).
+  if (page.cluster && page.cluster.layout !== "tabs") {
     return (
       <ClusterLayout
         cluster={page.cluster}

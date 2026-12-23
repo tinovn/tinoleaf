@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use crate::action::{ActionCheckInfo, ActionSlot};
+use crate::app_component::{component_error, valid_component};
 use crate::column::{ColumnSpec, Relation};
 use crate::commands::{Lang, sensitive_fields};
 use crate::csv::{MAX_CSV_IMPORT_KB, MAX_CSV_ROWS};
@@ -15,8 +16,9 @@ use crate::form::FormSpec;
 use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
-    BulkAction, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldCondition, FieldKind, FieldSpan,
-    FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection, SectionItem, VnTextFormat,
+    BulkAction, ClusterLayout, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldCondition,
+    FieldKind, FieldSpan, FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection, SectionItem,
+    VnTextFormat,
 };
 use crate::table::TableSpec;
 use crate::upload_security::{MAX_KB, RASTER_IMAGES, refused_type, valid_directory};
@@ -223,6 +225,10 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 }
             }
         }
+        if self.login_ip_limit == 0 {
+            return fail("login_ip_limit(0) would refuse every sign-in; pass at least 1.".into());
+        }
+        self.content_sources.check().or_else(fail)?;
         if self.demo_logins.len() > 5 {
             return fail(format!("{} demo logins; at most 5.", self.demo_logins.len()));
         }
@@ -267,6 +273,10 @@ impl<U: Send + Sync + 'static> Panel<U> {
         let mut cluster_slugs = HashSet::new();
         for cluster in self.clusters() {
             let slug = cluster.slug.as_str();
+            let call = match cluster.layout {
+                Some(ClusterLayout::Tabs) => "tabs",
+                None => "cluster",
+            };
             if matches!(slug, "profile" | "login" | "logout") || slug.starts_with('_') {
                 return fail(format!(
                     "cluster slug `{slug}` is reserved (`profile`, `login`, `logout`, or starting with `_`); \
@@ -290,12 +300,12 @@ impl<U: Send + Sync + 'static> Panel<U> {
             }
             if cluster.label.trim().is_empty() {
                 return fail(format!(
-                    "cluster `{slug}` label cannot be empty; pass a non-empty label to `.cluster(..)`."
+                    "cluster `{slug}` label cannot be empty; pass a non-empty label to `.{call}(..)`."
                 ));
             }
             if cluster.members().next().is_none() {
                 return fail(format!(
-                    "cluster `{slug}` has no resource; add at least one `.resource::<R>()` after `.cluster(..)`."
+                    "cluster `{slug}` has no resource; add at least one `.resource::<R>()` after `.{call}(..)`."
                 ));
             }
             for section in &cluster.sections {
@@ -335,7 +345,50 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     check_image_source(slug, "table column", &column.schema.name, &form).or_else(fail)?;
                 }
             }
+            let mut entry_names = HashSet::new();
+            let app_names: HashSet<&str> = infolist
+                .entries
+                .iter()
+                .filter(|entry| entry.props.is_some())
+                .map(|entry| entry.schema.name.as_str())
+                .collect();
             for entry in &infolist.entries {
+                let name = entry.schema.name.as_str();
+                if !entry_names.insert(name) && app_names.contains(name) {
+                    return fail(format!(
+                        "`{slug}` infolist: two entries use the name `{name}`; give the app entry another \
+                         `.name(..)`."
+                    ));
+                }
+                if let EntryKind::App { component } = &entry.schema.kind {
+                    if !valid_component(component) {
+                        return fail(format!("`{slug}` infolist: {}.", component_error(component)));
+                    }
+                    if !valid_field_name(name) {
+                        return fail(format!(
+                            "`{slug}` infolist: app entry name `{name}` must use letters, digits, `_` and `.`."
+                        ));
+                    }
+                    if entry
+                        .schema
+                        .label
+                        .as_deref()
+                        .is_some_and(|label| label.trim().is_empty())
+                    {
+                        return fail(format!(
+                            "`{slug}` infolist: app entry `{name}` has an empty label; leave `.label(..)` out."
+                        ));
+                    }
+                }
+                if let Some(props) = &entry.props
+                    && props.user.0 != resource.user_type().0
+                {
+                    return fail(format!(
+                        "`{slug}` infolist: the props of app entry `{name}` take the user `{}`, but the panel's is `{}`.",
+                        props.user.1,
+                        resource.user_type().1
+                    ));
+                }
                 if matches!(entry.schema.kind, EntryKind::Image { .. }) {
                     check_image_source(slug, "infolist entry", &entry.schema.name, &form).or_else(fail)?;
                 }
@@ -464,6 +517,11 @@ impl<U: Send + Sync + 'static> Panel<U> {
             .or_else(fail)?;
             check_reorder(&format!("`{slug}` table"), resource.user_type(), &table).or_else(fail)?;
             check_csv(slug, resource.model(), resource.user_type(), &table, &form).or_else(fail)?;
+        }
+        if self.home.is_some() && !self.widgets.is_empty() {
+            return fail(
+                "`home(..)` replaces the dashboard, so its widgets would never show; remove one of them.".into(),
+            );
         }
         let mut widgets: HashSet<String> = HashSet::new();
         for widget in &self.widgets {
@@ -2727,6 +2785,22 @@ fn check_custom_pages<U: Send + Sync + 'static>(
         let mut block_ids = HashSet::new();
         for block in &page.blocks {
             match block {
+                CustomPageBlockEntry::App { id, component, .. } => {
+                    if !valid_component(component) {
+                        return Err(format!("custom page `{slug}`: {}.", component_error(component)));
+                    }
+                    if !valid_slug(id) {
+                        return Err(format!(
+                            "custom page `{slug}` app block id `{id}` must use lowercase letters, digits and `-`."
+                        ));
+                    }
+                    if !block_ids.insert(id.as_str()) {
+                        return Err(format!(
+                            "custom page `{slug}`: two blocks use the id `{id}`; give one of them its own with \
+                             `.app_block(id, component, props)`."
+                        ));
+                    }
+                }
                 CustomPageBlockEntry::Widgets { id, title, widgets } => {
                     let bid = id.as_str();
                     if !valid_slug(bid) {

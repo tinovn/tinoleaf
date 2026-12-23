@@ -1,12 +1,12 @@
 // Frame of every signed-in page (design: showcase tinoleaf frame): tino-ui AppFrame + Sidebar + Topbar. The menu
 // comes from `navigation` of the current page's schema (the last one stays while the next page loads); the open
-// item follows the route. The top bar shows global search (`⌘K`) only when `page.global_search` is present, along with
+// item follows the route. The top bar shows global search (`⌘K`) only when `page.global_search` or `mount({ search })` is present, along with
 // language and theme switches, and the account menu with the language group and sign-out. The sidebar collapses (kept
 // in localStorage) and is a drawer at ≤ 1024 px (tino-ui). A staff panel (`panel.area = "staff"`) uses the staff frame
 // (design system docs/dung-trong-app.md §5): staff badge, environment chip, roles in the account menu. A panel with a
 // profile links "Profile and security" from the account menu.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   AppFrame,
   DuoIcon,
@@ -27,12 +27,17 @@ import { PanelLogo } from "../brand/tinoleaf-logo";
 import { useText } from "../i18n";
 import { loginHref, pageHref, useRouter, type Route } from "../router";
 import type { Boot, Locale, NavGroup, Page } from "../schema";
+import { ClusterTabs } from "./cluster-tabs";
 import { ContextPicker } from "./context-picker";
 import { useTopbarLocale } from "./lang-switch";
+import { BadgeTonesContext, badgeText, badgeTones } from "./nav-badge";
 import { NoAccessPage } from "./no-access-page";
 import { NotificationBell } from "./notification-bell";
+import { isFullPage } from "./page-layout";
+import { PanelContext } from "./panel-context";
 import { PanelSwitcher } from "./panel-switcher";
-import { useGlobalSearch } from "./use-global-search";
+import { setNavigationRefresher, withNavigationOf } from "./refresh-navigation";
+import { useGlobalSearch, type HostSearch } from "./use-global-search";
 import type { Theme, ThemeMode } from "./use-theme";
 import type { AppearanceController } from "../theme/appearance";
 import { LazyOverlay } from "../lazy/lazy-boundary";
@@ -86,7 +91,7 @@ function toGroups(navigation: readonly NavGroup[], base: string): UINavGroup[] {
       label: item.label,
       icon: (item.icon as DuoIconName | undefined) ?? DEFAULT_ICON,
       href: pageHref(base, item.page),
-      count: item.badge,
+      count: badgeText(item.badge),
     })),
   }));
 }
@@ -110,6 +115,10 @@ export interface PanelShellProps {
   onToggleTheme: () => void;
   onLocale: (locale: Locale) => void;
   appearance: AppearanceController;
+  /** Host application parts, drawn once the user is known (MountOptions). */
+  topbarEnd?: ReactNode;
+  overlays?: ReactNode;
+  search?: HostSearch;
   children: ReactNode;
 }
 
@@ -124,6 +133,9 @@ export function PanelShell({
   onToggleTheme,
   onLocale,
   appearance,
+  topbarEnd,
+  overlays,
+  search,
   children,
 }: PanelShellProps) {
   const t = useText();
@@ -149,7 +161,20 @@ export function PanelShell({
     route,
     pathname,
     page: schema.data,
+    host: search,
   });
+
+  useEffect(() => {
+    if (pageId === null) return;
+    return setNavigationRefresher(async () => {
+      try {
+        const fresh = await api.schema(pageId);
+        queryClient.setQueriesData<Page>({ queryKey: queryKeys.schemas() }, (old) => old && withNavigationOf(old, fresh));
+      } catch {
+        // The badges on screen stay; the next page load or refresh brings them up to date.
+      }
+    });
+  }, [api, pageId, queryClient]);
 
   const signOut = () => {
     const target = loginHref(base);
@@ -229,83 +254,102 @@ export function PanelShell({
   ) : undefined;
   const clusterSlug =
     pageId !== null ? activeClusterSlug(route, schema.data, schema.isPlaceholderData) : undefined;
+  const signedIn = me.data !== undefined;
+  const navigation = schema.data?.navigation ?? [];
   return (
-    <AppFrame
-      area={staff ? "nhan-vien" : "khach"}
-      locationKey={pathname}
-      mini={mini}
-      onMiniChange={(next) => {
-        setMini(next);
-        try {
-          window.localStorage.setItem(MINI_KEY, next ? "1" : "0");
-        } catch {
-          // storage blocked: the choice lasts until reload
-        }
-      }}
-      sidebar={
-        <Sidebar
-          brand={{
-            href: pageHref(base, ""),
-            name: boot.panel.brand.name,
-            logo: <PanelLogo brand={boot.panel.brand} tone="frame" />,
-            mark: <PanelLogo brand={boot.panel.brand} tone="frame" mark />,
-          }}
-          groups={toGroups(schema.data?.navigation ?? [], base)}
-          current={navKeyOf(route, clusterSlug) ?? ""}
-          env={environment}
-        />
-      }
-      topbar={
-        <Topbar
-          left={
-            staff || panelSwitcher || contextPicker ? (
-              <>
-                {staff && <StaffBadge variant="topbar" />}
-                {panelSwitcher}
-                {contextPicker}
-              </>
-            ) : undefined
+    <PanelContext.Provider value={panel}>
+      <AppFrame
+        area={staff ? "nhan-vien" : "khach"}
+        locationKey={pathname}
+        mini={mini}
+        onMiniChange={(next) => {
+          setMini(next);
+          try {
+            window.localStorage.setItem(MINI_KEY, next ? "1" : "0");
+          } catch {
+            // storage blocked: the choice lasts until reload
           }
-          right={!compact && environment ? <EnvChip>{environment}</EnvChip> : undefined}
-          compact={compact}
-          env={compact ? environment : undefined}
-          search={globalSearch}
-          actions={
-            notifications ? (
-              <NotificationBell panelId={panelId} timezone={timezone} config={notifications} />
-            ) : undefined
-          }
-          user={{ name, email: me.data?.email ?? "", initials: initialsOf(name), roles: me.data?.roles }}
-          menu={accountMenuItems}
-          signOut={{ onClick: () => void signOut() }}
-          theme={{ mode: theme, onToggle: onToggleTheme }}
-          locale={topbarLocale}
-        />
-      }
-    >
-      {children}
-      {canCustomizeAppearance && (
-        <LazyOverlay
-          open={appearanceOpen}
-          onClose={() => setAppearanceOpen(false)}
-          kind="drawer"
-          size="md"
-          title={t.appearanceTitle}
-          sub={t.appearanceSub}
-          loader={accountViewsLoader}
-          render={({ AppearanceDrawer }) => (
-            <AppearanceDrawer
-              open={appearanceOpen}
-              onClose={() => setAppearanceOpen(false)}
-              panel={panel}
-              theme={theme}
-              mode={themeMode}
-              onModeChange={onThemeModeChange}
-              appearance={appearance}
+        }}
+        sidebar={
+          <BadgeTonesContext.Provider
+            value={badgeTones(navigation.flatMap((group) => group.items), (page) => pageHref(base, page))}
+          >
+            <Sidebar
+              brand={{
+                href: pageHref(base, ""),
+                name: boot.panel.brand.name,
+                logo: <PanelLogo brand={boot.panel.brand} tone="frame" />,
+                mark: <PanelLogo brand={boot.panel.brand} tone="frame" mark />,
+              }}
+              groups={toGroups(navigation, base)}
+              current={navKeyOf(route, clusterSlug) ?? ""}
+              env={environment}
             />
-          )}
-        />
-      )}
-    </AppFrame>
+          </BadgeTonesContext.Provider>
+        }
+        topbar={
+          <Topbar
+            left={
+              staff || panelSwitcher || contextPicker ? (
+                <>
+                  {staff && <StaffBadge variant="topbar" />}
+                  {panelSwitcher}
+                  {contextPicker}
+                </>
+              ) : undefined
+            }
+            right={!compact && environment ? <EnvChip>{environment}</EnvChip> : undefined}
+            compact={compact}
+            env={compact ? environment : undefined}
+            search={globalSearch}
+            actions={
+              <>
+                {notifications && (
+                  <NotificationBell panelId={panelId} timezone={timezone} config={notifications} />
+                )}
+                {signedIn && topbarEnd}
+              </>
+            }
+            user={{ name, email: me.data?.email ?? "", initials: initialsOf(name), roles: me.data?.roles }}
+            menu={accountMenuItems}
+            signOut={{ onClick: () => void signOut() }}
+            theme={{ mode: theme, onToggle: onToggleTheme }}
+            locale={topbarLocale}
+          />
+        }
+      >
+        <ClusterTabs
+          cluster={clusterSlug !== undefined ? schema.data?.cluster : undefined}
+          base={base}
+          current={navKeyOf(route)}
+          full={schema.data !== undefined && !schema.isPlaceholderData && isFullPage(schema.data)}
+        >
+          {children}
+        </ClusterTabs>
+        {canCustomizeAppearance && (
+          <LazyOverlay
+            open={appearanceOpen}
+            onClose={() => setAppearanceOpen(false)}
+            kind="drawer"
+            size="md"
+            title={t.appearanceTitle}
+            sub={t.appearanceSub}
+            loader={accountViewsLoader}
+            render={({ AppearanceDrawer }) => (
+              <AppearanceDrawer
+                open={appearanceOpen}
+                onClose={() => setAppearanceOpen(false)}
+                panel={panel}
+                theme={theme}
+                mode={themeMode}
+                onModeChange={onThemeModeChange}
+                appearance={appearance}
+              />
+            )}
+          />
+        )}
+      </AppFrame>
+      {signedIn && overlays}
+    </PanelContext.Provider>
   );
 }

@@ -71,6 +71,32 @@ async function readBody(req) {
   }
 }
 
+/** The pages of the tab cluster of page.tabs.json: its root, the fixture itself, and the second tab. */
+function tabClusterPages(tabs) {
+  const { table, ...frame } = tabs;
+  const staff = { slug: "staff", label: "Nhân viên", singular_label: "nhân viên" };
+  return {
+    [tabs.cluster.slug]: {
+      ...frame,
+      page: { kind: "cluster", title: tabs.cluster.label, can: { create: false, update: false, delete: false } },
+    },
+    [tabs.page.resource.slug]: tabs,
+    staff: { ...frame, table, page: { ...tabs.page, title: staff.label, resource: staff } },
+  };
+}
+
+const TAB_CLUSTER_ROWS = {
+  categories: [
+    { _key: "1", name: "Bánh kem", slug: "banh-kem" },
+    { _key: "2", name: "Bánh mì", slug: "banh-mi" },
+    { _key: "3", name: "Đồ uống", slug: "do-uong" },
+  ],
+  staff: [
+    { _key: "1", name: "Trần Thu Hà", slug: "tran-thu-ha" },
+    { _key: "2", name: "Lê Quốc Bảo", slug: "le-quoc-bao" },
+  ],
+};
+
 /** Creates the request handler. `dist` is the built renderer (vite build) served under /vendor/tinoleaf/. */
 export function createFixtureHandler({ dist, fixtures = loadFixtures(), staff = false } = {}) {
   const shopBoot = fixtures["boot.shop"];
@@ -162,6 +188,9 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures(), staff = 
     products: withGlobalSearch(productsListPage),
     "products/create": withGlobalSearch(fixtures["page.shop-products-create"]),
     orders: withGlobalSearch(ordersListPage),
+    // schema/v1 1.21: a full-frame page with a host application component, and a cluster drawn as tabs.
+    "shift-ops": withGlobalSearch(fixtures["page.app"]),
+    ...tabClusterPages(fixtures["page.tabs"]),
   };
   const widgetData = {};
   const chartWidgets = new Map();
@@ -724,6 +753,10 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures(), staff = 
         return send(res, 200, rec);
       }
       return error(res, 404, "Not Found");
+    }
+    if (endpoint === "_rows" && method === "GET" && TAB_CLUSTER_ROWS[parts[1]]) {
+      const rows = TAB_CLUSTER_ROWS[parts[1]].map((r) => ({ ...r, _can: { view: false, update: true, delete: true } }));
+      return send(res, 200, paginateRows(rows, url, "name", "asc"));
     }
     if (resource !== "products") return error(res, 404, "Not Found");
 

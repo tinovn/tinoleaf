@@ -41,6 +41,7 @@ export const vi = {
   loginRecoverySub: "Nhập một trong các mã khôi phục đã lưu khi bật xác thực hai bước. Mỗi mã chỉ dùng được một lần.",
   loginRecoveryLabel: "Mã khôi phục",
   loginCodeSubmit: "Xác nhận",
+  loginCodeAgain: "Cần thêm một mã nữa. Nhập mã mới để tiếp tục.",
   loginCodeMissing: "Nhập đủ mã rồi bấm Xác nhận.",
   loginUseRecovery: "Dùng mã khôi phục",
   loginUseApp: "Dùng mã từ ứng dụng xác thực",
@@ -558,6 +559,8 @@ export const vi = {
     "Ứng dụng có thể vừa được cập nhật hoặc kết nối mạng bị gián đoạn. Thử lại hoặc tải lại trang.",
   chunkRetry: "Thử lại",
   chunkReloadPage: "Tải lại trang",
+  appBlockFailedTitle: "Không mở được phần này",
+  appBlockFailedText: "Các phần khác của trang vẫn dùng được. Thử lại, nếu vẫn lỗi thì tải lại trang.",
   // Dải số liệu đầu danh sách (1.20)
   listKpisLabel: "Chỉ số vận hành",
   listKpisTileError: "Không tải được",

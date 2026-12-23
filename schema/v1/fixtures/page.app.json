@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Shop"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        },
+        {
+          "label": "Vận hành ca",
+          "page": "shift-ops",
+          "icon": "activity",
+          "badge": 3
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "custom",
+    "title": "Hộp thư",
+    "can": {
+      "create": false,
+      "update": false,
+      "delete": false
+    },
+    "layout": "full"
+  },
+  "actions": [
+    {
+      "type": "custom",
+      "name": "ping-kitchen",
+      "label": "Nhắc bếp nhận đơn",
+      "icon": "bell",
+      "color": "info"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "app",
+      "id": "hop-thu",
+      "component": "support.inbox",
+      "props": {
+        "view": "waiting",
+        "can_reply": true
+      }
+    }
+  ]
+}

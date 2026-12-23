@@ -463,6 +463,10 @@
         "password_reset": {
           "const": true,
           "description": "The panel offers \"Forgot password?\": the login page links to {path}/forgot-password, and POST _forgot-password and _reset-password exist. Omitted when the panel does not offer it (both endpoints then answer 404)."
+        },
+        "external_sign_in": {
+          "const": true,
+          "description": "The app checks sign-ins itself (Panel::sign_in): the login page hides \"Remember me\" and POST _login ignores remember. Omitted when the panel checks the stored password (schema/v1 1.21)."
         }
       },
       "required": [
@@ -512,8 +516,11 @@
         },
         "badge": {
           "type": "integer",
-          "description": "Count shown next to the item, computed on each _schema request.",
+          "description": "Count shown next to the item, computed on each _schema request. badge_color (schema/v1 1.21) is its color, sent only with a count above 0; absent = the default color. The item of a menu cluster or tab group takes the strongest color among its counted pages: danger, warning, info, success, neutral.",
           "minimum": 0
+        },
+        "badge_color": {
+          "$ref": "#/$defs/Color"
         }
       },
       "required": [
@@ -582,6 +589,12 @@
             "$ref": "#/$defs/ClusterSection"
           },
           "minItems": 1
+        },
+        "layout": {
+          "enum": [
+            "tabs"
+          ],
+          "description": "Absent = secondary navigation in a side column. \"tabs\" = one horizontal row of tabs above the content, declared with Panel::tabs (schema/v1 1.21)."
         }
       },
       "required": [
@@ -708,6 +721,12 @@
         "trashed": {
           "type": "boolean",
           "description": "True when viewing or editing a soft-deleted record."
+        },
+        "layout": {
+          "enum": [
+            "full"
+          ],
+          "description": "Absent = default page frame. \"full\" = no page header, no padding, the blocks fill the height left under the top bar (schema/v1 1.21)."
         }
       },
       "required": [
@@ -804,6 +823,11 @@
         },
         "list_kpis": {
           "$ref": "#/$defs/ListKpisSpec"
+        },
+        "redirect": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Page id to open instead of this page, only on the root page (page id \"\") of a panel with a home page chosen per user (schema/v1 1.21). The menu then has no dashboard item. Absent when the user may open no page."
         }
       },
       "required": [
@@ -3512,6 +3536,9 @@
         },
         {
           "$ref": "#/$defs/JsonEntry"
+        },
+        {
+          "$ref": "#/$defs/AppEntry"
         }
       ]
     },
@@ -3788,6 +3815,32 @@
         "type",
         "name",
         "label"
+      ],
+      "additionalProperties": false
+    },
+    "AppEntry": {
+      "type": "object",
+      "description": "A React component of the host application on a record view page. Always takes the whole row; its props come from InfolistRecord._props[name] (schema/v1 1.21).",
+      "properties": {
+        "type": {
+          "const": "app"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional heading above the component; absent = no heading."
+        },
+        "component": {
+          "$ref": "#/$defs/AppComponentName"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "component"
       ],
       "additionalProperties": false
     },
@@ -4577,6 +4630,16 @@
             "$ref": "#/$defs/CustomAction"
           },
           "description": "Authorized record-level header actions (with per-record link URLs resolved) when quick_view is enabled (schema/v1 1.20); omitted when quick_view is off or no actions are permitted."
+        },
+        "_props": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/AppProps"
+          },
+          "description": "Props of AppEntry entries (entry name -> JSON built by the server for this record and user); omitted when the infolist has no app entry (schema/v1 1.21)."
         }
       },
       "required": [
@@ -5598,6 +5661,42 @@
       ],
       "additionalProperties": false
     },
+    "AppComponentName": {
+      "type": "string",
+      "description": "Name of a React component registered by the host application through mount({ blocks }). An unregistered name draws the unsupported-node placeholder; the rest of the page keeps working (schema/v1 1.21).",
+      "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "AppProps": {
+      "type": "object",
+      "description": "JSON props built by the server for the current user; never carries data the user may not see (schema/v1 1.21).",
+      "additionalProperties": true
+    },
+    "CustomPageAppBlock": {
+      "type": "object",
+      "description": "A React component of the host application embedded inside a custom page (schema/v1 1.21).",
+      "properties": {
+        "type": {
+          "const": "app"
+        },
+        "id": {
+          "$ref": "#/$defs/Slug"
+        },
+        "component": {
+          "$ref": "#/$defs/AppComponentName"
+        },
+        "props": {
+          "$ref": "#/$defs/AppProps"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "component",
+        "props"
+      ],
+      "additionalProperties": false
+    },
     "CustomPageBlock": {
       "oneOf": [
         {
@@ -5608,6 +5707,9 @@
         },
         {
           "$ref": "#/$defs/CustomPageFormBlock"
+        },
+        {
+          "$ref": "#/$defs/CustomPageAppBlock"
         }
       ]
     },

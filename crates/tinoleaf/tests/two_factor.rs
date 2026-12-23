@@ -213,3 +213,16 @@ async fn every_panel_of_the_app_asks_for_the_code(app: Application) {
         .assert_status(204)
         .assert_authenticated_as(&admin);
 }
+
+#[laravel::test(app = create)]
+async fn a_sixth_person_behind_one_address_can_type_their_code(app: Application) {
+    for _ in 0..6 {
+        let admin = user("admin").await;
+        turn_on(&admin).await;
+        let challenge = password_step(&app, "admin", &admin).await;
+        code_step(&app, "admin", &challenge, &code(step_now()))
+            .await
+            .assert_status(204)
+            .assert_authenticated_as(&admin);
+    }
+}

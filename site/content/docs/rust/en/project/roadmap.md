@@ -1,11 +1,18 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf 0.2.0 to 0.3.3 milestones and planned capabilities after 0.3.3, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf 0.2.0 to 0.4.0 milestones and planned capabilities after 0.4.0, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.3.3` (`v0.3.3` and `go/v0.3.3`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.4.0` (`v0.4.0` and `go/v0.4.0`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.4.0 {#shipped-in-0-4-0}
+
+- **React components of the app:** `CustomPage::app(component, props)` and `AppEntry` draw your own component on a custom page, a record's view page, and the quick view; `CustomPage::full()` gives a page the whole area under the top bar. Build them into your own bundle with the renderer package. (`CHANGELOG.md`)
+- **Pages as tabs and a home page per user:** `Panel::tabs(..)` puts several pages behind one menu item, `Panel::home(|user| ..)` picks the page each user starts on, and `navigation_badge_color(..)` colors the menu counts. (`CHANGELOG.md`)
+- **Sign-in through another service:** `Panel::sign_in(provider)` with the `SignInProvider` trait checks the password and the code elsewhere; attempt limits and session rules stay. `Panel::content_sources(..)` adds sources to the Content Security Policy. (`CHANGELOG.md`)
+- **`laravel-rust` `0.5`:** required from this version. Schema `v1.21`. (`CHANGELOG.md`)
 
 ## Shipped in 0.3.3 {#shipped-in-0-3-3}
 
@@ -89,12 +96,12 @@ This page tracks what shipped in `0.2.0` to `0.3.3` (`v0.3.3` and `go/v0.3.3`) a
 - **Uploads, multiple panels, notifications, profile, and 2FA:** staged file and image uploads with magic-byte verification, multiple panels per user type with custom brand colours, database notification inbox, profile page with password changes, TOTP two-step sign-in (`tinoleaf:reset-2fa`), signed-in sessions, and staff area (`schema/v1` `1.5`–`1.6`, `CHANGELOG.md`).
 - **Synchronized Rust and Go releases:** `v0.2.0` and `go/v0.2.0` ship the same feature set, `schema/v1` `1.6` contract, and byte-identical embedded renderer (`README.md`, `go/README.md`, `CHANGELOG.md`).
 
-## Planned after 0.3 {#planned-after-0-3-0}
+## Planned after 0.4 {#planned-after-0-4-0}
 
-- **Later and framework work:** `simple_paginate`, accent folding beyond Vietnamese letters, per-row relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, safe integer caps in Rust and Go, known-device cookie or account-unlock command, upgrading to `laravel-rust` `0.4`, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
+- **Later and framework work:** `simple_paginate`, accent folding beyond Vietnamese letters, per-row relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, safe integer caps in Rust and Go, known-device cookie or account-unlock command, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `v0.3.3` and `go/v0.3.3` compatibility.
-- project/limitations | Known limitations in 0.3 | Review current `0.3.3` boundaries and workarounds.
+- project | Project overview | Check current `v0.4.0` and `go/v0.4.0` compatibility.
+- project/limitations | Known limitations in 0.4 | Review current `0.4.0` boundaries and workarounds.
 :::

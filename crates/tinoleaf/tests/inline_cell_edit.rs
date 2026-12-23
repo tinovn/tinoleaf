@@ -103,7 +103,7 @@ pub struct EditCellItem {
     pub category_id: Sometimes<u64>,
     #[validate(required, min_length(3).message("Tên món tối thiểu 3 ký tự."), max_length(80))]
     pub name: Sometimes<String>,
-    #[validate(required, one_of("hn", "hcm"))]
+    #[validate(required, one_of(["hn", "hcm"]))]
     pub branch: Sometimes<String>,
     #[validate(required, min_value(0))]
     pub price: Sometimes<i64>,

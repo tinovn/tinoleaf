@@ -38,7 +38,9 @@ pub enum EntrySpan {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub name: String,
-    pub label: String,
+    /// Every entry but `app` has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub span: Option<EntrySpan>,
     #[serde(flatten)]
@@ -107,5 +109,10 @@ pub enum EntryKind {
     Json {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         placeholder: Option<String>,
+    },
+    /// A React component of the host application over the whole row; its props are in
+    /// `InfolistRecord._props[name]` (`schema/v1` 1.21).
+    App {
+        component: String,
     },
 }

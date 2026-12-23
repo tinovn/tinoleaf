@@ -44,6 +44,7 @@ impl<U: Authenticatable> Middleware for PanelAccess<U> {
                 request_id: request.id().map(str::to_owned),
             },
             cipher: panel.totp_cipher.clone(),
+            login_ip_limit: panel.login_ip_limit,
             used_steps: Arc::new(Mutex::new(Vec::new())),
         };
         let used_steps = Arc::clone(&scope.used_steps);

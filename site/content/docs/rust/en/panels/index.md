@@ -29,9 +29,14 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 | `.timezone("...")` | `"Asia/Ho_Chi_Minh"` | IANA time zone used for displayed dates and passed to `WidgetContext.timezone` |
 | `.access(fn)` | Required | `fn(&U) -> bool` deciding who may enter the panel (`view_panel`) |
 | `.login_guard(fn)` | None (`true`) | `fn(&U) -> bool` enforcing account status rules (verified email, not locked/banned) on sign-in and every request |
+| `.home(fn)` | Dashboard | The page [each user starts on](#home) (Rust version, since `0.4`) |
+| `.sign_in(provider)` | Stored password | Checks sign-ins with [another service](/docs/rust/0.x/access/sign-in-and-sessions#sign-in-provider) (Rust version, since `0.4`) |
+| `.login_ip_limit(n)` | `20` | Sign-in attempts per address in 15 minutes, for the password and for the code |
+| `.content_sources(ContentSources::new()..)` | Own origin only | [Adds sources](/docs/rust/0.x/access/security-headers-and-csrf#content-sources) to the panel's Content Security Policy |
 | `.navigation_group("...")` | Ungrouped | Starts a titled sidebar menu group; subsequent `.resource::<R>()` calls belong to it (closing any active menu cluster) |
 | `.cluster(slug, label, icon)` | — | Starts a menu cluster in its own untitled sidebar group; subsequent `.resource::<R>()` calls join its secondary navigation until the next `.navigation_group(..)` or `.cluster(..)` |
 | `.cluster_section("...")` | Untitled section | Starts a titled sub-section inside the active menu cluster; resources before the first section belong to an untitled section |
+| `.tabs(slug, label, icon)` / `.end_tabs()` | — | One item inside the open menu group whose pages are tabs above the content (Rust version, since `0.4`) |
 | `.resource::<R>()` | — | Registers a `Resource<User = U>` in menu order |
 | `.custom_page(..)` | — | Registers a standalone `CustomPage<U>` (`kind = "custom"`) at the panel root, in a `navigation_group`, or inside a `cluster` |
 | `.widget(..)` | — | Appends a `StatsWidget<U>`, `ChartWidget<U>`, or `TableWidget<R>` to the dashboard |
@@ -93,6 +98,41 @@ When a panel grows many configuration or lookup resources, call `.cluster(slug, 
 - **Permissions and `HIDDEN_IN_NAVIGATION`:** the cluster item appears in `navigation` only when at least one resource in the cluster is not `HIDDEN_IN_NAVIGATION` and passes `can_view_any(user)`. Sub-items in `Page.cluster` apply the same filter and drop empty sections. A `HIDDEN_IN_NAVIGATION` resource inside a cluster still receives `Page.cluster` on its pages when at least one sibling is visible, without appearing as a sub-item or calling `navigation_badge`.
 - **Cluster root page:** `GET {path}/_schema?page=<cluster-slug>` passes through the standard panel access gate (`401`/`403`) and returns a `Page` with `page.kind = "cluster"`, `page.title` set to the cluster label, all `page.can` flags `false`, `navigation`, and `cluster` so the renderer redirects to the first visible item; when no items are visible to the user, it returns `404`. The HTML shell route `GET {path}/<cluster-slug>` returns `200` with the SPA shell like any other panel page.
 - **Boot checks (`Panel::check`):** startup aborts with a fix-it message if the cluster slug is not a valid `Slug` (`a-z`, `0-9`, `-`, 1–64 chars, no leading `-`), uses a reserved page name (`profile`, `login`, `logout`, or starts with `_`), collides with another cluster or resource slug, declares no resources, calls `.cluster_section(..)` outside a cluster, or leaves a cluster or section label empty.
+
+## Pages as tabs (`tabs`) {#tabs}
+
+`.tabs(slug, label, icon)` gives several pages one menu item and shows them as a row of tabs above the content (Rust version, since `0.4`):
+
+```rust check="Panel,navigation_group,resource,tabs,end_tabs"
+Panel::make("admin")
+    .navigation_group("Sales")
+    .resource::<OrderResource>()
+    .tabs("customers", "Customers", Icon::Users)
+    .resource::<CustomerResource>()
+    .resource::<CompanyResource>()
+    .end_tabs()
+    .resource::<QuoteResource>()
+```
+
+- **Place in the menu:** unlike a cluster, the item stays inside the open `navigation_group`, in declaration order. After a `.cluster(..)`, it goes into an untitled group of its own.
+- **What becomes a tab:** every resource and custom page added until `.end_tabs()`, or until the next `.tabs(..)`, `.navigation_group(..)`, or `.cluster(..)`.
+- **Permissions:** the item opens the first tab the user may see, and disappears when there is none.
+- **Badges:** each tab shows its own count, and the item shows their sum.
+- **Addresses:** each page keeps its own URL. The item's slug follows the same startup checks as a cluster's.
+
+## A home page per user (`home`) {#home}
+
+By default everyone starts on the dashboard. `.home(fn)` picks a page for each user instead, as the slug of a resource or custom page (Rust version, since `0.4`):
+
+```rust check="Panel,home"
+Panel::make("admin")
+    .access(AdminPolicy::view_panel)
+    .home(|user: &User| if user.role == "support" { "inbox" } else { "orders" })
+```
+
+- The menu no longer has a dashboard item, and opening the panel's address leads to the chosen page.
+- Users who may not open that page start on the first item of their menu. An unknown slug counts as such a page.
+- `.home(..)` replaces the dashboard, so the app does not start when the panel also has a `.widget(..)`.
 
 ## Validation messages {#validation-messages}
 

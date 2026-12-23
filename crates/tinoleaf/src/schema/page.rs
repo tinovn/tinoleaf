@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use super::action::CustomAction;
-use super::common::{Icon, Locale, is_false};
+use super::common::{Color, Icon, Locale, is_false};
 use super::form::Form;
 use super::infolist::Infolist;
 use super::notification::NotificationsConfig;
@@ -212,6 +213,10 @@ pub struct Boot {
     /// The panel offers "Forgot password?" (`Panel::password_reset`); left out when it does not.
     #[serde(default, skip_serializing_if = "is_false")]
     pub password_reset: bool,
+    /// The app checks sign-ins itself (`Panel::sign_in`), so the login page hides "Remember me"; left out
+    /// when it does not.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub external_sign_in: bool,
 }
 
 /// One demo account on the login page of a public demo.
@@ -233,6 +238,9 @@ pub struct NavItem {
     /// Count next to the item, computed on each `_schema` request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge: Option<u64>,
+    /// Color of the count, only with a badge above 0 (`schema/v1` 1.21).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge_color: Option<Color>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -258,6 +266,17 @@ pub struct ClusterNav {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     pub sections: Vec<ClusterSection>,
+    /// `None` = a side column.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<ClusterLayout>,
+}
+
+/// How a cluster's secondary navigation is drawn, when not as a side column (`schema/v1` 1.21).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClusterLayout {
+    /// One row of tabs above the content: `sections` is one section without a label.
+    Tabs,
 }
 
 /// What the current user may do on a page: hidden in the interface and refused by the server.
@@ -302,6 +321,17 @@ pub struct PageMeta {
     /// True when viewing or editing a soft-deleted record.
     #[serde(default, skip_serializing_if = "is_false")]
     pub trashed: bool,
+    /// `None` = the usual page frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<PageLayout>,
+}
+
+/// The frame of a page, when not the usual one (`schema/v1` 1.21).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PageLayout {
+    /// No page header and no padding: the blocks fill the height left under the top bar.
+    Full,
 }
 
 /// One panel the current user may switch to in a multi-panel application.
@@ -347,6 +377,16 @@ pub struct CustomPageFormBlock {
     pub can_save: bool,
 }
 
+/// A React component of the host application inside a custom page (`$defs/CustomPageAppBlock`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CustomPageAppBlock {
+    pub id: String,
+    /// Name the application registers the component under.
+    pub component: String,
+    /// Built by the server for the current user.
+    pub props: Map<String, Value>,
+}
+
 /// One block inside `Page.blocks` on a `kind = "custom"` page (`$defs/CustomPageBlock`).
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -355,6 +395,7 @@ pub enum CustomPageBlock {
     Widgets(CustomPageWidgetGroup),
     Table(CustomPageTableBlock),
     Form(CustomPageFormBlock),
+    App(CustomPageAppBlock),
 }
 
 /// Response of `GET {path}/_schema?page=<page id>`.
@@ -407,4 +448,7 @@ pub struct Page {
     /// Fixed business KPI strip and optional collapsed detail charts on a resource list page (`schema/v1` 1.20).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list_kpis: Option<ListKpisSpec>,
+    /// Page id the renderer opens instead, on the root page of a panel with `Panel::home` (`schema/v1` 1.21).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub redirect: Option<String>,
 }

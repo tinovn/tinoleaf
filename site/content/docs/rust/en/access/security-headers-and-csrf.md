@@ -20,6 +20,26 @@ Cache-Control: no-store
 - **No inline scripts or external origins:** the HTML boot shell contains zero inline `<script>` or `<style>` blocks, and any custom `.logo_url(..)` must be served from the same origin (`'self'`).
 - **Routes outside `{path}` remain untouched:** your storefront or public API routes keep your application's own headers.
 
+## Allowing more sources {#content-sources}
+
+Your own [React components](/docs/rust/0.x/panels/custom-pages#app-blocks) may need a WebSocket, a PDF in a frame, or an image from another site. Add those sources with `Panel::content_sources` (Rust version, since `0.4`):
+
+```rust check="Panel,ContentSources,content_sources,connect,media,img,worker,frame,new"
+Panel::make("admin").content_sources(
+    ContentSources::new()
+        .connect("wss://chat.example.com")
+        .media("blob:")
+        .img("https:")
+        .worker("blob:")
+        .frame("blob: https://pay.example.com"),
+)
+```
+
+- **Only these five directives can grow:** `connect-src`, `media-src`, `img-src`, `worker-src`, and `frame-src`. Nothing loosens `script-src`, `style-src`, or `frame-ancestors`.
+- **The panel's own origin always stays allowed**, so you only list what you add. Each method takes several sources separated by spaces.
+- **Accepted values:** `'self'`, a scheme such as `blob:`, or a host with an optional scheme, port, and path. Anything else stops the app at startup, including `;`, `'unsafe-inline'`, and `self` without its quotes.
+- **Uploaded files keep their own stricter `sandbox` policy.**
+
 ## CSRF protection and automatic read retry {#csrf}
 
 Panel routes use `laravel-rust`'s standard `PreventRequestForgery` middleware unchanged:

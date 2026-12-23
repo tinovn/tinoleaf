@@ -703,10 +703,10 @@ pub struct ProductCreateInput {
     #[validate(max_items(6), each(required, max_length(32)))]
     pub options: Sometimes<Vec<String>>,
     #[fill(skip)]
-    #[validate(max_items(5), each(one_of("milk", "egg", "nut", "gluten")))]
+    #[validate(max_items(5), each(one_of(["milk", "egg", "nut", "gluten"])))]
     pub allergens: Sometimes<Vec<String>>,
     #[fill(skip)]
-    #[validate(max_items(2), each(one_of("web", "pos")))]
+    #[validate(max_items(2), each(one_of(["web", "pos"])))]
     pub channels: Sometimes<Vec<String>>,
     /// Khoá các nhãn, Tinoleaf lưu vào bảng nối `product_tag`.
     #[fill(skip)]
@@ -749,10 +749,10 @@ pub struct ProductUpdateInput {
     #[validate(max_items(6), each(required, max_length(32)))]
     pub options: Sometimes<Vec<String>>,
     #[fill(skip)]
-    #[validate(max_items(5), each(one_of("milk", "egg", "nut", "gluten")))]
+    #[validate(max_items(5), each(one_of(["milk", "egg", "nut", "gluten"])))]
     pub allergens: Sometimes<Vec<String>>,
     #[fill(skip)]
-    #[validate(max_items(2), each(one_of("web", "pos")))]
+    #[validate(max_items(2), each(one_of(["web", "pos"])))]
     pub channels: Sometimes<Vec<String>>,
     #[fill(skip)]
     #[validate(max_items(5))]

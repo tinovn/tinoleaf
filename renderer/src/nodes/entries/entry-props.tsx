@@ -1,6 +1,6 @@
 // Shared props and empty-value presentation for read-only infolist entries.
 import type { Text } from "../../i18n";
-import type { Entry, ImageEntry, Locale, Scalar } from "../../schema";
+import type { Entry, ImageEntry, InfolistRecord, Locale, PageMeta, Scalar } from "../../schema";
 
 export type EntryValue = Scalar | readonly string[];
 
@@ -16,6 +16,10 @@ export interface EntryContext {
   recordKey?: string;
   /** `InfolistRecord._urls`: safe relative URLs for `TextEntry` entries with `link`. */
   urls?: Readonly<Record<string, string>>;
+  /** `InfolistRecord._props`: props of `app` entries, by entry name. */
+  appProps?: InfolistRecord["_props"];
+  /** The page the record is on, handed to `app` entries. */
+  page?: PageMeta;
   /** Optional offline URL resolver used by static documentation showcases. */
   resolveFileUrl?: (field: string, index?: number) => string | undefined;
 }

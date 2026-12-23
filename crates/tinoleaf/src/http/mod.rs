@@ -69,10 +69,13 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
     let path = panel.path.clone();
     // In the `web` group (outermost there), for the errors of the session, CSRF and auth layers, and in
     // the global middleware, for what the router answers before any group runs (`405`).
-    let headers_path = path.clone();
-    app.middleware().prepend(SecurityHeaders { path: path.clone() });
+    let headers = SecurityHeaders {
+        path: path.clone(),
+        policy: panel.content_sources.policy(),
+    };
+    app.middleware().prepend(headers.clone());
     app.middleware().web(move |web| {
-        web.prepend(SecurityHeaders { path: headers_path });
+        web.prepend(headers);
     });
     let find_user = panels.two_factor::<U>();
     let two_factor = find_user.is_some();
@@ -90,7 +93,12 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                 )
                 .await),
             );
-            if let Some(find_user) = find_user {
+            if let Some(provider) = panel.sign_in.clone() {
+                let panel = panel.clone();
+                route.post("/_login/2fa", move |auth: Auth<U>, request: Request| {
+                    auth::provider_two_factor(auth, panel.clone(), provider.clone(), request)
+                });
+            } else if let Some(find_user) = find_user {
                 route.post(
                     "/_login/2fa",
                     on_panel!(panel, |auth: Auth<U>, request: Request| auth::login_two_factor(
@@ -99,7 +107,13 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                     .await),
                 );
             }
-            route.post("/_logout", auth::logout::<U>);
+            route.post(
+                "/_logout",
+                on_panel!(panel, |auth: Auth<U>, request: Request| auth::logout(
+                    auth, panel, request
+                )
+                .await),
+            );
             // Always routed, so that a panel without it answers `404` rather than the shell's `405`.
             route.post(
                 "/_forgot-password",

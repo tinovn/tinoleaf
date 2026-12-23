@@ -14,7 +14,7 @@ The `tinoleaf` crate enables only the base `database` feature of `laravel-rust`;
 ```toml file="Cargo.toml"
 [dependencies]
 # Pick one or more driver features: database-sqlite, database-postgres, database-mysql
-laravel-rust = { version = ">=0.3.0, <0.4", default-features = false, features = ["database-postgres", "inertia", "minijinja"] }
+laravel-rust = { version = ">=0.5.0, <0.6", default-features = false, features = ["database-postgres", "inertia", "minijinja"] }
 ```
 
 Configure `DB_CONNECTION` and `DATABASE_URL` in `.env` (complete sample templates live at `examples/shop/.env.postgres.example` and `examples/shop/.env.mysql.example`):

@@ -19,6 +19,7 @@ pub(crate) async fn show<U: Authenticatable>(panel: Arc<Panel<U>>, request: Requ
         panel: panel.info(),
         demo_logins: panel.demo_logins.clone(),
         password_reset: panel.password_reset.is_some(),
+        external_sign_in: panel.sign_in.is_some(),
     })?;
     let lang = match panel.locale {
         Locale::Vi => "vi",

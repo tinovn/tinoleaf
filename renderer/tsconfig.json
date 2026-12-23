@@ -1,5 +1,5 @@
 // Same strict flags as tino-design-system (tsconfig.base.json), so the copied src/tino-ui type-checks as is.
-// @schema points at the language-neutral contract schema/v1 (read only: types.gen.ts is generated).
+// Nothing outside this folder is compiled: an application installs renderer/ alone (package.json `exports`).
 {
   "compilerOptions": {
     "target": "ES2022",
@@ -19,10 +19,7 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vite/client", "node"],
-    "paths": {
-      "@schema/*": ["../schema/v1/*"]
-    }
+    "types": ["vite/client", "node"]
   },
-  "include": ["src", "dev", "e2e", "vite.config.ts", "../schema/v1/types.gen.ts"]
+  "include": ["src", "dev", "e2e", "vite", "vite.config.ts"]
 }

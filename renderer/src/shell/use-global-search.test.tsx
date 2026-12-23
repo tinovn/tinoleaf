@@ -9,9 +9,9 @@ import { createQueryClient } from "../api/queries";
 import { createSessionGuard } from "../api/session-guard";
 import { App } from "../app";
 import { createRouter, goToLogin } from "../router";
-import type { GlobalSearchResponse, Page } from "../schema";
+import type { GlobalSearchHit, GlobalSearchResponse, Page } from "../schema";
 import { boot, fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
-import { foldVietnamese } from "./use-global-search";
+import { foldVietnamese, type HostSearch } from "./use-global-search";
 
 const dashboardWithSearch = (): Page => structuredClone(fixture("page.shop-dashboard-search") as Page);
 const productsWithSearch = (): Page => ({
@@ -328,5 +328,116 @@ describe("global search on Topbar", () => {
 
     expect(await within(panel).findByText("Thử lại sau 30 giây.")).toBeTruthy();
     expect(within(panel).queryByText("Too Many Attempts.")).toBeNull();
+  });
+});
+
+describe("search of the host application (mount({ search }))", () => {
+  const hit = (over: Partial<GlobalSearchHit> = {}): GlobalSearchHit => ({
+    resource: "orders",
+    resource_label: "Đơn hàng",
+    key: "10482",
+    title: "Đơn 10482",
+    subtitle: "Lan Nguyễn",
+    href: "/admin/orders/10482",
+    ...over,
+  });
+  const plainDashboard = () => {
+    const page = dashboardWithSearch();
+    delete page.global_search;
+    return page;
+  };
+  const plainProducts = () => {
+    const page = productsWithSearch();
+    delete page.global_search;
+    return page;
+  };
+  const open = (path: string, search: HostSearch, dashboard = plainDashboard()) =>
+    renderPanel(path, searchRoutes(undefined, { dashboard, products: plainProducts() }), undefined, { search });
+
+  it("shows the box without page.global_search and lists menu matches before the hits of load, never calling _search", async () => {
+    const user = userEvent.setup();
+    const load = vi.fn<HostSearch["load"]>(() => Promise.resolve([hit()]));
+    const { sent, router } = open("/admin", { placeholder: "Tìm khách, đơn", load });
+    const { panel, input } = await openSearchPanel();
+    expect(input.getAttribute("placeholder")).toBe("Tìm khách, đơn");
+    await user.type(input, "  don ");
+    await within(panel).findByRole("option", { name: /Đơn 10482/ });
+    const options = within(panel).getAllByRole("option");
+    expect(options[0]!.textContent).toContain("Đơn hàng");
+    expect(options.at(-1)!.textContent).toContain("Đơn 10482");
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load.mock.calls[0]![0]).toBe("don");
+    expect(load.mock.calls[0]![1]).toBeInstanceOf(AbortSignal);
+    expect(sent("GET", "_search")).toHaveLength(0);
+    await user.click(options.at(-1)!);
+    expect(router.current()).toBe("/admin/orders/10482");
+  });
+
+  it("answers in place of _search on a page that has global_search too", async () => {
+    const user = userEvent.setup();
+    const { sent } = open("/admin", { load: () => Promise.resolve([hit()]) }, dashboardWithSearch());
+    const { panel, input } = await openSearchPanel();
+    await user.type(input, "10482");
+    await within(panel).findByRole("option", { name: /Đơn 10482/ });
+    expect(sent("GET", "_search")).toHaveLength(0);
+  });
+
+  it("aborts the running load when the user types on", async () => {
+    const user = userEvent.setup();
+    const calls: Array<{ query: string; signal: AbortSignal }> = [];
+    const load: HostSearch["load"] = (query, signal) => {
+      calls.push({ query, signal });
+      return query === "104" ? new Promise(() => {}) : Promise.resolve([hit()]);
+    };
+    open("/admin", { load });
+    const { panel, input } = await openSearchPanel();
+    await user.type(input, "104");
+    await waitFor(() => expect(calls.at(-1)?.query).toBe("104"));
+    const first = calls.at(-1)!;
+    expect(first.signal.aborted).toBe(false);
+    await user.type(input, "82");
+    expect(first.signal.aborted).toBe(true);
+    await within(panel).findByRole("option", { name: /Đơn 10482/ });
+    expect(calls.at(-1)!.query).toBe("10482");
+  });
+
+  it("shows the usual text when load fails, not the error of the application", async () => {
+    const user = userEvent.setup();
+    open("/admin", { load: () => Promise.reject(new Error("ECONNREFUSED")) });
+    const { panel, input } = await openSearchPanel();
+    await user.type(input, "10482");
+    await within(panel).findByText("Không thể tìm kiếm lúc này. Thử lại sau.");
+    expect(panel.textContent).not.toContain("ECONNREFUSED");
+  });
+
+  it("drops hits that lead out of the panel", async () => {
+    const user = userEvent.setup();
+    open("/admin", {
+      load: () =>
+        Promise.resolve([
+          hit({ key: "1", title: "Trang ngoài", href: "https://evil.test/admin" }),
+          hit({ key: "2", title: "Ngoài panel", href: "/khac" }),
+          hit(),
+        ]),
+    });
+    const { panel, input } = await openSearchPanel();
+    await user.type(input, "10482");
+    await within(panel).findByRole("option", { name: /Đơn 10482/ });
+    expect(within(panel).getAllByRole("option")).toHaveLength(1);
+  });
+
+  it("Enter without a result filters a searchable list and does nothing elsewhere", async () => {
+    const user = userEvent.setup();
+    const load: HostSearch["load"] = () => Promise.resolve([]);
+    const { router } = open("/admin", { load });
+    let { input } = await openSearchPanel();
+    await user.type(input, "zzz{Enter}");
+    expect(router.current()).toBe("/admin");
+
+    act(() => router.navigate("/admin/products"));
+    await screen.findByRole("heading", { level: 1, name: "Sản phẩm" });
+    ({ input } = await openSearchPanel());
+    await user.type(input, "zzz{Enter}");
+    expect(router.current()).toBe("/admin/products?q=zzz");
   });
 });

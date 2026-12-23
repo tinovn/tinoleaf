@@ -1,10 +1,11 @@
 // Root of the panel: data (react-query + API client), renderer text, tino-ui provider wired to the History API
 // router, and the page of the current route.
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { TinoUIProvider, ToastProvider, useToast, type SearchParamsAdapter } from "./tino-ui";
 import type { ApiClient } from "./api/client";
 import { ApiContext } from "./api/queries";
+import { AppBlocksContext, type AppBlocks } from "./app-blocks";
 import { TextProvider, useText } from "./i18n";
 import { getLocaleUiLabels } from "./i18n/registry";
 import { useLocaleChoice } from "./i18n/use-locale";
@@ -14,6 +15,7 @@ import { LoginPage } from "./pages/login-page";
 import { ResetPasswordPage } from "./pages/reset-password-page";
 import { SchemaPage } from "./pages/schema-page";
 import { PanelShell } from "./shell/panel-shell";
+import type { HostSearch } from "./shell/use-global-search";
 import { useTheme } from "./shell/use-theme";
 import { isAuthRoute, useAppearance } from "./theme/appearance";
 import { pageIdOf, parseRoute, RouterContext, useLocation, type Router } from "./router";
@@ -26,7 +28,14 @@ export interface AppProps {
   router: Router;
   api: ApiClient;
   queryClient: QueryClient;
+  /** Parts of the host application, see MountOptions. */
+  blocks?: AppBlocks;
+  topbarEnd?: ReactNode;
+  overlays?: ReactNode;
+  search?: HostSearch;
 }
+
+const NO_BLOCKS: AppBlocks = {};
 
 function LocaleLoadErrorToast({ count }: { count: number }) {
   const toast = useToast();
@@ -44,7 +53,7 @@ function LocaleLoadErrorToast({ count }: { count: number }) {
   return null;
 }
 
-export function App({ boot, router, api, queryClient }: AppProps) {
+export function App({ boot, router, api, queryClient, blocks = NO_BLOCKS, topbarEnd, overlays, search }: AppProps) {
   const location = useLocation(router);
   const route = parseRoute(location.pathname, boot.panel.path, boot.password_reset === true);
   const link = useMemo(() => createRouterLink(router), [router]);
@@ -97,8 +106,13 @@ export function App({ boot, router, api, queryClient }: AppProps) {
                     onToggleTheme={toggle}
                     onLocale={setLocale}
                     appearance={appearance}
+                    topbarEnd={topbarEnd}
+                    overlays={overlays}
+                    search={search}
                   >
-                    {pageId === null ? <NotFoundState /> : <SchemaPage key={pageId} pageId={pageId} />}
+                    <AppBlocksContext.Provider value={blocks}>
+                      {pageId === null ? <NotFoundState /> : <SchemaPage key={pageId} pageId={pageId} />}
+                    </AppBlocksContext.Provider>
                   </PanelShell>
                 )}
               </ToastProvider>
