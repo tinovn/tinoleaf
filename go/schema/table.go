@@ -766,4 +766,7 @@ type Table struct {
 	DefaultTab      string                 `json:"default_tab,omitempty"`
 	SavedViews      *SavedViewsCapability  `json:"saved_views,omitempty"`
 	QuickView       bool                   `json:"quick_view,omitzero"`
+	// Searchable shows the search box although no column is searchable, for a server that searches the
+	// table its own way (schema/v1 1.22).
+	Searchable bool `json:"searchable,omitzero"`
 }

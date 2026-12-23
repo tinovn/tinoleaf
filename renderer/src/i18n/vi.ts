@@ -116,7 +116,7 @@ export const vi = {
   sessionsLoadFailed: "Không tải được danh sách phiên đăng nhập.",
   // Trang danh sách
   listCreate: (singular: string) => `Tạo ${singular}`,
-  listSearch: (columns: string[]) => `Tìm không cần dấu: ${columns.join(", ")}`,
+  listSearch: (columns: string[]) => (columns.length ? `Tìm không cần dấu: ${columns.join(", ")}` : "Tìm trong danh sách"),
   listFilters: (label: string) => `Bộ lọc ${label}`,
   listCaption: (label: string) => `Danh sách ${label}`,
   listTotal: (count: string, label: string) => `${count} ${label}`,

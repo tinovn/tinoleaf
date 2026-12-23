@@ -578,3 +578,28 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
     expect(screen.getByRole("button", { name: "Tuỳ chỉnh bảng" })).toBeTruthy();
   });
 });
+
+describe("Table.searchable (schema/v1 1.22)", () => {
+  it("shows the search box although no column is searchable, and sends ?q=", async () => {
+    const user = userEvent.setup();
+    const page = structuredClone(fixture("page.shop-products-list")) as Page;
+    for (const column of page.table!.columns) delete column.searchable;
+    page.table!.filters = [];
+    const open = () =>
+      renderPanel("/admin/products", [
+        ({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined),
+      ]);
+
+    const without = open();
+    await screen.findByRole("heading", { level: 1, name: "Sản phẩm" });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    without.unmount();
+
+    page.table!.searchable = true;
+    const { router } = open();
+    const box = await screen.findByRole("searchbox");
+    expect(box.getAttribute("placeholder")).toBe("Tìm trong danh sách");
+    await user.type(box, "banh");
+    await waitFor(() => expect(router.current()).toBe("/admin/products?q=banh"));
+  });
+});

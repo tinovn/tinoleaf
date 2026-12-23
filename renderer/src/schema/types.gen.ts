@@ -970,6 +970,10 @@ export interface Table {
    * Enable the quick-view drawer on the resource list page via GET {path}/_infolist/{resource}/{key} (schema/v1 1.20); omitted when false.
    */
   quick_view?: true;
+  /**
+   * The server searches the table its own way (?q=): show the search box although no column is searchable (schema/v1 1.22). Omitted when false.
+   */
+  searchable?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema

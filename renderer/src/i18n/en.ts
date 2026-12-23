@@ -118,7 +118,7 @@ export const en: Text = {
   sessionsRevoked: "Other sessions were signed out.",
   sessionsLoadFailed: "Could not load the signed-in sessions.",
   listCreate: (singular) => `Create ${singular}`,
-  listSearch: (columns) => `Search, accents optional: ${columns.join(", ")}`,
+  listSearch: (columns) => (columns.length ? `Search, accents optional: ${columns.join(", ")}` : "Search this list"),
   listFilters: (label) => `Filters for ${label}`,
   listCaption: (label) => `List of ${label}`,
   listTotal: (count, label) => `${count} ${label}`,

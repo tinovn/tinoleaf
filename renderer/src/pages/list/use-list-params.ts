@@ -83,6 +83,11 @@ export function defaultFilters(table: Table): Record<string, string> {
   return filters;
 }
 
+/** Whether the table has a search box: a searchable column, or a server that searches its own way (1.22). */
+export function isSearchableTable(table: Table): boolean {
+  return Boolean(table.searchable) || table.columns.some((c) => c.searchable);
+}
+
 export function resetListFilters(state: ListState, table: Table): ListState {
   const next: ListState = {
     ...state,

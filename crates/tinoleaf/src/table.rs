@@ -66,6 +66,7 @@ pub struct Table<M> {
     default_tab: Option<String>,
     saved_views: bool,
     quick_view: bool,
+    search: Option<ErasedTableSearch>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -98,6 +99,7 @@ impl<M> Default for Table<M> {
             default_tab: None,
             saved_views: false,
             quick_view: false,
+            search: None,
             model: PhantomData,
         }
     }
@@ -372,6 +374,29 @@ impl<M: Model> Table<M> {
         self
     }
 
+    /// Searches the table with your own condition instead of folding every `.searchable()` column, so that a
+    /// large table can use an index (`schema/v1` 1.22):
+    ///
+    /// ```ignore
+    /// table.search_using(|query, text| {
+    ///     query.filter(raw!("search_index @@ websearch_to_tsquery('simple', {text})"))
+    /// })
+    /// ```
+    ///
+    /// `query` already holds `R::query(user)`, the trash state and the open tab; the hook only adds a condition.
+    /// `text` is trimmed, never empty, and at most 100 characters. The hook decides for every row set the
+    /// table's search box narrows: rows, totals, column summaries and CSV exports. The search box shows without
+    /// any `.searchable()` column, and `Panel::check` refuses a table that has both.
+    /// `Resource::globally_searchable_columns` keeps its own search.
+    #[must_use]
+    pub fn search_using<F>(mut self, search: F) -> Self
+    where
+        F: Fn(Builder<M>, &str) -> Builder<M> + Send + Sync + 'static,
+    {
+        self.search = Some(ErasedTableSearch::new(search));
+        self
+    }
+
     /// The table as schema v1.
     pub fn schema(&self) -> schema::Table {
         self.clone().into_spec().schema
@@ -430,6 +455,7 @@ impl<M: Model> Table<M> {
             default_tab,
             saved_views: None,
             quick_view: self.quick_view,
+            searchable: self.search.is_some(),
         };
         let mut spec = TableSpec {
             schema,
@@ -452,6 +478,7 @@ impl<M: Model> Table<M> {
             locked_columns: self.locked_columns,
             tabs: self.tabs,
             saved_views: self.saved_views,
+            search: self.search,
         };
         spec.schema.customizable = spec.build_customizable_spec(false);
         spec
@@ -495,6 +522,34 @@ impl ReorderSpec {
 
     pub(crate) fn setter<M: 'static>(&self) -> Option<&Arc<dyn OrderSetter<M>>> {
         self.setter.downcast_ref::<Arc<dyn OrderSetter<M>>>()
+    }
+}
+
+type TableSearchFn<M> = dyn Fn(Builder<M>, &str) -> Builder<M> + Send + Sync;
+
+/// Type-erased `search_using` hook kept inside [`TableSpec`].
+#[derive(Clone)]
+pub(crate) struct ErasedTableSearch(Arc<dyn Any + Send + Sync>);
+
+impl fmt::Debug for ErasedTableSearch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ErasedTableSearch")
+    }
+}
+
+impl ErasedTableSearch {
+    fn new<M: 'static>(search: impl Fn(Builder<M>, &str) -> Builder<M> + Send + Sync + 'static) -> Self {
+        let search: Box<TableSearchFn<M>> = Box::new(search);
+        Self(Arc::new(search))
+    }
+
+    /// `builder` narrowed to the rows matching `text`. An error, never unfiltered rows, when the hook is of
+    /// another model.
+    pub(crate) fn apply<M: 'static>(&self, builder: Builder<M>, text: &str) -> laravel::Result<Builder<M>> {
+        let Some(search) = self.0.downcast_ref::<Box<TableSearchFn<M>>>() else {
+            return Err(laravel::abort_with(500, "Tinoleaf search: `search_using` is of another model."));
+        };
+        Ok(search(builder, text))
     }
 }
 
@@ -576,6 +631,7 @@ pub(crate) struct TableSpec {
     pub(crate) locked_columns: Vec<String>,
     pub(crate) tabs: Vec<TabSpec>,
     pub(crate) saved_views: bool,
+    pub(crate) search: Option<ErasedTableSearch>,
 }
 
 #[allow(dead_code)] // Typed lookups used by the HTTP action dispatcher, row capability projection, and options endpoint.

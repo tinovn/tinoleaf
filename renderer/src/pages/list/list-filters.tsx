@@ -45,7 +45,7 @@ import {
 import { LazySection } from "../../lazy/lazy-boundary";
 import { listOverlaysLoader } from "../../lazy/loaders";
 import { useImeSafeSearch } from "./use-ime-safe-search";
-import { defaultFilterValue, resetListFilters, setFilterRules, setTrashed, type ListState } from "./use-list-params";
+import { defaultFilterValue, isSearchableTable, resetListFilters, setFilterRules, setTrashed, type ListState } from "./use-list-params";
 
 const subWide = (cb: () => void) => {
   const mq = window.matchMedia?.("(min-width: 768px)");
@@ -248,6 +248,7 @@ export function ListFilters({
   const dateRangeFilters = filters.filter((f): f is DateRangeFilter => f.type === "date_range");
   const selectFilters = filters.filter((f) => f !== chipFilter && f.type !== "date_range");
   const searchable = table.columns.filter((c) => c.searchable).map((c) => lowerFirst(c.label, locale));
+  const hasSearch = isSearchableTable(table);
   const set = (name: string) => (value: string) => setState(setFilter(state, name, value));
 
   const selects: FilterBarSelect[] = selectFilters.map((f) => ({
@@ -395,7 +396,7 @@ export function ListFilters({
   ) : undefined;
 
   const controls =
-    (searchable.length ? 1 : 0) +
+    (hasSearch ? 1 : 0) +
     filters.length +
     (table.soft_deletes ? 1 : 0) +
     (hasAdvancedFilters ? 1 : 0);
@@ -415,9 +416,9 @@ export function ListFilters({
       aria-label={t.listFilters(lowerFirst(label, locale))}
       className={cx("min-w-0 space-y-2.5", className)}
     >
-      {(searchable.length > 0 || collapseSelects || selects.length > 0 || Boolean(trailing)) && (
+      {(hasSearch || collapseSelects || selects.length > 0 || Boolean(trailing)) && (
         <div className="flex flex-wrap items-center gap-2.5">
-          {searchable.length > 0 && (
+          {hasSearch && (
             <SearchBox
               variant="filter"
               value={state.q}

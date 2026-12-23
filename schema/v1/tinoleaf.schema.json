@@ -1821,6 +1821,10 @@
         "quick_view": {
           "const": true,
           "description": "Enable the quick-view drawer on the resource list page via GET {path}/_infolist/{resource}/{key} (schema/v1 1.20); omitted when false."
+        },
+        "searchable": {
+          "const": true,
+          "description": "The server searches the table its own way (?q=): show the search box although no column is searchable (schema/v1 1.22). Omitted when false."
         }
       },
       "required": [

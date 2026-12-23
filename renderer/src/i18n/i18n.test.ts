@@ -22,7 +22,7 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   schemaMismatch: [[1, "2"]],
   unsupported: [["chart"]],
   listCreate: [["sản phẩm"]],
-  listSearch: [[["tên"]], [["tên", "mã"]]],
+  listSearch: [[[]], [["tên"]], [["tên", "mã"]]],
   listFilters: [["sản phẩm"]],
   listCaption: [["sản phẩm"]],
   listTotal: [["1.204", "sản phẩm"]],

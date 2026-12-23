@@ -580,4 +580,12 @@ pub struct Table {
         skip_serializing_if = "is_false"
     )]
     pub quick_view: bool,
+    /// The server searches the table its own way: show the search box although no column is `searchable`
+    /// (`schema/v1` 1.22); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub searchable: bool,
 }

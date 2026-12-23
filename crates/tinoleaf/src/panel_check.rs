@@ -462,6 +462,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 }
                 check_relation_column(&format!("`{slug}` table"), column).or_else(fail)?;
             }
+            check_table_search(&format!("`{slug}` table"), &table).or_else(fail)?;
             check_column_limits(&format!("`{slug}` table"), &table.columns).or_else(fail)?;
             check_masked_table(&format!("`{slug}` table"), &table).or_else(fail)?;
             check_summary_columns(
@@ -1159,6 +1160,20 @@ fn check_depends_on(where_scope: &str, fields: &[FieldSpec]) -> Result<(), Strin
         }
     }
     Ok(())
+}
+
+fn check_table_search(where_table: &str, table: &TableSpec) -> Result<(), String> {
+    if table.search.is_none() {
+        return Ok(());
+    }
+    match table.columns.iter().find(|column| column.schema.searchable) {
+        Some(column) => Err(format!(
+            "{where_table}: `.search_using(..)` replaces the search of the columns, so `.searchable()` on column \
+             `{}` would do nothing; remove one of them.",
+            column.schema.name
+        )),
+        None => Ok(()),
+    }
 }
 
 fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), String> {
@@ -2383,6 +2398,7 @@ fn check_relation_managers(
                 check_relation(&where_rel, col_rel, models)?;
             }
         }
+        check_table_search(&format!("`{where_rel}` table"), &rel.table)?;
         check_column_limits(&format!("`{where_rel}` table"), &rel.table.columns)?;
         check_masked_table(&format!("`{where_rel}` table"), &rel.table)?;
         check_no_editable_columns(&format!("`{where_rel}` table"), &rel.table.columns)?;
@@ -2983,6 +2999,7 @@ fn check_custom_pages<U: Send + Sync + 'static>(
                             check_relation(&where_block, rel, models)?;
                         }
                     }
+                    check_table_search(&where_block, table)?;
                     check_column_limits(&where_block, &table.columns)?;
                     check_masked_table(&where_block, table)?;
                     check_no_editable_columns(&where_block, &table.columns)?;

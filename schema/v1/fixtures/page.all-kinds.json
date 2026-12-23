@@ -378,7 +378,8 @@
     "saved_views": {
       "can_share": true
     },
-    "quick_view": true
+    "quick_view": true,
+    "searchable": true
   },
   "form": {
     "sections": [

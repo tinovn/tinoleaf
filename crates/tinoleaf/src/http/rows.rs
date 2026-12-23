@@ -431,7 +431,11 @@ pub(crate) fn filtered<R: Resource>(
         invalid!(q => Text::SearchTooLong.get(locale));
     }
     let q = query.q.trim();
-    if !q.is_empty() {
+    if !q.is_empty()
+        && let Some(search) = &table.search
+    {
+        builder = search.apply(builder, q)?;
+    } else if !q.is_empty() {
         let mut conditions = Vec::new();
         let searchable: Vec<&'static str> = table
             .columns
