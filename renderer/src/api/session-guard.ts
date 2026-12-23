@@ -19,12 +19,35 @@ export interface SessionGuard {
   unauthenticated(): void;
   /** Keep the page on a 401 while something unsaved is on it. Returns the release. */
   hold(hooks?: SessionHoldHooks): () => void;
-  /** Forget the user (after sign-out). */
+  /** Forget the user (after sign-out, or when an expired session is given up). */
   reset(): void;
 }
 
-export function createSessionGuard(hooks: { reload: () => void; toLogin: () => void }): SessionGuard {
+export interface SessionGuardHooks {
+  reload: () => void;
+  toLogin: () => void;
+  /** A user is known: after signing in, or when the page opens on a live session. Once per session. */
+  onSignedIn?: (me: Me) => void;
+  /** That session is over: signed out, or a 401 sent the page to the login page. */
+  onSignedOut?: () => void;
+}
+
+/** Host application callbacks never break the panel: what they throw is only logged. */
+function callHost(fn: () => void): void {
+  try {
+    fn();
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+export function createSessionGuard(hooks: SessionGuardHooks): SessionGuard {
   let userId: string | null = null;
+  const forget = () => {
+    if (userId === null) return;
+    userId = null;
+    callHost(() => hooks.onSignedOut?.());
+  };
   const activeHolds = new Set<SessionHoldHooks>();
   return {
     accept(me) {
@@ -41,7 +64,10 @@ export function createSessionGuard(hooks: { reload: () => void; toLogin: () => v
         }
         return false;
       }
-      userId = me.id;
+      if (userId === null) {
+        userId = me.id;
+        callHost(() => hooks.onSignedIn?.(me));
+      }
       return true;
     },
     unauthenticated() {
@@ -52,7 +78,7 @@ export function createSessionGuard(hooks: { reload: () => void; toLogin: () => v
         return;
       }
       // Whoever signs in next starts fresh (the login page clears the cache too).
-      userId = null;
+      forget();
       hooks.toLogin();
     },
     hold(holdHooks = {}) {
@@ -62,8 +88,6 @@ export function createSessionGuard(hooks: { reload: () => void; toLogin: () => v
         activeHolds.delete(entry);
       };
     },
-    reset() {
-      userId = null;
-    },
+    reset: forget,
   };
 }

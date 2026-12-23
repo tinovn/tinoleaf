@@ -1,4 +1,5 @@
-// Types of the schema v1 contract (generated from schema/v1/tinoleaf.schema.json, never edited here) and the
+// Types of the schema v1 contract (schema/types.gen.ts, generated from schema/v1/tinoleaf.schema.json by
+// `pnpm schema:types`, never edited; schema/v1/types.gen.ts is a copy of it) and the
 // narrowing helpers the renderer needs. `Error` and `Record` of the contract are renamed so they do not shadow
 // the globals.
 import type {
@@ -10,9 +11,9 @@ import type {
   Field,
   Record as RecordData,
   Widget,
-} from "@schema/types.gen";
+} from "./schema/types.gen";
 
-export type * from "@schema/types.gen";
+export type * from "./schema/types.gen";
 export type { ErrorBody, RecordData };
 
 /** The schema version this renderer is built for. */
