@@ -9,6 +9,7 @@ import { createApiClient } from "../../api/client";
 import { createQueryClient } from "../../api/queries";
 import { createSessionGuard } from "../../api/session-guard";
 import { App } from "../../app";
+import { ensureLocaleLoaded } from "../../i18n/registry";
 import { createRouter } from "../../router";
 import type { Boot, Page } from "../../schema";
 import { json, renderPanel } from "../../test-utils/render-panel";
@@ -45,7 +46,10 @@ function setup(path: string, rows: unknown = fixture("rows.shop-products")) {
 const params = (url: URL | undefined) => Object.fromEntries(url?.searchParams ?? []);
 
 describe("list page", () => {
-  beforeEach(() => window.history.replaceState(null, "", "/"));
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/");
+    window.localStorage.clear();
+  });
 
   it("loads _rows with the URL state and draws the rows", async () => {
     const { rowsRequests } = setup("/admin/products?q=banh&sort=price&dir=desc&page=2&filter%5Bvisible%5D=true");
@@ -66,6 +70,18 @@ describe("list page", () => {
   it("shows the record count under the title when nothing is filtered", async () => {
     setup("/admin/products");
     expect(await screen.findByText("24 sản phẩm")).toBeTruthy();
+  });
+
+  it.each([
+    ["vi", "24 ảnh"],
+    ["en", "24 kho ảnh"],
+  ])("counts with the name of one record in Vietnamese and the plural in English (%s)", async (locale, count) => {
+    window.localStorage.setItem("tinoleaf.locale", locale);
+    await ensureLocaleLoaded("en");
+    const page = structuredClone(fixture("page.shop-products-list")) as Page;
+    Object.assign(page.page.resource!, { label: "Kho ảnh", singular_label: "ảnh" });
+    renderPanel("/admin/products", [({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined)]);
+    expect(await screen.findByText(count)).toBeTruthy();
   });
 
   it("sorting by a column updates the URL and asks _rows again", async () => {

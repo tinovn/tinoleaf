@@ -468,6 +468,8 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   );
 
   const label = lowerFirst(resource.label, locale);
+  // Vietnamese counts take the name of one record ("3 mẫu chào"), as under the table; English takes the plural.
+  const countNoun = locale === "vi" ? resource.singular_label : label;
   // Sub-title: how many records there are; while searching or filtering the table footer gives the count instead.
   const hasRules = Boolean(state.rules?.rules.length);
   const filtering =
@@ -479,10 +481,10 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     Boolean(state.view);
   const sub = page.list_kpis
     ? rows.data
-      ? t.listTotal(formatNumber(rows.data.total, locale), label)
+      ? t.listTotal(formatNumber(rows.data.total, locale), countNoun)
       : <span aria-hidden="true">{"\u00a0"}</span>
     : rows.data && !filtering
-      ? t.listTotal(formatNumber(rows.data.total, locale), label)
+      ? t.listTotal(formatNumber(rows.data.total, locale), countNoun)
       : undefined;
   const icon = resourceNavIcon(page, resource.slug);
   const createButton = can.create ? (
