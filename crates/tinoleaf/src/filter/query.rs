@@ -34,6 +34,9 @@ pub(crate) const MAX_RULES_COUNT: usize = 10;
 /// Maximum Unicode scalar count for any string rule value.
 pub(crate) const MAX_RULE_VALUE_CHARS: usize = 200;
 
+/// Largest number of days of a `next_days` rule.
+const MAX_NEXT_DAYS: i64 = 3650;
+
 /// Evaluates one `filter[name]=value` entry against `filters`.
 ///
 /// Returns `Ok(None)` when the filter value is empty (or `".."` on a `DateRangeFilter`),
@@ -183,7 +186,11 @@ fn compile_rule<M: Model, U: Send + Sync + 'static>(
     let has_value = matches!(&rule.value, Some(v) if !v.is_null());
     let has_value_to = matches!(&rule.value_to, Some(v) if !v.is_null());
     match rule.op {
-        FilterRuleOp::IsEmpty | FilterRuleOp::IsNotEmpty => {
+        FilterRuleOp::IsEmpty
+        | FilterRuleOp::IsNotEmpty
+        | FilterRuleOp::Today
+        | FilterRuleOp::Past
+        | FilterRuleOp::Upcoming => {
             if has_value || has_value_to {
                 return Ok(Err(()));
             }
@@ -352,7 +359,7 @@ fn compile_number_rule(expr: Expr, rule: &FilterRule) -> Result<Condition, ()> {
             }
             Ok(compare_numeric(expr.clone(), FilterRuleOp::Gte, low) & compare_numeric(expr, FilterRuleOp::Lte, high))
         }
-        FilterRuleOp::Contains => Err(()),
+        _ => Err(()),
     }
 }
 
@@ -395,11 +402,41 @@ fn compile_money_rule(expr: Expr, rule: &FilterRule) -> Result<Condition, ()> {
             }
             Ok(expr.clone().ge(low) & expr.le(high))
         }
-        FilterRuleOp::Contains => Err(()),
+        _ => Err(()),
     }
 }
 
+/// A rule relative to today, as the same rule on fixed dates. Today is the panel's, from the server's clock.
+fn on_fixed_dates(rule: &FilterRule, timezone: &str) -> Result<Option<FilterRule>, ()> {
+    let today = || laravel::now().in_tz(timezone).map(|now| now.date()).map_err(|_| ());
+    let (op, from, to) = match rule.op {
+        FilterRuleOp::Today => (FilterRuleOp::Eq, today()?, None),
+        FilterRuleOp::Past => (FilterRuleOp::Lt, today()?, None),
+        FilterRuleOp::Upcoming => (FilterRuleOp::Gte, today()?, None),
+        FilterRuleOp::NextDays => {
+            let days = parse_i64_scalar(rule.value.as_ref())
+                .filter(|days| (1..=MAX_NEXT_DAYS).contains(days))
+                .ok_or(())?;
+            let from = today()?;
+            (
+                FilterRuleOp::Between,
+                from,
+                Some(from.checked_add(days.days()).map_err(|_| ())?),
+            )
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(FilterRule {
+        field: rule.field.clone(),
+        op,
+        value: Some(Value::from(from.to_string())),
+        value_to: to.map(|to| Value::from(to.to_string())),
+    }))
+}
+
 fn compile_date_rule(expr: Expr, format: DateFormat, timezone: &str, rule: &FilterRule) -> Result<Condition, ()> {
+    let fixed = on_fixed_dates(rule, timezone)?;
+    let rule = fixed.as_ref().unwrap_or(rule);
     match rule.op {
         FilterRuleOp::IsEmpty => Ok(expr.is_null()),
         FilterRuleOp::IsNotEmpty => Ok(expr.is_not_null()),
@@ -450,7 +487,7 @@ fn compile_date_rule(expr: Expr, format: DateFormat, timezone: &str, rule: &Filt
                 }
             }
         }
-        FilterRuleOp::Contains => Err(()),
+        _ => Err(()),
     }
 }
 

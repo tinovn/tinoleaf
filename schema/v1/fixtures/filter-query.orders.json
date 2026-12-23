@@ -14,6 +14,15 @@
     {
       "field": "note",
       "op": "is_not_empty"
+    },
+    {
+      "field": "placed_at",
+      "op": "next_days",
+      "value": 7
+    },
+    {
+      "field": "placed_at",
+      "op": "upcoming"
     }
   ]
 }

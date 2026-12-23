@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -25,6 +26,8 @@ const (
 	maxRulesCount = 10
 	// maxRuleValueChars is the maximum Unicode rune length of any string rule value.
 	maxRuleValueChars = 200
+	// maxNextDays is the largest number of days of a next_days rule.
+	maxNextDays = 3650
 )
 
 type ruleClause[M any] func(g *model.Builder[M]) *model.Builder[M]
@@ -229,7 +232,7 @@ func compileFilterRule[M any, U auth.Authenticatable](
 	hasValueTo := !rule.ValueTo.IsNull()
 
 	switch rule.Op {
-	case schema.FilterOpIsEmpty, schema.FilterOpIsNotEmpty:
+	case schema.FilterOpIsEmpty, schema.FilterOpIsNotEmpty, schema.FilterOpToday, schema.FilterOpPast, schema.FilterOpUpcoming:
 		if hasValue || hasValueTo {
 			return nil, false, nil
 		}
@@ -255,6 +258,10 @@ func compileFilterRule[M any, U auth.Authenticatable](
 		c, ok := compileMoneyFilterRule[M](qualifiedCol, rule)
 		return c, ok, nil
 	case schema.FilterFieldDate:
+		rule, ok := onFixedDates(ctx, rule, loc)
+		if !ok {
+			return nil, false, nil
+		}
 		c, ok := compileDateFilterRule[M](qualifiedCol, spec.isDate, loc, rule)
 		return c, ok, nil
 	case schema.FilterFieldSelect:
@@ -504,6 +511,38 @@ func compareNumericClause[M any](qualifiedCol string, op schema.FilterRuleOp, va
 	default:
 		return func(g *model.Builder[M]) *model.Builder[M] { return g }
 	}
+}
+
+// onFixedDates turns a rule relative to today into the same rule on fixed dates; other rules come back as
+// they are. Today is the panel's, from the server's clock. ok is false when the number of days is invalid.
+func onFixedDates(ctx context.Context, rule schema.FilterRule, loc *time.Location) (fixed schema.FilterRule, ok bool) {
+	switch rule.Op {
+	case schema.FilterOpToday, schema.FilterOpPast, schema.FilterOpUpcoming, schema.FilterOpNextDays:
+	default:
+		return rule, true
+	}
+	if loc == nil {
+		return rule, false
+	}
+	now := date.Now(ctx).In(loc)
+	today := civilDate{year: now.Year(), month: int(now.Month()), day: now.Day()}
+	fixed = schema.FilterRule{Field: rule.Field, Value: schema.String(today.format())}
+	switch rule.Op {
+	case schema.FilterOpToday:
+		fixed.Op = schema.FilterOpEq
+	case schema.FilterOpPast:
+		fixed.Op = schema.FilterOpLt
+	case schema.FilterOpUpcoming:
+		fixed.Op = schema.FilterOpGte
+	default:
+		days, valid := parseInt64RuleScalar(rule.Value)
+		if !valid || days < 1 || days > maxNextDays {
+			return rule, false
+		}
+		fixed.Op = schema.FilterOpBetween
+		fixed.ValueTo = schema.String(today.addDays(int(days)).format())
+	}
+	return fixed, true
 }
 
 func compileDateFilterRule[M any](

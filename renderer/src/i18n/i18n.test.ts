@@ -115,6 +115,7 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   filterConditionField: [[1], [2]],
   filterConditionOperator: [[1], [2]],
   filterConditionValue: [[1], [2]],
+  filterNextDaysChip: [[1], [7]],
   filterConditionValueFrom: [[1]],
   filterConditionValueTo: [[1]],
   filterRemoveCondition: [[1], [2]],

@@ -14,7 +14,7 @@ import type {
   Scalar,
   Table,
 } from "@renderer/schema";
-import { isWithinDateRange, parseDateOnlyMs, toHoChiMinhDate } from "../data/dates";
+import { addDays, isWithinDateRange, parseDateOnlyMs, toHoChiMinhDate, todayInHoChiMinh } from "../data/dates";
 import { foldVi } from "../data/vietnamese";
 import type {
   DemoDatabaseView,
@@ -132,8 +132,14 @@ function evaluateRule(
     }
     case "date": {
       const d = toHoChiMinhDate(raw);
+      if (!d) return false;
+      const today = todayInHoChiMinh();
+      if (rule.op === "today") return d === today;
+      if (rule.op === "past") return d < today;
+      if (rule.op === "upcoming") return d >= today;
+      if (rule.op === "next_days") return d >= today && d <= addDays(today, Number(rule.value));
       const v1 = typeof rule.value === "string" ? rule.value : "";
-      if (!d || !v1) return false;
+      if (!v1) return false;
       switch (rule.op) {
         case "eq":
           return d === v1;
@@ -190,7 +196,10 @@ function validateAndParseFilterQuery(
     text: new Set(["eq", "neq", "contains", "is_empty", "is_not_empty"]),
     number: new Set(["eq", "neq", "gt", "gte", "lt", "lte", "between", "is_empty", "is_not_empty"]),
     money: new Set(["eq", "neq", "gt", "gte", "lt", "lte", "between", "is_empty", "is_not_empty"]),
-    date: new Set(["eq", "neq", "gt", "gte", "lt", "lte", "between", "is_empty", "is_not_empty"]),
+    date: new Set([
+      "eq", "neq", "gt", "gte", "lt", "lte", "between", "is_empty", "is_not_empty",
+      "today", "past", "upcoming", "next_days",
+    ]),
     select: new Set(["eq", "neq", "is_empty", "is_not_empty"]),
     boolean: new Set(["eq"]),
   };
@@ -210,7 +219,11 @@ function validateAndParseFilterQuery(
     if (typeof r.value === "string" && [...r.value].length > 200) {
       return { ok: false, errors: { rules: ["Giá trị điều kiện tối đa 200 ký tự."] } };
     }
-    if (r.op !== "is_empty" && r.op !== "is_not_empty") {
+    if (r.op === "next_days") {
+      if (typeof r.value !== "number" || !Number.isInteger(r.value) || r.value < 1 || r.value > 3650) {
+        return { ok: false, errors: { rules: ["Số ngày phải là số nguyên từ 1 đến 3650."] } };
+      }
+    } else if (!["is_empty", "is_not_empty", "today", "past", "upcoming"].includes(r.op)) {
       if (r.value === undefined || r.value === null || r.value === "") {
         return { ok: false, errors: { rules: ["Thiếu giá trị so sánh cho điều kiện lọc."] } };
       }

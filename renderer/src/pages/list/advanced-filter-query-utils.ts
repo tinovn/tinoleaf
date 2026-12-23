@@ -23,10 +23,24 @@ export const ALLOWED_OPS_BY_KIND: Readonly<Record<FilterFieldKind, readonly Filt
   text: ["eq", "neq", "contains", "is_empty", "is_not_empty"],
   number: ["eq", "neq", "gte", "lte", "gt", "lt", "between", "is_empty", "is_not_empty"],
   money: ["eq", "neq", "gte", "lte", "gt", "lt", "between", "is_empty", "is_not_empty"],
-  date: ["eq", "neq", "gte", "lte", "gt", "lt", "between", "is_empty", "is_not_empty"],
+  date: [
+    "eq", "neq", "gte", "lte", "gt", "lt", "between",
+    "today", "next_days", "upcoming", "past",
+    "is_empty", "is_not_empty",
+  ],
   select: ["eq", "neq", "is_empty", "is_not_empty"],
   boolean: ["eq"],
 };
+
+/** Largest number of days the server takes in a `next_days` rule (schema v1.22). */
+const NEXT_DAYS_MAX = 3650;
+
+const OPS_WITHOUT_VALUE: ReadonlySet<FilterRuleOp> = new Set(["is_empty", "is_not_empty", "today", "past", "upcoming"]);
+
+export const opTakesValue = (op: FilterRuleOp): boolean => !OPS_WITHOUT_VALUE.has(op);
+
+export const isNextDaysCount = (val: unknown): val is number =>
+  typeof val === "number" && Number.isInteger(val) && val >= 1 && val <= NEXT_DAYS_MAX;
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const utf8Encoder = new TextEncoder();
@@ -153,6 +167,7 @@ function coerceRuleScalar(val: unknown, spec: FilterFieldSpec, op: FilterRuleOp)
     case "money":
       return typeof val === "number" && Number.isInteger(val) && Number.isSafeInteger(val) ? val : undefined;
     case "date":
+      if (op === "next_days") return isNextDaysCount(val) ? val : undefined;
       return typeof val === "string" && isValidCalendarIsoDate(val) ? val : undefined;
     case "select":
       if (typeof val !== "string" || val === "") return undefined;
@@ -176,7 +191,7 @@ function normalizeValidRule(
   if (!allowed.includes(candidate.op as FilterRuleOp)) return undefined;
   const op = candidate.op as FilterRuleOp;
 
-  if (op === "is_empty" || op === "is_not_empty") {
+  if (!opTakesValue(op)) {
     if (candidate.value !== undefined || candidate.value_to !== undefined) return undefined;
     return { field: spec.name, op };
   }
@@ -231,7 +246,7 @@ export function serializeFilterQuery(query: FilterQuery | undefined): string | u
   const normalized = {
     match: query.match,
     rules: query.rules.map((r) => {
-      if (r.op === "is_empty" || r.op === "is_not_empty") {
+      if (!opTakesValue(r.op)) {
         return { field: r.field, op: r.op };
       }
       if (r.op === "between") {
@@ -266,6 +281,14 @@ export function operatorLabel(op: FilterRuleOp, t: Text): string {
       return t.filterOpIsEmpty;
     case "is_not_empty":
       return t.filterOpIsNotEmpty;
+    case "today":
+      return t.filterOpToday;
+    case "past":
+      return t.filterOpPast;
+    case "upcoming":
+      return t.filterOpUpcoming;
+    case "next_days":
+      return t.filterOpNextDays;
   }
 }
 
@@ -296,15 +319,20 @@ export function formatFilterRuleChip(
   prefixOr = false,
 ): string {
   const label = spec?.label ?? rule.field;
+  if (rule.op === "next_days") {
+    const body = `${label} ${t.filterNextDaysChip(Number(rule.value))}`;
+    return prefixOr ? `${t.filterJoinOr} ${body}` : body;
+  }
   const v1 = formatRuleScalarDisplay(rule.value, spec, locale, t);
   const v2 = formatRuleScalarDisplay(rule.value_to, spec, locale, t);
   let body: string;
   switch (rule.op) {
     case "is_empty":
-      body = `${label} ${t.filterOpIsEmpty}`;
-      break;
     case "is_not_empty":
-      body = `${label} ${t.filterOpIsNotEmpty}`;
+    case "today":
+    case "past":
+    case "upcoming":
+      body = `${label} ${operatorLabel(rule.op, t)}`;
       break;
     case "between":
       body = `${label}: ${v1} – ${v2}`;

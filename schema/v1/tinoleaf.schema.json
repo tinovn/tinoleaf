@@ -1394,8 +1394,13 @@
         "lte",
         "between",
         "is_empty",
-        "is_not_empty"
-      ]
+        "is_not_empty",
+        "today",
+        "past",
+        "upcoming",
+        "next_days"
+      ],
+      "description": "today, past, upcoming and next_days (schema/v1 1.22) are for date fields only. The server works out today in the panel's timezone: past = before today, upcoming = today or later, both without value; next_days = from today to value days later, value a whole number from 1 to 3650."
     },
     "FilterFieldSpec": {
       "type": "object",

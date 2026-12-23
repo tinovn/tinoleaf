@@ -552,6 +552,14 @@ const (
 	FilterOpLte FilterRuleOp = "lte"
 	// FilterOpBetween matches values within [Value, ValueTo].
 	FilterOpBetween FilterRuleOp = "between"
+	// FilterOpToday matches dates that are today in the panel's timezone (schema/v1 1.22). Date fields only.
+	FilterOpToday FilterRuleOp = "today"
+	// FilterOpPast matches dates before today (schema/v1 1.22). Date fields only.
+	FilterOpPast FilterRuleOp = "past"
+	// FilterOpUpcoming matches dates from today on (schema/v1 1.22). Date fields only.
+	FilterOpUpcoming FilterRuleOp = "upcoming"
+	// FilterOpNextDays matches dates from today to Value days later (schema/v1 1.22). Date fields only.
+	FilterOpNextDays FilterRuleOp = "next_days"
 	// FilterOpIsEmpty matches NULL values (and empty strings on direct text columns).
 	FilterOpIsEmpty FilterRuleOp = "is_empty"
 	// FilterOpIsNotEmpty matches non-NULL values (and non-empty strings on direct text columns).

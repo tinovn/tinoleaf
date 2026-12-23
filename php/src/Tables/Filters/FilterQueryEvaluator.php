@@ -61,6 +61,9 @@ final class FilterQueryEvaluator
 
     public const int MAX_RULE_VALUE_CHARS = 200;
 
+    /** Largest number of days of a `next_days` rule. */
+    private const int MAX_NEXT_DAYS = 3650;
+
     /**
      * Resolves all server-side advanced filter entries for `$table` (before per-user `belongs_to` gating).
      *
@@ -471,7 +474,19 @@ final class FilterQueryEvaluator
         $hasValue = $value !== null;
         $hasValueTo = $valueTo !== null;
 
-        if ($op === FilterRuleOp::IsEmpty || $op === FilterRuleOp::IsNotEmpty) {
+        $relativeToToday = in_array(
+            $op,
+            [FilterRuleOp::Today, FilterRuleOp::Past, FilterRuleOp::Upcoming, FilterRuleOp::NextDays],
+            true,
+        );
+        if ($relativeToToday && $entry['spec']->kind !== FilterFieldKind::Date) {
+            return null;
+        }
+
+        if (
+            $op === FilterRuleOp::IsEmpty || $op === FilterRuleOp::IsNotEmpty
+            || ($relativeToToday && $op !== FilterRuleOp::NextDays)
+        ) {
             if ($hasValue || $hasValueTo) {
                 return null;
             }
@@ -481,6 +496,14 @@ final class FilterQueryEvaluator
             }
         } elseif (! $hasValue || $hasValueTo) {
             return null;
+        }
+
+        if ($relativeToToday) {
+            $fixed = self::onFixedDates($op, $value, $timezone);
+            if ($fixed === null) {
+                return null;
+            }
+            [$op, $value, $valueTo] = $fixed;
         }
 
         $qualifiedCol = $prototype->qualifyColumn($entry['column']);
@@ -775,7 +798,11 @@ final class FilterQueryEvaluator
                 $g->whereNotNull($qualifiedCol);
             };
         }
-        if ($op === FilterRuleOp::Contains) {
+        // `compileRule` turned the operators relative to today into comparisons with fixed dates.
+        if (
+            $op === FilterRuleOp::Contains || $op === FilterRuleOp::Today || $op === FilterRuleOp::Past
+            || $op === FilterRuleOp::Upcoming || $op === FilterRuleOp::NextDays
+        ) {
             return null;
         }
 
@@ -976,6 +1003,37 @@ final class FilterQueryEvaluator
             },
             default => null,
         };
+    }
+
+    /**
+     * A rule relative to today, as the same rule on fixed dates. Today is the panel's, from the server's clock.
+     *
+     * @return ?array{0: FilterRuleOp, 1: string, 2: ?string}
+     */
+    private static function onFixedDates(
+        FilterRuleOp $op,
+        string|int|float|bool|null $value,
+        string $timezone,
+    ): ?array {
+        $today = CarbonImmutable::now($timezone !== '' ? $timezone : 'UTC');
+        $from = $today->format('Y-m-d');
+        if ($op !== FilterRuleOp::NextDays) {
+            return [
+                match ($op) {
+                    FilterRuleOp::Past => FilterRuleOp::Lt,
+                    FilterRuleOp::Upcoming => FilterRuleOp::Gte,
+                    default => FilterRuleOp::Eq,
+                },
+                $from,
+                null,
+            ];
+        }
+        $days = self::parseIntScalar($value);
+        if ($days === null || $days < 1 || $days > self::MAX_NEXT_DAYS) {
+            return null;
+        }
+
+        return [FilterRuleOp::Between, $from, $today->addDays($days)->format('Y-m-d')];
     }
 
     private static function resolveTemporalFormat(

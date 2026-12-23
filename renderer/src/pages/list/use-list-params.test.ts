@@ -253,6 +253,10 @@ describe("DateRangeFilter and FilterQuery (?rules=)", () => {
       JSON.stringify({ match: "all", rules: [{ field: "total", op: "between", value: 500, value_to: 100 }] }),
       JSON.stringify({ match: "all", rules: [{ field: "placed_at", op: "eq", value: "2026-02-30" }] }),
       JSON.stringify({ match: "all", rules: [{ field: "status", op: "eq", value: "bogus" }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "placed_at", op: "next_days", value: 0 }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "placed_at", op: "next_days", value: 3651 }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "placed_at", op: "today", value: "2026-12-24" }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "total", op: "past" }] }),
       JSON.stringify({
         match: "all",
         rules: Array.from({ length: 11 }, () => ({ field: "note", op: "is_empty" })),

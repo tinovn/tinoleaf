@@ -443,11 +443,26 @@ export type CustomPageBlock = CustomPageWidgetGroup | CustomPageTableBlock | Cus
  */
 export type PeriodPresetKind = "today" | "7d" | "30d" | "quarter" | "year";
 /**
+ * today, past, upcoming and next_days (schema/v1 1.22) are for date fields only. The server works out today in the panel's timezone: past = before today, upcoming = today or later, both without value; next_days = from today to value days later, value a whole number from 1 to 3650.
+ *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "FilterRuleOp".
  */
 export type FilterRuleOp =
-  "eq" | "neq" | "contains" | "gt" | "gte" | "lt" | "lte" | "between" | "is_empty" | "is_not_empty";
+  | "eq"
+  | "neq"
+  | "contains"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte"
+  | "between"
+  | "is_empty"
+  | "is_not_empty"
+  | "today"
+  | "past"
+  | "upcoming"
+  | "next_days";
 /**
  * Computed value or isolated failure state for one tile in ListKpisData (schema/v1 1.20).
  *

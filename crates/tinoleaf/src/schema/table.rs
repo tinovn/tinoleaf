@@ -304,6 +304,14 @@ pub enum FilterRuleOp {
     Between,
     IsEmpty,
     IsNotEmpty,
+    /// Date fields: today in the panel's timezone (`schema/v1` 1.22).
+    Today,
+    /// Date fields: before today (`schema/v1` 1.22).
+    Past,
+    /// Date fields: today or later (`schema/v1` 1.22).
+    Upcoming,
+    /// Date fields: from today to `value` days later (`schema/v1` 1.22).
+    NextDays,
 }
 
 /// One field offered by a table's sentence-based advanced filter builder.

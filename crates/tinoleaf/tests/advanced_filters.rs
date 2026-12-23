@@ -789,6 +789,122 @@ async fn filter_query_evaluates_all_and_any_rules_and_matches_csv_export(app: Ap
 }
 
 #[laravel::test(app = adv_app)]
+async fn rules_relative_to_today_follow_midnight_in_the_panels_timezone(app: Application) {
+    let admin = user("admin").await;
+    for (code, placed_at, delivery_date) in [
+        (
+            "A-DAY-BEFORE",
+            ts_hcm(2026, 12, 23, 23, 59, 59),
+            Some(civil::date(2026, 12, 23)),
+        ),
+        (
+            "B-DAY-START",
+            ts_hcm(2026, 12, 24, 0, 0, 0),
+            Some(civil::date(2026, 12, 24)),
+        ),
+        (
+            "C-DAY-END",
+            ts_hcm(2026, 12, 24, 23, 59, 59),
+            Some(civil::date(2026, 12, 24)),
+        ),
+        (
+            "D-SEVEN-DAYS",
+            ts_hcm(2026, 12, 31, 23, 59, 59),
+            Some(civil::date(2026, 12, 31)),
+        ),
+        (
+            "E-EIGHT-DAYS",
+            ts_hcm(2027, 1, 1, 0, 0, 0),
+            Some(civil::date(2027, 1, 1)),
+        ),
+        ("F-NO-DELIVERY", ts_hcm(2026, 12, 1, 9, 0, 0), None),
+    ] {
+        create!(AdvOrder {
+            code: code,
+            branch: "HCM",
+            status: "new",
+            is_priority: false,
+            placed_at: placed_at,
+            delivery_date: delivery_date,
+        })
+        .await
+        .unwrap();
+    }
+    let rules = |rule: Value| {
+        format!(
+            "rules={}",
+            encode(&json!({ "match": "all", "rules": [rule] }).to_string())
+        )
+    };
+    let codes = async |rule: Value| -> String {
+        let codes = row_codes(&app, &admin, &rules(rule)).await;
+        codes.iter().map(|code| &code[..1]).collect()
+    };
+
+    // 01:30 on 24/12 in Vietnam, still 23/12 in UTC.
+    app.travel_to(ts_hcm(2026, 12, 24, 1, 30, 0));
+    for (field, past) in [("placed_at", "AF"), ("delivery_date", "A")] {
+        assert_eq!(codes(json!({ "field": field, "op": "today" })).await, "BC", "{field}");
+        assert_eq!(codes(json!({ "field": field, "op": "past" })).await, past, "{field}");
+        assert_eq!(
+            codes(json!({ "field": field, "op": "upcoming" })).await,
+            "BCDE",
+            "{field}"
+        );
+        assert_eq!(
+            codes(json!({ "field": field, "op": "next_days", "value": 7 })).await,
+            "BCD",
+            "{field}"
+        );
+        assert_eq!(
+            codes(json!({ "field": field, "op": "next_days", "value": 8 })).await,
+            "BCDE",
+            "{field}"
+        );
+    }
+    assert_eq!(
+        export_codes(&app, &admin, &rules(json!({ "field": "placed_at", "op": "today" }))).await,
+        ["B-DAY-START", "C-DAY-END"]
+    );
+
+    // One second before that midnight, on the same UTC day, today is 23/12.
+    app.travel_to(ts_hcm(2026, 12, 23, 23, 59, 59));
+    for field in ["placed_at", "delivery_date"] {
+        assert_eq!(codes(json!({ "field": field, "op": "today" })).await, "A", "{field}");
+        assert_eq!(
+            codes(json!({ "field": field, "op": "next_days", "value": 1 })).await,
+            "ABC",
+            "{field}"
+        );
+    }
+
+    for bad in [
+        json!({ "field": "placed_at", "op": "next_days" }),
+        json!({ "field": "placed_at", "op": "next_days", "value": 0 }),
+        json!({ "field": "placed_at", "op": "next_days", "value": -7 }),
+        json!({ "field": "placed_at", "op": "next_days", "value": 1.5 }),
+        json!({ "field": "placed_at", "op": "next_days", "value": 3651 }),
+        json!({ "field": "placed_at", "op": "next_days", "value": "2026-12-24" }),
+        json!({ "field": "placed_at", "op": "next_days", "value": 1, "value_to": 2 }),
+        json!({ "field": "placed_at", "op": "today", "value": "2026-12-24" }),
+        json!({ "field": "total", "op": "next_days", "value": 7 }),
+        json!({ "field": "items_count", "op": "next_days", "value": 7 }),
+        json!({ "field": "items_count", "op": "today" }),
+        json!({ "field": "note", "op": "past" }),
+        json!({ "field": "status", "op": "upcoming" }),
+        json!({ "field": "is_priority", "op": "today" }),
+    ] {
+        let response = app
+            .get(format!("/admin/_rows/adv-orders?{}", rules(bad.clone())))
+            .header("accept", "application/json")
+            .acting_as(&admin)
+            .await;
+        response.assert_status(422);
+        assert!(response.json()["errors"]["rules"].is_array(), "{bad}");
+    }
+}
+
+#[laravel::test(app = adv_app)]
 async fn security_any_match_never_escapes_resource_scope_or_soft_deletes_and_rejects_bad_rules(app: Application) {
     let staff = user("staff").await;
     let viewer = user("viewer").await;
