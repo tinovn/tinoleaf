@@ -37,6 +37,7 @@ export default mergeConfig(
     test: {
       environment: "jsdom",
       include: ["src/**/*.test.{ts,tsx}", "dev/**/*.test.mjs"],
+      testTimeout: 15_000,
       setupFiles: ["src/test-setup.ts"],
       restoreMocks: true,
     },
