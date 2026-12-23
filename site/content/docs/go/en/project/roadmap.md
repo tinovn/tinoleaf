@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf go/v0.2.0 to go/v0.3.3 milestones and planned capabilities after go/v0.3.3, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf go/v0.2.0 to go/v0.4.0 milestones and planned capabilities after go/v0.4.0, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.3.3` (synchronized with Rust `v0.3.3` and PHP `v0.3.3`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.4.0` (synchronized with Rust `v0.4.0` and PHP `v0.4.0`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.4.0 {#shipped-in-0-4-0}
+
+- **Schema `v1.21`:** types for app components, tabs, count colors, and home pages, and the same renderer as the Rust version, where the builders for them are. (`CHANGELOG.md`)
 
 ## Shipped in go/v0.3.3 {#shipped-in-0-3-3}
 
@@ -89,12 +93,12 @@ This page tracks what shipped in `go/v0.2.0` to `go/v0.3.3` (synchronized with R
 - **Uploads, multiple panels, notifications, profile, and 2FA:** staged file and image uploads with magic-byte verification, multiple panels per user type in `tinoleaf.New(panels...)` with custom brand colours, database notification inbox, profile page with password changes, TOTP two-step sign-in (`tinoleaf:reset-2fa`), signed-in sessions, and staff area (`schema/v1` `1.5`–`1.6`, `CHANGELOG.md`).
 - **Synchronized Rust and Go releases:** `go/v0.2.0` and `v0.2.0` ship the same feature set, `schema/v1` `1.6` contract, and byte-identical embedded renderer (`go/README.md`, `README.md`, `CHANGELOG.md`).
 
-## Planned after go/v0.3 {#planned-after-0-3-0}
+## Planned after go/v0.4 {#planned-after-0-4-0}
 
 - **Later and cross-edition parity:** simple pagination, accent folding beyond Vietnamese letters, per-row relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, safe integer caps in Go and Rust, known-device cookie or account-unlock command, and keeping Go parity with future `go.laravel.com`, Rust, and PHP releases (`README.md` §Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.3.3` and `v0.3.3` compatibility.
-- project/limitations | Known limitations in 0.3 | Review current `go/v0.3.3` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.4.0` and `v0.4.0` compatibility.
+- project/limitations | Known limitations in 0.4 | Review current `go/v0.4.0` boundaries and workarounds.
 :::

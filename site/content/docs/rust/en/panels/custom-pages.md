@@ -50,7 +50,7 @@ CustomPage::make("inbox", "Inbox")
     .app("support.inbox", |user: &User| json!({ "view": "waiting", "agent": user.id }))
 ```
 
-- **Names:** `component` is lowercase letters and digits in parts joined by `.` or `-`. Register it under the same name in `mount({ blocks })` of a renderer bundle you build yourself. A name the bundle does not know shows an "unsupported" box; the rest of the page works.
+- **Names:** `component` is lowercase letters and digits in parts joined by `.` or `-`. Register it under the same name in `mount({ blocks })` of [a bundle you build yourself](/docs/rust/0.x/core-concepts/renderer-crate#own-bundle). A name the bundle does not know shows an "unsupported" box; the rest of the page works.
 - **Props:** the closure receives the current user on every `_schema` request and returns a JSON object. The props reach the browser, so include only what this user may see.
 - **`.full()`:** draws the page without its header and padding, over the whole height under the top bar. The description and header actions are not drawn.
 - **Block ID:** the component name with `-` for `.`. To show one component twice, give each block an ID with `.app_block(id, component, props)`.

@@ -14,7 +14,7 @@ Tinoleaf plugs directly into a standard Laravel for Rust `0.3` starter applicati
 
 | Tool or crate | Version | Role |
 | --- | --- | --- |
-| `laravel-rust` | `>= 0.3.0, < 0.4` | Provides ORM models, session authentication, CSRF protection, validation, and rate limiting |
+| `laravel-rust` | `>= 0.5.0, < 0.6` | Provides ORM models, session authentication, CSRF protection, validation, and rate limiting |
 | Rust toolchain | `>= 1.99` | Edition 2024 compiler plus `rustfmt` to format generated code |
 | Database driver | `database-sqlite`, `database-postgres`, or `database-mysql` | Chosen on `laravel-rust` in your application's `Cargo.toml` (all three support Vietnamese accent-insensitive search) |
 | Cache store | `database` or `redis` | Required in multi-process deployments for login rate-limit counters (`discard` is rejected at boot) |

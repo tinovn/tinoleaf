@@ -18,11 +18,11 @@ Tinoleaf adds an admin panel to a [Laravel for Rust](https://laravel.com/rust) a
 - **Deny-by-default code generators:** `tinoleaf:install` and `make:tinoleaf-resource` never overwrite existing files, exclude sensitive model fields, and generate policies where all five permissions return `false` until edited.
 - **Single-binary deployment:** `tinoleaf-react` embeds the compiled bundle via `laravel::embed!("dist")`, requiring no Node.js runtime in production.
 
-## Support matrix in 0.3.3 {#support-matrix}
+## Support matrix in 0.4.0 {#support-matrix}
 
-| Requirement | Supported in 0.3.3 | Verification |
+| Requirement | Supported in 0.4.0 | Verification |
 | --- | --- | --- |
-| `laravel-rust` | `>= 0.3.0, < 0.4` | Tested on `0.3.0` |
+| `laravel-rust` | `>= 0.5.0, < 0.6` | Tested on `0.5.0` |
 | Rust | `>= 1.99` (edition 2024) | Pinned and tested on `1.99.1` |
 | SQLite | Supported with accent-insensitive Vietnamese search | Tested on every CI run (`crates/tinoleaf` and `examples/shop`) |
 | PostgreSQL | Supported with accent-insensitive Vietnamese search (`translate`) | Tested on every CI run on PostgreSQL 18 (`crates/tinoleaf` and `examples/shop`) |
@@ -32,7 +32,7 @@ Tinoleaf adds an admin panel to a [Laravel for Rust](https://laravel.com/rust) a
 
 ## How a panel fits together {#how-it-fits-together}
 
-1. Add `tinoleaf` and `tinoleaf-react` from the public GitHub repository `https://github.com/tinovn/tinoleaf` at tag `v0.3.3`.
+1. Add `tinoleaf` and `tinoleaf-react` from the public GitHub repository `https://github.com/tinovn/tinoleaf` at tag `v0.4.0`.
 2. Register `TinoleafServiceProvider::<React>` in `src/app.rs` and scaffold your panel with `cargo run -- tinoleaf:install`.
 3. Generate resources from your models with `cargo run -- make:tinoleaf-resource Product --generate` and open permissions in `src/policies/`.
 4. Create an administrator account with `cargo run -- make:tinoleaf-user` and sign in at `/admin`.

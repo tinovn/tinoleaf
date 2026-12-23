@@ -50,7 +50,7 @@ CustomPage::make("inbox", "Hộp thư")
     .app("support.inbox", |user: &User| json!({ "view": "waiting", "agent": user.id }))
 ```
 
-- **Tên:** `component` gồm chữ thường và số, chia phần bằng `.` hoặc `-`. Đăng ký đúng tên đó trong `mount({ blocks })` của gói giao diện do bạn tự dựng. Tên mà gói không biết thì hiện ô "chưa hỗ trợ", phần còn lại của trang vẫn chạy.
+- **Tên:** `component` gồm chữ thường và số, chia phần bằng `.` hoặc `-`. Đăng ký đúng tên đó trong `mount({ blocks })` của [gói giao diện do bạn tự dựng](/vi/docs/rust/0.x/core-concepts/renderer-crate#goi-giao-dien-rieng). Tên mà gói không biết thì hiện ô "chưa hỗ trợ", phần còn lại của trang vẫn chạy.
 - **Props:** hàm nhận người dùng hiện tại ở mỗi lần gọi `_schema` và trả về một object JSON. Props đi tới trình duyệt, nên chỉ đưa thứ người này được xem.
 - **`.full()`:** vẽ trang không có tiêu đề và lề, chiếm hết chiều cao dưới thanh trên. Mô tả và nút đầu trang không được vẽ.
 - **ID của khối:** là tên component, thay `.` bằng `-`. Muốn hiện một component hai lần thì đặt ID riêng cho từng khối bằng `.app_block(id, component, props)`.

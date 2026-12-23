@@ -14,7 +14,7 @@ Tinoleaf gắn trực tiếp vào một ứng dụng khởi tạo chuẩn của 
 
 | Công cụ hoặc crate | Phiên bản | Vai trò |
 | --- | --- | --- |
-| `laravel-rust` | `>= 0.3.0, < 0.4` | Cung cấp ORM model, xác thực theo phiên, bảo vệ CSRF, kiểm tra dữ liệu và giới hạn tốc độ |
+| `laravel-rust` | `>= 0.5.0, < 0.6` | Cung cấp ORM model, xác thực theo phiên, bảo vệ CSRF, kiểm tra dữ liệu và giới hạn tốc độ |
 | Bộ công cụ Rust | `>= 1.99` | Trình biên dịch edition 2024 kèm `rustfmt` để định dạng mã sinh |
 | Driver cơ sở dữ liệu | `database-sqlite`, `database-postgres` hoặc `database-mysql` | Do ứng dụng bật trên `laravel-rust` trong `Cargo.toml` (cả ba đều hỗ trợ tìm tiếng Việt không dấu) |
 | Cache store | `database` hoặc `redis` | Dùng cho bộ đếm đăng nhập khi chạy nhiều tiến trình (`discard` bị từ chối lúc khởi động) |

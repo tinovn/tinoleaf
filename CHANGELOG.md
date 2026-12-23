@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-23
 
 Host applications can plug their own React components, sign-in service, and content sources into a panel (`schema/v1` `1.21`, additive), on `laravel-rust` `0.5`.
 
@@ -17,6 +17,7 @@ Host applications can plug their own React components, sign-in service, and cont
 - **Sign-in through another service** (Rust): `Panel::sign_in(provider)` with the `SignInProvider` trait checks the password and the code. Attempt limits, the new session ID, `access`, and `login_guard` still apply. "Remember me" is hidden and ignored. The app does not start when a panel of the same user type uses `Profile::two_factor(..)`.
 - **`Panel::login_ip_limit(n)`** (Rust): sign-in attempts per address in 15 minutes. Default: 20, as before.
 - **`Panel::content_sources(..)`** (Rust): adds sources to `connect-src`, `media-src`, `img-src`, `worker-src`, and `frame-src` of the panel's Content Security Policy. Scripts, styles, and framing cannot be loosened.
+- **The renderer as a package** (Rust): `@tinoleaf/renderer` installs from this repository, and `mount({ blocks, topbarEnd, overlays, search, onSignedIn, onSignedOut })` starts the panel in a bundle you build with its Vite preset. `search` lets the app answer the top bar search box on every page. `examples/shop/panel` is a working bundle.
 - **Go and PHP:** types for the new `schema/v1` nodes and fields. The builders above exist only in the Rust version.
 
 ### Changed
@@ -38,7 +39,16 @@ Host applications can plug their own React components, sign-in service, and cont
 
 - **Rust: users who chose "Remember me" sign in once more** after the update, because `laravel-rust` `0.4` rejects the older cookies.
 - **Rust: the per-address limit of the two-factor code step** is now the same as for passwords (20 in 15 minutes, separate counter) instead of 5 in 5 minutes, so colleagues behind one address no longer block each other. The limit of 5 codes in 5 minutes per account stays.
+- **Menu counts above 99** are shown as `99+` in every version.
 - **Rust types:** `schema::Entry.label` is now an `Option`. `PageMeta`, `ClusterNav`, `InfolistRecord`, and `Boot` have new fields. This matters only to code that builds these types by hand.
+
+## [go/v0.4.0] - 2026-12-23
+
+The Laravel Go version (`schema/v1` `1.21`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- Types for the new `schema/v1` nodes and fields: app components, tabs, count colors, and home pages. The builders for them exist only in the Rust version.
 
 ## [0.3.3] - 2026-12-22
 

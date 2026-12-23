@@ -2,20 +2,20 @@
 title: Project
 navTitle: Overview
 sectionTitle: Project
-description: Repository layout, release status, MIT license, and engineering principles of Tinoleaf 0.3.3.
+description: Repository layout, release status, MIT license, and engineering principles of Tinoleaf 0.4.0.
 order: 130
 ---
 
-Tinoleaf is developed in the open at `https://github.com/tinovn/tinoleaf` under the MIT License (`LICENSE`). All three editions — Laravel for Rust (`v0.3.3`), Laravel Go (`go/v0.3.3`), and Laravel PHP (`tinovn/tinoleaf`, `v0.3.3`) — live in the same repository and share a single JSON Schema contract (`schema/v1`, additive `1.20`) and embedded React renderer (`renderer/`).
+Tinoleaf is developed in the open at `https://github.com/tinovn/tinoleaf` under the MIT License (`LICENSE`). All three editions — Laravel for Rust (`v0.4.0`), Laravel Go (`go/v0.4.0`), and Laravel PHP (`tinovn/tinoleaf`, `v0.4.0`) — live in the same repository and share a single JSON Schema contract (`schema/v1`, additive `1.21`) and embedded React renderer (`renderer/`).
 
 ## Release status and compatibility {#status}
 
 | Target | Version / tag | Framework & toolchain | Supported databases |
 | --- | --- | --- | --- |
-| Laravel for Rust | `v0.3.3` (git dependency; not yet on `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (Vietnamese search on all three) |
-| Laravel Go | `go/v0.3.3` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
-| Laravel PHP | `v0.3.3` (`tinovn/tinoleaf`) | Laravel `^13.0`, PHP `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`) | SQLite (`SqliteFold`, CI), PostgreSQL 18, MySQL 8.4 |
-| Schema & renderer | `schema/v1` (`SchemaVersion = 1`, `1.20`) | React 19, Tailwind CSS v4, Tino Design System v2 | Language-neutral HTTP & JSON |
+| Laravel for Rust | `v0.4.0` (git dependency; not yet on `crates.io`) | `laravel-rust >= 0.5.0, < 0.6`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (Vietnamese search on all three) |
+| Laravel Go | `go/v0.4.0` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
+| Laravel PHP | `v0.4.0` (`tinovn/tinoleaf`) | Laravel `^13.0`, PHP `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`) | SQLite (`SqliteFold`, CI), PostgreSQL 18, MySQL 8.4 |
+| Schema & renderer | `schema/v1` (`SchemaVersion = 1`, `1.21`) | React 19, Tailwind CSS v4, Tino Design System v2 | Language-neutral HTTP & JSON |
 
 ## Repository layout {#repository-layout}
 
@@ -36,6 +36,6 @@ Tinoleaf is developed in the open at `https://github.com/tinovn/tinoleaf` under 
 Report security vulnerabilities privately to the maintainers rather than opening a public GitHub issue (`README.md` §Security).
 
 :::cards
-- project/limitations | Known limitations in 0.3 | Accepted trade-offs and constraints documented in `CHANGELOG.md` and `docs/quyet-dinh.md`.
-- project/roadmap | Roadmap | Shipped `0.3.3` milestones and planned items for `0.4+` with exact repository sources.
+- project/limitations | Known limitations in 0.4 | Accepted trade-offs and constraints documented in `CHANGELOG.md` and `docs/quyet-dinh.md`.
+- project/roadmap | Roadmap | Shipped `0.4.0` milestones and planned items for `0.5+` with exact repository sources.
 :::

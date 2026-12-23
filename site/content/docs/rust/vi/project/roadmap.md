@@ -1,11 +1,18 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.3.3 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.4.0 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.3.3` (`v0.3.3` và `go/v0.3.3`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.4.0` (`v0.4.0` và `go/v0.4.0`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.4.0 {#da-phat-hanh-0-4-0}
+
+- **Component React của ứng dụng:** `CustomPage::app(component, props)` và `AppEntry` vẽ component của riêng bạn trên trang tuỳ biến, trang xem chi tiết và ngăn xem nhanh; `CustomPage::full()` cho trang chiếm trọn phần dưới thanh trên cùng. Dựng chúng vào gói riêng bằng gói bộ hiển thị. (`CHANGELOG.md`)
+- **Trang dạng thẻ và trang chủ theo người dùng:** `Panel::tabs(..)` gom nhiều trang vào một mục menu, `Panel::home(|user| ..)` chọn trang mỗi người bắt đầu, và `navigation_badge_color(..)` đặt màu cho số đếm ở menu. (`CHANGELOG.md`)
+- **Đăng nhập qua dịch vụ khác:** `Panel::sign_in(provider)` với trait `SignInProvider` kiểm mật khẩu và mã ở nơi khác; giới hạn số lần thử và luật phiên giữ nguyên. `Panel::content_sources(..)` thêm nguồn vào Content Security Policy. (`CHANGELOG.md`)
+- **`laravel-rust` `0.5`:** bắt buộc từ bản này. Schema `v1.21`. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.3.3 {#da-phat-hanh-0-3-3}
 
@@ -89,12 +96,12 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` �
 - **Tải tệp, nhiều panel, thông báo, hồ sơ và 2FA:** tải tệp/ảnh theo bước trung gian có kiểm tra magic bytes, đặt nhiều panel cạnh nhau cùng kiểu người dùng kèm màu thương hiệu, hộp thư thông báo lưu trong cơ sở dữ liệu, trang hồ sơ đổi mật khẩu, xác thực hai bước TOTP (`tinoleaf:reset-2fa`), danh sách phiên đăng nhập và khu nhân viên (`schema/v1` `1.5`–`1.6`, `CHANGELOG.md`).
 - **Phát hành đồng bộ Rust và Go:** `v0.2.0` và `go/v0.2.0` ra mắt cùng bộ tính năng, cùng hợp đồng `schema/v1` `1.6` và gói giao diện nhúng trùng từng byte (`README.md`, `go/README.md`, `CHANGELOG.md`).
 
-## Kế hoạch sau 0.3 {#ke-hoach-sau-0-3-0}
+## Kế hoạch sau 0.4 {#ke-hoach-sau-0-4-0}
 
-- **Hạng mục tiếp theo và framework:** phân trang `simple_paginate`, gộp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, chặn trần `2^53 - 1` ở Rust và Go, cookie thiết bị đã biết hoặc lệnh mở khoá tài khoản, nâng lên `laravel-rust` `0.4` và phát hành `tinoleaf`, `tinoleaf-react` lên `crates.io` (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
+- **Hạng mục tiếp theo và framework:** phân trang `simple_paginate`, gộp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, chặn trần `2^53 - 1` ở Rust và Go, cookie thiết bị đã biết hoặc lệnh mở khoá tài khoản, và phát hành `tinoleaf`, `tinoleaf-react` lên `crates.io` (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.3.3` và `go/v0.3.3`.
-- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.3`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.4.0` và `go/v0.4.0`.
+- project/limitations | Giới hạn đã biết ở 0.4 | Xem các giới hạn phạm vi hiện hành ở `0.4.0`.
 :::
