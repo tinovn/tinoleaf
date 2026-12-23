@@ -136,7 +136,7 @@ function InfolistSectionCard({
           {entries.map((entry, j) => {
             const known = isKnownEntry(entry);
             const key = known ? entry.name : `unknown-${j}`;
-            const full = !known || entry.span === "full";
+            const full = !known || entry.type === "app" || entry.span === "full";
             return (
               <div key={key} className={cx("flex min-w-0 flex-col gap-1", full && "col-span-full")}>
                 {known ? (
