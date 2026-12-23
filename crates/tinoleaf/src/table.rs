@@ -67,6 +67,7 @@ pub struct Table<M> {
     saved_views: bool,
     quick_view: bool,
     search: Option<ErasedTableSearch>,
+    search_placeholder: Option<String>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -100,6 +101,7 @@ impl<M> Default for Table<M> {
             saved_views: false,
             quick_view: false,
             search: None,
+            search_placeholder: None,
             model: PhantomData,
         }
     }
@@ -397,6 +399,14 @@ impl<M: Model> Table<M> {
         self
     }
 
+    /// Text shown in the empty search box (`schema/v1` 1.22), 1 to 100 characters, such as
+    /// "Tìm tên sản phẩm, mã". Default: the labels of the `.searchable()` columns.
+    #[must_use]
+    pub fn search_placeholder(mut self, text: impl Into<String>) -> Self {
+        self.search_placeholder = Some(text.into());
+        self
+    }
+
     /// The table as schema v1.
     pub fn schema(&self) -> schema::Table {
         self.clone().into_spec().schema
@@ -456,6 +466,7 @@ impl<M: Model> Table<M> {
             saved_views: None,
             quick_view: self.quick_view,
             searchable: self.search.is_some(),
+            search_placeholder: self.search_placeholder,
         };
         let mut spec = TableSpec {
             schema,

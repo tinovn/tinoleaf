@@ -30,6 +30,7 @@ table.search_using(|query, text| {
 - `text` đã cắt khoảng trắng, dài 1 đến 100 ký tự. Ô tìm trống thì hàm không được gọi.
 - Điều kiện áp cho dòng, tổng số, tổng cột và tệp CSV của bảng, kể cả trong quản lý quan hệ và trang tuỳ biến. Số đếm trên tab không phụ thuộc ô tìm.
 - Ô tìm hiện ra dù không cột nào `.searchable()`. Bảng khai cả hai thì ứng dụng không khởi động.
+- Đặt chữ trong ô tìm bằng `Table::search_placeholder("Tìm tên hoặc mã")`, 1 đến 100 ký tự.
 - Việc bỏ dấu do bạn lo: gộp dấu dữ liệu đã lưu và `text` theo cùng một cách.
 - Tìm chung toàn panel (`globally_searchable_columns`) giữ cách tìm riêng.
 

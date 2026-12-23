@@ -54,5 +54,7 @@ final readonly class Table implements JsonSerializable
         /** The server searches the table its own way (schema/v1 1.22). */
         #[ValueKind('const_true')]
         public bool $searchable = false,
+        /** Text of the empty search box (schema/v1 1.22). */
+        public ?string $search_placeholder = null,
     ) {}
 }

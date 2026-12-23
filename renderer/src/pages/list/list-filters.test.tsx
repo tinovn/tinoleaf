@@ -524,8 +524,8 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
       </QueryClientProvider>,
     );
 
-    // 1. Visible label "Ngày đặt" appears while preserving accessible labels on preset combobox and DateRangeInput group.
-    expect(screen.getByText("Ngày đặt", { exact: true })).toBeTruthy();
+    // 1. With presets the select says the name, so no label stands beside it; both controls keep their accessible names.
+    expect(screen.queryByText("Ngày đặt", { exact: true })).toBeNull();
     expect(screen.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Ngày đặt" })).toBeTruthy();
 
@@ -601,5 +601,12 @@ describe("Table.searchable (schema/v1 1.22)", () => {
     expect(box.getAttribute("placeholder")).toBe("Tìm trong danh sách");
     await user.type(box, "banh");
     await waitFor(() => expect(router.current()).toBe("/admin/products?q=banh"));
+  });
+
+  it("shows the table's own text in the search box", async () => {
+    const page = structuredClone(fixture("page.shop-products-list")) as Page;
+    page.table!.search_placeholder = "Tìm tên bánh, mã";
+    renderPanel("/admin/products", [({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined)]);
+    expect((await screen.findByRole("searchbox")).getAttribute("placeholder")).toBe("Tìm tên bánh, mã");
   });
 });

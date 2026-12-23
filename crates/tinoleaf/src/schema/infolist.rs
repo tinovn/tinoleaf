@@ -119,7 +119,5 @@ pub enum EntryKind {
     },
     /// A React component of the host application over the whole row; its props are in
     /// `InfolistRecord._props[name]` (`schema/v1` 1.21).
-    App {
-        component: String,
-    },
+    App { component: String },
 }

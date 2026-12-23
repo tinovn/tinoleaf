@@ -192,7 +192,7 @@ export type Column = TextColumn | NumberColumn | MoneyColumn | BadgeColumn | Tog
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "EditableCellKind".
  */
-export type EditableCellKind = "text" | "number" | "money" | "select";
+export type EditableCellKind = "text" | "number" | "money" | "select" | "toggle";
 /**
  * Aggregate function declared on a NumberColumn or MoneyColumn.
  *
@@ -530,11 +530,11 @@ export interface LoginHero {
    */
   label?: string;
   /**
-   * Heading shown over the hero image; omitted uses the default title.
+   * Heading shown over the hero image; omitted uses the default title, "" shows none (schema/v1 1.22).
    */
   title?: string;
   /**
-   * Supporting paragraph shown below the hero heading; omitted uses the default text.
+   * Supporting paragraph shown below the hero heading; omitted uses the default text, "" shows none (schema/v1 1.22).
    */
   text?: string;
 }
@@ -561,6 +561,10 @@ export interface Brand {
    */
   login_scene?: true;
   login_hero?: LoginHero;
+  /**
+   * Line at the bottom of the sign-in pages; omitted uses the default line, "" shows none (schema/v1 1.22).
+   */
+  login_footer?: string;
 }
 /**
  * Top-bar working-context picker configuration pointing at an application-owned endpoint.
@@ -623,6 +627,10 @@ export interface PanelInfo {
    * Move the language switch, theme toggle, and environment label into the account menu at all viewport widths; omitted when false.
    */
   compact_topbar?: true;
+  /**
+   * Leave the staff badge out of the top bar of a staff area, which keeps its dark frame (schema/v1 1.22); omitted when false.
+   */
+  hide_staff_badge?: true;
   context_picker?: ContextPickerRef;
 }
 /**
@@ -974,6 +982,10 @@ export interface Table {
    * The server searches the table its own way (?q=): show the search box although no column is searchable (schema/v1 1.22). Omitted when false.
    */
   searchable?: true;
+  /**
+   * Text shown in the empty search box; omitted lists the searchable columns (schema/v1 1.22).
+   */
+  search_placeholder?: string;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1114,6 +1126,10 @@ export interface BadgeColumn {
    */
   options: [BadgeOption, ...BadgeOption[]];
   editable?: EditableCellSpec;
+  /**
+   * Show the label as plain text instead of a colored badge (schema/v1 1.22); omitted when false.
+   */
+  plain?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1125,7 +1141,7 @@ export interface BadgeOption {
   color: Color;
 }
 /**
- * Shows a boolean; not editable in the row.
+ * Shows a boolean as a switch. Rows whose _can.editable_columns has the column let the user press it (schema/v1 1.22); the others only show it.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "ToggleColumn".
@@ -1140,6 +1156,7 @@ export interface ToggleColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  editable?: EditableCellSpec;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2086,6 +2103,10 @@ export interface BadgeEntry {
    * Take the whole row of a multi-column infolist section.
    */
   span?: "full";
+  /**
+   * Show the label as plain text instead of a colored badge (schema/v1 1.22); omitted when false.
+   */
+  plain?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema

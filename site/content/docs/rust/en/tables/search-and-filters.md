@@ -30,6 +30,7 @@ table.search_using(|query, text| {
 - `text` is trimmed and has 1 to 100 characters. An empty search does not call the closure.
 - The condition applies to rows, totals, column summaries, and CSV exports of the table, also in relation managers and on custom pages. Counts on tabs never depend on the search box.
 - The search box shows without any `.searchable()` column. A table with both does not start.
+- Set the text of the empty search box with `Table::search_placeholder("Search name or code")`, 1 to 100 characters.
 - Accents are up to you: fold the stored text and `text` the same way.
 - The panel-wide search (`globally_searchable_columns`) keeps its own search.
 

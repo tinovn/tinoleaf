@@ -1450,6 +1450,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
             saved_views: None,
             quick_view: false,
             searchable: false,
+            search_placeholder: None,
         },
         form: None,
     };
@@ -2043,6 +2044,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         saved_views: None,
         quick_view: false,
         searchable: false,
+        search_placeholder: None,
     };
     let plain_table_val = serde_json::to_value(&plain_table).unwrap();
     assert!(plain_table_val.get("reorderable").is_none());
@@ -3605,7 +3607,7 @@ fn v1_15_inline_cell_edit_round_trips_and_rejects_invalid_shapes() {
     for (def, body, why) in [
         (
             "EditableCellSpec",
-            json!({"kind": "toggle"}),
+            json!({"kind": "date"}),
             "unsupported EditableCellKind",
         ),
         (

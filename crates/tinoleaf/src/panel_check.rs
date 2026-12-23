@@ -1168,6 +1168,19 @@ fn check_depends_on(where_scope: &str, fields: &[FieldSpec]) -> Result<(), Strin
 }
 
 fn check_table_search(where_table: &str, table: &TableSpec) -> Result<(), String> {
+    if let Some(text) = &table.schema.search_placeholder {
+        if text.trim().is_empty() || text.chars().count() > 100 {
+            return Err(format!(
+                "{where_table}: search_placeholder must be 1 to 100 characters."
+            ));
+        }
+        if table.search.is_none() && !table.columns.iter().any(|column| column.schema.searchable) {
+            return Err(format!(
+                "{where_table}: search_placeholder needs a search box; mark a column `.searchable()` or call \
+                 `.search_using(..)`."
+            ));
+        }
+    }
     if table.search.is_none() {
         return Ok(());
     }

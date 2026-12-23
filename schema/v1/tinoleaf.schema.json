@@ -1840,6 +1840,12 @@
         "searchable": {
           "const": true,
           "description": "The server searches the table its own way (?q=): show the search box although no column is searchable (schema/v1 1.22). Omitted when false."
+        },
+        "search_placeholder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Text shown in the empty search box; omitted lists the searchable columns (schema/v1 1.22)."
         }
       },
       "required": [

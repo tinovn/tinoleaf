@@ -2986,7 +2986,7 @@ func TestZeroValues(t *testing.T) {
 			body []byte
 			why  string
 		}{
-			{"EditableCellSpec", []byte(`{"kind":"toggle"}`), "unsupported EditableCellKind"},
+			{"EditableCellSpec", []byte(`{"kind":"date"}`), "unsupported EditableCellKind"},
 			{"EditableCellSpec", []byte(`{"kind":"text","required":false}`), "required=false"},
 			{"EditableCellSpec", []byte(`{"kind":"number","step":0}`), "step=0"},
 			{"EditableCellSpec", []byte(`{"kind":"text","max_length":0}`), "max_length=0"},

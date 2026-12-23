@@ -26,7 +26,7 @@ fn whole_word(query: Builder<Product>, text: &str) -> Builder<Product> {
     query.filter(raw!("products.name = {text} or products.sku = {text}"))
 }
 
-/// `CASE` 1 also has a searchable column, which `Panel::check` refuses.
+/// `Panel::check` refuses `CASE` 1, which also has a searchable column, and 2, whose placeholder is blank.
 struct Goods<const CASE: u8>;
 
 impl<const CASE: u8> Resource for Goods<CASE> {
@@ -58,6 +58,7 @@ impl<const CASE: u8> Resource for Goods<CASE> {
             )
             .export_csv(CsvExport::make().can_export(|_: &User| true))
             .search_using(whole_word)
+            .search_placeholder(if CASE == 2 { " " } else { "Tìm tên hoặc mã" })
     }
     fn form(form: Form<Product>) -> Form<Product> {
         ProductResource::form(form)
@@ -235,6 +236,7 @@ async fn the_page_shows_a_search_box_without_a_searchable_column(app: Applicatio
     let page = json(&app, &admin, "/admin/_schema?page=goods").await;
     assert_schema("Page", &page);
     assert_eq!(page["table"]["searchable"], true);
+    assert_eq!(page["table"]["search_placeholder"], "Tìm tên hoặc mã");
     let columns = page["table"]["columns"].as_array().unwrap();
     assert!(columns.iter().all(|column| column.get("searchable").is_none()));
     let page = json(&app, &admin, "/admin/_schema?page=categories").await;
@@ -244,6 +246,8 @@ async fn the_page_shows_a_search_box_without_a_searchable_column(app: Applicatio
 #[test]
 fn a_table_searches_one_way() {
     panel::<0>().check().expect("a hook without searchable columns");
+    let error = panel::<2>().check().expect_err("a blank placeholder").to_string();
+    assert!(error.contains("search_placeholder"), "{error}");
     let error = panel::<1>()
         .check()
         .expect_err("a hook and a searchable column")

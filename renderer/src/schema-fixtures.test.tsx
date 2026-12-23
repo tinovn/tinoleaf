@@ -722,7 +722,8 @@ describe("schema/v1 fixtures", () => {
         options: [{ value: "new", label: "Mới" }],
       }),
     ).toBe(true);
-    expect(validateSpec({ kind: "toggle" })).toBe(false);
+    expect(validateSpec({ kind: "toggle" })).toBe(true);
+    expect(validateSpec({ kind: "date" })).toBe(false);
     expect(validateSpec({ kind: "text", required: false })).toBe(false);
     expect(validateSpec({ kind: "number", step: 0 })).toBe(false);
     expect(validateSpec({ kind: "text", max_length: 0 })).toBe(false);

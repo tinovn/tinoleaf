@@ -382,7 +382,8 @@
       "can_share": true
     },
     "quick_view": true,
-    "searchable": true
+    "searchable": true,
+    "search_placeholder": "Search items"
   },
   "form": {
     "sections": [

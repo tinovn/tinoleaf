@@ -403,7 +403,7 @@ describe("view page", () => {
       const codeLink = await screen.findByRole("link", { name: "10482" });
       expect(codeLink.getAttribute("href")).toBe("/admin/orders/1");
       expect(codeLink.hasAttribute("download")).toBe(false);
-      expect(codeLink.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+      expect(codeLink.querySelector("svg")).toBeNull();
 
       await user.click(codeLink);
       expect(seenDefaultPrevented).toBe(false);

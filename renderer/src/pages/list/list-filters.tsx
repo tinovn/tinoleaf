@@ -332,7 +332,10 @@ export function ListFilters({
 
           return (
             <div key={f.name} className="flex flex-col gap-2 md:flex-row md:items-center">
-              <span className="text-xs font-medium text-ink-3 md:text-[13px] md:whitespace-nowrap">{f.label}</span>
+              {/* The preset select already says the name: "Ngày đặt: tất cả". */}
+              {!f.presets && (
+                <span className="text-xs font-medium text-ink-3 md:text-[13px] md:whitespace-nowrap">{f.label}</span>
+              )}
               {f.presets && (
                 <div className="relative max-md:w-full md:inline-grid md:max-w-60">
                   <span
@@ -423,7 +426,7 @@ export function ListFilters({
               variant="filter"
               value={state.q}
               onChange={search.onChange}
-              placeholder={searchPlaceholder ?? t.listSearch(searchable)}
+              placeholder={table.search_placeholder ?? searchPlaceholder ?? t.listSearch(searchable)}
               delay={300}
               className="min-w-0 flex-[0_1_320px] max-desk:flex-[1_1_100%]"
             />

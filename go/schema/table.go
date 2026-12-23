@@ -774,4 +774,6 @@ type Table struct {
 	// Searchable shows the search box although no column is searchable, for a server that searches the
 	// table its own way (schema/v1 1.22).
 	Searchable bool `json:"searchable,omitzero"`
+	// SearchPlaceholder is the text of the empty search box (schema/v1 1.22); empty lists the searchable columns.
+	SearchPlaceholder string `json:"search_placeholder,omitempty"`
 }

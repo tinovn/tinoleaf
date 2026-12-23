@@ -602,4 +602,7 @@ pub struct Table {
         skip_serializing_if = "is_false"
     )]
     pub searchable: bool,
+    /// Text shown in the empty search box (`schema/v1` 1.22); `None` lists the searchable columns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_placeholder: Option<String>,
 }

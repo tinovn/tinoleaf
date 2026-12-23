@@ -610,6 +610,11 @@ export function validateInlineCellValue(
     return { ok: false, errors: { [columnName]: [`${columnLabel} không đúng kiểu dữ liệu.`] } };
   }
   const value = rawValue as Scalar;
+  // A switch is on or off, never empty.
+  if (spec.kind === "toggle") {
+    if (typeof value === "boolean") return { ok: true, value };
+    return { ok: false, errors: { [columnName]: ["Giá trị phải là đúng hoặc sai."] } };
+  }
   if (spec.required && (value === null || (typeof value === "string" && value.trim() === ""))) {
     return { ok: false, errors: { [columnName]: [`Vui lòng nhập ${columnLabel.toLowerCase()}.`] } };
   }

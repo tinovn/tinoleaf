@@ -59,7 +59,7 @@ describe("InlineToggle", () => {
 
   it("is busy and ignores presses while it saves, and keeps the focus", async () => {
     const user = userEvent.setup();
-    let finish = (_: Response) => {};
+    let finish: (response: Response) => void = () => {};
     const { rows, sent } = setUp(() => new Promise<Response>((resolve) => (finish = resolve)));
     await switches();
     const toggle = screen.getByRole("switch", { name: "Đang bán" });

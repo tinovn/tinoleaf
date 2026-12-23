@@ -80,7 +80,7 @@ const NATURAL_WIDTH =
 
 /** `cell` of the first text column, at least as wide as its text up to 240 px. */
 function withNaturalWidth(column: TextColumn, cell: TableColumn<Row>["cell"]): TableColumn<Row>["cell"] {
-  return (row) => {
+  const naturalWidthCell = (row: Row) => {
     const value = cellValue(row, column.name);
     if (isEmpty(value)) return cell(row);
     return (
@@ -89,6 +89,7 @@ function withNaturalWidth(column: TextColumn, cell: TableColumn<Row>["cell"]): T
       </span>
     );
   };
+  return naturalWidthCell;
 }
 
 /** Known columns as DataTable columns, and the types this renderer does not know. An image column placed
