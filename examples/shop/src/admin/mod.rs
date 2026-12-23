@@ -2,6 +2,7 @@
 
 pub mod dashboard;
 pub mod resources;
+pub mod shift_log;
 pub mod shift_ops;
 
 use tinoleaf::prelude::*;
@@ -36,6 +37,10 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::OrderResource>()
         .resource::<resources::CustomerResource>()
         .custom_page(shift_ops::shift_ops_page())
+        .tabs("so-ca", "Sổ ca", Icon::Doc)
+        .custom_page(shift_log::shift_note_page())
+        .custom_page(shift_log::delivering_page())
+        .end_tabs()
         .navigation_group("Hàng hoá")
         .resource::<resources::ProductResource>()
         .resource::<resources::TagResource>()
