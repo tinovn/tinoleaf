@@ -216,6 +216,7 @@ export function PanelShell({
   const panels = schema.data?.panels;
   const panel = schema.data?.panel ?? boot.panel;
   const staff = panel.area === "staff";
+  const staffBadge = staff && !panel.hide_staff_badge;
   const compact = Boolean(panel.compact_topbar);
   const environment = panel.environment_label;
   const canCustomizeAppearance = Boolean(panel.appearance?.user_choice);
@@ -301,9 +302,9 @@ export function PanelShell({
         topbar={
           <Topbar
             left={
-              staff || panelSwitcher || contextPicker ? (
+              staffBadge || panelSwitcher || contextPicker ? (
                 <>
-                  {staff && <StaffBadge variant="topbar" />}
+                  {staffBadge && <StaffBadge variant="topbar" />}
                   {panelSwitcher}
                   {contextPicker}
                 </>

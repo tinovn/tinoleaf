@@ -60,6 +60,22 @@ describe("panel frame", () => {
     await waitFor(() => expect(document.title).toBe(boot.panel.brand.name));
   });
 
+  it("a staff area may leave the staff badge out of the top bar and keeps its dark frame", async () => {
+    const open = (hide: boolean) => {
+      const page = structuredClone(fixture("page.shop-products-list")) as Page;
+      Object.assign(page.panel, { area: "staff" }, hide && { hide_staff_badge: true });
+      return renderPanel("/admin/products", [({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined)]);
+    };
+    const shown = open(false);
+    expect(await within(await screen.findByRole("banner")).findByText("NHÂN VIÊN")).toBeTruthy();
+    shown.unmount();
+
+    open(true);
+    await screen.findByRole("heading", { level: 1, name: "Sản phẩm" });
+    await waitFor(() => expect(document.querySelector("[data-area=admin]")).toBeTruthy());
+    expect(within(screen.getByRole("banner")).queryByText("NHÂN VIÊN")).toBeNull();
+  });
+
   it("signs out from the account menu: _logout, then the login page", async () => {
     const user = userEvent.setup();
     const { router, sent } = renderPanel("/admin/products");

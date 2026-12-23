@@ -518,6 +518,7 @@ mod tests {
                     chrome_color: None,
                     login_scene: false,
                     login_hero: None,
+                    login_footer: None,
                 },
                 appearance: None,
                 locale: Locale::Vi,
@@ -526,6 +527,7 @@ mod tests {
                 environment_label: None,
                 has_profile: false,
                 compact_topbar: false,
+                hide_staff_badge: false,
                 context_picker: None,
             },
             vec![NavGroup {

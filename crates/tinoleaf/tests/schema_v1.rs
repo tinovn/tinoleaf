@@ -2676,6 +2676,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         chrome_color: None,
         login_scene: false,
         login_hero: None,
+        login_footer: None,
     };
     let plain_brand_val = serde_json::to_value(&plain_brand).unwrap();
     assert!(plain_brand_val.get("chrome_color").is_none());
@@ -2689,6 +2690,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         chrome_color: Some("#134e4a".to_owned()),
         login_scene: false,
         login_hero: None,
+        login_footer: None,
     };
     let chrome_brand_val = serde_json::to_value(&chrome_brand).unwrap();
     assert_eq!(chrome_brand_val["chrome_color"], json!("#134e4a"));
@@ -2956,6 +2958,7 @@ fn v1_11_brand_login_scene_round_trips_omits_false_and_rejects_invalid_shapes() 
         chrome_color: None,
         login_scene: false,
         login_hero: None,
+        login_footer: None,
     };
     let plain_val = serde_json::to_value(&plain_brand).unwrap();
     assert!(plain_val.get("login_scene").is_none());
@@ -2969,6 +2972,7 @@ fn v1_11_brand_login_scene_round_trips_omits_false_and_rejects_invalid_shapes() 
         chrome_color: None,
         login_scene: true,
         login_hero: None,
+        login_footer: None,
     };
     let scene_val = serde_json::to_value(&scene_brand).unwrap();
     assert_eq!(scene_val["login_scene"], json!(true));
@@ -3065,6 +3069,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
                 chrome_color: None,
                 login_scene: false,
                 login_hero: None,
+                login_footer: None,
             },
             appearance: None,
             locale: Locale::Vi,
@@ -3073,6 +3078,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
             environment_label: None,
             has_profile: false,
             compact_topbar: false,
+            hide_staff_badge: false,
             context_picker: None,
         },
         navigation: vec![],
@@ -3336,18 +3342,8 @@ fn v1_13_compact_topbar_login_hero_and_context_picker_round_trip_and_reject_inva
         ),
         (
             "LoginHero",
-            json!({"image_url": "/hero.svg", "title": ""}),
-            "LoginHero empty title",
-        ),
-        (
-            "LoginHero",
             json!({"image_url": "/hero.svg", "title": "a".repeat(121)}),
             "LoginHero title > 120",
-        ),
-        (
-            "LoginHero",
-            json!({"image_url": "/hero.svg", "text": ""}),
-            "LoginHero empty text",
         ),
         (
             "LoginHero",

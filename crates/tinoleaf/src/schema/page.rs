@@ -43,14 +43,16 @@ impl LoginHero {
         self
     }
 
-    /// Heading shown over the hero image, 1 to 120 characters; omitted uses the default title.
+    /// Heading shown over the hero image, at most 120 characters; omitted uses the default title, and an
+    /// empty text shows none (`schema/v1` 1.22).
     #[must_use]
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// Supporting paragraph below the hero heading, 1 to 240 characters; omitted uses the default text.
+    /// Supporting paragraph below the hero heading, at most 240 characters; omitted uses the default text,
+    /// and an empty text shows none (`schema/v1` 1.22).
     #[must_use]
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.text = Some(text.into());
@@ -76,6 +78,9 @@ pub struct Brand {
     /// Custom same-origin sign-in hero image and optional copy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_hero: Option<LoginHero>,
+    /// Line at the bottom of the sign-in pages (`schema/v1` 1.22): `None` is the default line, an empty text none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_footer: Option<String>,
 }
 
 /// Top-bar working-context picker configuration pointing at an application-owned endpoint.
@@ -197,6 +202,9 @@ pub struct PanelInfo {
     /// Move the language switch, theme toggle, and environment label into the account menu at all widths.
     #[serde(default, skip_serializing_if = "is_false")]
     pub compact_topbar: bool,
+    /// Leave the staff badge out of the top bar of a staff area (`schema/v1` 1.22); omitted when false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hide_staff_badge: bool,
     /// Working-context picker shown in the top bar's left slot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_picker: Option<ContextPickerRef>,

@@ -118,15 +118,20 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 return fail("login_hero label must be 1 to 40 characters.".into());
             }
             if let Some(title) = &hero.title
-                && (title.trim().is_empty() || title.chars().count() > 120)
+                && (blank_not_empty(title) || title.chars().count() > 120)
             {
-                return fail("login_hero title must be 1 to 120 characters.".into());
+                return fail("login_hero title must be empty (no title) or 1 to 120 characters.".into());
             }
             if let Some(text) = &hero.text
-                && (text.trim().is_empty() || text.chars().count() > 240)
+                && (blank_not_empty(text) || text.chars().count() > 240)
             {
-                return fail("login_hero text must be 1 to 240 characters.".into());
+                return fail("login_hero text must be empty (no text) or 1 to 240 characters.".into());
             }
+        }
+        if let Some(footer) = &self.brand.login_footer
+            && (blank_not_empty(footer) || footer.chars().count() > 200)
+        {
+            return fail("login_footer must be `None` (no line) or 1 to 200 characters.".into());
         }
         if !self.asset_prefix.is_empty() && !valid_asset_prefix(&self.asset_prefix) {
             return fail(format!(
@@ -3121,6 +3126,11 @@ fn valid_path(path: &str) -> bool {
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
         })
+}
+
+/// Only white space: a mistake, where an empty text is a choice.
+fn blank_not_empty(text: &str) -> bool {
+    !text.is_empty() && text.trim().is_empty()
 }
 
 fn valid_color(color: &str) -> bool {

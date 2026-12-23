@@ -58,6 +58,7 @@ pub struct Panel<U> {
     pub(crate) area: Option<PanelArea>,
     pub(crate) environment_label: Option<String>,
     pub(crate) compact_topbar: bool,
+    pub(crate) hide_staff_badge: bool,
     pub(crate) context_picker: Option<ContextPicker>,
     pub(crate) user_roles: Option<fn(&U) -> Option<String>>,
     pub(crate) profile: Option<Profile>,
@@ -319,6 +320,7 @@ impl<U> Clone for Panel<U> {
             area: self.area,
             environment_label: self.environment_label.clone(),
             compact_topbar: self.compact_topbar,
+            hide_staff_badge: self.hide_staff_badge,
             context_picker: self.context_picker.clone(),
             user_roles: self.user_roles,
             profile: self.profile.clone(),
@@ -346,6 +348,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 chrome_color: None,
                 login_scene: false,
                 login_hero: None,
+                login_footer: None,
             },
             appearance: None,
             locale: Locale::Vi,
@@ -366,6 +369,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             area: None,
             environment_label: None,
             compact_topbar: false,
+            hide_staff_badge: false,
             context_picker: None,
             user_roles: None,
             profile: None,
@@ -437,6 +441,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn login_hero(mut self, hero: LoginHero) -> Self {
         self.brand.login_hero = Some(hero);
+        self
+    }
+
+    /// The line at the bottom of the sign-in pages (`schema/v1` 1.22), at most 200 characters; `None` shows no line.
+    /// Without this call the line says the panel is built with Tinoleaf.
+    #[must_use]
+    pub fn login_footer(mut self, text: Option<&str>) -> Self {
+        self.brand.login_footer = Some(text.unwrap_or_default().to_owned());
         self
     }
 
@@ -735,6 +747,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
+    /// Leaves the staff badge of [`Panel::staff_area`] out of the top bar (`schema/v1` 1.22): the panel keeps the dark
+    /// frame, and the sign-in page keeps the badge.
+    #[must_use]
+    pub fn hide_staff_badge(mut self) -> Self {
+        self.hide_staff_badge = true;
+        self
+    }
+
     /// A chip on the top bar naming the environment, such as "Sản xuất" or "Thử nghiệm", 1 to 40 characters.
     #[must_use]
     pub fn environment_label(mut self, label: impl Into<String>) -> Self {
@@ -780,6 +800,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             environment_label: self.environment_label.clone(),
             has_profile: self.profile.is_some(),
             compact_topbar: self.compact_topbar,
+            hide_staff_badge: self.hide_staff_badge,
             context_picker: self.context_picker.as_ref().map(|picker| ContextPickerRef {
                 label: picker.label.clone(),
                 endpoint: picker.endpoint.clone(),

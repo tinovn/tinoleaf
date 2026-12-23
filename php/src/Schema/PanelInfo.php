@@ -25,5 +25,8 @@ final readonly class PanelInfo implements JsonSerializable
         public bool $compact_topbar = false,
         public ?ContextPickerRef $context_picker = null,
         public ?Appearance $appearance = null,
+        /** Leave the staff badge out of the top bar of a staff area (schema/v1 1.22). */
+        #[ValueKind('const_true')]
+        public bool $hide_staff_badge = false,
     ) {}
 }

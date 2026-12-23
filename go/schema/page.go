@@ -27,6 +27,9 @@ type Brand struct {
 	LoginScene bool `json:"login_scene,omitzero"`
 	// LoginHero sets custom same-origin artwork and optional copy for the sign-in hero.
 	LoginHero *LoginHero `json:"login_hero,omitempty"`
+	// LoginFooter is the line at the bottom of the sign-in pages (schema/v1 1.22): nil is the default line, an empty
+	// text none. Only the Rust version sends it.
+	LoginFooter *string `json:"login_footer,omitempty"`
 }
 
 // ContextPickerRef configures the top-bar working-context picker backed by an application endpoint.
@@ -94,6 +97,9 @@ type PanelInfo struct {
 	HasProfile bool `json:"has_profile,omitzero"`
 	// CompactTopbar moves the language switch, theme toggle, and environment label into the account menu at all widths.
 	CompactTopbar bool `json:"compact_topbar,omitzero"`
+	// HideStaffBadge leaves the staff badge out of the top bar of a staff area (schema/v1 1.22). Only the Rust version
+	// sends it.
+	HideStaffBadge bool `json:"hide_staff_badge,omitzero"`
 	// ContextPicker configures the working-context picker in the top bar's left slot.
 	ContextPicker *ContextPickerRef `json:"context_picker,omitempty"`
 }

@@ -263,15 +263,13 @@
         },
         "title": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 120,
-          "description": "Heading shown over the hero image; omitted uses the default title."
+          "description": "Heading shown over the hero image; omitted uses the default title, \"\" shows none (schema/v1 1.22)."
         },
         "text": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 240,
-          "description": "Supporting paragraph shown below the hero heading; omitted uses the default text."
+          "description": "Supporting paragraph shown below the hero heading; omitted uses the default text, \"\" shows none (schema/v1 1.22)."
         }
       },
       "required": [
@@ -306,6 +304,11 @@
         },
         "login_hero": {
           "$ref": "#/$defs/LoginHero"
+        },
+        "login_footer": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Line at the bottom of the sign-in pages; omitted uses the default line, \"\" shows none (schema/v1 1.22)."
         }
       },
       "required": [
@@ -427,6 +430,10 @@
         "compact_topbar": {
           "const": true,
           "description": "Move the language switch, theme toggle, and environment label into the account menu at all viewport widths; omitted when false."
+        },
+        "hide_staff_badge": {
+          "const": true,
+          "description": "Leave the staff badge out of the top bar of a staff area, which keeps its dark frame (schema/v1 1.22); omitted when false."
         },
         "context_picker": {
           "$ref": "#/$defs/ContextPickerRef"
