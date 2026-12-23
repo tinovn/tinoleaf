@@ -78,6 +78,12 @@ func unmarshalEntry(raw jsontext.Value, opts json.Options) (Entry, error) {
 			return nil, err
 		}
 		return v, nil
+	case "app":
+		var v AppEntry
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
 	default:
 		return nil, fmt.Errorf("schema: unknown entry type %q", typ)
 	}
@@ -273,6 +279,28 @@ func (e JSONEntry) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (e *JSONEntry) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias JSONEntry
 	return unmarshalTagged(dec, "json", (*alias)(e))
+}
+
+// AppEntry is a React component of the host application over the whole row; its props are in
+// InfolistRecord.Props[Name] (schema/v1 1.21).
+type AppEntry struct {
+	Name      string `json:"name"`
+	Label     string `json:"label,omitempty"`
+	Component string `json:"component"`
+}
+
+func (AppEntry) isEntry() {}
+
+// MarshalJSONTo encodes AppEntry with "type": "app".
+func (e AppEntry) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias AppEntry
+	return marshalTagged(enc, "app", alias(e))
+}
+
+// UnmarshalJSONFrom decodes AppEntry and checks that "type" is "app".
+func (e *AppEntry) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias AppEntry
+	return unmarshalTagged(dec, "app", (*alias)(e))
 }
 
 // InfolistSection groups related read-only entries on a view page, optionally in the narrow side column.

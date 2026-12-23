@@ -548,6 +548,8 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 					gotTypes["entry:image"] = true
 				case schema.JSONEntry:
 					gotTypes["entry:json"] = true
+				case schema.AppEntry:
+					gotTypes["entry:app"] = true
 				default:
 					t.Fatalf("unexpected Entry type %T", ent)
 				}
@@ -574,6 +576,8 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 			gotTypes["custom_page_block:table"] = true
 		case schema.CustomPageFormBlock:
 			gotTypes["custom_page_block:form"] = true
+		case schema.CustomPageAppBlock:
+			gotTypes["custom_page_block:app"] = true
 		default:
 			t.Fatalf("unexpected CustomPageBlock type %T", blk)
 		}

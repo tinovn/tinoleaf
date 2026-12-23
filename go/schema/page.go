@@ -106,6 +106,9 @@ type Boot struct {
 	DemoLogins []DemoLogin `json:"demo_logins,omitempty"`
 	// PasswordReset: the panel offers "Forgot password?" (Panel.PasswordReset); left out when it does not.
 	PasswordReset bool `json:"password_reset,omitzero"`
+	// ExternalSignIn: the app checks sign-ins itself, so the login page has no "Remember me" (schema/v1 1.21). Only the
+	// Rust version sends it.
+	ExternalSignIn bool `json:"external_sign_in,omitzero"`
 }
 
 // DemoLogin is one demo account on the login page of a public demo.
@@ -141,7 +144,14 @@ type ClusterNav struct {
 	Label    string           `json:"label"`
 	Icon     Icon             `json:"icon,omitempty"`
 	Sections []ClusterSection `json:"sections"`
+	Layout   ClusterLayout    `json:"layout,omitempty"`
 }
+
+// ClusterLayout is how a cluster's secondary navigation is drawn; empty is a side column (schema/v1 1.21).
+type ClusterLayout string
+
+// ClusterLayoutTabs is one row of tabs above the content. Only the Rust version sends it.
+const ClusterLayoutTabs ClusterLayout = "tabs"
 
 // Can describes what the current user is allowed to do on a page.
 type Can struct {
@@ -187,7 +197,14 @@ type PageMeta struct {
 	RecordKey string        `json:"record_key,omitempty"`
 	Can       Can           `json:"can"`
 	Trashed   bool          `json:"trashed,omitzero"`
+	Layout    PageLayout    `json:"layout,omitempty"`
 }
+
+// PageLayout is the frame of a page; empty is the usual one (schema/v1 1.21).
+type PageLayout string
+
+// PageLayoutFull has no page header and no padding: the blocks fill the height left under the top bar.
+const PageLayoutFull PageLayout = "full"
 
 // PanelLink describes one panel the current user may switch to in a multi-panel application.
 type PanelLink struct {
@@ -258,6 +275,12 @@ func unmarshalCustomPageBlock(raw jsontext.Value, opts json.Options) (CustomPage
 		return v, nil
 	case "form":
 		var v CustomPageFormBlock
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "app":
+		var v CustomPageAppBlock
 		if err := json.Unmarshal(raw, &v, opts); err != nil {
 			return nil, err
 		}
@@ -336,4 +359,26 @@ func (b CustomPageFormBlock) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (b *CustomPageFormBlock) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias CustomPageFormBlock
 	return unmarshalTagged(dec, "form", (*alias)(b))
+}
+
+// CustomPageAppBlock declares a React component of the host application embedded inside a custom page (schema/v1 1.21).
+type CustomPageAppBlock struct {
+	ID        string `json:"id"`
+	Component string `json:"component"`
+	// Props are built by the server for the current user.
+	Props map[string]any `json:"props"`
+}
+
+func (CustomPageAppBlock) isCustomPageBlock() {}
+
+// MarshalJSONTo encodes CustomPageAppBlock with "type": "app".
+func (b CustomPageAppBlock) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias CustomPageAppBlock
+	return marshalTagged(enc, "app", alias(b))
+}
+
+// UnmarshalJSONFrom decodes CustomPageAppBlock and checks that "type" is "app".
+func (b *CustomPageAppBlock) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias CustomPageAppBlock
+	return unmarshalTagged(dec, "app", (*alias)(b))
 }
