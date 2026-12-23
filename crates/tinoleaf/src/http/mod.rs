@@ -69,10 +69,13 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
     let path = panel.path.clone();
     // In the `web` group (outermost there), for the errors of the session, CSRF and auth layers, and in
     // the global middleware, for what the router answers before any group runs (`405`).
-    let headers_path = path.clone();
-    app.middleware().prepend(SecurityHeaders { path: path.clone() });
+    let headers = SecurityHeaders {
+        path: path.clone(),
+        policy: panel.content_sources.policy(),
+    };
+    app.middleware().prepend(headers.clone());
     app.middleware().web(move |web| {
-        web.prepend(SecurityHeaders { path: headers_path });
+        web.prepend(headers);
     });
     let find_user = panels.two_factor::<U>();
     let two_factor = find_user.is_some();
