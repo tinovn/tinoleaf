@@ -2,11 +2,11 @@
 title: ToggleColumn
 navTitle: ToggleColumn
 groupTitle: Columns
-description: Centered read-only boolean switch column for BoolValue fields in Go with explicit Yes/No accessibility labels.
+description: Centered boolean switch column, read-only unless editable, for BoolValue fields in Go with explicit Yes/No accessibility labels.
 order: 50.5
 ---
 
-`tinoleaf.NewToggleColumn` accepts a `BoolValue` field pointer (`bool` or `*bool`) and renders a centered read-only `Switch` carrying an explicit accessible label (`"<Label>: Yes"` or `"<Label>: No"`).
+`tinoleaf.NewToggleColumn` accepts a `BoolValue` field pointer (`bool` or `*bool`) and renders a centered read-only `Switch` carrying an explicit accessible label (`"<Label>: Yes"` or `"<Label>: No"`). With `.Editable()`, users press the switch in the table.
 
 :::showcase column-toggle
 
@@ -51,6 +51,18 @@ Hides the column below `schema.BreakpointMd` (`768 px`) or `schema.BreakpointLg`
 ```go check="NewToggleColumn,HideBelow,BreakpointMd"
 tinoleaf.NewToggleColumn(&p.IsVisible).HideBelow(schema.BreakpointMd)
 ```
+
+### `Editable` {#editable}
+
+Lets the user press the switch in the table. The value is saved at once through the same `_cell` request and the same checks as [inline editing](tables/inline-editing), with no dialog.
+
+```go check="NewToggleColumn,Editable"
+tinoleaf.NewToggleColumn(&p.IsVisible).Editable()
+```
+
+- The form needs a `Toggle` field of the same name; another kind of field stops the app at startup.
+- While the value is being saved, the switch is locked. When the server refuses, it goes back and a message says why.
+- Rows the user may not update, and rows where `DisabledWhen` or `VisibleWhen` of the form locks the field, keep the read-only switch.
 
 ## Testing {#testing}
 

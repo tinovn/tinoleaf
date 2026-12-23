@@ -8,6 +8,8 @@ order: 51.5
 
 Bốn loại cột phổ biến nhất trên bảng danh sách — `TextColumn`, `NumberColumn`, `MoneyColumn` và `BadgeColumn` — hỗ trợ phương thức `.editable()` để người dùng sửa nhanh từng ô ngay trên dòng bảng mà không cần mở trang Sửa toàn bộ biểu mẫu. Bình thường ô vẫn hiển thị chữ, số tiền hoặc `StatusBadge` tĩnh gọn gàng; chỉ khi rê chuột hoặc focus bàn phím vào ô nằm trong `row._can.editable_columns` mới hiện khung nét đứt mảnh và bấm mở `Popover` có hai nút `Huỷ` / `Lưu` tường minh (`Enter` để lưu, `Esc` để huỷ).
 
+`ToggleColumn` cũng sửa được, không qua hộp thoại: xem [ToggleColumn](tables/toggle-column).
+
 :::showcase table-inline-edit
 
 ## Khai báo cột `.editable()` {#khai-bao}

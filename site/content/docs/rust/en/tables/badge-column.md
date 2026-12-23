@@ -65,6 +65,17 @@ BadgeColumn::make(Order::status)
     .editable_options([("new", "Pending"), ("ship", "Shipping")]);
 ```
 
+### `plain` {#plain}
+
+Shows the label as plain text, without the badge and its color. Use it for kinds, groups, and cycles, which are not a status. Filters, inline editing, and CSV exports work as with a badge. `BadgeEntry` has the same option.
+
+```rust check="BadgeColumn,Color,make,option,plain,Neutral"
+BadgeColumn::make(Product::unit)
+    .option("box", "Box", Color::Neutral)
+    .option("piece", "Piece", Color::Neutral)
+    .plain()
+```
+
 ## Testing {#testing}
 
 ```rust check="get,acting_as,assert_ok"

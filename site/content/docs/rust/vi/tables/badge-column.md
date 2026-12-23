@@ -65,6 +65,17 @@ BadgeColumn::make(Order::status)
     .editable_options([("new", "Chờ xử lý"), ("ship", "Đang giao")]);
 ```
 
+### `plain` {#plain}
+
+Hiện nhãn thành chữ thường, không có nền và màu. Dùng cho loại, nhóm, chu kỳ, là những thứ không phải trạng thái. Bộ lọc, sửa tại chỗ và xuất CSV chạy như với nhãn. `BadgeEntry` có cùng tuỳ chọn.
+
+```rust check="BadgeColumn,Color,make,option,plain,Neutral"
+BadgeColumn::make(Product::unit)
+    .option("box", "Hộp", Color::Neutral)
+    .option("piece", "Cái", Color::Neutral)
+    .plain()
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok"

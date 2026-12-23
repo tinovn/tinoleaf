@@ -68,6 +68,17 @@ tinoleaf.NewBadgeColumn(&o.Status).
 	)
 ```
 
+### `Plain` {#plain}
+
+Hiện nhãn thành chữ thường, không có nền và màu. Dùng cho loại, nhóm, chu kỳ, là những thứ không phải trạng thái. Bộ lọc, sửa tại chỗ và xuất CSV chạy như với nhãn. `BadgeEntry` có cùng tuỳ chọn.
+
+```go check="NewBadgeColumn,Option,Plain,ColorNeutral"
+tinoleaf.NewBadgeColumn(&p.Unit).
+	Option("box", "Hộp", schema.ColorNeutral).
+	Option("piece", "Cái", schema.ColorNeutral).
+	Plain()
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK"

@@ -68,6 +68,17 @@ BadgeColumn::make('status')
     ]);
 ```
 
+### `plain` {#plain}
+
+Shows the label as plain text, without the badge and its color. Use it for kinds, groups, and cycles, which are not a status. Filters, inline editing, and CSV exports work as with a badge. `BadgeEntry` has the same option.
+
+```php check="BadgeColumn,Color,option,plain"
+BadgeColumn::make('unit')
+    ->option('box', 'Box', Color::Neutral)
+    ->option('piece', 'Piece', Color::Neutral)
+    ->plain();
+```
+
 ## Testing {#testing}
 
 ```php check="Json,Rows"

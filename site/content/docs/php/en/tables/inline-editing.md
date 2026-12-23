@@ -8,6 +8,8 @@ order: 51.5
 
 The four most common list columns — `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn` — support `->editable()` so operators can update a single field directly from the table without leaving the list page. At rest, table rows stay clean as static text, formatted money, or `StatusBadge` pills; hovering or focusing a cell listed in `row._can.editable_columns` reveals a subtle dashed frame that opens a controlled `Popover` with explicit `Cancel` and `Save` actions (`Enter` to save, `Esc` to cancel).
 
+`ToggleColumn` is editable too, without a dialog: see [ToggleColumn](tables/toggle-column).
+
 :::showcase table-inline-edit
 
 ## Declaring `->editable()` columns {#declaring}

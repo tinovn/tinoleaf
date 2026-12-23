@@ -2,11 +2,11 @@
 title: ToggleColumn
 navTitle: ToggleColumn
 groupTitle: Cột bảng
-description: Cột công tắc chỉ đọc căn giữa cho cột BoolValue trong Rust, gắn nhãn trợ năng Có/Không rõ ràng.
+description: Cột công tắc căn giữa, chỉ đọc trừ khi bật sửa, cho cột BoolValue trong Rust, gắn nhãn trợ năng Có/Không rõ ràng.
 order: 50.5
 ---
 
-`ToggleColumn` gắn với cột `BoolValue` (`bool` hoặc `Option<bool>`) và vẽ một công tắc `Switch` ở chế độ chỉ đọc căn giữa cột, kèm nhãn trợ năng `"<Tên cột>: Có"` hoặc `"<Tên cột>: Không"` (việc chỉnh sửa thực hiện ở biểu mẫu sửa bản ghi để luôn đi qua kiểm quyền và luật `UpdateInput`).
+`ToggleColumn` gắn với cột `BoolValue` (`bool` hoặc `Option<bool>`) và vẽ một công tắc `Switch` ở chế độ chỉ đọc căn giữa cột, kèm nhãn trợ năng `"<Tên cột>: Có"` hoặc `"<Tên cột>: Không"`. Gọi `.editable()` thì người dùng bấm được công tắc ngay trên bảng.
 
 :::showcase column-toggle
 
@@ -51,6 +51,18 @@ ToggleColumn::make(Product::is_visible).sortable()
 ```rust check="ToggleColumn,Breakpoint,make,hide_below"
 ToggleColumn::make(Product::is_visible).hide_below(Breakpoint::Md)
 ```
+
+### `editable` {#editable}
+
+Cho người dùng bấm công tắc ngay trên bảng. Giá trị được lưu liền qua cùng yêu cầu `_cell` và cùng các bước kiểm như [sửa trực tiếp trong ô](tables/inline-editing), không mở hộp thoại.
+
+```rust check="ToggleColumn,make,editable"
+ToggleColumn::make(Product::is_visible).editable()
+```
+
+- Form phải có trường `Toggle` cùng tên; loại trường khác thì ứng dụng không khởi động.
+- Trong lúc lưu, công tắc bị khoá. Máy chủ từ chối thì công tắc về trạng thái cũ và có thông báo nêu lý do.
+- Dòng người dùng không được sửa, và dòng bị `disabled_when` hoặc `visible_when` của form khoá trường đó, vẫn là công tắc chỉ xem.
 
 ## Kiểm thử {#kiem-thu}
 

@@ -123,6 +123,7 @@ Panel::make("admin")
 ```
 
 - **`staff_area()`:** the staff area frame, with a staff badge on the top bar and the sign-in page.
+- **`hide_staff_badge()`:** leaves the badge out of the top bar; the staff frame and the badge on the sign-in page stay.
 - **`environment_label(..)`:** an environment chip on the top bar (or inside the account menu when `.compact_topbar()` is enabled, while remaining in the `< 768 px` sidebar drawer), 1 to 40 characters, such as "Production" or "Staging".
 - **`user_roles(..)`:** the roles shown in the account menu; `None` shows none.
 

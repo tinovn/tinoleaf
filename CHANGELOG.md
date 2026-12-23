@@ -15,6 +15,23 @@ For apps that read their tables from their own database and write through anothe
 - **`TableTab::default_sort(column, direction)`** (Rust): the order of the rows while a tab is open and the viewer has not clicked a column. The header arrow follows the open tab. Go and PHP have the type of the new field, `TableTabSpec.default_sort`.
 - **Advanced filters relative to today** (Rust, Go, PHP): date fields can be filtered by "today", "has passed", "is upcoming", and "in the next N days". The server works out today in the panel's timezone; the browser sends only the operator and the number of days. "Upcoming" and "in the next N days" include today.
 - **`Table::search_using(|query, text| ..)`** (Rust): searches a table with your own condition, such as an indexed `tsvector` column, in place of the accent folding of every searchable column. It narrows rows, totals, column summaries, and CSV exports, inside `query(user)`. The search box shows without any `.searchable()` column; a table that has both does not start. Counts on tabs still ignore the search, and the panel-wide search is unchanged. Go and PHP have the type of the new field, `Table.searchable`.
+- **`ToggleColumn::editable()`** (Rust, Go, PHP): press the switch in the table to save it, with the same request and checks as the other editable columns. The switch is locked while it saves and goes back when the server refuses. Rows the user may not edit keep the read-only switch. The form needs a `Toggle` of the same name.
+- **`BadgeColumn::plain()` and `BadgeEntry::plain()`** (Rust, Go, PHP): the label as plain text, without the badge and its color, for kinds, groups, and cycles that are not a status.
+- **`Panel::login_footer(text)`** (Rust): your own line at the bottom of the sign-in pages, or none with `None`. `LoginHero::title("")` and `LoginHero::text("")` now drop the default copy beside the form.
+- **`Panel::hide_staff_badge()`** (Rust): `staff_area()` without the badge on the top bar.
+
+### Changed
+
+- **Renderer:**
+  - The first text column keeps the width of its text, up to 240 px, instead of shrinking to its longest word in tables with many columns. Phone cards are unchanged.
+  - Counts in the menu keep the neutral fill of the frame; `badge_color` colors the number only. Tabs and the cluster column are unchanged.
+  - Links in table cells are ink-colored text, underlined on hover, without a link icon. Downloads keep their icon.
+  - The browser tab reads "Page · Panel".
+  - Tables without a bulk action have no checkboxes, unless their columns have summaries, which also total the ticked rows. Exporting what the filters match stays in the page header.
+
+### Fixed
+
+- **Renderer:** `_me` is requested once after signing in, not twice.
 
 ## [0.4.0] - 2026-12-23
 
