@@ -28,7 +28,7 @@ use crate::list_kpis::ListKpis;
 use crate::panel::Panel;
 use crate::relation_manager::{RelationCheckInfo, RelationManager};
 use crate::schema::{
-    ActionResult, Choice, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord, ListKpisData,
+    ActionResult, Choice, Color, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord, ListKpisData,
     ListKpisSpec, Locale, Record, RelationCan, RelationKind, RelationManager as RelationManagerSchema, ResourceMeta,
     RowCan, Saved, SavedViewState, TabCountsResponse, Table as SchemaTable,
 };
@@ -138,6 +138,13 @@ pub trait Resource: Send + Sync + 'static {
         async { Ok(None) }
     }
 
+    /// Color of the menu count, asked only when there is one above 0. The item of a cluster or `tabs(..)` takes the
+    /// strongest color among its pages. Default: none, the usual color.
+    fn navigation_badge_color(user: &Self::User) -> Option<Color> {
+        let _ = user;
+        None
+    }
+
     /// Related-records managers (`has_many` / `belongs_to_many`) shown below the edit and view pages. Default: none.
     fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
         Vec::new()
@@ -196,6 +203,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn find_list_kpi_chart(&self, id: &str) -> Option<DashboardWidget<U>>;
     fn list_kpis_data<'a>(&'a self, panel: &'a Panel<U>, user: Arc<U>) -> BoxFuture<'a, laravel::Result<ListKpisData>>;
     fn navigation_badge<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<Option<u64>>>;
+    fn navigation_badge_color(&self, user: &U) -> Option<Color>;
     fn tab_counts<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<TabCountsResponse>>;
     fn validate_saved_view_state(
         &self,
@@ -544,6 +552,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn navigation_badge<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, laravel::Result<Option<u64>>> {
         Box::pin(R::navigation_badge(user))
+    }
+
+    fn navigation_badge_color(&self, user: &R::User) -> Option<Color> {
+        R::navigation_badge_color(user)
     }
 
     fn tab_counts<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, laravel::Result<TabCountsResponse>> {

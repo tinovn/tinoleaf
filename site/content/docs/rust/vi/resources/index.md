@@ -74,4 +74,5 @@ Không một endpoint nào tin vào nút bấm trên trình duyệt:
 | `can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete` | Hàm | Năm bước kiểm quyền bắt buộc trên máy chủ |
 | `create`, `update`, `delete` | Hàm async | Ghi và xoá qua model ORM để giữ nguyên sự kiện, hook và mốc thời gian |
 | `navigation_badge(user)` | Hàm async tuỳ chọn | Số đếm hiển thị cạnh mục menu (mặc định `Ok(None)`) |
+| `navigation_badge_color(user)` | Hàm tuỳ chọn | Màu của số đếm đó (mặc định `None`; từ `0.4`) |
 | `relations()` | Hàm tuỳ chọn | Danh sách `RelationManager<Self::Model, Self::User>` hiển thị dưới trang Sửa và Xem (mặc định rỗng) |

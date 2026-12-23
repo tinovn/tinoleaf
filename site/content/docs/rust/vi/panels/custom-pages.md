@@ -56,11 +56,11 @@ CustomPage::make("inbox", "Hộp thư")
 - **ID của khối:** là tên component, thay `.` bằng `-`. Muốn hiện một component hai lần thì đặt ID riêng cho từng khối bằng `.app_block(id, component, props)`.
 - **Kiểm lúc khởi động:** tên component viết sai, hai khối trùng ID hoặc thiếu `.can_access(..)` làm ứng dụng dừng.
 
-Trên trang xem một bản ghi, dùng [`AppEntry`](/docs/rust/vi/infolists#app-entry). Muốn component tải dữ liệu từ trang khác, dùng [`content_sources`](/docs/rust/vi/access/security-headers-and-csrf#content-sources).
+Trên trang xem một bản ghi, dùng [AppEntry](/vi/docs/rust/0.x/infolists#app-entry). Muốn component tải dữ liệu từ trang khác, dùng [content_sources](/vi/docs/rust/0.x/access/security-headers-and-csrf#content-sources).
 
 ## Thao tác đầu trang và huy hiệu menu {#thao-tac-dau-trang-va-huy-hieu}
 
-- **Huy hiệu số đếm (`.navigation_badge(fn)`):** nhận `&U` và trả future `laravel::Result<Option<u64>>`. Khi trả `Some(n)` với `n > 0`, số đếm hiện cạnh mục menu trên thanh bên (và cộng vào tổng huy hiệu của `cluster` nếu trang nằm trong nhóm menu).
+- **Huy hiệu số đếm (`.navigation_badge(fn)`):** nhận `&U` và trả future `laravel::Result<Option<u64>>`. Khi trả `Some(n)` với `n > 0`, số đếm hiện cạnh mục menu trên thanh bên (và cộng vào tổng huy hiệu của `cluster` nếu trang nằm trong nhóm menu). `.navigation_badge_color(|user| Some(Color::Danger))` đặt màu cho số đó (từ `0.4`).
 - **Ẩn khỏi menu (`.hidden_in_navigation()`):** giấu trang khỏi thanh bên và menu con của `cluster`, nhưng vẫn giữ nguyên URL `{path}/{slug}` và toàn bộ cổng kiểm quyền `can_access`.
 - **Nút hành động đầu trang (`.header_action(HeaderAction::make(..) / HeaderAction::with_input::<In>(..))`):** hiển thị trên `PageHeader`, hỗ trợ hộp xác nhận, lý do bắt buộc, biểu mẫu hộp thoại hoặc hành động liên kết (`.url(..)`). Khi bấm, bộ hiển thị gọi `POST {path}/_pages/{page}/_actions/{action}`, hiển thị `toast` và làm mới dữ liệu bảng/widget trên trang mà không xoá nội dung người dùng đang gõ dở trên `PageForm`.
 

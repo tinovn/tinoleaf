@@ -22,7 +22,7 @@ Cache-Control: no-store
 
 ## Cho phép thêm nguồn {#content-sources}
 
-[Component React](/docs/rust/vi/panels/custom-pages#app-blocks) của bạn có thể cần WebSocket, xem PDF trong khung hoặc ảnh từ trang khác. Thêm các nguồn đó bằng `Panel::content_sources` (chỉ bản Rust, từ `0.4`):
+[Component React](/vi/docs/rust/0.x/panels/custom-pages#app-blocks) của bạn có thể cần WebSocket, xem PDF trong khung hoặc ảnh từ trang khác. Thêm các nguồn đó bằng `Panel::content_sources` (chỉ bản Rust, từ `0.4`):
 
 ```rust check="Panel,ContentSources,content_sources,connect,media,img,worker,frame,new"
 Panel::make("admin").content_sources(

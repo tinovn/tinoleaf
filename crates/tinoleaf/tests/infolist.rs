@@ -233,7 +233,12 @@ fn infolist_equals_the_all_kinds_fixture() {
                 .entry(BadgeEntry::make(Item::state).option("on", "On", Color::Success))
                 .entry(BooleanEntry::make(Item::enabled).true_label("Yes").false_label("No"))
                 .entry(DateEntry::make(Item::due_on).label("Due").column_span_full().lunar())
-                .entry(JsonEntry::make(Item::metadata).column_span_full().placeholder("Empty")),
+                .entry(JsonEntry::make(Item::metadata).column_span_full().placeholder("Empty"))
+                .entry(
+                    AppEntry::new("demo.record", |_: &Item, _: &String| ())
+                        .name("host_panel")
+                        .label("Host component"),
+                ),
         )
         .section(
             InfolistSection::make("Meta")
