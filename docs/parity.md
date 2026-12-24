@@ -10,6 +10,7 @@ Ba bản dùng chung hợp đồng JSON và renderer. Go và PHP có đủ kiể
 | Tên của bản ghi | `Resource::record_title()` | 1.23 |
 | Nút đầu trang là liên kết | `HeaderAction::url(..)` | 1.23 |
 | Tháng | `TextColumn::month()`, `MonthFilter` | 1.23 |
+| Chỉ hiện ngày hoặc chỉ hiện giờ | `.date_only()`, `.time_only()` của `DateColumn`, `DateEntry` | 1.23 |
 | Đầu trang chi tiết và dải dữ kiện | `Infolist::tile`, `badge`, `subtitle`, `facts` | 1.23 |
 | Ẩn mục trống | `Infolist::hide_empty()` | 1.23 |
 | Danh sách gọn, thẻ của trang chi tiết | `.compact()`, `.compact_aside()`, `Infolist::relation_tabs()` | 1.23 |

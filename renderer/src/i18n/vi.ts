@@ -403,8 +403,8 @@ export const vi = {
   customPageSave: "Lưu thay đổi",
   customPageReadOnly: "Bạn chỉ có quyền xem mục này.",
   customPageEmptyBlocks: "Trang này chưa có nội dung hiển thị.",
-  // Tuỳ chỉnh bảng (1.15)
-  tableCustomize: "Tuỳ chỉnh bảng",
+  // Tùy chỉnh bảng (1.15)
+  tableCustomize: "Tùy chỉnh bảng",
   tableCustomizeSub: "Sắp xếp cột, ẩn hoặc hiện cột và chọn mật độ dòng.",
   tableDensity: "Mật độ dòng",
   tableDensityDefault: "Thoáng",
@@ -416,8 +416,8 @@ export const vi = {
   tableResetPreferences: "Đặt lại mặc định",
   tableCloseDrawer: "Đóng",
   tableToggleColumn: (label: string) => `Hiển thị cột ${label}`,
-  tableSavePreferencesFailed: "Chưa lưu được tuỳ chỉnh bảng",
-  tableResetPreferencesFailed: "Chưa đặt lại được tuỳ chỉnh bảng",
+  tableSavePreferencesFailed: "Chưa lưu được tùy chỉnh bảng",
+  tableResetPreferencesFailed: "Chưa đặt lại được tùy chỉnh bảng",
   // Lọc khoảng ngày & câu điều kiện nâng cao (1.15)
   filterSentenceLead: (resource: string) => `${resource} khớp`,
   filterMatchLabel: "Cách kết hợp điều kiện",

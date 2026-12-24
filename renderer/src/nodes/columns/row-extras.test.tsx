@@ -64,4 +64,18 @@ describe("row extras", () => {
     // The clamp of a link is inside it: around it, the focus ring would be cut off.
     expect(screen.getByRole("link", { name: "Lộc Phát" }).parentElement!.className).not.toMatch(/(^| )md:line-clamp-1/);
   });
+
+  it("draws whichever column stands first as the name of the row, and leaves labels alone", () => {
+    const text: Column = { type: "text", name: "company", label: "Doanh nghiệp", link: "page" };
+    const date: Column = { type: "date", name: "at", label: "Ngày", format: "datetime", part: "date" };
+    const number: Column = { type: "number", name: "count", label: "Số" };
+    const badge: Column = { type: "badge", name: "state", label: "Loại", options: [{ value: "a", label: "Mới", color: "info" }] };
+    const row: Row = { _key: "1", _can: can, company: "Lộc Phát", at: "2026-12-23T18:00:00Z", count: 7, state: "a", _urls: { company: "/admin/companies/1" } };
+    const bold = (columns: Column[]) =>
+      [...draw(columns, [row]).querySelectorAll("tbody td")].map((cell) => cell.querySelector(".font-semibold.text-ink") !== null);
+    expect(bold([text, date, number])).toEqual([true, false, false]);
+    expect(bold([date, number, text])).toEqual([true, false, false]);
+    expect(bold([number, text, date])).toEqual([true, false, false]);
+    expect(bold([badge, text])).toEqual([false, false]);
+  });
 });

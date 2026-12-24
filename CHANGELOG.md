@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`Resource::record_title()`** (Rust): what names a record on its pages, in breadcrumbs, delete dialogs, row labels, and global search: `RecordTitle::new().related(Report::person_id, Person::name).column(Report::day)` gives "Trần Thu Hà, 21/12/2026".
 - **`HeaderAction::url(..)`** (Rust): a page-header button that opens a path of the app, with its query, or an `https://` address in a new tab. `can_run` still decides who sees it.
 - **`TextColumn::month()` and `MonthFilter`** (Rust): a text column holding `2026-11` shows `11/2026`, and its filter is a month picker. Sorting, filtering, and CSV keep the stored value.
+- **`.date_only()` and `.time_only()` on `DateColumn` and `DateEntry`** (Rust): show one part of a timestamp in the panel's time zone. Sorting, filters, and CSV files keep the whole value, and a time shows its date on hover.
 - **Links to other sites from table cells and view pages** (Rust `.external_url()`, Go `.ExternalURL()`, PHP `->externalUrl()`): with `.url(..)`, a complete `https://` address opens in a new tab with a mark that it leaves the panel. `.external_url_with_http()` also lets `http://` through. `javascript:`, `data:`, broken addresses, and those with a user name or password stay plain text, and the log says which column dropped one.
 - **The header of a record page** (Rust): `Infolist::tile(..)`, `.badge(BadgeEntry)`, and `.subtitle(..)` put an icon tile, the status, and a second line around the name. `.facts([..])` shows three to five values in a strip under it, each with an optional colored note.
 - **`Infolist::hide_empty()`** (Rust): entries without a value are left out, and cards with nothing left.
@@ -41,6 +42,7 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 - **One toolbar row inside a group of page tabs:** the search box, the table's own tabs as pills with their counts, one "Filters" button holding every filter, date ranges too, and round buttons for the rest. Active filters stay below as removable chips. A table on its own page keeps its underlined tabs.
 - **Text columns give way in a tight table:** a long company name ends in an ellipsis, with the whole text on hover, before the table gets a scroll bar. Seven columns fit a 1440 px screen. Codes, months, and text with a copy button are never cut.
 - **Rows with a second line are about 60 px high**, and a row whose only action is to open ends in an arrow instead of a menu of one item.
+- **The first column of every table is bold**, with or without a second line: text, links, dates, numbers, and months. When a user moves another column to the front, that one becomes bold. Labels and switches keep their look.
 - **Names in the first text column stay on one line**, cut with an ellipsis and shown in full on hover.
 - **Rust: records are named by the first column a person can read**, including dates, badge labels, and titles of related records. A UUID or ULID key is never shown; a record with nothing readable is named by its resource alone.
 
@@ -48,6 +50,8 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 
 - **Empty cells come last when a column is sorted from largest to smallest** (Rust, Go, PHP), on PostgreSQL too, in lists, CSV exports, saved views, and related tables. PostgreSQL gets `DESC NULLS LAST`, only for columns that may be NULL. On a large table, declare the index the same way: `(due_on DESC NULLS LAST, id DESC)`.
 - **Renderer:** a page the user may not open, or that does not exist, keeps the menu and the top bar, and links to the home page. Before, both were empty when such an address was opened directly.
+- **Rust: `.month()` with `.editable()` or `.relationship(..)` is refused when the panel boots**, as documented. Before, only a masked month was.
+- **Renderer:** in Vietnamese the table settings are spelled "Tùy chỉnh bảng".
 - **Renderer:** in Vietnamese, the count under the page title uses the name of one record ("3 ảnh"), as the table footer does.
 
 ## [0.4.1] - 2026-12-24

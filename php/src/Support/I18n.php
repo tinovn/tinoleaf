@@ -123,11 +123,11 @@ final class I18n
             'This field is not allowed in the request.',
         ],
         'table_pref_body_too_large' => [
-            'Nội dung tuỳ chỉnh bảng tối đa 16 KB.',
+            'Nội dung tùy chỉnh bảng tối đa 16 KB.',
             'The table preferences payload may be at most 16 KB.',
         ],
         'table_pref_invalid_payload' => [
-            'Dữ liệu tuỳ chỉnh bảng không hợp lệ.',
+            'Dữ liệu tùy chỉnh bảng không hợp lệ.',
             'The table preferences payload is not valid.',
         ],
         'table_pref_too_many_columns' => [

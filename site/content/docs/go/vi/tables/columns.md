@@ -41,7 +41,7 @@ Gọi `.HideBelow(schema.BreakpointMd)` (ẩn dưới `768 px`) hoặc `.HideBel
 
 :::cards
 - tables/inline-editing | Sửa trực tiếp trong ô | Bật `.Editable()` trên `TextColumn`, `NumberColumn`, `MoneyColumn` và `BadgeColumn`.
-- tables/customizing-tables | Tuỳ chỉnh bảng | Cho phép mỗi nhân viên ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng.
+- tables/customizing-tables | Tùy chỉnh bảng | Cho phép mỗi nhân viên ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Kết hợp cột `.Searchable()` với `NewSelectFilter` và `NewTernaryFilter`.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu các hằng `schema.Color` và `schema.Breakpoint`.
 :::

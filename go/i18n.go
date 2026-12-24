@@ -239,11 +239,11 @@ var texts = map[text][2]string{ // {vi, en}
 		"This field is not allowed in the request.",
 	},
 	textTablePrefBodyTooLarge: {
-		"Nội dung tuỳ chỉnh bảng tối đa 16 KB.",
+		"Nội dung tùy chỉnh bảng tối đa 16 KB.",
 		"The table preferences payload may be at most 16 KB.",
 	},
 	textTablePrefInvalidPayload: {
-		"Dữ liệu tuỳ chỉnh bảng không hợp lệ.",
+		"Dữ liệu tùy chỉnh bảng không hợp lệ.",
 		"The table preferences payload is not valid.",
 	},
 	textTablePrefTooManyColumns: {

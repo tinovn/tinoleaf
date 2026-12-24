@@ -167,9 +167,9 @@ describe("TableCustomizerDrawer & useTablePreferences", () => {
     expect(screen.getByRole("columnheader", { name: /Mã đơn/ })).toBeTruthy();
 
     // Open customizer drawer
-    await user.click(screen.getByRole("button", { name: "Tuỳ chỉnh bảng" }));
+    await user.click(screen.getByRole("button", { name: "Tùy chỉnh bảng" }));
     await screen.findByRole("switch", { name: "Hiển thị cột Mã đơn" });
-    const dialog = screen.getByRole("dialog", { name: "Tuỳ chỉnh bảng" });
+    const dialog = screen.getByRole("dialog", { name: "Tùy chỉnh bảng" });
 
     // Pinned column switch is disabled and shows "Cố định" badge
     const codeSwitch = within(dialog).getByRole("switch", { name: "Hiển thị cột Mã đơn" });
@@ -236,8 +236,8 @@ describe("TableCustomizerDrawer & useTablePreferences", () => {
     expect(await screen.findByText("DH-001")).toBeTruthy();
     expect(screen.queryByRole("columnheader", { name: /Ghi chú/ })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Tuỳ chỉnh bảng" }));
-    const dialog = await screen.findByRole("dialog", { name: "Tuỳ chỉnh bảng" });
+    await user.click(screen.getByRole("button", { name: "Tùy chỉnh bảng" }));
+    const dialog = await screen.findByRole("dialog", { name: "Tùy chỉnh bảng" });
     await user.click(within(dialog).getByRole("switch", { name: "Hiển thị cột Ghi chú" }));
     await user.click(within(dialog).getByRole("tab", { name: "Gọn" }));
 

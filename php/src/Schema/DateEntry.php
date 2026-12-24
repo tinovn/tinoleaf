@@ -23,6 +23,8 @@ final readonly class DateEntry implements Entry, JsonSerializable
         public ?EntrySpan $span = null,
         #[ValueKind('const_true')]
         public bool $lunar = false,
+        /** Only this part of a datetime is shown (schema/v1 1.23). */
+        public ?DatePart $part = null,
     ) {
         $this->type = self::TYPE;
     }

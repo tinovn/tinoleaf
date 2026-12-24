@@ -83,7 +83,7 @@ Lệnh `make:tinoleaf-user` hỏi tên, địa chỉ email và mật khẩu tố
 
 ## Bảng migration tuỳ chọn {#bang-migration-tuy-chon}
 
-Khi bật thông báo cơ sở dữ liệu (`.database_notifications()`), xác thực hai bước (`Profile::two_factor`), lưu tuỳ chỉnh bảng theo người dùng (`.table_preferences()`) hoặc góc nhìn lối tắt đã lưu (`.saved_views(..)`), tạo migration gọi helper tương ứng của Tinoleaf: `tinoleaf::notifications::create_table(tx)`, `tinoleaf::two_factor::create_table(tx)`, `tinoleaf::table_preferences::create_table(tx)` (bảng `tinoleaf_table_preferences`) và `tinoleaf::saved_views::create_table(tx)` (bảng `tinoleaf_saved_views`).
+Khi bật thông báo cơ sở dữ liệu (`.database_notifications()`), xác thực hai bước (`Profile::two_factor`), lưu tùy chỉnh bảng theo người dùng (`.table_preferences()`) hoặc góc nhìn lối tắt đã lưu (`.saved_views(..)`), tạo migration gọi helper tương ứng của Tinoleaf: `tinoleaf::notifications::create_table(tx)`, `tinoleaf::two_factor::create_table(tx)`, `tinoleaf::table_preferences::create_table(tx)` (bảng `tinoleaf_table_preferences`) và `tinoleaf::saved_views::create_table(tx)` (bảng `tinoleaf_saved_views`).
 
 ## Xử lý khi ứng dụng báo lỗi lúc khởi động {#xu-ly-loi-khoi-dong}
 

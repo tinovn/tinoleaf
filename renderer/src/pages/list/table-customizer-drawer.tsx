@@ -1,4 +1,4 @@
-// Right-side "Tuỳ chỉnh bảng" Drawer (`schema/v1` 1.15):
+// Right-side "Tùy chỉnh bảng" Drawer (`schema/v1` 1.15):
 // - Row density Segmented control (`Thoáng` / `Gọn`)
 // - Drag-and-drop & keyboard-reorderable column list using `useReorderList` + `DragHandle` + `Switch`
 // - Pinned (`locked_columns`) indicator preventing users from hiding all columns

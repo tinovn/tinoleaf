@@ -45,6 +45,22 @@ Cho phép sắp xếp theo thứ tự thời gian (`Table::default_sort(Order::p
 DateColumn::make(Order::placed_at).sortable()
 ```
 
+### `date_only` {#date-only}
+
+Chỉ hiện ngày của cột `Timestamp`, theo múi giờ của panel: `2026-12-23T18:00Z` ở Việt Nam là 24/12/2026. Sắp xếp, bộ lọc và tệp CSV giữ nguyên giá trị đầy đủ. Gọi trên cột `civil::Date` thì panel báo lỗi lúc khởi động.
+
+```rust check="DateColumn,make,date_only"
+DateColumn::make(Order::placed_at).date_only()
+```
+
+### `time_only` {#time-only}
+
+Chỉ hiện giờ (`01:00`), cho cột đứng cạnh cột ngày. Trỏ vào thì thấy đủ ngày giờ. Không dùng chung với `.lunar()`.
+
+```rust check="DateColumn,make,time_only"
+DateColumn::make(Order::placed_at).time_only()
+```
+
 ### `hide_below` {#hide-below}
 
 Ẩn cột dưới `Breakpoint::Md` (`768 px`) hoặc `Breakpoint::Lg` (`1024 px`).

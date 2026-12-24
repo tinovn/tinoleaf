@@ -221,6 +221,9 @@ pub enum ColumnKind {
             skip_serializing_if = "is_false"
         )]
         lunar: bool,
+        /// Show only this part of a timestamp (`schema/v1` 1.23); the value stays whole.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        part: Option<DatePart>,
     },
     Image {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -258,6 +261,14 @@ pub struct BadgeOption {
 pub enum DateFormat {
     Date,
     Datetime,
+}
+
+/// The part of a timestamp that a date column or entry shows (`schema/v1` 1.23).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DatePart {
+    Date,
+    Time,
 }
 
 /// Sent as `filter[name]=<value>`; a ternary filter sends `true` or `false`.

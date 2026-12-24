@@ -135,6 +135,17 @@ function withNaturalWidth(
   return naturalWidthCell;
 }
 
+// The first column names the row: one style whether or not it has a second line, a link, digits, or a month. The design
+// system does this only for plain text and cells with a second line. Labels and switches keep their own look.
+const NAMES_THE_ROW = new Set<Column["type"]>(["text", "number", "money", "date"]);
+
+function asRowName(cell: TableColumn<Row>["cell"]): TableColumn<Row>["cell"] {
+  const rowNameCell = (row: Row) => (
+    <span className="text-[15px] font-semibold text-ink [&_a]:font-semibold">{cell(row)}</span>
+  );
+  return rowNameCell;
+}
+
 /** Marks a cell with nothing to show or edit: on a phone's cards it goes together with its label (styles.css). */
 function withEmptyMark(column: Column, { cell, sub }: TableColumn<Row>, ctx: CellContext): TableColumn<Row>["cell"] {
   const markedCell = (row: Row) => {
@@ -176,7 +187,8 @@ export function tableColumns(
         !isFirst ? "md:before:max-w-28" : tableColumn.lead ? "md:before:max-w-48" : "md:before:max-w-60",
       );
     }
-    if (known.length > 0) tableColumn.cell = withEmptyMark(column, tableColumn, ctx);
+    if (!isFirst) tableColumn.cell = withEmptyMark(column, tableColumn, ctx);
+    else if (NAMES_THE_ROW.has(column.type)) tableColumn.cell = asRowName(tableColumn.cell);
     known.push(tableColumn);
   }
   return { columns: known, unknown };

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::common::{deserialize_const_true, is_false};
-use super::table::{BadgeOption, DateFormat, TextLink};
+use super::table::{BadgeOption, DateFormat, DatePart, TextLink};
 
 /// Read-only view layout of a record view page.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -128,6 +128,9 @@ pub enum EntryKind {
             skip_serializing_if = "is_false"
         )]
         lunar: bool,
+        /// Show only this part of a timestamp (`schema/v1` 1.23); the value stays whole.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        part: Option<DatePart>,
     },
     Image {
         #[serde(default, skip_serializing_if = "is_false")]

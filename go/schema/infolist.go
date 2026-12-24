@@ -223,6 +223,8 @@ type DateEntry struct {
 	Format DateFormat `json:"format"`
 	Span   EntrySpan  `json:"span,omitempty"`
 	Lunar  bool       `json:"lunar,omitzero"`
+	// Part: only this part of a datetime is shown (schema/v1 1.23).
+	Part DatePart `json:"part,omitempty"`
 }
 
 func (DateEntry) isEntry() {}

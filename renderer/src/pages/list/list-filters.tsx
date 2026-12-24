@@ -1,6 +1,6 @@
 // Filter toolbar of a list or relation table composed from tino-ui primitives:
 // - Row 1 (primary): search box + filter trigger ("Bộ lọc" popover/drawer or single inline select) + optional
-//   `trailing` slot (e.g., "Tuỳ chỉnh bảng") aligned to the right edge at every viewport width (below `md`: search
+//   `trailing` slot (e.g., "Tùy chỉnh bảng") aligned to the right edge at every viewport width (below `md`: search
 //   with round filter and `trailing` buttons beside it). Keyboard Tab order follows visual order.
 // - Row 2 (secondary, when status chips and/or `date_range` filters exist): chips on the left (shrinking with
 //   horizontal scroll when narrow) and labeled `DateRangeFilter` controls flush right at `md`+, stacked below `md`.
@@ -210,7 +210,7 @@ export interface ListFiltersProps {
   searchPlaceholder?: string;
   /** Optional shortcuts bar (`PageTabs` of preset `TableTab` items + saved views) replacing status chips on row 2. */
   shortcuts?: ReactNode;
-  /** Optional trailing toolbar control (e.g., "Tuỳ chỉnh bảng") placed at the end of the primary row. */
+  /** Optional trailing toolbar control (e.g., "Tùy chỉnh bảng") placed at the end of the primary row. */
   trailing?: ReactNode;
   /** One row at `md`+ for search, pills, one button with every filter, and `trailing`. */
   oneRow?: boolean;

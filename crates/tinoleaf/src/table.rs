@@ -293,7 +293,7 @@ impl<M: Model> Table<M> {
         self
     }
 
-    /// Enables the "Tuỳ chỉnh bảng" drawer (column visibility, column order, and row density) with default density.
+    /// Enables the "Tùy chỉnh bảng" drawer (column visibility, column order, and row density) with default density.
     #[must_use]
     pub fn customizable(mut self) -> Self {
         self.customizable = true;
@@ -301,7 +301,7 @@ impl<M: Model> Table<M> {
         self
     }
 
-    /// Enables the "Tuỳ chỉnh bảng" drawer with compact row density by default.
+    /// Enables the "Tùy chỉnh bảng" drawer with compact row density by default.
     #[must_use]
     pub fn customizable_compact(mut self) -> Self {
         self.customizable = true;

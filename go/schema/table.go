@@ -347,6 +347,16 @@ const (
 	DateFormatDatetime DateFormat = "datetime"
 )
 
+// DatePart is the part of a timestamp that a date column or entry shows (schema/v1 1.23).
+type DatePart string
+
+const (
+	// DatePartDate shows the date alone.
+	DatePartDate DatePart = "date"
+	// DatePartTime shows the time alone.
+	DatePartTime DatePart = "time"
+)
+
 // DateColumn displays a date or datetime value.
 type DateColumn struct {
 	Name       string     `json:"name"`
@@ -356,6 +366,8 @@ type DateColumn struct {
 	HideBelow  Breakpoint `json:"hide_below,omitempty"`
 	Format     DateFormat `json:"format"`
 	Lunar      bool       `json:"lunar,omitzero"`
+	// Part: only this part of a datetime is shown (schema/v1 1.23).
+	Part DatePart `json:"part,omitempty"`
 	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
 	Note bool `json:"note,omitzero"`
 }

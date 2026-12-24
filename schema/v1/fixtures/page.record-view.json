@@ -333,7 +333,8 @@
             "type": "date",
             "name": "at",
             "label": "Lúc",
-            "format": "datetime"
+            "format": "datetime",
+            "part": "date"
           }
         ],
         "actions": [

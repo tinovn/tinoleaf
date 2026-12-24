@@ -50,7 +50,7 @@ pub use response::{
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
-    BadgeOption, Column, ColumnKind, ColumnSummaryValue, DateFormat, EditableCellKind, EditableCellSpec, EmptyState,
+    BadgeOption, Column, ColumnKind, ColumnSummaryValue, DateFormat, DatePart, EditableCellKind, EditableCellSpec, EmptyState,
     EmptyStateAction, Filter, FilterDisplay, FilterFieldKind, FilterFieldSpec, FilterKind, FilterMatch, FilterQuery,
     FilterRule, FilterRuleOp, ImageRounded, SavedViewItem, SavedViewState, SavedViewsCapability,
     SavedViewsListResponse, Sort, SortDirection, SummaryKind, TabCountsResponse, Table, TableCustomizableSpec,

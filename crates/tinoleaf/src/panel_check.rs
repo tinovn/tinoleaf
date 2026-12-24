@@ -16,9 +16,9 @@ use crate::form::FormSpec;
 use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
-    BulkAction, ClusterLayout, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldCondition,
-    FieldKind, FieldSpan, FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection, SectionItem,
-    TextLink, VnTextFormat,
+    BulkAction, ClusterLayout, ColumnKind, ConditionOp, ConditionValue, CustomAction, DateFormat, DatePart, EntryKind,
+    FieldCondition, FieldKind, FieldSpan, FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection,
+    SectionItem, TextLink, VnTextFormat,
 };
 use crate::table::TableSpec;
 use crate::upload_security::{MAX_KB, RASTER_IMAGES, refused_type, valid_directory};
@@ -419,6 +419,12 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     "`{slug}` infolist: facts([..]) takes 3 to 5 values, not {}.",
                     facts.len()
                 ));
+            }
+            for entry in infolist.entries.iter().map(|entry| &entry.schema).chain(facts) {
+                if let EntryKind::Date { format, lunar, part } = entry.kind {
+                    check_date_part(&format!("`{slug}` infolist"), "entry", &entry.name, format, lunar, part)
+                        .or_else(fail)?;
+                }
             }
             if let Some(fact) = facts.iter().find(|fact| {
                 matches!(
@@ -1231,6 +1237,34 @@ fn check_table_search(where_table: &str, table: &TableSpec) -> Result<(), String
     }
 }
 
+/// `.date_only()` and `.time_only()` choose a part of a timestamp: a plain date has one part, and a lunar date needs the
+/// date.
+fn check_date_part(
+    place: &str,
+    node: &str,
+    name: &str,
+    format: DateFormat,
+    lunar: bool,
+    part: Option<DatePart>,
+) -> Result<(), String> {
+    let option = match part {
+        None => return Ok(()),
+        Some(DatePart::Date) => ".date_only()",
+        Some(DatePart::Time) => ".time_only()",
+    };
+    if format == DateFormat::Date {
+        return Err(format!(
+            "{place}: date {node} `{name}` holds a date without a time, so `{option}` does nothing; remove it."
+        ));
+    }
+    if lunar && part == Some(DatePart::Time) {
+        return Err(format!(
+            "{place}: date {node} `{name}` uses `.lunar()` with `.time_only()`, which shows no date; remove one of them."
+        ));
+    }
+    Ok(())
+}
+
 fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), String> {
     if let Some(column) = columns.iter().skip(1).find(|column| column.tile.is_some()) {
         return Err(format!(
@@ -1239,6 +1273,18 @@ fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), 
         ));
     }
     for column in columns {
+        if let ColumnKind::Date { format, lunar, part } = column.schema.kind {
+            check_date_part(where_table, "column", &column.schema.name, format, lunar, part)?;
+        }
+        if matches!(column.schema.kind, ColumnKind::Text { month: true, .. })
+            && (column.relation.is_some() || column.editable || column.mask.is_some())
+        {
+            return Err(format!(
+                "{where_table}: column `{}` with `.month()` cannot also use `.relationship(..)`, `.editable()` or \
+                 `.mask*(..)`.",
+                column.schema.name
+            ));
+        }
         if let ColumnKind::Text { limit, link, .. } = column.schema.kind {
             if let Some(limit) = limit
                 && !(1..=500).contains(&limit)
@@ -1269,15 +1315,6 @@ fn check_masked_columns(where_table: &str, columns: &[ColumnSpec]) -> Result<(),
             continue;
         };
         let name = column.schema.name.as_str();
-        if matches!(column.schema.kind, ColumnKind::Text { month: true, .. })
-            && (column.relation.is_some() || column.editable || column.mask.is_some())
-        {
-            return Err(format!(
-                "{where_table}: column `{}` with `.month()` cannot also use `.relationship(..)`, `.editable()` or \
-                 `.mask*(..)`.",
-                column.schema.name
-            ));
-        }
         if matches!(column.schema.kind, ColumnKind::Text { copyable: true, .. }) {
             return Err(format!(
                 "{where_table}: masked text column `{name}` cannot use `.copyable()`; remove `.copyable()`."

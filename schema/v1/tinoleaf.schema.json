@@ -1256,6 +1256,13 @@
         "lunar": {
           "const": true,
           "description": "Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false."
+        },
+        "part": {
+          "enum": [
+            "date",
+            "time"
+          ],
+          "description": "Show only this part of a datetime, in the panel time zone (schema/v1 1.23); the value stays whole. Only with format datetime."
         }
       },
       "required": [
@@ -3866,6 +3873,13 @@
         "lunar": {
           "const": true,
           "description": "Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false."
+        },
+        "part": {
+          "enum": [
+            "date",
+            "time"
+          ],
+          "description": "Show only this part of a datetime, in the panel time zone (schema/v1 1.23); the value stays whole. Only with format datetime."
         }
       },
       "required": [

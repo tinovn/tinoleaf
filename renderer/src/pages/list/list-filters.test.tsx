@@ -516,7 +516,7 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
                 table={table}
                 state={state}
                 setState={() => {}}
-                trailing={<Button kind="secondary">Tuỳ chỉnh bảng</Button>}
+                trailing={<Button kind="secondary">Tùy chỉnh bảng</Button>}
               />
             </TextProvider>
           </TinoUIProvider>
@@ -532,7 +532,7 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
     // 2. Trailing slot sits on the primary row right after SearchBox and "Bộ lọc", BEFORE chips, date range, and active strip.
     const searchEl = screen.getByRole("searchbox");
     const filterBtn = screen.getByRole("button", { name: "Bộ lọc 1" });
-    const trailingBtn = screen.getByRole("button", { name: "Tuỳ chỉnh bảng" });
+    const trailingBtn = screen.getByRole("button", { name: "Tùy chỉnh bảng" });
     const statusChips = screen.getByRole("group", { name: "Trạng thái" });
     const dateRangeGroup = screen.getByRole("group", { name: "Ngày đặt" });
     const clearAllBtn = screen.getByRole("button", { name: "Xoá lọc" });
@@ -568,14 +568,14 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
                 table={plainTable}
                 state={{ q: "", filters: {}, sort: null, page: 1, pageSize: 25, cursor: null }}
                 setState={() => {}}
-                trailing={<Button kind="secondary">Tuỳ chỉnh bảng</Button>}
+                trailing={<Button kind="secondary">Tùy chỉnh bảng</Button>}
               />
             </TextProvider>
           </TinoUIProvider>
         </ApiContext.Provider>
       </QueryClientProvider>,
     );
-    expect(screen.getByRole("button", { name: "Tuỳ chỉnh bảng" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tùy chỉnh bảng" })).toBeTruthy();
   });
 });
 

@@ -213,14 +213,14 @@ func (t *Table) ImportCSV(i CSVImportDef) *Table {
 	return t
 }
 
-// Customizable enables the "Tuỳ chỉnh bảng" drawer (column visibility, order, and row density) with default density.
+// Customizable enables the "Tùy chỉnh bảng" drawer (column visibility, order, and row density) with default density.
 func (t *Table) Customizable() *Table {
 	t.customizable = true
 	t.defaultDensity = schema.TableDensityDefault
 	return t
 }
 
-// CustomizableCompact enables the "Tuỳ chỉnh bảng" drawer with compact row density by default.
+// CustomizableCompact enables the "Tùy chỉnh bảng" drawer with compact row density by default.
 func (t *Table) CustomizableCompact() *Table {
 	t.customizable = true
 	t.defaultDensity = schema.TableDensityCompact
