@@ -77,5 +77,6 @@ describe("row extras", () => {
     expect(bold([date, number, text])).toEqual([true, false, false]);
     expect(bold([number, text, date])).toEqual([true, false, false]);
     expect(bold([badge, text])).toEqual([false, false]);
+    expect(bold([{ ...badge, plain: true } as Column, text])).toEqual([true, false]);
   });
 });

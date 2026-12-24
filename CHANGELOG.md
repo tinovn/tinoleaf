@@ -60,7 +60,7 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 - **A cut text column stays on one line:** with `.limit(n)` in a narrow column the text no longer breaks in the middle of a word onto a second line.
 - **Row cards on phones show more text:** links, cells edited in place, and choices wrap by words up to three lines instead of ending after one.
 - **Rows with a second line are about 60 px high**, and a row whose only action is to open ends in an arrow instead of a menu of one item.
-- **The first column of every table is bold**, with or without a second line: text, links, dates, numbers, and months. When a user moves another column to the front, that one becomes bold. Labels and switches keep their look.
+- **The first column of every table is bold**, with or without a second line: text, links, choices in plain words, dates, numbers, and months. When a user moves another column to the front, that one becomes bold. Labels and switches keep their look.
 - **Names in the first text column stay on one line**, cut with an ellipsis and shown in full on hover.
 - **Rust: records are named by the first column a person can read**, including dates, badge labels, and titles of related records. A UUID or ULID key is never shown; a record with nothing readable is named by its resource alone.
 - **Sorting by a related column is several times faster on large tables.** Rust joins the related titles once instead of looking each one up twice: 200,000 rows on PostgreSQL went from 1.2 s to 0.2 s. PHP looks each title up once; Go does so except for descending order on PostgreSQL.

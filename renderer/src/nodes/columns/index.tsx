@@ -140,8 +140,10 @@ function withNaturalWidth(
 }
 
 // The first column names the row: one style whether or not it has a second line, a link, digits, or a month. The design
-// system does this only for plain text and cells with a second line. Labels and switches keep their own look.
-const NAMES_THE_ROW = new Set<Column["type"]>(["text", "number", "money", "date"]);
+// system does this only for plain text and cells with a second line. A choice shown as plain words counts as text; colored
+// labels and switches keep their own look.
+const namesTheRow = (column: Column): boolean =>
+  ["text", "number", "money", "date"].includes(column.type) || (column.type === "badge" && Boolean(column.plain));
 
 function asRowName(cell: TableColumn<Row>["cell"]): TableColumn<Row>["cell"] {
   const rowNameCell = (row: Row) => (
@@ -192,7 +194,7 @@ export function tableColumns(
       );
     }
     if (!isFirst) tableColumn.cell = withEmptyMark(column, tableColumn, ctx);
-    else if (NAMES_THE_ROW.has(column.type)) tableColumn.cell = asRowName(tableColumn.cell);
+    else if (namesTheRow(column)) tableColumn.cell = asRowName(tableColumn.cell);
     known.push(tableColumn);
   }
   return { columns: known, unknown };
