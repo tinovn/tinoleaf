@@ -502,7 +502,9 @@ test("401 session expiry -> re-login in 2nd tab refreshes CSRF and saves once; d
   browser,
 }, testInfo) => {
   const { baseURL, locale, timezoneId, viewport } = testInfo.project.use;
-  const isolated = await browser.newContext({ baseURL, locale, timezoneId, viewport });
+  // Five sign-ins: without a graphics card the 3D scene of the sign-in page takes about ten seconds each time, on a busy
+  // machine more. With reduced motion the page draws its still picture.
+  const isolated = await browser.newContext({ baseURL, locale, timezoneId, viewport, reducedMotion: "reduce" });
   try {
     const tab1 = await isolated.newPage();
     await signInWarehouse(tab1, KITCHEN);
