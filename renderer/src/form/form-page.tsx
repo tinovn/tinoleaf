@@ -22,14 +22,14 @@ import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { ActionDialog, actionIcon } from "../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../actions/confirm-delete";
-import { LinkActionButton } from "../actions/link-action";
+import { LinkActionButton, linkActionUrl } from "../actions/link-action";
 import { redirectHref } from "../actions/run-bulk-delete";
 import { actionButtonKind, actionRunKey, useCustomActionRunner } from "../actions/run-custom-action";
 import { retryAfterText, useLocale, useText, type Text } from "../i18n";
 import { FieldNode, type FieldContext, type FieldIds } from "../nodes/fields";
 import { UnsupportedNode } from "../nodes/unsupported-node";
 import { useNotify } from "../notify/notify";
-import { isSafeLinkUrl, loginHref, pageHref, useRouter } from "../router";
+import { loginHref, pageHref, useRouter } from "../router";
 import {
   isKnownField,
   type Field,
@@ -550,7 +550,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
       {t.delete}
     </Button>
   ) : undefined;
-  const customActions = (record ? (page.actions ?? []) : []).filter((a) => !a.link || isSafeLinkUrl(a.url));
+  const customActions = (record ? (page.actions ?? []) : []).filter((a) => !a.link || linkActionUrl(a, a.url));
   const primaryAction = customActions.find((a) => a.color === "success");
   const secondaryCustomActions = customActions.filter((a) => a !== primaryAction);
   const renderCustomAction = (action: (typeof customActions)[number], allowPrimary: boolean) => {

@@ -86,6 +86,53 @@ infolist
 
 Dữ kiện nhận mọi loại mục trừ ảnh, JSON và component React. Dữ kiện và trạng thái theo cùng luật với các mục khác về tên bản ghi liên quan và giá trị bị ẩn. Ngăn xem nhanh chỉ vẽ các thẻ.
 
+## Khối nói về bản ghi khác {#ban-ghi-lien-quan}
+
+Một khối hoặc một dữ kiện có thể đọc từ bản ghi khác, ví dụ khách của đơn hàng (chỉ bản Rust, từ `0.4.2`):
+
+```rust check="Infolist,InfolistSection,TextEntry,MoneyEntry,DateEntry,NumberEntry,Fact,CellNote,Color,make,section,related,title,aside,lead,link,entry,label,display,color,facts,note,new,Danger"
+infolist
+    .section(
+        InfolistSection::related(Order::customer_id, Customer::name)
+            .title("Khách hàng")
+            .aside()
+            .lead(|customer: &Customer| Some(customer.email.clone()))
+            .link("Mở hồ sơ", |customer: &Customer| Some(format!("/admin/customers/{}", customer.id)))
+            .entry(
+                TextEntry::make(Customer::phone)
+                    .label("Điện thoại")
+                    .display(|customer: &Customer| Some(mask_vn_phone(&customer.phone))),
+            )
+            .entry(
+                MoneyEntry::make(Customer::debt)
+                    .label("Còn nợ")
+                    .color(|customer: &Customer, _| (customer.debt > 0).then_some(Color::Danger)),
+            )
+            .entry(DateEntry::make(Customer::since).label("Khách từ")),
+    )
+    .facts([
+        Fact::make(MoneyEntry::make(Order::total).label("Giá trị")),
+        Fact::make(NumberEntry::make(Order::items_count).label("Số món")),
+        Fact::related(Order::customer_id, MoneyEntry::make(Customer::paid).label("Đã thanh toán"))
+            .note(|customer: &Customer, _| Some(CellNote::new(format!("{} lần", customer.payments)))),
+    ])
+```
+
+| Phương thức | Công dụng |
+| --- | --- |
+| `InfolistSection::related(khoá, tên)` | Khối nói về bản ghi có khoá nằm ở cột `khoá`. `tên` là cột hiện làm tên. Các mục trong khối nhận cột của model đó |
+| `.title(chữ)` | Tiêu đề của khối |
+| `.lead(fn)` | Mở đầu khối bằng chính bản ghi: chữ cái đầu, tên và dòng phụ này. Trả `None` thì không có dòng phụ |
+| `.lead_related(khoá, cột)` | Như trên, nhưng dòng phụ lấy từ bản ghi mà bản ghi liên quan nối tới: `.lead_related(Person::company_id, Company::name)`. Không có dòng phụ khi bản ghi đó không có, người dùng không được xem, hoặc bảng của nó che cột này |
+| `.link(chữ, fn)` | Liên kết ở cuối hàng tiêu đề, dùng được ở mọi khối. Là đường dẫn trong trang, theo [luật URL](/vi/docs/rust/0.x/infolists/text-entry#url); trả `None` thì không hiện |
+| `Fact::related(khoá, mục)` | Dữ kiện về bản ghi đó. `.note(..)` cũng nhận bản ghi đó. Không có chữ phụ thì kết thúc bằng `.into()` |
+
+- Model cần có resource trong panel. Bản ghi được đọc qua resource đó: `can_view_any`, `query(user)` ngoài thùng rác, rồi `can_view`.
+- Khi không có bản ghi, hoặc người dùng không được xem, cả khối và dữ kiện đều không hiện. Hai trường hợp trả như nhau, nên không lộ là có bản ghi.
+- Nhiều khối và dữ kiện nói về cùng một bản ghi thì chỉ nạp một lần.
+- Dùng được mọi loại mục trừ ảnh. Liên kết trong khối, ví dụ `.relationship(Company::name)`, tính từ bản ghi liên quan.
+- Dữ kiện là tổng có thể đọc từ khung nhìn của cơ sở dữ liệu: khai một model có khoá là khoá của bản ghi đang mở, và một resource chỉ xem.
+
 ## Component React của bạn (`AppEntry`) {#app-entry}
 
 `AppEntry` vẽ một component React của ứng dụng trên trang xem chi tiết và trong ngăn xem nhanh (chỉ bản Rust, từ `0.4`). Mục này luôn chiếm cả hàng.
@@ -108,11 +155,13 @@ infolist
 
 ## Kiểm tra lúc khởi động (`Panel::check`) {#kiem-tra-khoi-dong}
 
-Khi khởi chạy panel, `Panel::check` kiểm tra tự động ba quy tắc cho infolist:
+Khi khởi chạy panel, `Panel::check` kiểm tra tự động các quy tắc sau cho infolist:
 
-1. Mọi `TextEntry::relationship(..)` phải trỏ tới một model đã đăng ký `Resource` trong cùng panel (nếu thiếu sẽ dừng boot với thông báo rõ tên resource và cột).
+1. Mọi `TextEntry::relationship(..)`, `InfolistSection::related(..)` và `Fact::related(..)` phải trỏ tới một model đã đăng ký `Resource` trong cùng panel (nếu thiếu sẽ dừng boot với thông báo rõ tên resource và cột).
 2. Resource có `ViewAction` trong `Table` bắt buộc khai báo ít nhất một mục trong `Resource::infolist`; ngược lại ứng dụng dừng boot kèm hướng dẫn bổ sung `fn infolist`.
 3. `Infolist::facts` có ba tới năm mục, không gồm ảnh, JSON hay component React.
+4. `.lead(..)` và `.lead_related(..)` chỉ có ở khối nói về bản ghi khác, và khối đó không chứa ảnh.
+5. Cột đã dùng `.display(..)` thì chỉ một mục đó được hiện, và không đi cùng `.relationship(..)`.
 
 :::cards
 - resources/view-page | Trang xem chi tiết | Đường dẫn `{path}/{slug}/{key}`, `ViewAction`, endpoint `_infolist` và kiểm quyền `can_view`.

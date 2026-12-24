@@ -2543,6 +2543,8 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         tile: None,
         subtitle: None,
         notes: BTreeMap::new(),
+        colors: BTreeMap::new(),
+        sections: BTreeMap::new(),
     };
     let info_no_urls_val = serde_json::to_value(&info_no_urls).unwrap();
     assert!(info_no_urls_val.get("_urls").is_none());
@@ -2572,6 +2574,8 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         tile: None,
         subtitle: None,
         notes: BTreeMap::new(),
+        colors: BTreeMap::new(),
+        sections: BTreeMap::new(),
     };
     let info_urls_val = serde_json::to_value(&info_with_urls).unwrap();
     assert!(errors(&validator(&root, "InfolistRecord"), &info_urls_val).is_empty());
@@ -2748,6 +2752,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         link: false,
         url: None,
         new_tab: false,
+        external: false,
     };
     let plain_action_val = serde_json::to_value(&plain_action).unwrap();
     assert!(plain_action_val.get("link").is_none());
@@ -2766,6 +2771,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         link: true,
         url: Some("/admin/categories/1/edit".to_owned()),
         new_tab: false,
+        external: false,
     };
     let header_link_val = serde_json::to_value(&header_link_action).unwrap();
     assert_eq!(header_link_val["link"], json!(true));
@@ -2784,6 +2790,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         link: true,
         url: None,
         new_tab: true,
+        external: false,
     });
     let row_link_val = serde_json::to_value(&row_link_action).unwrap();
     assert_eq!(row_link_val["link"], json!(true));
@@ -3921,6 +3928,8 @@ fn v1_19_contract_round_trips_and_rejects_invalid_shapes() {
         tile: None,
         subtitle: None,
         notes: BTreeMap::new(),
+        colors: BTreeMap::new(),
+        sections: BTreeMap::new(),
     };
     let vi_val = serde_json::to_value(&versioned_infolist).unwrap();
     assert_eq!(vi_val["version"], json!(version));
@@ -4274,11 +4283,14 @@ fn v1_20_contract_validation_and_round_trip() {
             link: false,
             url: None,
             new_tab: false,
+            external: false,
         }],
         props: BTreeMap::new(),
         tile: None,
         subtitle: None,
         notes: BTreeMap::new(),
+        colors: BTreeMap::new(),
+        sections: BTreeMap::new(),
     };
     let qi_val = serde_json::to_value(&quick_infolist).unwrap();
     assert_eq!(qi_val["title"], json!("Lan Nguyễn"));

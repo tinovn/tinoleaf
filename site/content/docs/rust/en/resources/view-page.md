@@ -28,7 +28,7 @@ Table::new()
 ## Navigation and header controls {#navigation-and-controls}
 
 - **From the list table:** when the table declares `ViewAction` and a row has `_can.view == true`, clicking the row or choosing **View** in the row menu navigates to `{path}/{slug}/{key}`. If `_can.view` is `false`, clicking the row falls back to the edit page when `_can.update == true`.
-- **On the view page:** the header displays breadcrumbs, the record title, any custom header actions, a **Delete** button (only when `can.delete == true`), and a primary **Edit** button linking to `{path}/{slug}/{key}/edit` (only when `can.update == true`).
+- **On the view page:** the header displays breadcrumbs, the record title, any custom header actions, a **Delete** button (only when `can.delete == true`), and a primary **Edit** button linking to `{path}/{slug}/{key}/edit` (only when `can.update == true`). Without the **Edit** button, the first header action with `Color::Success` is the main button.
 - **Strictly read-only:** the view page never renders `<input>`, `<textarea>`, `<select>`, or a save bar. When the resource declares `Resource::relations()`, related-records tables render below `Infolist` in read-only mode unless a relation explicitly opts in with `.allow_on_view()`.
 
 ## Strict projection and authorization {#projection-and-authorization}

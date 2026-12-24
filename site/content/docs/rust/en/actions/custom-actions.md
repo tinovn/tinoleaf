@@ -75,8 +75,16 @@ Row link action opening in a new tab in Shop (`OrderResource::table`):
 - **Hiding per record:** returning `None` hides the action for that record (`_can.actions[name] = false` with no `_action_urls` entry on rows; omitted from `Page.actions` on edit/view pages).
 - **Safe relative URL rule:** URLs must start with `/` (not `//`), contain no `\`, whitespace, or control characters, and be at most `2048` characters (the same rule as `TextColumn::url` and `TextEntry::url`). Invalid URLs are dropped and logged at most once per action per request.
 - **`new_tab()`:** adds `target="_blank" rel="noopener noreferrer"` and screen-reader text announcing a new tab.
+- **`external_url()`** (Rust version, since `0.4.2`): the address opens another site, always in a new tab. Only complete `https://` addresses without a user name or password pass, as with [`TextEntry::external_url`](/docs/rust/0.x/infolists/text-entry#external-url). Any other address, a path of this site too, hides the action for that record.
 - **Not runnable via `POST _action`:** `POST {path}/_action/{resource}/{name}` for a link action answers `404` immediately, before reading the request body or checking resource permissions.
 - **Scope:** link actions are available on `Action<M, U>` and `HeaderAction<U>` without dialog input, not on `with_input` or `BulkCustomAction`.
+
+```rust check="Action,make,can_run,url,external_url"
+Action::<Order, User>::make("invoice-site", "Open invoice")
+    .can_run(|user: &User, _: &Order| user.role == "admin")
+    .url(|order: &Order| order.invoice_url.clone())
+    .external_url()
+```
 
 A `HeaderAction` on a list page or a custom page has no record, so its address is fixed. It may carry a query, for a page of the panel that opens with something ready:
 
@@ -95,7 +103,7 @@ HeaderAction::<User>::make("schedule", "Schedule a post")
 `Panel::check()` refuses to boot (`PanelError`) whenever a custom action violates any safety rule:
 
 1. **Mandatory `can_run` and handler (or `.url(..)`):** there is no allow-by-default fallback; omitting `.can_run(...)` fails startup, and non-link actions require `.handle(...)` / `.handle_batch(...)`.
-2. **Link action constraints:** `.url(..)` cannot be combined with `.handle(..)`, `.field(..)`, or any `.confirm*(..)` option; `.new_tab()` requires `.url(..)`.
+2. **Link action constraints:** `.url(..)` cannot be combined with `.handle(..)`, `.field(..)`, or any `.confirm*(..)` option; `.new_tab()` and `.external_url()` require `.url(..)`.
 3. **Valid, unique, non-reserved slugs:** names must satisfy slug syntax and cannot collide with `bulk_delete`, `edit`, `delete`, `view`, `restore`, `force_delete`, `bulk_restore`, or `bulk_force_delete`.
 4. **Shared row + edit header actions:** reusing a name across `Table::action` and `Resource::header_actions` is allowed only when both definitions emit identical schemas (extract a helper function as in Shop).
 5. **Type and relation integrity:** the action's `User` type must match `Resource::User`, `min_reason` must be in `1..=500`, and every relationship `Select` field in a dialog must target a model registered in the panel.

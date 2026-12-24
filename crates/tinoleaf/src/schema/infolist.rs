@@ -46,6 +46,13 @@ pub struct InfolistSection {
     /// 1, 2 or 3. `None` = 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub columns: Option<u8>,
+    /// Key of the section in `InfolistRecord._sections` (`schema/v1` 1.23). A section with a name is drawn only when the
+    /// record has that key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Text of the link at the end of the title row, drawn when `_sections` has its address (`schema/v1` 1.23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
     pub entries: Vec<Entry>,
 }
 

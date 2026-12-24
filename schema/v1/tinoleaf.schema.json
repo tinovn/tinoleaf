@@ -1647,11 +1647,15 @@
           "type": "string",
           "maxLength": 2048,
           "pattern": "^(/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?|https://[^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)$",
-          "description": "Address of a link action, in Page.actions and Table.header_actions: a safe relative URL (starts with '/', second character not '/'), or, only for an action declared on the page header, an absolute https URL, always with new_tab (schema/v1 1.23). No backslash/whitespace/control characters, max 2048 chars."
+          "description": "Address of a link action, in Page.actions and Table.header_actions: a safe relative URL (starts with '/', second character not '/'), or an absolute https URL without user info, always with new_tab (schema/v1 1.23). No backslash/whitespace/control characters, max 2048 chars."
         },
         "new_tab": {
           "const": true,
           "description": "True when a link action opens in a new browser tab. Omitted when false."
+        },
+        "external": {
+          "const": true,
+          "description": "True when a link action of a record opens another site: its url is then an absolute https URL, always with new_tab. Omitted when false (schema/v1 1.23)."
         }
       },
       "required": [
@@ -3997,6 +4001,15 @@
           ],
           "description": "Default 1."
         },
+        "name": {
+          "$ref": "#/$defs/FieldName",
+          "description": "Key of the section in InfolistRecord._sections. A section with a name is drawn only when the record has that key (schema/v1 1.23)."
+        },
+        "link": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text of the link at the end of the title row, drawn when InfolistRecord._sections has its url (schema/v1 1.23)."
+        },
         "entries": {
           "type": "array",
           "items": {
@@ -4558,9 +4571,9 @@
           "additionalProperties": {
             "type": "string",
             "maxLength": 2048,
-            "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
+            "pattern": "^(/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?|https://[^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)$"
           },
-          "description": "Same-origin relative URLs for row link actions the current user may follow (action slug -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars); a link action absent here is hidden on that row."
+          "description": "URLs of row link actions the current user may follow (action slug -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars; or, for an action that opens another site, an absolute https URL without user info (1.23)); a link action absent here is hidden on that row."
         },
         "_notes": {
           "type": "object",
@@ -4803,6 +4816,40 @@
       ],
       "additionalProperties": false
     },
+    "SectionHead": {
+      "type": "object",
+      "description": "What a section of an infolist shows besides its entries, computed for the record (schema/v1 1.23).",
+      "properties": {
+        "lead": {
+          "$ref": "#/$defs/SectionLead"
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$",
+          "description": "Address of InfolistSection.link: a safe relative URL."
+        }
+      },
+      "additionalProperties": false
+    },
+    "SectionLead": {
+      "type": "object",
+      "description": "The record a section is about, drawn with its initials (schema/v1 1.23).",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sub": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
     "InfolistRecord": {
       "type": "object",
       "description": "Response of GET {path}/_infolist/{resource}/{key}.",
@@ -4815,7 +4862,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Scalar"
           },
-          "description": "Values of the declared infolist entries."
+          "description": "Values of the declared infolist entries. An entry read from another record has no key when that record does not exist or the user may not view it; a fact without a key is not drawn (schema/v1 1.23)."
         },
         "_urls": {
           "type": "object",
@@ -4875,6 +4922,26 @@
             "$ref": "#/$defs/CellNote"
           },
           "description": "Colored notes computed for the record, for entries in Infolist.facts (entry name -> note) (schema/v1 1.23)."
+        },
+        "_colors": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/Color"
+          },
+          "description": "Colors of entry values, computed for the record (entry name -> color) (schema/v1 1.23)."
+        },
+        "_sections": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/SectionHead"
+          },
+          "description": "What sections with a name show besides their entries (section name -> head). A section about another record is absent when that record does not exist or the user may not view it, and so are its entries in data (schema/v1 1.23)."
         }
       },
       "required": [

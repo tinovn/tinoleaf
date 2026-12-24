@@ -46,13 +46,13 @@ pub use response::{
     ActionRequest, ActionResult, BulkActionRequest, CellNote, CellUpdateRequest, ContextChoices, ContextOption,
     ErrorBody, FileItem, ForgotPasswordRequest, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus,
     Options, OptionsRequest, Record, RecordConflictError, RecordInput, ReorderRequest, ResetPasswordRequest, Row,
-    RowCan, RowTile, Rows, Saved, ValidationError,
+    RowCan, RowTile, Rows, Saved, SectionHead, SectionLead, ValidationError,
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
-    BadgeOption, Column, ColumnKind, ColumnSummaryValue, DateFormat, DatePart, EditableCellKind, EditableCellSpec, EmptyState,
-    EmptyStateAction, Filter, FilterDisplay, FilterFieldKind, FilterFieldSpec, FilterKind, FilterMatch, FilterQuery,
-    FilterRule, FilterRuleOp, ImageRounded, SavedViewItem, SavedViewState, SavedViewsCapability,
+    BadgeOption, Column, ColumnKind, ColumnSummaryValue, DateFormat, DatePart, EditableCellKind, EditableCellSpec,
+    EmptyState, EmptyStateAction, Filter, FilterDisplay, FilterFieldKind, FilterFieldSpec, FilterKind, FilterMatch,
+    FilterQuery, FilterRule, FilterRuleOp, ImageRounded, SavedViewItem, SavedViewState, SavedViewsCapability,
     SavedViewsListResponse, Sort, SortDirection, SummaryKind, TabCountsResponse, Table, TableCustomizableSpec,
     TableDensity, TablePreferencePayload, TableTabSpec, TextLink,
 };

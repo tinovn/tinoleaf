@@ -5,19 +5,22 @@ import { useQuery } from "@tanstack/react-query";
 import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import {
+  Avatar,
   Button,
   Card,
   EmptyState,
+  FOCUS_RING,
   KpiStrip,
   PageGrid,
   PageHeader,
   Skeleton,
   cx,
+  useTinoLink,
   type DuoIconName,
 } from "../tino-ui";
 import { ActionDialog, actionIcon } from "../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../actions/confirm-delete";
-import { LinkActionButton } from "../actions/link-action";
+import { isPanelUrl, LinkActionButton, linkActionUrl, NativeLinkLabel } from "../actions/link-action";
 import { actionButtonKind, actionRunKey, isDuoIconName, useCustomActionRunner } from "../actions/run-custom-action";
 import { queryKeys, useApi } from "../api/queries";
 import { useLocale, useText } from "../i18n";
@@ -34,11 +37,13 @@ import {
   type InfolistSection,
   type Page,
   type Scalar,
+  type SectionLead,
   type UnknownNode,
 } from "../schema";
 import { CompactRelation } from "../relations/compact-relation";
 import { ApiErrorView } from "../states/api-error-view";
 import { resourceNavIcon } from "../shell/cluster-nav";
+import { initialsOf } from "../shell/panel-shell";
 import { RelationManagersSection } from "../relations/relation-section";
 import { PageTrail } from "./page-trail";
 import { TrashedBanner } from "./trashed-banner";
@@ -84,6 +89,37 @@ function EntryTerm({ entry, section, className }: { entry: Entry; section: Infol
   return <dt className="sr-only">{section.title ?? entry.name}</dt>;
 }
 
+/** The record a section is about: its initials, its name and a second line. */
+function LeadRow({ lead }: { lead: SectionLead }) {
+  return (
+    <div className="flex items-center gap-3 px-5 pb-3 text-sm max-sm:px-4">
+      <span aria-hidden="true" className="shrink-0">
+        <Avatar initials={initialsOf(lead.name)} hue="blue" size={40} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[15px] leading-snug font-semibold break-words text-ink">{lead.name}</p>
+        {lead.sub && <p className="text-[13px] break-words text-ink-3">{lead.sub}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** The link at the end of a section's title row: a page of the panel opens in place, any other address loads. */
+function SectionLink({ text, url, base }: { text: string; url: string; base?: string }) {
+  const { Link } = useTinoLink();
+  return (
+    <Link
+      href={url}
+      className={cx(
+        "rounded-sm text-[13.5px] font-semibold whitespace-nowrap text-brand-ink underline-offset-2 hover:underline",
+        FOCUS_RING,
+      )}
+    >
+      {base !== undefined && isPanelUrl(url, base) ? text : <NativeLinkLabel label={text} />}
+    </Link>
+  );
+}
+
 function InfolistSectionCard({
   section,
   infolist,
@@ -97,12 +133,22 @@ function InfolistSectionCard({
   ctx: EntryContext;
   compact?: boolean;
 }) {
-  const hasHeader = Boolean(section.title || section.description);
+  const head = section.name ? ctx.sections?.[section.name] : undefined;
+  const link = section.link && isSafeLinkUrl(head?.url) && (
+    <SectionLink text={section.link} url={head.url} base={ctx.panelPath} />
+  );
+  const hasTitle = Boolean(section.title || section.description || link);
+  const hasHeader = hasTitle || Boolean(head?.lead);
   const cols = sectionColumns(section, infolist, compact);
   const entries = section.entries as ReadonlyArray<Entry | UnknownNode>;
 
   return (
-    <Card title={section.title} sub={section.description} flush>
+    <Card title={section.title} sub={section.description} action={link || undefined} flush>
+      {head?.lead && (
+        <div className={hasTitle ? undefined : "pt-5 max-sm:pt-4"}>
+          <LeadRow lead={head.lead} />
+        </div>
+      )}
       {cols === 1 ? (
         <dl>
           {entries.map((entry, j) => {
@@ -181,9 +227,15 @@ function InfolistSectionCard({
 /** A section and its place among the declared ones: a key that stays when a section before it is hidden. */
 type ShownSection = InfolistSection & { at: number };
 
-/** With `hide_empty`, what is left of the sections once entries without a value are gone. */
-function visibleSections({ sections, hide_empty }: Infolist, data: Readonly<Record<string, EntryValue>>): ShownSection[] {
-  const placed = sections.map((section, at) => ({ ...section, at }));
+/** The sections this record has, and with `hide_empty` what is left once entries without a value are gone. */
+function visibleSections(
+  { sections, hide_empty }: Infolist,
+  data: Readonly<Record<string, EntryValue>>,
+  heads: InfolistRecord["_sections"],
+): ShownSection[] {
+  const placed = sections
+    .map((section, at) => ({ ...section, at }))
+    .filter((section) => !section.name || heads?.[section.name]);
   if (!hide_empty) return placed;
   const kept = placed.map((section) => ({
     ...section,
@@ -193,7 +245,9 @@ function visibleSections({ sections, hide_empty }: Infolist, data: Readonly<Reco
       return Array.isArray(value) ? value.length > 0 : !isEmpty(value as Scalar | undefined);
     }),
   }));
-  return kept.filter((section) => section.entries.length > 0) as ShownSection[];
+  return kept.filter(
+    (section) => section.entries.length > 0 || (section.name && heads?.[section.name]?.lead),
+  ) as ShownSection[];
 }
 
 /** Three to five values people look for first, in a strip under the title. */
@@ -203,7 +257,7 @@ function FactStrip({ infolist, record, ctx }: { infolist: Infolist; record: Info
     <KpiStrip
       className="mb-4"
       ariaLabel={ctx.text.viewFacts}
-      items={infolist.facts.filter(isKnownEntry).map((fact) => {
+      items={infolist.facts.filter((fact) => isKnownEntry(fact) && fact.name in record.data).map((fact) => {
         const note = record._notes?.[fact.name];
         return {
           id: fact.name,
@@ -222,7 +276,7 @@ function FactStrip({ infolist, record, ctx }: { infolist: Infolist; record: Info
  * Both columns stay the same elements when `hide_empty` takes a section away: an `app` entry keeps its state.
  */
 export function InfolistView({ infolist, data, ctx, mainEnd, sideEnd, compact = false }: InfolistViewProps) {
-  const sections = visibleSections(infolist, data);
+  const sections = visibleSections(infolist, data, ctx.sections);
   const main = sections.filter((s) => !s.aside);
   const side = sections.filter((s) => s.aside);
   const cards = (shown: ShownSection[]) =>
@@ -355,9 +409,11 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
       recordKey,
       urls: record.data?._urls,
       appProps: record.data?._props,
+      colors: record.data?._colors,
+      sections: record.data?._sections,
       page: page.page,
     }),
-    [locale, timezone, t, path, resource?.slug, recordKey, record.data?._urls, record.data?._props, page.page],
+    [locale, timezone, t, path, resource?.slug, recordKey, record.data, page.page],
   );
 
   if (!resource || recordKey === undefined) {
@@ -391,7 +447,9 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   const editHref = pageHref(path, `${resource.slug}/${data.key}/edit`);
   const canUpdate = Boolean(page.page.can.update && data.can.update);
   const canDelete = Boolean(page.page.can.delete && data.can.delete);
-  const pageActions = (page.actions ?? []).filter((a) => !a.link || isSafeLinkUrl(a.url));
+  const pageActions = (page.actions ?? []).filter((a) => !a.link || linkActionUrl(a, a.url));
+  // One main button: Edit, or without it the first green action.
+  const primary = canUpdate ? undefined : pageActions.find((a) => a.color === "success");
   const target = {
     kind: "row" as const,
     key: data.key,
@@ -407,12 +465,12 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
               key={action.name}
               action={action}
               url={action.url}
-              kind={actionButtonKind(action.color)}
+              kind={actionButtonKind(action.color, "secondary", action === primary)}
             />
           ) : (
             <Button
               key={action.name}
-              kind={actionButtonKind(action.color)}
+              kind={actionButtonKind(action.color, "secondary", action === primary)}
               icon={actionIcon(action.icon, "md")}
               disabled={custom.runningKey === actionRunKey(action.name, target)}
               onClick={() => custom.trigger(action, target)}
@@ -467,7 +525,7 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   const mainEnd = compactAt("main");
   const sideEnd = compactAt("aside");
   const overview =
-    mainEnd || sideEnd || visibleSections(infolist, data.data).some((section) => section.entries.length > 0) ? (
+    mainEnd || sideEnd || visibleSections(infolist, data.data, data._sections).length > 0 ? (
       <InfolistView infolist={infolist} data={data.data} ctx={ctx} mainEnd={mainEnd} sideEnd={sideEnd} />
     ) : (
       <Card>

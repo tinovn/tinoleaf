@@ -79,6 +79,28 @@ TextEntry::make(Customer::phone).placeholder("Chưa cập nhật")
 TextEntry::make(Order::customer_id).relationship(Customer::name)
 ```
 
+### `display` {#display}
+
+Gửi đi chữ dựng ở máy chủ thay cho giá trị, ví dụ số điện thoại đã che (`tinoleaf::vn_rules::mask_vn_phone`) hoặc ghép nhiều cột thành một dòng (chỉ bản Rust, từ `0.4.2`). Giá trị của cột không rời máy chủ, và nút sao chép chép đúng chữ đang hiện. Trả `None` thì hiện `placeholder`.
+
+```rust check="TextEntry,make,label,display"
+TextEntry::make(Customer::phone)
+    .label("Điện thoại")
+    .display(|customer: &Customer| Some(mask_vn_phone(&customer.phone)))
+```
+
+Ứng dụng dừng lúc khởi động khi có mục hoặc dữ kiện khác hiện cùng cột đó, hoặc khi dùng cùng `.relationship(..)`.
+
+### `color` {#color}
+
+Tô màu giá trị theo bản ghi. Có ở `TextEntry`, `NumberEntry`, `MoneyEntry` và `DateEntry` (chỉ bản Rust, từ `0.4.2`). Hàm nhận bản ghi và ngày hôm nay theo múi giờ của panel, như `.note(..)` ở bảng; trả `None` thì giữ màu thường. Màu chỉ để gây chú ý, nên nhãn hoặc giá trị vẫn phải tự nói lên điều đó.
+
+```rust check="MoneyEntry,make,label,color,Color,Danger"
+MoneyEntry::make(Customer::debt)
+    .label("Còn nợ")
+    .color(|customer: &Customer, _today| (customer.debt > 0).then_some(Color::Danger))
+```
+
 ### `column_span_full` {#column-span-full}
 
 Cho mục chiếm trọn một hàng ngang bên trong `InfolistSection` nhiều cột (`2` hoặc `3` cột).

@@ -83,6 +83,31 @@
         ]
       },
       {
+        "title": "Khách hàng",
+        "aside": true,
+        "name": "s2",
+        "link": "Mở hồ sơ",
+        "entries": [
+          {
+            "type": "text",
+            "name": "customer_id.Customer.phone",
+            "label": "Điện thoại"
+          },
+          {
+            "type": "money",
+            "name": "customer_id.Customer.debt",
+            "label": "Còn nợ",
+            "currency": "VND"
+          },
+          {
+            "type": "date",
+            "name": "customer_id.Customer.since",
+            "label": "Khách từ",
+            "format": "date"
+          }
+        ]
+      },
+      {
         "title": "Thanh toán",
         "aside": true,
         "entries": [
@@ -156,6 +181,12 @@
         "name": "due_on",
         "label": "Hẹn giao",
         "format": "date"
+      },
+      {
+        "type": "money",
+        "name": "customer_id.Customer.paid",
+        "label": "Khách đã trả",
+        "currency": "VND"
       }
     ],
     "hide_empty": true,

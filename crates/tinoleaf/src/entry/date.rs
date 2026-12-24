@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 
-use super::{EntryBase, InfolistEntry, entry_options};
+use super::{EntryBase, InfolistEntry, entry_color, entry_options};
 use crate::schema::{DateFormat, DatePart, EntryKind};
 use crate::value::TemporalValue;
 
@@ -18,6 +18,7 @@ pub struct DateEntry<M> {
 }
 
 entry_options!(DateEntry);
+entry_color!(DateEntry);
 
 impl<M: Model> DateEntry<M> {
     /// Takes a date or timestamp column; its type decides whether the time is shown.

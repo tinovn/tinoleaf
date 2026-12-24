@@ -70,7 +70,7 @@ pub use field::{
 };
 pub use filter::{DateRangeFilter, FilterField, MonthFilter, SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Fieldset, Form, Section, Tab, Tabs};
-pub use infolist::{Fact, Infolist, InfolistSection};
+pub use infolist::{Fact, Infolist, InfolistSection, RelatedFact};
 pub use list_kpis::{ListKpi, ListKpiValue, ListKpis};
 pub use panel::{ContextPicker, Panel};
 pub use panel_check::PanelError;

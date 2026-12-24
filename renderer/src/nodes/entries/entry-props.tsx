@@ -20,6 +20,10 @@ export interface EntryContext {
   urls?: Readonly<Record<string, string>>;
   /** `InfolistRecord._props`: props of `app` entries, by entry name. */
   appProps?: InfolistRecord["_props"];
+  /** `InfolistRecord._colors`: colors of the values, by entry name. */
+  colors?: InfolistRecord["_colors"];
+  /** `InfolistRecord._sections`: what named sections show besides their entries. */
+  sections?: InfolistRecord["_sections"];
   /** The page the record is on, handed to `app` entries. */
   page?: PageMeta;
   /** Optional offline URL resolver used by static documentation showcases. */

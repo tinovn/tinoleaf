@@ -309,11 +309,16 @@ func (e *AppEntry) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // InfolistSection groups related read-only entries on a view page, optionally in the narrow side column.
 type InfolistSection struct {
-	Title       string  `json:"title,omitempty"`
-	Description string  `json:"description,omitempty"`
-	Aside       bool    `json:"aside,omitzero"`
-	Columns     int     `json:"columns,omitzero"`
-	Entries     Entries `json:"entries"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	Aside       bool   `json:"aside,omitzero"`
+	Columns     int    `json:"columns,omitzero"`
+	// Name is the key of the section in InfolistRecord.Sections; a section with a name is drawn only when the record
+	// has that key (schema/v1 1.23).
+	Name string `json:"name,omitempty"`
+	// Link is the text of the link at the end of the title row (schema/v1 1.23).
+	Link    string  `json:"link,omitempty"`
+	Entries Entries `json:"entries"`
 }
 
 // Infolist describes the layout and sections of a record view page.
