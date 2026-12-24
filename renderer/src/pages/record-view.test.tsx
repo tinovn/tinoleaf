@@ -158,7 +158,7 @@ describe("record page", () => {
     await user.click(tabs.getByRole("tab", { name: "Trao đổi" }));
     const block = await screen.findByRole("region", { name: "Tin nhắn" });
     expect(block.textContent).toBe("1: 1, gửi được");
-    await waitFor(() => expect(tabs.getByRole("tab", { name: /^Trao đổi/ }).textContent).toBe("Trao đổi3"));
+    await waitFor(() => expect(tabs.getByRole("tab", { name: /^Trao đổi/ }).textContent).toBe("Trao đổi 3"));
     await user.type(screen.getByRole("textbox", { name: "Nội dung" }), "chào");
     await user.click(tabs.getByRole("tab", { name: "Món trong đơn" }));
     expect(screen.queryByRole("region", { name: "Tin nhắn" })).toBeNull();
