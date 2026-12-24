@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { lazy, useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { AppBlockProps, AppBlocks } from "../app-blocks";
+import { useRouter } from "../router";
 import type { InfolistRecord, Page, Row, Rows } from "../schema";
 import { fixture, json, renderPanel } from "../test-utils/render-panel";
 
@@ -209,6 +210,23 @@ describe("record page", () => {
     expect(tabs.getByRole("tab", { name: /^Món trong đơn/ }).getAttribute("aria-selected")).toBe("true");
     expect(await screen.findByText("Nến")).toBeTruthy();
     expect(sent("GET", "_relations/orders/1/items/_rows")).toHaveLength(1);
+  });
+
+  it("loads the previewed rows again when the page was refreshed before the tab opened", async () => {
+    const user = userEvent.setup();
+    const Refresh = () => {
+      const { refresh } = useRouter();
+      return <button onClick={() => void refresh()}>Tải lại</button>;
+    };
+    const { sent } = open((page) => {
+      page.relations!.find((relation) => relation.name === "items")!.preview = 3;
+    }, {}, { "orders.messages": Refresh });
+    expect(await within(await card(/^Món trong đơn/)).findByText("1 món")).toBeTruthy();
+    const tabs = within(screen.getByRole("tablist", { name: "10482" }));
+    await user.click(tabs.getByRole("tab", { name: "Trao đổi" }));
+    await user.click(await screen.findByRole("button", { name: "Tải lại" }));
+    await user.click(tabs.getByRole("tab", { name: /^Món trong đơn/ }));
+    await waitFor(() => expect(sent("GET", "_relations/orders/1/items/_rows")).toHaveLength(2));
   });
 
   it("leaves out the preview of a relation without records with hide_empty", async () => {

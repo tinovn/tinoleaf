@@ -145,7 +145,8 @@ export function RelationTable({
     queryKey: relationQueryKeys.rows(parentResource, parentKey, relation.name, params),
     queryFn: ({ signal }) => api.relationRows(parentResource, parentKey, relation.name, params, signal),
     placeholderData: keepPreviousData,
-    refetchOnMount: !previewed,
+    // `refresh()` or a write may have come in between: rows marked as out of date are loaded again.
+    refetchOnMount: (query) => !previewed || query.state.isInvalidated,
   });
 
   // Report unfiltered total up to PageTabs counter pill once loaded.
