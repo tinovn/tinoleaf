@@ -803,7 +803,7 @@ final class CustomActionsHttpTest extends TestCase
                 'tinoleaf: ignored unsafe action URL',
             ], $warnings);
 
-            // Trashed record follows standard Page.actions rule.
+            // A trashed record keeps its links; actions that run are left out.
             $trashedPage = $this->actingAs($boss)->getJson('/admin/_schema?page=cakes/'.$ids['trashed_row'].$suffix)->assertOk();
             JsonSchema::assert('Page', (string) $trashedPage->getContent());
             $this->assertStringContainsString('"/admin/orders/777"', (string) $trashedPage->getContent());

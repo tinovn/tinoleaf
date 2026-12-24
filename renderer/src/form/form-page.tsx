@@ -552,7 +552,8 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
       {t.delete}
     </Button>
   ) : undefined;
-  const customActions = (record && !locked ? (page.actions ?? []) : []).filter((a) => !a.link || linkActionUrl(a, a.url));
+  // On a record in the trash links still work; the server refuses to run anything else.
+  const customActions = (record ? (page.actions ?? []) : []).filter((a) => (a.link ? linkActionUrl(a, a.url) : !locked));
   const primaryAction = customActions.find((a) => a.color === "success");
   const secondaryCustomActions = customActions.filter((a) => a !== primaryAction);
   const renderCustomAction = (action: (typeof customActions)[number], allowPrimary: boolean) => {

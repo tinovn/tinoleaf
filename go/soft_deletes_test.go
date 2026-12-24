@@ -76,6 +76,10 @@ func cakeResource() *tinoleaf.Resource[Cake, User] {
 		Form: func(c *Cake) *tinoleaf.Form {
 			return tinoleaf.NewForm().Field(tinoleaf.NewTextInput(&c.Name).Label("Tên").Required())
 		},
+		Infolist: func(c *Cake) *tinoleaf.Infolist {
+			return tinoleaf.NewInfolist().Entry(tinoleaf.NewTextEntry(&c.Name).Label("Tên"))
+		},
+		HeaderActions: []tinoleaf.RecordAction[Cake, User]{rename},
 		Query: func(_ context.Context, u *User) *model.Builder[Cake] {
 			if u.Email == staffEmail {
 				return model.Query[Cake]().Where("cakes.owner_id", "=", u.ID)
@@ -271,6 +275,20 @@ func TestARecordInTheTrashOpensFlagged(t *testing.T) {
 	page := pageOf(t, b.admin.Get("/admin/_schema?page=cakes/"+gone+"/edit").AssertOK().Body)
 	if !page.Page.Trashed {
 		t.Errorf("edit page not flagged trashed")
+	}
+}
+
+func TestThePagesOfARecordInTheTrashOfferNoActionThatRuns(t *testing.T) {
+	b := newBakery(t)
+	gone := b.cake(t, "Su kem", 0, true)
+	live := b.cake(t, "Bông lan", 0, false)
+	for key, want := range map[string]int{gone: 0, live: 1} {
+		for _, suffix := range []string{"", "/edit"} {
+			page := pageOf(t, b.admin.Get("/admin/_schema?page=cakes/"+key+suffix).AssertOK().Body)
+			if len(page.Actions) != want {
+				t.Errorf("%s%s: %d actions, want %d", key, suffix, len(page.Actions), want)
+			}
+		}
 	}
 }
 

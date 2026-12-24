@@ -453,11 +453,11 @@ func TestV110LinkActionsRowsPageAndDispatch(t *testing.T) {
 				t.Fatalf("bad_js expected 2 warnings (one per action), got %d", warnCap.count("ignored unsafe action URL"))
 			}
 
-			// Trashed record follows existing Page.actions rule (same as regular page header actions).
+			// A trashed record keeps its links; actions that run are left out.
 			trashedRes := as.GetJSON("/admin/_schema?page=cakes/" + strconv.FormatInt(ids["trashed_row"], 10) + suffix).AssertOK()
 			assertSchema(t, "Page", trashedRes.Body)
 			if !strings.Contains(trashedRes.Body, `"url":"/admin/orders/777"`) {
-				t.Fatalf("trashed_row page actions should follow existing action rule:\n%s", trashedRes.Body)
+				t.Fatalf("trashed_row page actions should keep links:\n%s", trashedRes.Body)
 			}
 		})
 	}

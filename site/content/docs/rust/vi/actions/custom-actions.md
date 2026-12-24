@@ -78,6 +78,7 @@ Action liên kết ở từng dòng đơn hàng mở trong thẻ mới (`OrderRe
 - **`external_url()`** (chỉ bản Rust, từ `0.4.2`): địa chỉ mở một trang khác, luôn ở thẻ mới. Chỉ nhận địa chỉ `https://` đầy đủ, không kèm tên người dùng hay mật khẩu, như [`TextEntry::external_url`](/vi/docs/rust/0.x/infolists/text-entry#external-url). Địa chỉ khác, kể cả đường dẫn trong trang, thì action bị ẩn ở bản ghi đó.
 - **Không chạy qua `POST _action`:** `POST {path}/_action/{resource}/{tên}` tới một action liên kết trả `404` ngay lập tức, trước khi đọc thân request hay kiểm quyền resource.
 - **Phạm vi:** dùng được trên `Action<M, U>` và `HeaderAction<U>` không có biểu mẫu hộp thoại; không dùng cho `with_input` hay `BulkCustomAction`.
+- **Bản ghi trong thùng rác:** trang của bản ghi đã xóa vẫn giữ action dạng liên kết, và bỏ các action chạy trên máy chủ, vì chúng chỉ nhận bản ghi ngoài thùng rác (từ `0.4.3`). Trên bảng, dòng đã xóa không có cả hai loại.
 
 ```rust check="Action,make,can_run,url,external_url"
 Action::<Order, User>::make("invoice-site", "Mở hoá đơn")

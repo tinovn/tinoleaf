@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The page of a record in the trash no longer offers custom actions that run**, on all three servers. They take only records outside the trash, so pressing one answered 404. Links stay, and the others are back once the record is restored.
 - **No empty strip for saved views that are not there:** a table with saved views but no preset tabs left room for them before the first one was saved, which moved the "Filters" button 10 px to the right, or added 10 px under the search box.
 - **The relations of a record in the trash can no longer be written** (Rust, Go, PHP): adding, editing, deleting, sorting, attaching, or detaching a child answers `409` and asks to restore the record first. The panel no longer offers these buttons there.
 - **The edit page of a record in the trash can only be read** until the record is restored. Before, the form opened as usual and saving was refused.

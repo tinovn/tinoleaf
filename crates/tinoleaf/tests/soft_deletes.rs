@@ -76,6 +76,12 @@ impl Resource for CakeResource {
     fn form(form: Form<Cake>) -> Form<Cake> {
         form.field(TextInput::make(Cake::name).label("Tên").required())
     }
+    fn infolist(infolist: Infolist<Cake>) -> Infolist<Cake> {
+        infolist.entry(TextEntry::make(Cake::name).label("Tên"))
+    }
+    fn header_actions() -> Vec<ResourceAction<Cake, User>> {
+        vec![rename().into()]
+    }
     fn query(user: &User) -> Builder<Cake> {
         match user.role.as_str() {
             "staff" => Cake::query().filter(Cake::owner_id.eq(user.id)),
@@ -343,6 +349,24 @@ async fn custom_actions_skip_the_trash(app: Application) {
     action(&app, &admin, "rename", json!({ "key": gone.id.to_string() }))
         .await
         .assert_status(404);
+}
+
+#[laravel::test(app = app)]
+async fn the_pages_of_a_record_in_the_trash_offer_no_action_that_runs(app: Application) {
+    let admin = user("admin").await;
+    let gone = cake("Su kem", None, true).await;
+    let live = cake("Bông lan", None, false).await;
+    for (record, count) in [(&gone, 0), (&live, 1)] {
+        for page in ["", "/edit"] {
+            let page = get(&app, &admin, &format!("/admin/_schema?page=cakes/{}{page}", record.id))
+                .await
+                .assert_ok()
+                .json();
+            assert_schema("Page", &page);
+            let actions = page["actions"].as_array().map_or(0, Vec::len);
+            assert_eq!(actions, count, "{} {}", record.name, page["page"]["kind"]);
+        }
+    }
 }
 
 #[laravel::test(app = app)]

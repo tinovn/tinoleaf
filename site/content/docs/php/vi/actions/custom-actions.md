@@ -100,6 +100,7 @@ Quy tắc máy chủ, bảo mật và khởi động:
 - **Chặn `POST _action`:** gửi `POST {path}/_action/{resource}/{tên}` tới action liên kết luôn trả `404` như action không tồn tại, trước khi đọc thân request hay kiểm quyền resource.
 - **Khởi động dừng khi:** `->url(..)` đi cùng `->handle(..)`, `->field(..)`, `->rules(..)` hoặc bất kỳ `->confirm*(..)` nào; hoặc gọi `->newTab()` mà không có `->url(..)`.
 - **Hiển thị:** bộ hiển thị vẽ thẻ `<a href>` tải cả trang (không qua router SPA), giữ nguyên màu và biểu tượng như nút; `->newTab()` thêm `target="_blank" rel="noopener noreferrer"` và chữ ẩn cho trình đọc màn hình.
+- **Bản ghi trong thùng rác:** trang của bản ghi đã xóa vẫn giữ action dạng liên kết, và bỏ các action chạy trên máy chủ, vì chúng chỉ nhận bản ghi ngoài thùng rác (từ `0.4.3`). Trên bảng, dòng đã xóa không có cả hai loại.
 
 ## Ngữ cảnh yêu cầu cho nhật ký kiểm toán {#ngu-canh-yeu-cau}
 

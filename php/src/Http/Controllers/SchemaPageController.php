@@ -525,14 +525,17 @@ final class SchemaPageController
             return $extras->pageActions($panel, $user, $resourceClass, $record);
         }
 
-        if (RecordScope::isTrashed($resourceClass, $record)) {
-            return [];
-        }
-
         $out = [];
         $slug = $resourceClass::slug();
 
+        // Of a record in the trash only the links: an action that runs takes only records outside it.
+        $trashed = RecordScope::isTrashed($resourceClass, $record);
+
         foreach ($resourceClass::headerActions() as $action) {
+            if ($trashed && ! $action->isLink()) {
+                continue;
+            }
+
             $canRun = $action->getCanRun();
             if ($canRun === null || ! self::evalBoolCallback($canRun, $user, $record)) {
                 continue;

@@ -112,7 +112,10 @@ describe("TrashedBanner on view and edit pages", () => {
     let trashed = true;
     const basePage = structuredClone(fixture("page.shop-customer-relations")) as Page;
     basePage.relations![0]!.can = { create: false, attach: false, detach: false };
-    basePage.actions = [{ type: "custom", name: "call", label: "Gọi khách" }];
+    basePage.actions = [
+      { type: "custom", name: "call", label: "Gọi khách" },
+      { type: "custom", name: "orders", label: "Xem đơn", link: true, url: "/admin/orders" },
+    ];
     const { sent } = renderPanel("/admin/customers/1/edit", [
       ({ method, url }) => {
         if (method === "POST" && url.pathname === "/admin/_action/customers/restore") {
@@ -146,6 +149,7 @@ describe("TrashedBanner on view and edit pages", () => {
     const form = name.closest("form")!;
     for (const input of form.querySelectorAll<HTMLInputElement>("input, select, textarea")) expect(input.disabled).toBe(true);
     for (const label of ["Lưu", "Hủy", "Gọi khách"]) expect(screen.queryByRole("button", { name: label })).toBeNull();
+    expect(screen.getByRole("link", { name: "Xem đơn" })).toBeTruthy();
     await screen.findByText("DH-7");
     expect(screen.queryByRole("menuitem", { name: "Sửa" })).toBeNull();
     const menu = within(screen.getByText("DH-7").closest("tr")!).queryByRole("button", { name: "Thao tác" });

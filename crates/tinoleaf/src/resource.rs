@@ -426,12 +426,14 @@ pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Resolves the authorized record-level header actions of `R` for `(user, model)` with link URLs validated.
 /// Shared by `ViewPage` (`GET /_schema?page={slug}/{key}`) and quick-view `InfolistRecord` (`GET /_infolist/{slug}/{key}`).
+/// Of a record in the trash only the links: an action that runs takes only records outside it.
 pub(crate) fn resolve_header_actions<R: Resource>(user: &R::User, model: &R::Model) -> Vec<CustomAction> {
+    let trashed = trash::is_trashed::<R>(model);
     let header_actions = R::header_actions();
     let mut warned_action_urls: HashSet<&str> = HashSet::new();
     let mut actions = Vec::new();
     for action in &header_actions {
-        if !action.0.can_run(user, model) {
+        if (trashed && !action.0.is_link()) || !action.0.can_run(user, model) {
             continue;
         }
         let mut schema = action.schema().clone();
