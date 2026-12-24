@@ -1,7 +1,7 @@
-renderer 0.4.3
+renderer 0.4.4
 schema 1
 tino-ui 2.24.2
-source bcd1d79c45bd83d758bf23e4f393d687bf3b3e7a
+source ec01f25693bc31b04bac1d7c312a06b47c268f71
 chunks/account-views-CAE6TEVZ.js 15049 bytes, gzip 4463
 chunks/app-YstywoYc.js 847367 bytes, gzip 244558
 chunks/chart-widget-_P3tlO3u.js 27622 bytes, gzip 9165
