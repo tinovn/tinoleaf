@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf go/v0.2.0 to go/v0.4.3 milestones and planned capabilities after go/v0.4.3, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf go/v0.2.0 to go/v0.4.4 milestones and planned capabilities after go/v0.4.4, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.4.3` (synchronized with Rust `v0.4.3` and PHP `v0.4.3`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.4.4` (synchronized with Rust `v0.4.4` and PHP `v0.4.4`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.4.4 {#shipped-in-0-4-4}
+
+- **Tables:** a list that fails to load no longer keeps the total and the ticked rows of the answer before it. (`CHANGELOG.md`)
 
 ## Shipped in go/v0.4.3 {#shipped-in-0-4-3}
 

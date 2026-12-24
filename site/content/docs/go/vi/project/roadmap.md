@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.4.3 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.4.4 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.4.3` (đồng bộ với Rust `v0.4.3` và PHP `v0.4.3`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.4.4` (đồng bộ với Rust `v0.4.4` và PHP `v0.4.4`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở go/v0.4.4 {#da-phat-hanh-0-4-4}
+
+- **Bảng:** danh sách tải lỗi không còn giữ tổng số và các dòng đã chọn của lần tải trước. (`CHANGELOG.md`)
 
 ## Đã phát hành ở go/v0.4.3 {#da-phat-hanh-0-4-3}
 

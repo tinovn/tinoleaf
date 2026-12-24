@@ -18,9 +18,9 @@ Tinoleaf bổ sung khu quản trị cho ứng dụng [Laravel for Rust](https://
 - **Lệnh sinh mã mặc định từ chối:** `tinoleaf:install` và `make:tinoleaf-resource` không bao giờ ghi đè tệp đang có, tự loại bỏ các trường nhạy cảm và sinh policy trả `false` cho cả năm quyền cho đến khi bạn mở quyền.
 - **Đóng gói một tệp chạy duy nhất:** `tinoleaf-react` nhúng gói giao diện bằng `laravel::embed!("dist")`, không cần cài Node.js trên máy chủ chạy thật.
 
-## Ma trận hỗ trợ bản 0.4.3 {#ma-tran-ho-tro}
+## Ma trận hỗ trợ bản 0.4.4 {#ma-tran-ho-tro}
 
-| Thành phần | Hỗ trợ ở 0.4.3 | Mức kiểm chứng |
+| Thành phần | Hỗ trợ ở 0.4.4 | Mức kiểm chứng |
 | --- | --- | --- |
 | `laravel-rust` | `>= 0.5.0, < 0.6` | Kiểm thử trên `0.5.0` |
 | Rust | `>= 1.99` (edition 2024) | Ghim và kiểm thử trên `1.99.1` |
@@ -32,7 +32,7 @@ Tinoleaf bổ sung khu quản trị cho ứng dụng [Laravel for Rust](https://
 
 ## Bốn bước dựng panel {#bon-buoc-dung-panel}
 
-1. Thêm `tinoleaf` và `tinoleaf-react` từ kho GitHub công khai `https://github.com/tinovn/tinoleaf` ở thẻ `v0.4.3`.
+1. Thêm `tinoleaf` và `tinoleaf-react` từ kho GitHub công khai `https://github.com/tinovn/tinoleaf` ở thẻ `v0.4.4`.
 2. Đăng ký `TinoleafServiceProvider::<React>` trong `src/app.rs` và tạo khung panel bằng `cargo run -- tinoleaf:install`.
 3. Sinh resource từ model bằng `cargo run -- make:tinoleaf-resource Product --generate` rồi mở quyền trong `src/policies/`.
 4. Tạo tài khoản quản trị bằng `cargo run -- make:tinoleaf-user` và đăng nhập tại `/admin`.

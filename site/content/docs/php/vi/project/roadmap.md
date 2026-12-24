@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.4.3 (schema 1.24) và các hạng mục kế hoạch cho các bản tiếp theo.
+description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.4.4 (schema 1.24) và các hạng mục kế hoạch cho các bản tiếp theo.
 order: 132
 ---
 
-Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.4.3` (`v0.4.3`, `schema/v1` `1.24`, đồng bộ cùng Rust `v0.4.3` và Go `go/v0.4.3`) và kế hoạch cho giai đoạn tiếp theo.
+Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.4.4` (`v0.4.4`, `schema/v1` `1.24`, đồng bộ cùng Rust `v0.4.4` và Go `go/v0.4.4`) và kế hoạch cho giai đoạn tiếp theo.
+
+## Đã phát hành ở 0.4.4 {#da-phat-hanh-0-4-4}
+
+- **Bảng:** danh sách tải lỗi không còn giữ tổng số và các dòng đã chọn của lần tải trước. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.4.3 {#da-phat-hanh-0-4-3}
 

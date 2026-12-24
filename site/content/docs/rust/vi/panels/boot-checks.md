@@ -18,7 +18,7 @@ fn admin_panel_configuration_is_valid() {
 }
 ```
 
-| Hạng mục kiểm tra | Điều kiện bắt buộc ở `0.4.3` |
+| Hạng mục kiểm tra | Điều kiện bắt buộc ở `0.4.4` |
 | --- | --- |
 | Quyền `access` của panel | Bắt buộc gọi `.access(..)` (để trống sẽ dừng khởi động, không bao giờ mở mặc định) |
 | `id`, `path`, `brand_color`, `chrome_color`, `appearance`, `asset_prefix`, `login_hero` và `context_picker` | `id` đúng dạng slug; `path` có dạng `/admin` (chữ thường ASCII, số, `-`, `_`) và không nằm ở `/vendor` hoặc `/vendor/...`; `brand_color` và `chrome_color` (nếu đặt) là `#rrggbb`; không kết hợp `appearance.palette` với `brand_color` hoặc `chrome_color`; `asset_prefix` (nếu đặt) bắt đầu bằng `/`, không kết thúc bằng `/` và không chứa `//`, `\`, `?`, `#`, `"` hoặc khoảng trắng; không gọi đồng thời `.login_hero(..)` và `.login_scene()`; `login_hero.image_url` và `context_picker.endpoint` đúng luật URL tương đối gốc an toàn (`≤ 2048` ký tự); `login_hero.label` và `context_picker.label` dài `1..=40` ký tự, `login_hero.title` dài `1..=120` ký tự, `login_hero.text` dài `1..=240` ký tự (tiêu đề và mô tả được để rỗng); `login_footer` dài tối đa 200 ký tự |
