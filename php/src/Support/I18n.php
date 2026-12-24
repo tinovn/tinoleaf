@@ -53,6 +53,10 @@ final class I18n
             'Chế độ so với kỳ trước không hợp lệ hoặc chưa được bật.',
             'Period comparison is not valid or not enabled.',
         ],
+        'parent_trashed' => [
+            'Bản ghi chứa danh sách này đang nằm trong thùng rác. Hãy khôi phục bản ghi đó trước.',
+            'The record this list belongs to is in the trash. Restore it first.',
+        ],
         'force_delete_conflict' => [
             'Không xóa vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.',
             'Could not delete permanently: other data still refers to this record.',

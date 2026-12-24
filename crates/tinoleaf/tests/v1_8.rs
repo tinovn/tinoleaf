@@ -2074,3 +2074,90 @@ fn boot_checks_reject_every_invalid_visible_when_repeater_and_reorder_config() {
             .contains("does not match resource user")
     );
 }
+
+/// The children of a record in the trash are read, not written, until the record is restored.
+#[laravel::test(app = app)]
+async fn the_children_of_a_record_in_the_trash_are_not_written(app: Application) {
+    const IN_TRASH: &str = "Bản ghi chứa danh sách này đang nằm trong thùng rác. Hãy khôi phục bản ghi đó trước.";
+    let admin = user("admin").await;
+    let viewer = user("viewer").await;
+    let group = seed_group("Nhóm", 1, false, None).await;
+    let entry = seed_entry(&group, "Mục", 1, false, None).await;
+    let badge = create!(V18Badge {
+        name: "Mới".to_owned()
+    })
+    .await
+    .unwrap();
+    let base = format!("/v18/_relations/v18-groups/{}", group.id);
+    let child = format!("{base}/entries/_records/{}", entry.id);
+    let edit_page = format!("/v18/_schema?page=v18-groups/{}/edit", group.id);
+    let writes = [
+        ("POST", format!("{base}/entries/_records"), json!({ "name": "Thêm" })),
+        ("PATCH", child.clone(), json!({ "name": "Sửa" })),
+        ("DELETE", child.clone(), json!({})),
+        (
+            "POST",
+            format!("{base}/entries/_reorder"),
+            json!({ "keys": [entry.id.to_string()] }),
+        ),
+        (
+            "POST",
+            format!("{base}/badges/_attach"),
+            json!({ "id": badge.id.to_string() }),
+        ),
+        (
+            "POST",
+            format!("{base}/badges/_detach"),
+            json!({ "ids": [badge.id.to_string()] }),
+        ),
+        ("GET", format!("{base}/badges/_attach-options"), json!({})),
+    ];
+    let send = async |who: &User, method: &str, url: &str, body: &Value| {
+        let request = match method {
+            "POST" => app.post(url),
+            "PATCH" => app.patch(url),
+            "DELETE" => app.delete(url),
+            _ => app.get(url),
+        };
+        let request = request.header("accept", "application/json").acting_as(who);
+        if method == "GET" {
+            request.await
+        } else {
+            request.json(body.clone()).await
+        }
+    };
+
+    let offered = get(&app, &admin, &edit_page).await.assert_ok().json()["relations"].clone();
+    assert_eq!(offered[0]["can"]["create"], true);
+    assert_eq!(offered[1]["can"]["attach"], true);
+
+    let mut gone = group.clone();
+    update!(gone {
+        deleted_at: Timestamp::now()
+    })
+    .await
+    .unwrap();
+    for (method, url, body) in &writes {
+        // Who may not change the parent learns nothing about the trash.
+        send(&viewer, method, url, body).await.assert_status(403);
+        let refused = send(&admin, method, url, body).await;
+        refused.assert_status(409);
+        assert_schema("Error", &refused.json());
+        assert_eq!(refused.json()["message"], IN_TRASH, "{method} {url}");
+    }
+    let kept = V18Entry::query().get().await.unwrap();
+    assert_eq!(kept.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["Mục"]);
+    let page = get(&app, &admin, &edit_page).await.assert_ok().json();
+    assert_schema("Page", &page);
+    for relation in page["relations"].as_array().unwrap() {
+        for write in ["create", "attach", "detach"] {
+            assert_eq!(relation["can"][write], false, "{} {write}", relation["name"]);
+        }
+    }
+    get(&app, &admin, &format!("{base}/entries/_rows")).await.assert_ok();
+
+    update!(gone { deleted_at: None }).await.unwrap();
+    send(&admin, "PATCH", &child, &json!({ "name": "Sửa" }))
+        .await
+        .assert_ok();
+}

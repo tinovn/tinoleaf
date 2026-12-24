@@ -468,10 +468,12 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   }, [notify, queryClient, record, resource.slug, t.saved]);
 
   const listHref = pageHref(path, resource.slug);
+  // A record in the trash is read here, not edited: the server refuses the write until it is restored.
+  const locked = Boolean(record && page.page.trashed);
   const showCreateAnother = !record && Boolean(form.create_another) && Boolean(page.page.can.create);
 
   const runSubmit = async (mode: "default" | "another") => {
-    if (submitLockRef.current || hasPendingUploads || guard.isSaveBlocked) return;
+    if (locked || submitLockRef.current || hasPendingUploads || guard.isSaveBlocked) return;
     submitLockRef.current = true;
     setSaveMode(mode);
     try {
@@ -550,7 +552,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
       {t.delete}
     </Button>
   ) : undefined;
-  const customActions = (record ? (page.actions ?? []) : []).filter((a) => !a.link || linkActionUrl(a, a.url));
+  const customActions = (record && !locked ? (page.actions ?? []) : []).filter((a) => !a.link || linkActionUrl(a, a.url));
   const primaryAction = customActions.find((a) => a.color === "success");
   const secondaryCustomActions = customActions.filter((a) => a !== primaryAction);
   const renderCustomAction = (action: (typeof customActions)[number], allowPrimary: boolean) => {
@@ -738,7 +740,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
         onChange={(value) => state.setValue(field.name, value)}
         onBlur={() => state.blur(field.name)}
         error={state.errorOf(field.name)}
-        disabled={state.isDisabled(field.name)}
+        disabled={locked || state.isDisabled(field.name)}
         ids={idsOf(field.name)}
         ctx={ctx}
       />
@@ -814,7 +816,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
       >
         <div className="flex h-full flex-col">
           <div className={bodyPad}>{bodyContent}</div>
-          {section === last && footerSaveBar}
+          {section === last && !locked && footerSaveBar}
         </div>
       </Card>
     );
@@ -822,7 +824,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
 
   const sectionsLayout =
     indexedVisible.length === 0 ? (
-      <Card flush>{footerSaveBar}</Card>
+      !locked && <Card flush>{footerSaveBar}</Card>
     ) : formHasAside ? (
       <div className={hasSplit ? "grid grid-cols-(--cols-split) items-stretch gap-5" : "min-w-0"}>
         {main.length > 0 && (
@@ -861,7 +863,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   return (
     <FormUploadTrackerContext.Provider value={uploadTracker}>
       <FormHeader page={page} actions={headerActions} />
-      <TrashedBanner page={page} canRestore={record?.can.restore} onRestored={onActionCompleted} />
+      <TrashedBanner page={page} canRestore={record?.can.restore} onRestored={onActionCompleted} text={t.trashedFormText} />
       {hasTabs && (
         <PageTabs
           label={t.formTabsLabel}

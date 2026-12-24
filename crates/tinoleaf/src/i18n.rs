@@ -29,6 +29,7 @@ pub(crate) enum Text {
     PeriodMaxDays,
     CompareNotAllowed,
     ForceDeleteConflict,
+    ParentTrashed,
     TwoFactorCodeRequired,
     TwoFactorCodeWrong,
     TwoFactorExpired,
@@ -204,6 +205,10 @@ impl Text {
             (Self::ForceDeleteConflict, Locale::En) => {
                 "Could not delete permanently: other data still refers to this record."
             }
+            (Self::ParentTrashed, Locale::Vi) => {
+                "Bản ghi chứa danh sách này đang nằm trong thùng rác. Hãy khôi phục bản ghi đó trước."
+            }
+            (Self::ParentTrashed, Locale::En) => "The record this list belongs to is in the trash. Restore it first.",
             (Self::ReasonTooLong, Locale::Vi) => "Lý do dài tối đa 1.000 ký tự.",
             (Self::ReasonTooLong, Locale::En) => "The reason may have at most 1,000 characters.",
             (Self::ActionNoneAllowed, Locale::Vi) => "Không bản ghi nào đã chọn được chạy thao tác này.",

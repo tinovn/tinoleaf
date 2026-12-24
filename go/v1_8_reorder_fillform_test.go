@@ -11,9 +11,11 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
+	"go.laravel.com/webtest"
 
 	tinoleaf "github.com/tinovn/tinoleaf/go"
 	tinoschema "github.com/tinovn/tinoleaf/go/schema"
@@ -227,6 +229,7 @@ func TestV18RelationReorderHasManyBelongsToManyAndAuth(t *testing.T) {
 		Slug:        "v18-groups",
 		Label:       "nhóm",
 		PluralLabel: "Nhóm",
+		SoftDelete:  func(g *V18Group) **time.Time { return &g.DeletedAt },
 		Query:       func(context.Context, *User) *model.Builder[V18Group] { return model.Query[V18Group]() },
 		CanViewAny:  func(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin) },
 		CanView:     func(*V18Group) auth.Ability[User] { return func(context.Context, *User) error { return nil } },
@@ -337,6 +340,41 @@ func TestV18RelationReorderHasManyBelongsToManyAndAuth(t *testing.T) {
 	c.PostJSON("/admin/_logout", map[string]any{}).AssertStatus(204)
 	signIn(t, c, "noparent@example.vn", password)
 	c.PostJSON("/admin/_relations/v18-groups/"+gid+"/items/_reorder", map[string]any{"keys": []string{}}).AssertStatus(403)
+
+	// The children of a record in the trash are read, not written, until the record is restored. Who may not
+	// change the parent learns nothing about the trash.
+	if err := model.Update(c.Context(), &g1, db.Values{"deleted_at": time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	base := "/admin/_relations/v18-groups/" + gid
+	c.DeleteJSON(base+"/items/_records/"+k1, map[string]any{}).AssertStatus(403)
+	c.PostJSON("/admin/_logout", map[string]any{}).AssertStatus(204)
+	signIn(t, c, "admin@example.vn", password)
+	for name, res := range map[string]*webtest.Response{
+		"create":  c.PostJSON(base+"/items/_records", map[string]any{"title": "Thêm"}),
+		"update":  c.PatchJSON(base+"/items/_records/"+k1, map[string]any{"title": "Sửa"}),
+		"delete":  c.DeleteJSON(base+"/items/_records/"+k1, map[string]any{}),
+		"reorder": c.PostJSON(base+"/items/_reorder", map[string]any{"keys": []string{k1, k2, k3}}),
+		"attach":  c.PostJSON(base+"/tags/_attach", map[string]any{"id": "1"}),
+		"detach":  c.PostJSON(base+"/tags/_detach", map[string]any{"ids": []string{"1"}}),
+		"options": c.Get(base + "/tags/_attach-options"),
+	} {
+		res.AssertStatus(409)
+		assertSchema(t, "Error", res.Body)
+		if !strings.Contains(res.Body, "Hãy khôi phục bản ghi đó trước.") {
+			t.Errorf("%s: %s", name, res.Body)
+		}
+	}
+	pg = tinoschema.Page{}
+	_ = json.Unmarshal([]byte(c.Get("/admin/_schema?page=v18-groups/"+gid+"/edit").AssertOK().Body), &pg)
+	for _, rm := range pg.Relations {
+		if rm.Can.Create || rm.Can.Attach || rm.Can.Detach {
+			t.Errorf("relation %q of a record in the trash offers a write: %+v", rm.Name, rm.Can)
+		}
+	}
+	if got := rowKeysFromJSON(t, c.Get(base+"/items/_rows").AssertOK().Body); !slices.Equal(got, []string{k2, k1, k3}) {
+		t.Fatalf("children of a record in the trash = %v", got)
+	}
 }
 
 func TestV18ReorderBootChecks(t *testing.T) {

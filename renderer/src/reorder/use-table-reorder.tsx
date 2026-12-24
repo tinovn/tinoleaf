@@ -140,7 +140,7 @@ export function useTableReorder({
                     : isApiError(err, "network")
                       ? text.networkErrorText
                       : text.serverErrorText;
-          toast({ tone: "bad", title: text.reorderFailed, text: detail, duration: 0 });
+          toast({ tone: "bad", title: text.reorderFailed, text: (isApiError(err, "conflict") && err.detail) || detail, duration: 0 });
         })
         .finally(() => {
           inFlightRef.current = false;

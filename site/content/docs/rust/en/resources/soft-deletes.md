@@ -54,7 +54,8 @@ Table::new()
 | `GET _rows/{slug}` | Filters `deleted_at IS NULL` by default; unknown `trashed` values or using `trashed=with\|only` on a non-soft-delete resource returns `422` |
 | `_options` & `TableWidget` | Always exclude soft-deleted rows so trashed records cannot be picked in new relationships |
 | Trashed rows (`_can.trashed`) | Display a **Trashed** badge, hide **Edit** and **Delete**, and expose **Restore** and **Delete permanently** gated by `_can.restore` and `_can.force_delete` |
-| View & Edit pages (`page.trashed`) | Render a warning banner (`"This record is in the trash."`) at the top of the page with a **Restore** button when allowed |
+| View & Edit pages (`page.trashed`) | Render a warning banner (`"This record is in the trash."`) at the top of the page with a **Restore** button when allowed. The Edit page can only be read: its fields are locked and it has no save button |
+| Relations of a record in the trash | Read only. Adding, editing, deleting, sorting, attaching, or detaching a child answers `409` with a message to restore the parent first |
 | `DELETE _records/{slug}/{key}` | Soft-deletes active records behind a standard confirmation dialog; returns `404` if the record is already trashed |
 | `POST _action/{slug}/restore` & `bulk_restore` | Loads trashed records through `query(user)`, checks `can_restore` inside a single transaction, and clears `deleted_at` |
 | `POST _action/{slug}/force_delete` & `bulk_force_delete` | Loads only trashed records (a live record returns `404`), checks `can_force_delete`, requires typing the exact record name for single-row deletion, and removes rows permanently (`409 Conflict` on foreign-key restrictions, with nothing deleted) |

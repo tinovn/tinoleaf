@@ -1,6 +1,6 @@
 // TrashedBanner on ViewPage and FormPage: shown when `page.page.trashed === true`, includes a Restore button
 // only when the server grants restore permission, and calls POST `_action/{resource}/restore`.
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
@@ -105,6 +105,61 @@ describe("TrashedBanner on view and edit pages", () => {
     await user.click(screen.getByRole("button", { name: "Khôi phục" }));
     expect(await screen.findByText("Đã khôi phục sản phẩm")).toBeTruthy();
     expect(sent("POST", "_action/products/restore")[0]?.body).toEqual({ key: "15" });
+  });
+
+  it("shows the edit page of a record in the trash to read, and to edit once it is restored", async () => {
+    const user = userEvent.setup();
+    let trashed = true;
+    const basePage = structuredClone(fixture("page.shop-customer-relations")) as Page;
+    basePage.relations![0]!.can = { create: false, attach: false, detach: false };
+    basePage.actions = [{ type: "custom", name: "call", label: "Gọi khách" }];
+    const { sent } = renderPanel("/admin/customers/1/edit", [
+      ({ method, url }) => {
+        if (method === "POST" && url.pathname === "/admin/_action/customers/restore") {
+          trashed = false;
+          return json({ notification: { status: "success", title: "Đã khôi phục" } });
+        }
+        if (method !== "GET") return undefined;
+        if (url.pathname === "/admin/_schema" && url.searchParams.get("page") === "customers/1/edit")
+          return json({ ...basePage, page: { ...basePage.page, record_key: "1", trashed } });
+        if (url.pathname === "/admin/_records/customers/1")
+          return json({
+            key: "1",
+            data: { name: "Lan Nguyễn" },
+            can: { update: true, delete: false, ...(trashed && { restore: true, trashed }) },
+          });
+        if (url.pathname === "/admin/_relations/customers/1/orders/_rows")
+          return json({
+            data: [{ _key: "7", _can: { view: true, update: true, delete: true }, code: "DH-7", total: 1, status: "new" }],
+            page: 1,
+            per_page: 10,
+            total: 1,
+            last_page: 1,
+          });
+        return undefined;
+      },
+    ]);
+
+    const name = (await screen.findByLabelText(/Họ và tên/)) as HTMLInputElement;
+    expect(screen.getByText("Chỉ xem được. Khôi phục bản ghi rồi mới sửa được.")).toBeTruthy();
+    expect(name.value).toBe("Lan Nguyễn");
+    const form = name.closest("form")!;
+    for (const input of form.querySelectorAll<HTMLInputElement>("input, select, textarea")) expect(input.disabled).toBe(true);
+    for (const label of ["Lưu", "Hủy", "Gọi khách"]) expect(screen.queryByRole("button", { name: label })).toBeNull();
+    await screen.findByText("DH-7");
+    expect(screen.queryByRole("menuitem", { name: "Sửa" })).toBeNull();
+    const menu = within(screen.getByText("DH-7").closest("tr")!).queryByRole("button", { name: "Thao tác" });
+    if (menu) {
+      await user.click(menu);
+      for (const label of ["Sửa", "Xóa"]) expect(screen.queryByRole("menuitem", { name: label })).toBeNull();
+      await user.keyboard("{Escape}");
+    }
+
+    await user.click(screen.getByRole("button", { name: "Khôi phục" }));
+    expect(await screen.findByRole("button", { name: "Lưu" })).toBeTruthy();
+    expect((screen.getByLabelText(/Họ và tên/) as HTMLInputElement).disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "Gọi khách" })).toBeTruthy();
+    expect(sent("PATCH", "_records/customers/1")).toHaveLength(0);
   });
 
   it("does not render the banner when page.trashed is absent", async () => {

@@ -242,7 +242,7 @@ final class SchemaPageController
                 trashed: $loaded['trashed'],
             );
             $actions = self::resolvePageActions($panel, $user, $resourceClass, $loaded['record']);
-            $relations = self::resolvePageRelations($panel, $user, $resourceClass, $loaded['record'], $loaded['canUpdate'], true);
+            $relations = self::resolvePageRelations($panel, $user, $resourceClass, $loaded['record'], $loaded['canUpdate'] && ! $loaded['trashed'], true);
             $clusterNav = self::clusterNavForResource($panel, $user, $resourceClass::slug(), $navCache);
         } elseif (count($segments) === 3 && $segments[2] === 'edit') {
             // {slug}/{key}/edit: edit page; checks viewable first so unauthorized callers never learn key existence.
@@ -278,7 +278,7 @@ final class SchemaPageController
                 trashed: $loaded['trashed'],
             );
             $actions = self::resolvePageActions($panel, $user, $resourceClass, $loaded['record']);
-            $relations = self::resolvePageRelations($panel, $user, $resourceClass, $loaded['record'], $loaded['canUpdate'], false);
+            $relations = self::resolvePageRelations($panel, $user, $resourceClass, $loaded['record'], ! $loaded['trashed'], false);
             $clusterNav = self::clusterNavForResource($panel, $user, $resourceClass::slug(), $navCache);
         } else {
             return self::errorResponse(404, 'Not Found');

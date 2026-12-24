@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The relations of a record in the trash can no longer be written** (Rust, Go, PHP): adding, editing, deleting, sorting, attaching, or detaching a child answers `409` and asks to restore the record first. The panel no longer offers these buttons there.
+- **The edit page of a record in the trash can only be read** until the record is restored. Before, the form opened as usual and saving was refused.
+- **Documentation:** a text in the advanced filters has at most 200 characters, not 255 or 100.
+
 ## [0.4.2] - 2026-12-24
 
 Record pages with a header, key facts, and tabs, calmer tables on every screen, and more room for React components of the application (`schema/v1` `1.23`, additive).

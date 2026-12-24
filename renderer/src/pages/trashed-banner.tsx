@@ -19,9 +19,11 @@ export interface TrashedBannerProps {
   canRestore?: boolean;
   /** Optional callback after restore succeeds (for example refetching the edit form). */
   onRestored?: () => void;
+  /** What the trash means on this page. */
+  text?: string;
 }
 
-export function TrashedBanner({ page, canRestore, onRestored }: TrashedBannerProps) {
+export function TrashedBanner({ page, canRestore, onRestored, text }: TrashedBannerProps) {
   const t = useText();
   const api = useApi();
   const queryClient = useQueryClient();
@@ -74,6 +76,7 @@ export function TrashedBanner({ page, canRestore, onRestored }: TrashedBannerPro
     <Banner
       tone="warn"
       title={t.trashedBannerTitle}
+      text={text}
       className="mb-4"
       action={
         canRestore && resource && recordKey !== undefined ? (

@@ -695,7 +695,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
                 if !relation.child_can_view_any(user) {
                     continue;
                 }
-                let writes = can.update && (!on_view || relation.allow_on_view());
+                let writes = can.update && !can.trashed && (!on_view || relation.allow_on_view());
                 let rel_can = match relation.kind() {
                     RelationKind::HasMany => RelationCan {
                         create: writes && relation.form_spec().is_some() && relation.child_can_create(user),

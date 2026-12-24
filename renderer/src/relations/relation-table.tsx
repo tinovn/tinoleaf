@@ -180,7 +180,9 @@ export function RelationTable({
     (row: Row) => rowDisplayName(row, firstColumnName),
     [firstColumnName],
   );
-  const relationReorderable = relation.kind === "has_many" && Boolean(relation.table.reorderable);
+  // The rows of a record in the trash are only read, until it is restored.
+  const readOnly = Boolean(page.page.trashed);
+  const relationReorderable = !readOnly && relation.kind === "has_many" && Boolean(relation.table.reorderable);
   const reorderStatus = useMemo(
     () =>
       getTableReorderStatus({
@@ -229,8 +231,8 @@ export function RelationTable({
   );
 
   const hasViewAction = (relation.table.actions ?? []).some((a) => a.type === "view");
-  const hasEditAction = (relation.table.actions ?? []).some((a) => a.type === "edit");
-  const hasDeleteAction = (relation.table.actions ?? []).some((a) => a.type === "delete");
+  const hasEditAction = !readOnly && (relation.table.actions ?? []).some((a) => a.type === "edit");
+  const hasDeleteAction = !readOnly && (relation.table.actions ?? []).some((a) => a.type === "delete");
   const customLinkRowActions = useMemo(
     () => (relation.table.actions ?? []).filter(isCustomAction).filter((a) => Boolean(a.link)),
     [relation.table.actions],
@@ -291,7 +293,7 @@ export function RelationTable({
         toast({
           tone: "bad",
           title: isDetach ? t.relationDetachFailed : t.deleteFailed,
-          text,
+          text: (isApiError(err, "conflict") && err.detail) || text,
           duration: 0,
         });
       }

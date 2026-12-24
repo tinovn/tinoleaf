@@ -63,7 +63,8 @@ Table::make()
 | `GET _rows/{slug}` | Mặc định chỉ trả dòng có `deleted_at IS NULL`; giá trị `trashed` lạ hoặc gửi trên resource không dùng `SoftDeletes` trả `422` |
 | Ô chọn `_options` và `TableWidget` | Luôn loại trừ bản ghi đã xoá mềm để không chọn nhầm bản ghi trong thùng rác |
 | Dòng trong thùng rác (`_can.trashed`) | Hiện nhãn **Đã xoá**, ẩn nút **Sửa** / **Xoá** thường, chỉ hiện **Khôi phục** và **Xoá vĩnh viễn** theo `_can.restore` và `_can.force_delete` |
-| Trang Xem và trang Sửa (`page.trashed`) | Hiện cảnh báo vàng `"Bản ghi này đang nằm trong thùng rác."` đầu trang kèm nút **Khôi phục** khi có quyền |
+| Trang Xem và trang Sửa (`page.trashed`) | Hiện cảnh báo vàng `"Bản ghi này đang nằm trong thùng rác."` đầu trang kèm nút **Khôi phục** khi có quyền. Trang Sửa chỉ xem: các trường bị khóa, không có nút lưu |
+| Bảng quan hệ của bản ghi trong thùng rác | Chỉ xem. Thêm, sửa, xóa, sắp xếp, gắn hay gỡ bản ghi con trả `409` kèm câu báo khôi phục bản ghi cha trước |
 | `DELETE _records/{slug}/{key}` | Chuyển bản ghi chưa xoá vào thùng rác (`$record->delete()`); bản ghi đã ở sẵn trong thùng rác trả `404` |
 | `POST _action/{slug}/restore` và `bulk_restore` | Nạp bản ghi đang ở thùng rác qua `query($user)->onlyTrashed()`, kiểm `Policy::restore` trong transaction và gọi `$record->restore()` |
 | `POST _action/{slug}/force_delete` và `bulk_force_delete` | Chỉ nạp bản ghi trong thùng rác (bản ghi chưa xoá trả `404`), kiểm `Policy::forceDelete`, bắt gõ đúng tên bản ghi khi xoá đơn lẻ, gọi `$record->forceDelete()`; vướng khoá ngoại quay lui transaction và trả `409 Conflict` |

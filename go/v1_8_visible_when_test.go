@@ -41,12 +41,13 @@ type V18Item struct {
 func (V18Item) TableName() string { return "v18_items" }
 
 type V18Group struct {
-	ID        int64     `json:"id"`
-	Name      string    `json:"name"`
-	Position  int32     `json:"position"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Tags      []V18Tag  `json:"tags,omitzero" model:"belongs_to_many"`
+	ID        int64      `json:"id"`
+	Name      string     `json:"name"`
+	Position  int32      `json:"position"`
+	DeletedAt *time.Time `json:"deleted_at"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+	Tags      []V18Tag   `json:"tags,omitzero" model:"belongs_to_many"`
 }
 
 func (V18Group) TableName() string { return "v18_groups" }
@@ -98,6 +99,7 @@ func createV18Tables(ctx context.Context) error {
 		t.ID()
 		t.String("name")
 		t.Integer("position").Default(0)
+		t.SoftDeletes()
 		t.Timestamps()
 	}); err != nil {
 		return err

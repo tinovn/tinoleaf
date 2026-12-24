@@ -135,8 +135,13 @@ pub(crate) async fn run<R: Resource>(
     if !relation.child_can_view_any(&user) {
         return Err(forbidden());
     }
-    if !matches!(op, RelationOp::Rows(_) | RelationOp::Count) && !R::can_update(&user, &parent) {
-        return Err(forbidden());
+    if !matches!(op, RelationOp::Rows(_) | RelationOp::Count) {
+        if !R::can_update(&user, &parent) {
+            return Err(forbidden());
+        }
+        if trash::is_trashed::<R>(&parent) {
+            return Err(laravel::abort_with(409, Text::ParentTrashed.get(panel.locale)));
+        }
     }
     let (_, parent_key) = fields_and_key(&parent, <R::Model as Model>::META.key.name())?;
     relation.run(panel, user, &parent, &parent_key, op).await

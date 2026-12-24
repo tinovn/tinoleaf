@@ -219,6 +219,7 @@ export const vi = {
   trashedOnly: "Chỉ thùng rác",
   trashedBadge: "Đã xóa",
   trashedBannerTitle: "Bản ghi này đang nằm trong thùng rác.",
+  trashedFormText: "Chỉ xem được. Khôi phục bản ghi rồi mới sửa được.",
   restore: "Khôi phục",
   restoreSelected: "Khôi phục đã chọn",
   forceDelete: "Xóa vĩnh viễn",

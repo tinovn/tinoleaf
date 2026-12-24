@@ -213,6 +213,7 @@ export const en: Text = {
   trashedOnly: "Only trashed",
   trashedBadge: "Trashed",
   trashedBannerTitle: "This record is in the trash.",
+  trashedFormText: "It can only be read. Restore it to make changes.",
   restore: "Restore",
   restoreSelected: "Restore selected",
   forceDelete: "Delete permanently",
