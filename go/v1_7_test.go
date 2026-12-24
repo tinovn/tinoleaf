@@ -873,6 +873,26 @@ func TestV17BootChecks(t *testing.T) {
 			},
 			want: "Lines(5) must be between 2 and 4",
 		},
+		"text column min width 79": {
+			build: func() *tinoleaf.Panel[User] {
+				r := baseRes()
+				r.Table = func(p *bootItem) *tinoleaf.Table {
+					return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&p.Title).MinWidth(79))
+				}
+				return adminPanel().Resource(r)
+			},
+			want: "MinWidth(79) must be between 80 and 600",
+		},
+		"text column min width 601": {
+			build: func() *tinoleaf.Panel[User] {
+				r := baseRes()
+				r.Table = func(p *bootItem) *tinoleaf.Table {
+					return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&p.Title).MinWidth(601))
+				}
+				return adminPanel().Resource(r)
+			},
+			want: "MinWidth(601) must be between 80 and 600",
+		},
 		"table widget column limit out of range": {
 			build: func() *tinoleaf.Panel[User] {
 				r := baseRes()

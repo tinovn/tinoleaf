@@ -58,6 +58,8 @@ type columnDef struct {
 	hasLimit           bool
 	lines              int
 	hasLines           bool
+	minWidth           int
+	hasMinWidth        bool
 	url                *recordURLFunc
 	download           bool
 	external           linkScope

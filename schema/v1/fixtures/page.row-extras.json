@@ -103,7 +103,7 @@
         "type": "text",
         "name": "post_url",
         "label": "Bài viết",
-        "link": "external", "lines": 2
+        "link": "external", "lines": 2, "min_width": 320
       }
     ],
     "filters": [

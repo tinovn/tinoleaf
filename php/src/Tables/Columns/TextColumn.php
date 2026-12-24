@@ -27,6 +27,8 @@ final class TextColumn extends Column
 
     private ?int $lines = null;
 
+    private ?int $minWidth = null;
+
     private ?BelongsToSpec $relationship = null;
 
     private ?Closure $urlResolver = null;
@@ -100,6 +102,18 @@ final class TextColumn extends Column
     public function lines(int $lines): self
     {
         $this->lines = $lines;
+
+        return $this;
+    }
+
+    /**
+     * Keeps the text at least $pixels wide (80..600, checked at boot) in a table, without the image before it; the
+     * second line of description() gets the same room. For a column whose second line is longer than the text above it,
+     * such as an email address under a name. The cards of a phone ignore it.
+     */
+    public function minWidth(int $pixels): self
+    {
+        $this->minWidth = $pixels;
 
         return $this;
     }
@@ -228,6 +242,11 @@ final class TextColumn extends Column
         return $this->lines;
     }
 
+    public function getMinWidth(): ?int
+    {
+        return $this->minWidth;
+    }
+
     public function getRelationship(): ?BelongsToSpec
     {
         return $this->relationship;
@@ -344,6 +363,7 @@ final class TextColumn extends Column
                 : null),
             masked: $this->isMasked(),
             lines: $this->lines,
+            min_width: $this->minWidth,
         );
     }
 }

@@ -230,6 +230,7 @@ pub struct TextColumn<M> {
     copyable: bool,
     limit: Option<u16>,
     lines: Option<u8>,
+    min_width: Option<u16>,
     relation: Option<Relation>,
     url: Option<ErasedUrlResolver>,
     download: bool,
@@ -253,6 +254,7 @@ impl<M: Model> TextColumn<M> {
             copyable: false,
             limit: None,
             lines: None,
+            min_width: None,
             relation: None,
             url: None,
             download: false,
@@ -336,6 +338,15 @@ impl<M: Model> TextColumn<M> {
     #[must_use]
     pub fn lines(mut self, lines: u8) -> Self {
         self.lines = Some(lines);
+        self
+    }
+
+    /// Keeps the text at least `pixels` wide (`80..=600`) in a table, without the tile before it; the second line of
+    /// [`description`](Self::description) gets the same room. For a column whose second line is longer than the text
+    /// above it, such as an email address under a name. The cards of a phone ignore it.
+    #[must_use]
+    pub fn min_width(mut self, pixels: u16) -> Self {
+        self.min_width = Some(pixels);
         self
     }
 
@@ -457,6 +468,7 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             copyable: column.copyable,
             limit: column.limit,
             lines: column.lines,
+            min_width: column.min_width,
             link,
             editable,
             masked: column.mask.is_some(),

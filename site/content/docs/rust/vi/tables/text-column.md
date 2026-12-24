@@ -133,6 +133,14 @@ Cho cột phải đọc được cả nội dung, như nội dung chuyển kho�
 TextColumn::make(Payment::content).label("Nội dung").lines(2)
 ```
 
+### `min_width` {#min-width}
+
+Giữ phần chữ của cột rộng ít nhất chừng đó px (`80` tới `600`), không kể ô icon hay ảnh đứng trước. Dòng mô tả dài (`description`), như email dưới tên, không tự làm cột rộng ra: hãy khai bề rộng mà dòng đó cần. Thẻ của dòng ở điện thoại bỏ qua giá trị này. `Panel::check` dừng khởi động khi `.min_width(px)` ngoài khoảng này.
+
+```rust check="TextColumn,make,description,min_width"
+TextColumn::make(Member::name).description(Member::email).min_width(280)
+```
+
 ### `url` và `download` {#url}
 
 Biến giá trị ô thành thẻ `<a href>` thường đi thẳng qua trình duyệt (không qua router SPA, kể cả đường dẫn có `_` như `/admin/_files/...`). Thêm `.download()` để đặt thuộc tính `download` và biểu tượng tải xuống (`Panel::check` chặn gọi `.download()` mà không có `.url(..)`). Hoạt động thống nhất trên `_rows`, bảng quan hệ và `TableWidget` thông qua `Row._urls`; xuất CSV vẫn chỉ xuất văn bản thuần, không xuất URL.

@@ -149,6 +149,9 @@ pub enum ColumnKind {
         /// Wrap by words up to this many lines, 2 to 4; one line without it (`schema/v1` 1.23).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lines: Option<u8>,
+        /// At least this many pixels wide, 80 to 600 (`schema/v1` 1.24).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min_width: Option<u16>,
         /// Render the cell as a plain `<a href>` link bypassing the SPA router using `Row._urls[name]`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         link: Option<TextLink>,

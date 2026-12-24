@@ -1,5 +1,6 @@
 // Schema column → tino-ui DataTable column. Columns of an unknown type are left out (http-contract.md §1); the
 // list page reports them with UnsupportedNode.
+import type { CSSProperties } from "react";
 import { cx, IconTile, type Column as TableColumn } from "../../tino-ui";
 import { isDuoIconName } from "../../actions/run-custom-action";
 import { isKnownColumn, type Color, type Column, type Row, type TextColumn, type UnknownNode } from "../../schema";
@@ -139,6 +140,16 @@ function withNaturalWidth(
   return naturalWidthCell;
 }
 
+/** `cell` with its text at least `pixels` wide in a table; the second line below fills the same width. */
+function withMinWidth(cell: TableColumn<Row>["cell"], pixels: number): TableColumn<Row>["cell"] {
+  const minWidthCell = (row: Row) => (
+    <span className="block md:min-w-(--column-min-width)" style={{ "--column-min-width": `${pixels}px` } as CSSProperties}>
+      {cell(row)}
+    </span>
+  );
+  return minWidthCell;
+}
+
 // The first column names the row: one style whether or not it has a second line, a link, digits, or a month. The design
 // system does this only for plain text and cells with a second line. A choice shown as plain words counts as text; colored
 // labels and switches keep their own look.
@@ -193,6 +204,7 @@ export function tableColumns(
         !isFirst && !column.lines ? "md:before:max-w-28" : tableColumn.lead ? "md:before:max-w-48" : "md:before:max-w-60",
       );
     }
+    if (column.type === "text" && column.min_width) tableColumn.cell = withMinWidth(tableColumn.cell, column.min_width);
     if (!isFirst) tableColumn.cell = withEmptyMark(column, tableColumn, ctx);
     else if (namesTheRow(column)) tableColumn.cell = asRowName(tableColumn.cell);
     known.push(tableColumn);

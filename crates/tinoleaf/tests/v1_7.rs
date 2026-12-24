@@ -1296,6 +1296,33 @@ fn text_columns_take_two_to_four_lines() {
 }
 
 #[test]
+fn text_columns_take_a_minimum_width_of_80_to_600_pixels() {
+    let check = |pixels| {
+        Panel::<BootUser>::make("check")
+            .access(|_| true)
+            .resource::<WidthParent>()
+            .widget(
+                TableWidget::<WidthParent>::latest("w", 5)
+                    .column(TextColumn::make(CheckParent::title).min_width(pixels)),
+            )
+            .check()
+    };
+    boot_resource!(
+        WidthParent,
+        CheckParent,
+        "p",
+        |t: Table<CheckParent>| t.column(TextColumn::make(CheckParent::title).min_width(280)),
+        |f: Form<CheckParent>| f.field(TextInput::make(CheckParent::title)),
+        Vec::new
+    );
+    for pixels in [80, 600] {
+        assert!(check(pixels).is_ok());
+    }
+    assert_boot_err(check(79), "min_width(79) must be between 80 and 600");
+    assert_boot_err(check(601), "min_width(601) must be between 80 and 600");
+}
+
+#[test]
 fn boot_rejects_invalid_select_filter_default() {
     boot_resource!(
         BadFilterDefault,

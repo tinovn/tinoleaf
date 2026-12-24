@@ -992,6 +992,12 @@
           "maximum": 4,
           "description": "From the md breakpoint up, wrap by words up to this many lines, then an ellipsis; the full text appears on hover, tap, and keyboard focus (schema/v1 1.23). Omitted: one line."
         },
+        "min_width": {
+          "type": "integer",
+          "minimum": 80,
+          "maximum": 600,
+          "description": "From the md breakpoint up, the text of this column is at least this many pixels wide, its second line too (schema/v1 1.24). Omitted: the width follows the text."
+        },
         "link": {
           "enum": [
             "page",

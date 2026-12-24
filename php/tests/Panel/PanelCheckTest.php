@@ -340,6 +340,14 @@ final class PanelCheckTest extends TestCase
                 static fn () => $checkProduct(static fn (Table $t): Table => $t->column(new SchemaTextColumn(name: 'name', label: 'Tên', lines: 1))),
                 'lines(1) must be between 2 and 4',
             ],
+            'column min width out of range' => [
+                static fn () => $checkProduct(static fn (Table $t): Table => $t->column(TextColumn::make('name')->minWidth(601))),
+                'minWidth(601) must be between 80 and 600',
+            ],
+            'schema text column min width 79' => [
+                static fn () => $checkProduct(static fn (Table $t): Table => $t->column(new SchemaTextColumn(name: 'name', label: 'Tên', min_width: 79))),
+                'min_width(79) must be between 80 and 600',
+            ],
             'column download without url' => [
                 static fn () => $checkProduct(static fn (Table $t): Table => $t->column(TextColumn::make('name')->download())),
                 'sets download() without url(..)',

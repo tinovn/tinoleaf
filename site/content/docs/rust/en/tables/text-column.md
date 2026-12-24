@@ -133,6 +133,14 @@ For a column that must be read in full, such as the content of a bank transfer: 
 TextColumn::make(Payment::content).label("Content").lines(2)
 ```
 
+### `min_width` {#min-width}
+
+Keeps the text at least that many pixels wide in a table (`80` to `600`), without the tile or image before it. A long `description`, such as an email address under a name, does not widen its column by itself: give the column the width that line needs. The cards of a phone ignore it. `Panel::check` refuses `.min_width(px)` outside this range.
+
+```rust check="TextColumn,make,description,min_width"
+TextColumn::make(Member::name).description(Member::email).min_width(280)
+```
+
 ### `url` and `download` {#url}
 
 Turns each cell into a plain browser `<a href>` link that bypasses the SPA router (including paths with `_` segments such as `/admin/_files/...`). Chain `.download()` to add the `download` attribute and download icon (`Panel::check` refuses `.download()` without `.url(..)`). Works uniformly across `_rows`, relation managers, and `TableWidget` via `Row._urls`; CSV exports continue to output plain cell text without URLs.

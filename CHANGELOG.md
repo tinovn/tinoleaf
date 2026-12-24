@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`TextColumn::min_width(px)`** (Rust, Go `MinWidth`, PHP `minWidth`): keeps a text column at least 80 to 600 px wide in a table (`schema/v1` `1.24`). The second line gets the same room, so a long email address under a name is no longer cut while other columns have space.
+
 ### Fixed
 
 - **The relations of a record in the trash can no longer be written** (Rust, Go, PHP): adding, editing, deleting, sorting, attaching, or detaching a child answers `409` and asks to restore the record first. The panel no longer offers these buttons there.

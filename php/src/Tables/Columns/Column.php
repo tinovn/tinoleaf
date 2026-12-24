@@ -148,6 +148,11 @@ abstract class Column
         return null;
     }
 
+    public function getMinWidth(): ?int
+    {
+        return null;
+    }
+
     public function isEditable(): bool
     {
         return $this->editable;
