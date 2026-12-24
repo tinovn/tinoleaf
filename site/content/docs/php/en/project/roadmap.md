@@ -1,11 +1,16 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Full feature scope of Tinoleaf PHP 0.4.2 (schema 1.23) and planned follow-up work.
+description: Full feature scope of Tinoleaf PHP 0.4.3 (schema 1.24) and planned follow-up work.
 order: 132
 ---
 
-This page summarizes what shipped in Tinoleaf PHP `0.4.2` (`v0.4.2`, `schema/v1` `1.23`, aligned with Rust `v0.4.2` and Go `go/v0.4.2`) alongside planned next steps.
+This page summarizes what shipped in Tinoleaf PHP `0.4.3` (`v0.4.3`, `schema/v1` `1.24`, aligned with Rust `v0.4.3` and Go `go/v0.4.3`) alongside planned next steps.
+
+## Shipped in 0.4.3 {#shipped-in-0-4-3}
+
+- **Tables:** `TextColumn::minWidth(px)` keeps room for the second line under a name. (`CHANGELOG.md`)
+- **Trash:** a record in the trash can only be read until it is restored: its form, its relations, and the actions that run. Schema `v1.24`. (`CHANGELOG.md`)
 
 ## Shipped in 0.4.2 {#shipped-in-0-4-2}
 

@@ -25,10 +25,10 @@ Try the live Shop demos before installing: both the Rust and Go servers emit ide
 
 ## Add the crates {#add-tinoleaf}
 
-The source repository `https://github.com/tinovn/tinoleaf` is public under the MIT license. Add `tinoleaf` and `tinoleaf-react` at tag `v0.4.2`:
+The source repository `https://github.com/tinovn/tinoleaf` is public under the MIT license. Add `tinoleaf` and `tinoleaf-react` at tag `v0.4.3`:
 
 ```sh
-cargo add --git https://github.com/tinovn/tinoleaf --tag v0.4.2 tinoleaf tinoleaf-react
+cargo add --git https://github.com/tinovn/tinoleaf --tag v0.4.3 tinoleaf tinoleaf-react
 ```
 
 `tinoleaf` contains the typed builders, HTTP endpoints, dialect-aware Vietnamese accent folding, and console generators. `tinoleaf-react` embeds the prebuilt React bundle into your binary via `laravel::embed!("dist")`. Keep both crates on the exact same tag—`TinoleafServiceProvider` checks `SCHEMA_VERSION` at compile time.
@@ -88,7 +88,7 @@ When enabling database notifications (`.database_notifications()`), two-step sig
 ## Troubleshooting startup checks {#troubleshooting}
 
 - **Boot error from `Panel::check`:** Tinoleaf validates every panel at startup and prints a fix-it message naming the exact problem (missing `.access(..)`, duplicate resource slug or model, a relationship pointing to a model with no registered resource, or `CACHE_STORE=discard`).
-- **Compile error on `SCHEMA_VERSION`:** `tinoleaf` and `tinoleaf-react` point to different commits or tags. Set both dependencies to `tag = "v0.4.2"` and run `cargo update -p tinoleaf -p tinoleaf-react`.
+- **Compile error on `SCHEMA_VERSION`:** `tinoleaf` and `tinoleaf-react` point to different commits or tags. Set both dependencies to `tag = "v0.4.3"` and run `cargo update -p tinoleaf -p tinoleaf-react`.
 
 :::cards
 - getting-started/quickstart | Quickstart | Generate and customize your first `ProductResource`.
