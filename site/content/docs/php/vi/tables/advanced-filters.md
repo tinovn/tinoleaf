@@ -65,7 +65,7 @@ Trình duyệt chỉ gửi tên toán tử và số ngày. Máy chủ tính "hô
 
 - **Không bao giờ nới lỏng `Resource::query($user)`:** toàn bộ các dòng `rules` luôn được bọc trong một nhóm ngoặc kín qua `RecordScope::narrow($query, fn (Builder $group) => ...)` đặt sau `Resource::query($user)` và điều kiện thùng rác `SoftDeletes`. Chế độ `match: "any"` (`OR`) không bao giờ trả về bản ghi ngoài phạm vi hoặc bản ghi đã xoá mềm.
 - **Chặn cột nhạy cảm và kiểm quyền `belongsTo`:** `Panel::check()` dừng khởi động nếu khai báo cột nhạy cảm (`password`, `remember_token`, `two_factor_*`, ...) hoặc trùng tên; trường `belongsTo` tự ẩn khỏi `_schema` và từ chối `422` khi người dùng không qua được `Policy::viewAny` của resource đích.
-- **Giới hạn tài nguyên:** tham số `rules` tối đa `2048` byte, `1..10` điều kiện, chuỗi chữ tối đa `255` ký tự (`contains` tối đa `100` ký tự); áp dụng đồng nhất trên `GET _rows/{resource}` và `GET _export/{resource}`.
+- **Giới hạn tài nguyên:** tham số `rules` tối đa `2048` byte, `1..10` điều kiện, chuỗi chữ tối đa `200` ký tự; áp dụng đồng nhất trên `GET _rows/{resource}` và `GET _export/{resource}`.
 
 :::cards
 - tables/date-range-filter | DateRangeFilter | Lọc khoảng ngày từ–đến có mốc chọn nhanh và quy đổi múi giờ panel.

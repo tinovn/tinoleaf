@@ -76,7 +76,7 @@ FilterField::text(Payment::content)
 
 - **Never widens `Resource::query(user)`:** all `rules` are wrapped in one parenthesized group `AND (rule_1 OR rule_2 ...)` applied after `R::query(user)` and soft-delete `deleted_at` clauses. `match: "any"` (`OR`) can never leak out-of-scope or trashed rows.
 - **Sensitive-column blocklist and `belongs_to` policy checks:** `Panel::check` fails startup on sensitive fields (`password`, `remember_token`, `two_factor_*`, ...) or duplicate field names; `belongs_to` fields are omitted from `_schema` and rejected with `422` when `!TargetResource::can_view_any(user)`.
-- **Resource limits:** `rules` is capped at `2048` bytes and `1..=10` rules, with string values up to `255` characters (`contains` up to `100` characters); enforced identically on `GET _rows/{resource}` and `GET _export/{resource}`.
+- **Resource limits:** `rules` is capped at `2048` bytes and `1..=10` rules, with string values up to `200` characters; enforced identically on `GET _rows/{resource}` and `GET _export/{resource}`.
 
 :::cards
 - tables/date-range-filter | DateRangeFilter | Inclusive from..to date range filter with quick presets and panel-timezone boundaries.

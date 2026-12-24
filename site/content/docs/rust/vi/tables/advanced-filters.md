@@ -76,7 +76,7 @@ FilterField::text(Payment::content)
 
 - **Không bao giờ nới lỏng phạm vi `Resource::query(user)`:** toàn bộ các dòng `rules` luôn được gom vào một nhóm ngoặc riêng `AND (rule_1 OR rule_2 ...)` đặt sau `R::query(user)` và điều kiện thùng rác `deleted_at`. Chế độ `match: "any"` (`hoặc`) tuyệt đối không lôi bản ghi ngoài chi nhánh hoặc bản ghi đã xoá mềm ra màn hình.
 - **Chặn cột nhạy cảm và kiểm quyền `belongs_to`:** `Panel::check` dừng khởi động nếu khai báo cột nhạy cảm (`password`, `remember_token`, `two_factor_*`, ...) hoặc trùng tên trường; trường `belongs_to` bị ẩn khỏi `_schema` và từ chối `422` nếu `!TargetResource::can_view_any(user)`.
-- **Giới hạn tài nguyên:** tham số `rules` tối đa `2048` byte, `1..=10` điều kiện, chuỗi chữ tối đa `255` ký tự (`contains` tối đa `100` ký tự); áp dụng đồng nhất trên cả `GET _rows/{resource}` và `GET _export/{resource}`.
+- **Giới hạn tài nguyên:** tham số `rules` tối đa `2048` byte, `1..=10` điều kiện, chuỗi chữ tối đa `200` ký tự; áp dụng đồng nhất trên cả `GET _rows/{resource}` và `GET _export/{resource}`.
 
 :::cards
 - tables/date-range-filter | DateRangeFilter | Lọc khoảng ngày từ–đến có mốc chọn nhanh và quy đổi múi giờ panel.
