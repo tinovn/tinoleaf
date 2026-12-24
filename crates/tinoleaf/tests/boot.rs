@@ -2,36 +2,21 @@
 
 mod common;
 
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 use common::{EditProduct, NewProduct, Product, ProductResource, TestRenderer, User, panel};
 use laravel::db::Builder;
 use laravel::foundation::ApplicationBuilder;
 use tinoleaf::TinoleafServiceProvider;
 use tinoleaf::prelude::*;
 
-/// An app this test boots gets a SQLite database in a folder of its own: on the shared test database its boot
-/// would wait for the write lock of the other tests' open transactions, and time out. Returns the folder to
-/// remove afterwards (the framework names the file itself, per test process).
-fn own_database(builder: ApplicationBuilder) -> (ApplicationBuilder, PathBuf) {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "boot-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir_all(&dir).expect("a folder for the test database");
-    let url = format!("sqlite://{}/boot.sqlite?mode=rwc", dir.display());
-    let builder = builder.with_envs([("DB_CONNECTION", "sqlite".to_owned()), ("DATABASE_URL", url)]);
-    (builder, dir)
+/// An app this test boots gets a SQLite database of its own, in memory: on the shared test database its boot would wait
+/// for the write lock of the other tests' open transactions, and a file on a busy disk may take longer than the 5 seconds
+/// that the framework waits for a connection in tests.
+fn own_database(builder: ApplicationBuilder) -> ApplicationBuilder {
+    builder.with_envs([("DB_CONNECTION", "sqlite"), ("DATABASE_URL", "sqlite::memory:")])
 }
 
 async fn boot(builder: ApplicationBuilder) -> laravel::Result<()> {
-    let (builder, dir) = own_database(builder);
-    let booted = builder.create().boot().await.map(drop);
-    let _ = std::fs::remove_dir_all(&dir);
-    booted
+    own_database(builder).create().boot().await.map(drop)
 }
 
 async fn boot_error(provider: TinoleafServiceProvider<TestRenderer>) -> String {
