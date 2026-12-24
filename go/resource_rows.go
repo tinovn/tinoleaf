@@ -522,7 +522,10 @@ func (c *compiledResource[M, U]) listQuery(r *web.Request, p *Panel[U], user *U,
 	if relSortCol != nil {
 		target := p.resourceOf(relSortCol.relation.target.Type)
 		nullFlag, titleSub := target.scopedSortSubqueries(r, user, relSortCol.relation.title, qualified(relSortCol.source))
-		builder = builder.OrderBySub(nullFlag)
+		// PostgreSQL puts NULL last in ascending order, the other databases in descending order: no need to look twice.
+		if postgres := db.From(r).Dialect() == db.Postgres; postgres == (direction == db.Desc) {
+			builder = builder.OrderBySub(nullFlag)
+		}
 		if direction == db.Desc {
 			builder = builder.OrderBySubDesc(titleSub)
 		} else {

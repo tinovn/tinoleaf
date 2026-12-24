@@ -407,21 +407,24 @@ final class ListQueryBuilder
         $targetBase = $targetLive->reorder()->select($selectCols)->toBase();
         $outerFk = $model->qualifyColumn($relColumn->column());
 
-        $nullFlagSub = $query->getQuery()->newQuery()
-            ->fromSub(clone $targetBase, '_tl_rel')
-            ->selectRaw('case when count(*) = 0 then 1 else 0 end')
-            ->whereColumn('_tl_rel.'.$targetPk, '=', $outerFk)
-            ->whereNotNull('_tl_rel.'.$titleCol);
-
         $titleSub = $query->getQuery()->newQuery()
             ->fromSub($targetBase, '_tl_rel')
             ->select('_tl_rel.'.$titleCol)
             ->whereColumn('_tl_rel.'.$targetPk, '=', $outerFk)
             ->limit(1);
 
-        $query->orderBy($nullFlagSub, 'asc')
-            ->orderBy($titleSub, $direction)
-            ->orderBy($model->qualifyColumn($keyColumn), 'asc');
+        // Rows without a title come last, without looking the title up twice: PostgreSQL has them last in ascending order
+        // and takes `nulls last`, the other databases have them last in descending order.
+        $postgres = $model->getConnection()->getDriverName() === 'pgsql';
+        if (! $postgres && $direction === 'asc') {
+            $query->orderByRaw("({$titleSub->toSql()}) is null", $titleSub->getBindings());
+        }
+        if ($postgres && $direction === 'desc') {
+            $query->orderByRaw("({$titleSub->toSql()}) desc nulls last", $titleSub->getBindings());
+        } else {
+            $query->orderBy($titleSub, $direction);
+        }
+        $query->orderBy($model->qualifyColumn($keyColumn), 'asc');
     }
 
     /**

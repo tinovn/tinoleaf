@@ -8,7 +8,7 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::db::{Condition, Expr, col, expr, table};
+use laravel::db::{Builder, Condition, Expr, col, expr, sub, table};
 use laravel::model::{AnyRelation, IntoKeys, JoinItem, ManyToMany, Model};
 
 use crate::column::Relation;
@@ -228,15 +228,35 @@ impl Relation {
         Ok(Some(col(qualified(main_table, self.foreign_key)).is_in(ids_sub)))
     }
 
-    /// Correlated scalar subquery expression reading `_tl_rel.<title>` for `main_table.<foreign_key>`
-    /// strictly within `TargetResource::query(user)` (and excluding soft-deleted target rows).
-    /// Returns `None` when `!TargetResource::can_view_any(user)`.
-    pub(crate) fn order_expr<U: Send + Sync + 'static>(
+    /// `builder` joined once to the titles inside `TargetResource::query(user)`, and the title to order by. Falls back
+    /// to [`Self::order_expr`] when the join could repeat a row. `None` when `!TargetResource::can_view_any(user)`.
+    pub(crate) fn join_title<M: Model, U: Send + Sync + 'static>(
         &self,
         panel: &Panel<U>,
         user: &U,
-        main_table: &str,
-    ) -> Option<Expr> {
+        builder: Builder<M>,
+    ) -> laravel::Result<(Builder<M>, Option<Expr>)> {
+        let main_table = M::META.table;
+        let Some(related) = panel.resources().find(|resource| resource.model().0 == self.model) else {
+            return Ok((builder, None));
+        };
+        if !related.can_view_any(user) {
+            return Ok((builder, None));
+        }
+        let Some(titles) = related.scoped_titles(user, self.title)? else {
+            return Ok((builder, self.order_expr(panel, user, main_table)));
+        };
+        let on = col("_tl_sort._tl_key").eq(col(qualified(main_table, self.foreign_key)));
+        Ok((
+            builder.left_join(sub(titles, "_tl_sort"), on),
+            Some(col("_tl_sort._tl_title")),
+        ))
+    }
+
+    /// Correlated scalar subquery expression reading `_tl_rel.<title>` for `main_table.<foreign_key>`
+    /// strictly within `TargetResource::query(user)` (and excluding soft-deleted target rows).
+    /// Returns `None` when `!TargetResource::can_view_any(user)`.
+    fn order_expr<U: Send + Sync + 'static>(&self, panel: &Panel<U>, user: &U, main_table: &str) -> Option<Expr> {
         let related = panel.resources().find(|resource| resource.model().0 == self.model)?;
         if !related.can_view_any(user) {
             return None;

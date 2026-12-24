@@ -9,6 +9,7 @@ use laravel::db::{self, Builder, FromRow, Row as DbRow, Selection, col};
 use laravel::http::{Json, Request};
 use laravel::model::Model;
 use laravel::numeric::Decimal;
+use laravel::pagination::Paginator;
 use laravel::routing::Params;
 use laravel::validation::invalid;
 use serde_json::{Map, Number, Value};
@@ -117,15 +118,8 @@ async fn rows_of_inner<R: Resource>(
     builder: Builder<R::Model>,
 ) -> laravel::Result<Value> {
     let builder = filtered::<R>(panel, user, &query, &table, builder)?;
-    let summary_builder = builder.clone();
-    let page = builder
-        .paginate(page_size(query.per_page, table.schema.per_page))
-        .await?;
-    let summaries = if page.total() > 0 {
-        compute_summaries::<R>(&summary_builder, &table.columns, page.items().first()).await?
-    } else {
-        BTreeMap::new()
-    };
+    let per_page = page_size(query.per_page, table.schema.per_page);
+    let (page, summaries) = page_with_summaries::<R>(&builder, per_page, &table.columns).await?;
     let rows = project_inner::<R>(
         panel,
         user,
@@ -241,19 +235,40 @@ fn decode_summary_number(row: &DbRow, idx: usize) -> laravel::Result<Option<Numb
     Ok(opt.and_then(f64_to_json_number))
 }
 
+/// The page of `builder` the request asks for, and the totals of every row it matches, read side by side. Inside a
+/// transaction, or with a single connection, the second waits for the first.
+pub(crate) async fn page_with_summaries<R: Resource>(
+    builder: &Builder<R::Model>,
+    per_page: u64,
+    columns: &[ColumnSpec],
+) -> laravel::Result<(Paginator<R::Model>, BTreeMap<String, ColumnSummaryValue>)> {
+    let (page, summaries) = tokio::join!(
+        builder.paginate(per_page).into_future(),
+        compute_summaries::<R>(builder, columns)
+    );
+    let (page, mut summaries) = (page?, summaries?);
+    if page.total() == 0 {
+        summaries.clear();
+    }
+    // A column the model does not serialize has no total either.
+    if let Some(model) = page.items().first().filter(|_| !summaries.is_empty()) {
+        let (fields, _) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
+        summaries.retain(|name, _| {
+            let column = columns.iter().find(|column| column.schema.name == *name);
+            column.is_some_and(|column| fields.contains_key(column.source))
+        });
+    }
+    Ok((page, summaries))
+}
+
 /// Computes `Rows.summaries` in a single bound aggregate SQL query over `builder` (before pagination,
 /// stripped of `ORDER BY`). Only server-declared, non-sensitive numeric/money columns are aggregated.
-pub(crate) async fn compute_summaries<R: Resource>(
+async fn compute_summaries<R: Resource>(
     builder: &Builder<R::Model>,
     columns: &[ColumnSpec],
-    sample_model: Option<&R::Model>,
 ) -> laravel::Result<BTreeMap<String, ColumnSummaryValue>> {
     let key_name = <R::Model as Model>::META.key.name();
     let is_user_model = TypeId::of::<R::Model>() == TypeId::of::<R::User>();
-    let sample_fields = match sample_model {
-        Some(model) => Some(fields_and_key(model, key_name)?.0),
-        None => None,
-    };
 
     let mut slots: Vec<(&str, SummaryKind)> = Vec::new();
     let mut selections: Vec<Selection> = Vec::new();
@@ -273,11 +288,6 @@ pub(crate) async fn compute_summaries<R: Resource>(
             continue;
         }
         if sensitive_fields::reason(column.source, false, column.source == key_name, is_user_model).is_some() {
-            continue;
-        }
-        if let Some(fields) = &sample_fields
-            && !fields.contains_key(column.source)
-        {
             continue;
         }
         for &kind in summaries {
@@ -550,19 +560,17 @@ pub(crate) fn filtered<R: Resource>(
             }
         }
         SortTarget::Relation(relation) => {
-            if let Some(sub_expr) = relation.order_expr(panel, user, model_table) {
-                let null_last = laravel::db::expr(sub_expr.clone().is_null()).asc();
-                let by_title = match direction {
-                    SortDirection::Asc => sub_expr.asc(),
-                    SortDirection::Desc => sub_expr.desc(),
-                };
-                builder = builder
-                    .order_by(null_last)
-                    .order_by(by_title)
-                    .order_by(column(key).asc());
-            } else {
-                builder = builder.order_by(column(key).desc());
-            }
+            let (joined, title) = relation.join_title(panel, user, builder)?;
+            builder = match title {
+                Some(title) => joined
+                    .order_by(db::expr(title.clone().is_null()).asc())
+                    .order_by(match direction {
+                        SortDirection::Asc => title.asc(),
+                        SortDirection::Desc => title.desc(),
+                    })
+                    .order_by(column(key).asc()),
+                None => joined.order_by(column(key).desc()),
+            };
         }
     }
     Ok(builder)

@@ -11,7 +11,7 @@
 mod common;
 
 use common::{NameInput, User, assert_schema, user};
-use laravel::db::Builder;
+use laravel::db::{self, Builder, col};
 use laravel::model::{Column, create, model, update};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -49,7 +49,7 @@ pub struct RelOrder {
 }
 
 fn allow_panel(u: &User) -> bool {
-    matches!(u.role.as_str(), "admin" | "branch_a" | "warehouse")
+    matches!(u.role.as_str(), "admin" | "branch_a" | "warehouse" | "seller")
 }
 
 struct RelCustomerResource;
@@ -88,11 +88,16 @@ impl Resource for RelCustomerResource {
     fn query(u: &User) -> Builder<RelCustomer> {
         match u.role.as_str() {
             "branch_a" => RelCustomer::query().filter(RelCustomer::branch.eq("A")),
+            // Once per order: a query that joins may repeat a record.
+            "seller" => RelCustomer::query().join(
+                db::sub(db::table("rel_orders").select(["customer_id as buyer"]), "bought"),
+                col("bought.buyer").eq(col("rel_customers.id")),
+            ),
             _ => RelCustomer::query(),
         }
     }
     fn can_view_any(u: &User) -> bool {
-        matches!(u.role.as_str(), "admin" | "branch_a")
+        matches!(u.role.as_str(), "admin" | "branch_a" | "seller")
     }
     fn can_view(u: &User, _record: &RelCustomer) -> bool {
         Self::can_view_any(u)
@@ -520,6 +525,33 @@ async fn security_out_of_scope_and_trashed_related_records_never_match_search_an
 
     let desc = get_json(&app, &branch_a, "/admin/_rows/rel-orders?sort=customer.name&dir=desc").await;
     assert_eq!(row_codes(&desc), ["DH-YEN", "DH-AN", "DH-B", "DH-TRASH", "DH-NULL"]);
+}
+
+#[laravel::test(app = rel_app)]
+async fn sorting_by_a_related_name_lists_each_row_once_even_when_the_related_query_repeats_records(app: Application) {
+    let seller = user("seller").await;
+    let an = make_customer("An", "A", false).await;
+    let yen = make_customer("Yến", "A", false).await;
+    make_order("DH-1", Some(&yen), None, 1).await;
+    make_order("DH-2", Some(&an), None, 1).await;
+    make_order("DH-3", Some(&an), None, 1).await;
+    make_order("DH-4", None, None, 1).await;
+
+    for (dir, codes) in [
+        ("asc", ["DH-2", "DH-3", "DH-1", "DH-4"]),
+        ("desc", ["DH-1", "DH-2", "DH-3", "DH-4"]),
+    ] {
+        let rows = get_json(
+            &app,
+            &seller,
+            &format!("/admin/_rows/rel-orders?sort=customer.name&dir={dir}"),
+        )
+        .await;
+        assert_eq!(
+            (row_codes(&rows), &rows["total"]),
+            (codes.map(str::to_owned).to_vec(), &Value::from(4))
+        );
+    }
 }
 
 #[laravel::test(app = rel_app)]

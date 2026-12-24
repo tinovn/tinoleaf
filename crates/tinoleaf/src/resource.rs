@@ -269,6 +269,9 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     /// Subquery selecting `_tl_rel.<pk>` from `TargetResource::query(user)` (live rows only) where
     /// `title` equals `value`.
     fn scoped_title_eq_ids(&self, user: &U, title: &'static str, value: &str) -> Builder;
+    /// `_tl_key` and `_tl_title` of the live rows of `TargetResource::query(user)`, for a join that adds no row.
+    /// `None` when that query joins other tables itself, because a record may then come more than once.
+    fn scoped_titles(&self, user: &U, title: &'static str) -> laravel::Result<Option<Builder>>;
     /// Correlated scalar subquery selecting `_tl_rel.<title>` from `TargetResource::query(user)` (live rows only)
     /// where `_tl_rel.<pk> = outer_fk` (`LIMIT 1`).
     fn scoped_title_subquery(&self, user: &U, title: &'static str, outer_fk: laravel::db::Expr) -> Builder;
@@ -752,6 +755,23 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
             sub = sub.connection(conn);
         }
         sub
+    }
+
+    fn scoped_titles(&self, user: &R::User, title: &'static str) -> laravel::Result<Option<Builder>> {
+        let live = trash::live::<R>(user).unordered();
+        let sql = live.to_sql()?.text().to_ascii_lowercase();
+        if sql.contains(" join ") || sql.contains(" union ") {
+            return Ok(None);
+        }
+        let key = <R::Model as Model>::META.key.name();
+        let mut sub = laravel::db::table(laravel::db::sub(live, "_tl_rel")).select([
+            laravel::db::col(format!("_tl_rel.{key}")).alias("_tl_key"),
+            laravel::db::col(format!("_tl_rel.{title}")).alias("_tl_title"),
+        ]);
+        if let Some(conn) = <R::Model as Model>::META.connection {
+            sub = sub.connection(conn);
+        }
+        Ok(Some(sub))
     }
 
     fn scoped_title_subquery(&self, user: &R::User, title: &'static str, outer_fk: laravel::db::Expr) -> Builder {
