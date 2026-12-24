@@ -46,7 +46,7 @@ ToggleColumn::make('is_visible')->sortable();
 
 ### `hideBelow` {#hide-below}
 
-Hides the column below `Breakpoint::Md` (`768 px`) or `Breakpoint::Lg` (`1024 px`).
+Hides the column below `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`), or `Breakpoint::Xl` (`1280 px`).
 
 ```php check="ToggleColumn,hideBelow,Breakpoint"
 ToggleColumn::make('is_visible')->hideBelow(Breakpoint::Md);

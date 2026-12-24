@@ -39,7 +39,7 @@ tinoleaf.NewBadgeColumn(&o.Status).
 
 ### `Label`, `Sortable`, `HideBelow` {#common}
 
-Sets the column header, enables sorting on the underlying status field, and hides below `schema.BreakpointMd` or `schema.BreakpointLg`.
+Sets the column header, enables sorting on the underlying status field, and hides below `schema.BreakpointMd`, `schema.BreakpointLg`, or `schema.BreakpointXl`.
 
 ```go check="NewBadgeColumn,Label,Sortable,HideBelow,BreakpointMd"
 tinoleaf.NewBadgeColumn(&o.Status).

@@ -63,7 +63,7 @@ DateColumn::make(Order::placed_at).time_only()
 
 ### `hide_below` {#hide-below}
 
-Hides the column below `Breakpoint::Md` (`768 px`) or `Breakpoint::Lg` (`1024 px`).
+Hides the column below `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`), or `Breakpoint::Xl` (`1280 px`).
 
 ```rust check="DateColumn,Breakpoint,make,hide_below"
 DateColumn::make(Order::placed_at).hide_below(Breakpoint::Lg)

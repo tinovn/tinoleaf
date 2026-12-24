@@ -46,7 +46,7 @@ tinoleaf.NewToggleColumn(&p.IsVisible).Sortable()
 
 ### `HideBelow` {#hide-below}
 
-Hides the column below `schema.BreakpointMd` (`768 px`) or `schema.BreakpointLg` (`1024 px`).
+Hides the column below `schema.BreakpointMd` (`768 px`), `schema.BreakpointLg` (`1024 px`), or `schema.BreakpointXl` (`1280 px`).
 
 ```go check="NewToggleColumn,HideBelow,BreakpointMd"
 tinoleaf.NewToggleColumn(&p.IsVisible).HideBelow(schema.BreakpointMd)

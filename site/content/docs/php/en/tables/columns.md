@@ -6,7 +6,7 @@ description: Reference all seven PHP column builders, two-line descriptions, col
 order: 51
 ---
 
-Every column builder in `Tinoleaf\Tables\Columns` starts with `::make($column)` and shares `->label(..)`, `->sortable()`, and `->hideBelow(Breakpoint::Md | Breakpoint::Lg)` (`ImageColumn` is intentionally not sortable).
+Every column builder in `Tinoleaf\Tables\Columns` starts with `::make($column)` and shares `->label(..)`, `->sortable()`, and `->hideBelow(Breakpoint::Md | Breakpoint::Lg | Breakpoint::Xl)` (`ImageColumn` is intentionally not sortable).
 
 ## All seven column builders {#column-builders}
 
@@ -37,7 +37,7 @@ Every column builder in `Tinoleaf\Tables\Columns` starts with `::make($column)` 
 
 ## Responsive hiding {#responsive-hiding}
 
-Call `->hideBelow(Breakpoint::Md)` (hides below `768 px`) or `->hideBelow(Breakpoint::Lg)` (hides below `1024 px`) on secondary columns so narrow viewports stay clean without horizontal overflow.
+Call `->hideBelow(Breakpoint::Md)` (hides below `768 px`) or `->hideBelow(Breakpoint::Lg)` (hides below `1024 px`) on secondary columns so narrow viewports stay clean without horizontal overflow. For a table that is still too wide on a laptop, `->hideBelow(Breakpoint::Xl)` leaves the column out below `1280 px`: it stays on the cards that phones show below `768 px`, in the CSV file, and in the column menu, where a user can turn it on for this browser. These widths are for table columns only; the grid of a form has its own `columns` and `span`.
 
 :::cards
 - tables/inline-editing | Inline cell editing | Enable `->editable()` on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn`.

@@ -23,7 +23,8 @@ function tileOf(row: Row) {
   return tile && isDuoIconName(tile.icon) ? <IconTile icon={tile.icon} hue={tile.hue} size={36} /> : null;
 }
 
-const HIDE_BELOW = { md: "md", lg: "desk" } as const;
+// `xl` is left to `useColumnsForWidth`: the design system has no such width, and would hide the column on cards too.
+const HIDE_BELOW = { md: "md", lg: "desk", xl: undefined } as const;
 
 function cellOf(column: Column, row: Row, ctx: CellContext) {
   const value = cellValue(row, column.name);

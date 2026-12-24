@@ -47,7 +47,7 @@ tinoleaf.NewDateColumn(&o.PlacedAt).Sortable()
 
 ### `HideBelow` {#hide-below}
 
-Hides the column below `schema.BreakpointMd` (`768 px`) or `schema.BreakpointLg` (`1024 px`).
+Hides the column below `schema.BreakpointMd` (`768 px`), `schema.BreakpointLg` (`1024 px`), or `schema.BreakpointXl` (`1280 px`).
 
 ```go check="NewDateColumn,HideBelow,BreakpointLg"
 tinoleaf.NewDateColumn(&o.PlacedAt).HideBelow(schema.BreakpointLg)

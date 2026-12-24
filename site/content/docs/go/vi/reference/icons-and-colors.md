@@ -12,7 +12,7 @@ Tinoleaf xuất các hằng số có kiểm kiểu trong `github.com/tinovn/tino
 | Kiểu | Các hằng số | Ý nghĩa |
 | --- | --- | --- |
 | `schema.Color` | `ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, `ColorNeutral` | Năm sắc thái ngữ nghĩa cho `NewBadgeColumn`, `Stat.Color` và `StatValue.Badge` |
-| `schema.Breakpoint` | `BreakpointMd` (`768 px`), `BreakpointLg` (`1024 px`) | Ngưỡng chiều rộng khung nhìn mà dưới mức đó `.HideBelow(..)` sẽ ẩn cột bảng |
+| `schema.Breakpoint` | `BreakpointMd` (`768 px`), `BreakpointLg` (`1024 px`), `BreakpointXl` (`1280 px`) | Ngưỡng chiều rộng khung nhìn mà dưới mức đó `.HideBelow(..)` sẽ ẩn cột bảng |
 | `schema.WidgetSpan` | `WidgetSpanFull`, `WidgetSpanMain` (2/3), `WidgetSpanSide` (1/3) | Độ rộng lưới trên trang tổng quan của `StatsWidget` và `TableWidget` |
 | `tinoleaf.SortDirection` | `tinoleaf.Asc`, `tinoleaf.Desc` | Chiều sắp xếp mặc định trong `Table.DefaultSort` |
 | `tinoleaf.Locale` | `tinoleaf.Vi` (mặc định), `tinoleaf.En` | Ngôn ngữ giao diện và thông báo máy chủ của panel |

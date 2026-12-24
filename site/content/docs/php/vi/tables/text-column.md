@@ -101,7 +101,7 @@ TextColumn::make('sku')->copyable();
 
 ### `hideBelow` {#hide-below}
 
-Ẩn cột dưới điểm ngắt `Breakpoint::Md` (`768 px`) hoặc `Breakpoint::Lg` (`1024 px`).
+Ẩn cột dưới điểm ngắt `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`) hoặc `Breakpoint::Xl` (`1280 px`).
 
 ```php check="TextColumn,hideBelow,Breakpoint"
 TextColumn::make('sku')->hideBelow(Breakpoint::Md);

@@ -6,7 +6,7 @@ description: Reference all seven typed Go column constructors, two-line descript
 order: 51
 ---
 
-Every column constructor takes a typed field pointer into the prototype struct (`&p.Name`) and shares `.Label(..)`, `.Sortable()`, and `.HideBelow(schema.BreakpointMd | schema.BreakpointLg)`.
+Every column constructor takes a typed field pointer into the prototype struct (`&p.Name`) and shares `.Label(..)`, `.Sortable()`, and `.HideBelow(schema.BreakpointMd | schema.BreakpointLg | schema.BreakpointXl)`.
 
 ## All seven column constructors {#column-builders}
 
@@ -37,7 +37,7 @@ Every column constructor takes a typed field pointer into the prototype struct (
 
 ## Responsive hiding {#responsive-hiding}
 
-Call `.HideBelow(schema.BreakpointMd)` (hides below `768 px`) or `.HideBelow(schema.BreakpointLg)` (hides below `1024 px`) on secondary columns so narrow viewports stay clean without horizontal overflow.
+Call `.HideBelow(schema.BreakpointMd)` (hides below `768 px`) or `.HideBelow(schema.BreakpointLg)` (hides below `1024 px`) on secondary columns so narrow viewports stay clean without horizontal overflow. For a table that is still too wide on a laptop, `.HideBelow(schema.BreakpointXl)` leaves the column out below `1280 px`: it stays on the cards that phones show below `768 px`, in the CSV file, and in the column menu, where a user can turn it on for this browser. These widths are for table columns only; the grid of a form has its own `columns` and `span`.
 
 :::cards
 - tables/inline-editing | Inline cell editing | Enable `.Editable()` on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn`.

@@ -8,6 +8,7 @@ import { queryKeys, useApi } from "../../api/queries";
 import { pageHref } from "../../router";
 import type { Row, TableWidget as TableNode, TableWidgetData } from "../../schema";
 import { tableColumns } from "../columns";
+import { useColumnsForWidth } from "../columns/columns-for-width";
 import { UnsupportedNode } from "../unsupported-node";
 import { leavingPage, WidgetError } from "./stats-widget";
 import type { WidgetContext } from "./widget-props";
@@ -22,9 +23,10 @@ export function TableWidget({ widget, ctx }: { widget: TableNode; ctx: WidgetCon
     placeholderData: keepPreviousData,
   });
   const { locale, timezone, text, base } = ctx;
+  const shown = useColumnsForWidth(widget.columns);
   const { columns, unknown } = useMemo(
-    () => tableColumns(widget.columns, { locale, timezone, text }),
-    [widget.columns, locale, timezone, text],
+    () => tableColumns(shown, { locale, timezone, text }),
+    [shown, locale, timezone, text],
   );
   const data = (query.data as Partial<TableWidgetData> | null | undefined)?.data;
   // An answer without a `data` list is a broken answer: shown as a failed widget.

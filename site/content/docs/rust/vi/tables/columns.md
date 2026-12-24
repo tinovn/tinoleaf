@@ -6,7 +6,7 @@ description: Tra cứu bảy builder cột có kiểm kiểu trong Rust, dòng m
 order: 51
 ---
 
-Mọi builder cột đều nhận `laravel::model::Column<M, T>` và dùng chung ba phương thức `.label(..)`, `.sortable()` và `.hide_below(Breakpoint::Md | Breakpoint::Lg)`.
+Mọi builder cột đều nhận `laravel::model::Column<M, T>` và dùng chung ba phương thức `.label(..)`, `.sortable()` và `.hide_below(Breakpoint::Md | Breakpoint::Lg | Breakpoint::Xl)`.
 
 ## Bảy builder cột dữ liệu {#sau-builder-cot}
 
@@ -37,7 +37,7 @@ Mọi builder cột đều nhận `laravel::model::Column<M, T>` và dùng chung
 
 ## Ẩn cột phụ trên màn hình hẹp {#an-cot-man-nho}
 
-Gọi `.hide_below(Breakpoint::Md)` (ẩn dưới `768 px`) hoặc `.hide_below(Breakpoint::Lg)` (ẩn dưới `1024 px`) trên các cột phụ để giao diện di động gọn gàng và không tràn ngang.
+Gọi `.hide_below(Breakpoint::Md)` (ẩn dưới `768 px`) hoặc `.hide_below(Breakpoint::Lg)` (ẩn dưới `1024 px`) trên các cột phụ để giao diện di động gọn gàng và không tràn ngang. Bảng vẫn dài hơn khung ở máy xách tay thì dùng `.hide_below(Breakpoint::Xl)` để ẩn cột phụ dưới `1280 px`: cột vẫn có ở thẻ trên điện thoại (dưới `768 px`), trong tệp CSV và trong menu chọn cột, nơi người dùng tự bật lại được cho trình duyệt đang dùng. Các khổ này chỉ dành cho cột của bảng; lưới của biểu mẫu có `columns` và `span` riêng.
 
 :::cards
 - tables/inline-editing | Sửa trực tiếp trong ô | Bật `.editable()` trên `TextColumn`, `NumberColumn`, `MoneyColumn` và `BadgeColumn`.

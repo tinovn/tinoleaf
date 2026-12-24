@@ -50,7 +50,7 @@ tinoleaf.NewImageColumn(&c.AvatarPath).Circular()
 
 ### `HideBelow` {#hide-below}
 
-Ẩn cột dưới `schema.BreakpointMd` (`768 px`) hoặc `schema.BreakpointLg` (`1024 px`).
+Ẩn cột dưới `schema.BreakpointMd` (`768 px`), `schema.BreakpointLg` (`1024 px`) hoặc `schema.BreakpointXl` (`1280 px`).
 
 ```go check="NewImageColumn,HideBelow,BreakpointMd"
 tinoleaf.NewImageColumn(&p.ImagePath).HideBelow(schema.BreakpointMd)

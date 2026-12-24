@@ -6,7 +6,7 @@ description: Tra cứu bảy hàm tạo cột có kiểm kiểu trong Go, dòng 
 order: 51
 ---
 
-Mọi hàm tạo cột đều nhận con trỏ trường từ bản ghi mẫu (`&p.Name`) và có chung ba phương thức `.Label(..)`, `.Sortable()` cùng `.HideBelow(schema.BreakpointMd | schema.BreakpointLg)`.
+Mọi hàm tạo cột đều nhận con trỏ trường từ bản ghi mẫu (`&p.Name`) và có chung ba phương thức `.Label(..)`, `.Sortable()` cùng `.HideBelow(schema.BreakpointMd | schema.BreakpointLg | schema.BreakpointXl)`.
 
 ## Bảy hàm tạo cột dữ liệu {#sau-builder-cot}
 
@@ -37,7 +37,7 @@ Mọi hàm tạo cột đều nhận con trỏ trường từ bản ghi mẫu (`
 
 ## Ẩn cột phụ trên màn hình hẹp {#an-cot-man-nho}
 
-Gọi `.HideBelow(schema.BreakpointMd)` (ẩn dưới `768 px`) hoặc `.HideBelow(schema.BreakpointLg)` (ẩn dưới `1024 px`) trên các cột phụ để màn hình di động gọn gàng, không tràn ngang.
+Gọi `.HideBelow(schema.BreakpointMd)` (ẩn dưới `768 px`) hoặc `.HideBelow(schema.BreakpointLg)` (ẩn dưới `1024 px`) trên các cột phụ để màn hình di động gọn gàng, không tràn ngang. Bảng vẫn dài hơn khung ở máy xách tay thì dùng `.HideBelow(schema.BreakpointXl)` để ẩn cột phụ dưới `1280 px`: cột vẫn có ở thẻ trên điện thoại (dưới `768 px`), trong tệp CSV và trong menu chọn cột, nơi người dùng tự bật lại được cho trình duyệt đang dùng. Các khổ này chỉ dành cho cột của bảng; lưới của biểu mẫu có `columns` và `span` riêng.
 
 :::cards
 - tables/inline-editing | Sửa trực tiếp trong ô | Bật `.Editable()` trên `TextColumn`, `NumberColumn`, `MoneyColumn` và `BadgeColumn`.

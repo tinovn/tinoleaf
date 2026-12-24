@@ -101,7 +101,7 @@ TextColumn::make(Product::sku).copyable()
 
 ### `hide_below` {#hide-below}
 
-Ẩn cột dưới điểm ngắt `Breakpoint::Md` (`768 px`) hoặc `Breakpoint::Lg` (`1024 px`).
+Ẩn cột dưới điểm ngắt `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`) hoặc `Breakpoint::Xl` (`1280 px`).
 
 ```rust check="TextColumn,Breakpoint,make,hide_below"
 TextColumn::make(Product::sku).hide_below(Breakpoint::Md)

@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-25
+
+Columns that a laptop has no room for (`schema/v1` `1.25`, additive).
+
+### Added
+
+- **`Breakpoint::Xl`** (Rust and PHP, Go `BreakpointXl`): `hide_below` can leave a column out of a table below 1280 px (`schema/v1` `1.25`), for tables that are too wide on a laptop. The column stays on the cards of a phone, in the CSV file, and in the column menu, where a user who turns it on sees it at every width. That choice is kept in the browser. `Md` and `Lg` are unchanged.
+
+## [go/v0.4.5] - 2026-12-25
+
+The Laravel Go version (`schema/v1` `1.25`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- **`BreakpointXl`** for `HideBelow`: leaves a column out of a table below 1280 px, as in `0.4.5`.
+
 ## [0.4.4] - 2026-12-24
 
 A table search that cannot answer says so (`schema/v1` stays at `1.24`).

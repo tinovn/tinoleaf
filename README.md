@@ -14,13 +14,15 @@ Tinoleaf is an admin panel for [Laravel](https://laravel.com) (PHP), [Laravel fo
 
 ## Status
 
-Version `0.4.4` (schema v1 `1.24`). The source repository is public under the MIT license.
+Version `0.4.5` (schema v1 `1.25`). The source repository is public under the MIT license.
 
-- **Laravel PHP** (`php/`, Composer package `tinovn/tinoleaf`, tag `v0.4.4`): requires Laravel `^13.0` and PHP `^8.4`. Same features as Go; most of the server side added since `0.4.0` is in the Rust version only. Same schema v1 (`1.24`), same HTTP contract, byte-identical renderer bundle (`php/dist`), and the renderer's end-to-end suite passes unchanged against [`php/examples/shop`](php/examples/shop) (`E2E_SHOP=php`). No public PHP demo is hosted on `tinoleaf.tino.page`; run `php/examples/shop` locally instead.
-- **Laravel for Rust** (`crates/tinoleaf` and `crates/tinoleaf-react`, tag `v0.4.4`): installed via git and not published on crates.io yet.
-- **Laravel Go** (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v0.4.4`): same scope as PHP, same schema v1 (`1.24`), same HTTP contract, and byte-identical `go/dist`. See [`go/README.md`](go/README.md).
+- **Laravel PHP** (`php/`, Composer package `tinovn/tinoleaf`, tag `v0.4.5`): requires Laravel `^13.0` and PHP `^8.4`. Same features as Go; most of the server side added since `0.4.0` is in the Rust version only. Same schema v1 (`1.25`), same HTTP contract, byte-identical renderer bundle (`php/dist`), and the renderer's end-to-end suite passes unchanged against [`php/examples/shop`](php/examples/shop) (`E2E_SHOP=php`). No public PHP demo is hosted on `tinoleaf.tino.page`; run `php/examples/shop` locally instead.
+- **Laravel for Rust** (`crates/tinoleaf` and `crates/tinoleaf-react`, tag `v0.4.5`): installed via git and not published on crates.io yet.
+- **Laravel Go** (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v0.4.5`): same scope as PHP, same schema v1 (`1.25`), same HTTP contract, and byte-identical `go/dist`. See [`go/README.md`](go/README.md).
 
 Try it in the browser: [`tinoleaf.tino.page/demo`](https://tinoleaf.tino.page/demo) has 12 sample industries with the real renderer and no server ([`demo/`](demo/README.md)).
+
+New in `0.4.5`, in all three versions: `Breakpoint::Xl` leaves a column out of a table below 1280 px, for tables that are too wide on a laptop.
 
 New in `0.4.4`: in the Rust version, `Table::try_search_using` lets a table say that its search is not ready, with a button to try again, instead of "No results". In all three versions, a list that fails to load no longer keeps the total and the ticked rows of the answer before it.
 
@@ -40,7 +42,7 @@ New in `0.3.0` across PHP, Rust, and Go: custom pages (`CustomPage` with widget,
 
 ## Support matrix
 
-| | Supported in 0.4.4 | Tested |
+| | Supported in 0.4.5 | Tested |
 |---|---|---|
 | `laravel/framework` (PHP) | `^13.0` | `13.48.0` (`ci-php`: package tests and `php/examples/shop`) |
 | PHP | `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`) | PHP `>= 8.4` (`ci-php`) |
@@ -98,8 +100,8 @@ Requirements: Laravel `^13.0`, PHP `^8.4` with `ext-fileinfo`, `ext-intl`, `ext-
 
    ```toml
    [dependencies]
-   tinoleaf = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.4.4" }
-   tinoleaf-react = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.4.4" }
+   tinoleaf = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.4.5" }
+   tinoleaf-react = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.4.5" }
    ```
 
 2. Register `TinoleafServiceProvider` in `src/app.rs` (omit `.panel(crate::admin::panel)` on the first run before step 3 creates `src/admin/mod.rs`, then add it as printed by `tinoleaf:install`):
@@ -136,10 +138,10 @@ Requirements: Laravel `^13.0`, PHP `^8.4` with `ext-fileinfo`, `ext-intl`, `ext-
 
 ### Laravel Go
 
-Install the Go module from tag `go/v0.4.4`, register `tinoleaf.New(admin.Panel())` in `bootstrap/app.go`, and scaffold the panel and resources (see [`go/README.md`](go/README.md) for the complete guide):
+Install the Go module from tag `go/v0.4.5`, register `tinoleaf.New(admin.Panel())` in `bootstrap/app.go`, and scaffold the panel and resources (see [`go/README.md`](go/README.md) for the complete guide):
 
 ```sh
-go get github.com/tinovn/tinoleaf/go@v0.4.4
+go get github.com/tinovn/tinoleaf/go@v0.4.5
 go run . tinoleaf:install
 go run . make:tinoleaf-resource Product --generate
 ```
@@ -423,7 +425,7 @@ pnpm build:embed
 
 ## Roadmap
 
-The following items are outside `0.4.4`:
+The following items are outside `0.4.5`:
 
 - **Databases and search:** `simple_paginate`; accent folding beyond Vietnamese letters.
 - **Tables, forms, and widgets:** widget query caching; per-row relationship aggregate columns (`withCount`, `withSum`) and computed columns.
@@ -434,8 +436,8 @@ The following items are outside `0.4.4`:
 
 Tinoleaf là khu quản trị cho [Laravel](https://laravel.com) (PHP), [Laravel for Rust](https://laravel.com/rust) và [Laravel Go](https://go.laravel.com), nơi lập trình viên khai báo tài nguyên, bảng dữ liệu, biểu mẫu, trang Xem (Infolist), thao tác tuỳ chỉnh, trang tuỳ biến, quan hệ và ô thống kê bằng mã PHP, Rust hoặc Go.
 Máy chủ trả về lược đồ JSON v1 (`1.21`) kèm đúng phần dữ liệu mà chính sách phân quyền cho phép; bộ hiển thị React dùng chung vẽ giao diện theo Tino Design System v2.
-Điểm cốt lõi: ưu tiên tiếng Việt (có sẵn tiếng Anh), tiền VND, tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL / MariaDB (kể cả cột quan hệ `belongs_to`), kiểm tra cấu hình ngay khi khởi động (`Panel::check`), lệnh sinh mã mặc định từ chối mọi quyền, và lược đồ v1 trung lập ngôn ngữ: cả ba bản Laravel PHP (`php/`, gói Composer `tinovn/tinoleaf`, thẻ `v0.4.4`), Rust (`crates/tinoleaf`, thẻ `v0.4.4`) và Laravel Go (`go/`, thẻ `go/v0.4.4`) phát cùng JSON và dùng chung bộ hiển thị từng byte một.
-Trạng thái hiện tại: phiên bản `0.4.4` (bản Rust thêm component React của riêng ứng dụng, trang dạng thẻ, trang chủ theo người dùng, màu cho số đếm ở menu, đăng nhập qua dịch vụ khác và chạy trên `laravel-rust` `0.5`; cả ba bản có số liệu phía trên danh sách, ngăn xem nhanh, cảnh báo khi rời trang chưa lưu, lưu và tạo tiếp, cảnh báo khi hai người cùng sửa một bản ghi, tiền bằng chữ, kiểm mã số thuế / căn cước / số điện thoại, che dữ liệu cá nhân, ngày âm lịch, biểu đồ tròn, bộ màu giao diện, phông chữ, kiểu góc và ngăn Giao diện cho người dùng tự chọn, trang tuỳ biến, bộ chọn kỳ Tổng quan, sắp xếp/tìm theo cột quan hệ, lọc khoảng ngày và câu điều kiện nâng cao, tuỳ chỉnh bảng, sửa trực tiếp trong ô, dải lối tắt có số đếm và góc nhìn đã lưu, quên mật khẩu, thanh tổng theo lựa chọn), mã nguồn mở theo giấy phép MIT trên GitHub; bản PHP không dựng trang demo công khai trên `tinoleaf.tino.page` (chạy thử cục bộ với `php/examples/shop`); hai crate Rust cài qua git và chưa phát hành trên crates.io.
+Điểm cốt lõi: ưu tiên tiếng Việt (có sẵn tiếng Anh), tiền VND, tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL / MariaDB (kể cả cột quan hệ `belongs_to`), kiểm tra cấu hình ngay khi khởi động (`Panel::check`), lệnh sinh mã mặc định từ chối mọi quyền, và lược đồ v1 trung lập ngôn ngữ: cả ba bản Laravel PHP (`php/`, gói Composer `tinovn/tinoleaf`, thẻ `v0.4.5`), Rust (`crates/tinoleaf`, thẻ `v0.4.5`) và Laravel Go (`go/`, thẻ `go/v0.4.5`) phát cùng JSON và dùng chung bộ hiển thị từng byte một.
+Trạng thái hiện tại: phiên bản `0.4.5` (bản Rust thêm component React của riêng ứng dụng, trang dạng thẻ, trang chủ theo người dùng, màu cho số đếm ở menu, đăng nhập qua dịch vụ khác và chạy trên `laravel-rust` `0.5`; cả ba bản có số liệu phía trên danh sách, ngăn xem nhanh, cảnh báo khi rời trang chưa lưu, lưu và tạo tiếp, cảnh báo khi hai người cùng sửa một bản ghi, tiền bằng chữ, kiểm mã số thuế / căn cước / số điện thoại, che dữ liệu cá nhân, ngày âm lịch, biểu đồ tròn, bộ màu giao diện, phông chữ, kiểu góc và ngăn Giao diện cho người dùng tự chọn, trang tuỳ biến, bộ chọn kỳ Tổng quan, sắp xếp/tìm theo cột quan hệ, lọc khoảng ngày và câu điều kiện nâng cao, tuỳ chỉnh bảng, sửa trực tiếp trong ô, dải lối tắt có số đếm và góc nhìn đã lưu, quên mật khẩu, thanh tổng theo lựa chọn), mã nguồn mở theo giấy phép MIT trên GitHub; bản PHP không dựng trang demo công khai trên `tinoleaf.tino.page` (chạy thử cục bộ với `php/examples/shop`); hai crate Rust cài qua git và chưa phát hành trên crates.io.
 
 Bốn bước bắt đầu với Laravel PHP (Laravel `^13.0`, PHP `^8.4`):
 1. Nếu Composer báo không tìm thấy gói (gói đang chờ lên Packagist), chạy trước:
@@ -448,13 +450,13 @@ Bốn bước bắt đầu với Laravel PHP (Laravel `^13.0`, PHP `^8.4`):
 4. Chạy `php artisan tinoleaf:check`, tạo tài khoản bằng `php artisan make:tinoleaf-user`, khởi động `php artisan serve` và mở `/admin`.
 
 Năm bước bắt đầu với Laravel for Rust:
-1. Thêm `tinoleaf` và `tinoleaf-react` làm phụ thuộc git (thẻ `v0.4.4`) trong `Cargo.toml`; ứng dụng tự chọn tính năng trình điều khiển cơ sở dữ liệu (`database-sqlite`, `database-postgres` hoặc `database-mysql`) trên `laravel-rust`.
+1. Thêm `tinoleaf` và `tinoleaf-react` làm phụ thuộc git (thẻ `v0.4.5`) trong `Cargo.toml`; ứng dụng tự chọn tính năng trình điều khiển cơ sở dữ liệu (`database-sqlite`, `database-postgres` hoặc `database-mysql`) trên `laravel-rust`.
 2. Đăng ký `TinoleafServiceProvider::<React>` trong `src/app.rs`.
 3. Chạy `cargo run -- tinoleaf:install` để tạo khung khu quản trị và dán các dòng khai báo mô-đun mà lệnh in ra.
 4. Chạy `cargo run -- make:tinoleaf-resource Product --generate`, đăng ký tài nguyên vào khu quản trị và mở quyền trong `src/policies/product.rs` (mặc định từ chối tất cả).
 5. Chạy `cargo run -- make:tinoleaf-user` để tạo tài khoản quản trị, khởi động ứng dụng và mở `/admin`.
 
-Với Laravel Go, cài `go get github.com/tinovn/tinoleaf/go@v0.4.4` và xem hướng dẫn chi tiết tại [`go/README.md`](go/README.md).
+Với Laravel Go, cài `go get github.com/tinovn/tinoleaf/go@v0.4.5` và xem hướng dẫn chi tiết tại [`go/README.md`](go/README.md).
 
 ## License
 

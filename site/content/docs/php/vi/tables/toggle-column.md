@@ -46,7 +46,7 @@ ToggleColumn::make('is_visible')->sortable();
 
 ### `hideBelow` {#hide-below}
 
-Ẩn cột dưới `Breakpoint::Md` (`768 px`) hoặc `Breakpoint::Lg` (`1024 px`).
+Ẩn cột dưới `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`) hoặc `Breakpoint::Xl` (`1280 px`).
 
 ```php check="ToggleColumn,hideBelow,Breakpoint"
 ToggleColumn::make('is_visible')->hideBelow(Breakpoint::Md);

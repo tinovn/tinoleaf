@@ -51,6 +51,8 @@ export function PreviewRelation({
   const ctx = useMemo(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
   const known = relation.table.columns.filter(isKnownColumn);
   const { columns } = useMemo(() => tableColumns(relation.table.columns, ctx), [relation.table.columns, ctx]);
+  // Half a page wide: columns that may go on small screens go here already.
+  const secondary = new Set(known.filter((column) => column.hide_below).map((column) => column.name));
   if (hideEmpty && total === 0) return null;
 
   const { resource } = relation;
@@ -114,7 +116,7 @@ export function PreviewRelation({
             <thead className="sr-only">
               <tr>
                 {columns.map((column) => (
-                  <th key={column.key} scope="col" className={cx(column.hideBelow && "max-2xl:hidden")}>
+                  <th key={column.key} scope="col" className={cx(secondary.has(column.key) && "max-2xl:hidden")}>
                     {column.header}
                   </th>
                 ))}
@@ -136,8 +138,7 @@ export function PreviewRelation({
                             "px-3 py-3.5 whitespace-nowrap first:pl-5 last:pr-5",
                             (column.numeric || last) && "text-right",
                             column.numeric && "font-semibold tabular-nums",
-                            // Half a page wide: columns that may go on small screens go here already.
-                            column.hideBelow && "max-2xl:hidden",
+                            secondary.has(column.key) && "max-2xl:hidden",
                             at > 0 && "[&_a]:relative [&_a]:z-1 [&_button]:relative [&_button]:z-1",
                           )}
                         >

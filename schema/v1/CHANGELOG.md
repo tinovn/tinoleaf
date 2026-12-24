@@ -6,6 +6,10 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.25 · 25/12/2026 · ẩn cột phụ của bảng dưới 1280 px
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.24`:
+- **`Breakpoint` thêm `"xl"` (`*Column.hide_below`):** bảng bỏ cột này khi cửa sổ rộng từ 768 tới dưới 1280 px. Khác `md` và `lg`: dưới 768 px cột vẫn có trong thẻ, và người dùng tự bật trong menu chọn cột thì cột hiện lại (lựa chọn lưu ở trình duyệt, không gửi về máy chủ). Ở thẻ Tổng quan, bảng vài dòng đầu của quan hệ bỏ cột này dưới 1536 px như `md` và `lg`. CSV không đổi. Renderer cũ bỏ qua giá trị lạ nên vẫn hiện cột. Có ở cả ba bản.
+
 ## 1.24 · 24/12/2026 · bề rộng tối thiểu của cột chữ, dải thẻ sát mép
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.23`:
 - **Bề rộng tối thiểu của cột chữ (`TextColumn.min_width`):** 80 tới 600 px, tính cho phần chữ (không kể ô icon hay ảnh đứng trước), từ bề rộng `md` trở lên. Dòng hai dưới tên dùng cùng bề rộng nên bớt bị cắt. Vắng thì bề rộng theo chữ như trước; renderer cũ bỏ qua. Có hàm khai báo ở cả ba bản.

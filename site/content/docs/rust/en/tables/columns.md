@@ -6,7 +6,7 @@ description: Reference all seven typed Rust column builders, two-line descriptio
 order: 51
 ---
 
-Every column builder takes a typed `laravel::model::Column<M, T>` and shares `.label(..)`, `.sortable()`, and `.hide_below(Breakpoint::Md | Breakpoint::Lg)`.
+Every column builder takes a typed `laravel::model::Column<M, T>` and shares `.label(..)`, `.sortable()`, and `.hide_below(Breakpoint::Md | Breakpoint::Lg | Breakpoint::Xl)`.
 
 ## All seven column builders {#column-builders}
 
@@ -37,7 +37,7 @@ Every column builder takes a typed `laravel::model::Column<M, T>` and shares `.l
 
 ## Responsive hiding {#responsive-hiding}
 
-Call `.hide_below(Breakpoint::Md)` (hides below `768 px`) or `.hide_below(Breakpoint::Lg)` (hides below `1024 px`) on secondary columns so mobile viewports stay clean without horizontal overflow.
+Call `.hide_below(Breakpoint::Md)` (hides below `768 px`) or `.hide_below(Breakpoint::Lg)` (hides below `1024 px`) on secondary columns so mobile viewports stay clean without horizontal overflow. For a table that is still too wide on a laptop, `.hide_below(Breakpoint::Xl)` leaves the column out below `1280 px`: it stays on the cards that phones show below `768 px`, in the CSV file, and in the column menu, where a user can turn it on for this browser. These widths are for table columns only; the grid of a form has its own `columns` and `span`.
 
 :::cards
 - tables/inline-editing | Inline cell editing | Enable `.editable()` on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn`.

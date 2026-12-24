@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Full feature scope of Tinoleaf PHP 0.4.4 (schema 1.24) and planned follow-up work.
+description: Full feature scope of Tinoleaf PHP 0.4.5 (schema 1.25) and planned follow-up work.
 order: 132
 ---
 
-This page summarizes what shipped in Tinoleaf PHP `0.4.4` (`v0.4.4`, `schema/v1` `1.24`, aligned with Rust `v0.4.4` and Go `go/v0.4.4`) alongside planned next steps.
+This page summarizes what shipped in Tinoleaf PHP `0.4.5` (`v0.4.5`, `schema/v1` `1.25`, aligned with Rust `v0.4.5` and Go `go/v0.4.5`) alongside planned next steps.
+
+## Shipped in 0.4.5 {#shipped-in-0-4-5}
+
+- **Tables:** `->hideBelow(Breakpoint::Xl)` leaves a column out of a table below `1280 px`; it stays on phone cards, in the CSV file, and in the column menu. Schema `v1.25`. (`CHANGELOG.md`)
 
 ## Shipped in 0.4.4 {#shipped-in-0-4-4}
 

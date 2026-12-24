@@ -101,7 +101,7 @@ Resolves a foreign-key field to the target model's title field via `tinoleaf.Bel
 
 ### `HideBelow` {#hide-below}
 
-Hides the column below `schema.BreakpointMd` (`768 px`) or `schema.BreakpointLg` (`1024 px`).
+Hides the column below `schema.BreakpointMd` (`768 px`), `schema.BreakpointLg` (`1024 px`), or `schema.BreakpointXl` (`1280 px`).
 
 ```go check="NewTextColumn,HideBelow,BreakpointMd"
 tinoleaf.NewTextColumn(&p.SKU).HideBelow(schema.BreakpointMd)

@@ -12,7 +12,7 @@ Tinoleaf exposes typed constants in `github.com/tinovn/tinoleaf/go/schema` and `
 | Type | Constants | Meaning |
 | --- | --- | --- |
 | `schema.Color` | `ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, `ColorNeutral` | Semantic palette tones for `NewBadgeColumn`, `Stat.Color`, and `StatValue.Badge` |
-| `schema.Breakpoint` | `BreakpointMd` (`768 px`), `BreakpointLg` (`1024 px`) | Viewport width threshold below which `.HideBelow(..)` hides a table column |
+| `schema.Breakpoint` | `BreakpointMd` (`768 px`), `BreakpointLg` (`1024 px`), `BreakpointXl` (`1280 px`) | Viewport width threshold below which `.HideBelow(..)` hides a table column |
 | `schema.WidgetSpan` | `WidgetSpanFull`, `WidgetSpanMain` (2/3), `WidgetSpanSide` (1/3) | Dashboard grid column span on `StatsWidget` and `TableWidget` |
 | `tinoleaf.SortDirection` | `tinoleaf.Asc`, `tinoleaf.Desc` | Default sort direction passed to `Table.DefaultSort` |
 | `tinoleaf.Locale` | `tinoleaf.Vi` (default), `tinoleaf.En` | Panel UI and server validation language |

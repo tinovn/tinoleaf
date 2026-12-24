@@ -50,7 +50,7 @@ ImageColumn::make(Customer::avatar_path).circular()
 
 ### `hide_below` {#hide-below}
 
-Ẩn cột dưới `Breakpoint::Md` (`768 px`) hoặc `Breakpoint::Lg` (`1024 px`).
+Ẩn cột dưới `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`) hoặc `Breakpoint::Xl` (`1280 px`).
 
 ```rust check="ImageColumn,Breakpoint,make,hide_below"
 ImageColumn::make(Product::image_path).hide_below(Breakpoint::Md)

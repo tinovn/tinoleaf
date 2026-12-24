@@ -12,7 +12,7 @@ Tinoleaf xuất các enum có kiểm kiểu trong `tinoleaf::schema` (đồng th
 | Enum | Các biến thể | Ý nghĩa |
 | --- | --- | --- |
 | `Color` | `Success`, `Warning`, `Danger`, `Info`, `Neutral` | Năm sắc thái ngữ nghĩa cho `BadgeColumn`, `Stat::color` và `StatValue::badge` |
-| `Breakpoint` | `Md` (`768 px`), `Lg` (`1024 px`) | Ngưỡng chiều rộng khung nhìn mà dưới mức đó `.hide_below(..)` sẽ ẩn cột bảng |
+| `Breakpoint` | `Md` (`768 px`), `Lg` (`1024 px`), `Xl` (`1280 px`) | Ngưỡng chiều rộng khung nhìn mà dưới mức đó `.hide_below(..)` sẽ ẩn cột bảng |
 | `WidgetSpan` | `Full`, `Main` (2/3), `Side` (1/3) | Độ rộng lưới trên trang tổng quan của `StatsWidget` và `TableWidget` |
 | `SortDirection` | `Asc`, `Desc` | Chiều sắp xếp mặc định trong `Table::default_sort` |
 | `Locale` | `Vi` (mặc định), `En` | Ngôn ngữ giao diện và thông báo máy chủ của panel |

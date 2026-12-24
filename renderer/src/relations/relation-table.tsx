@@ -25,6 +25,7 @@ import { useApi } from "../api/queries";
 import { formatNumber } from "../format";
 import { lowerFirst, retryAfterText, useLocale, useText } from "../i18n";
 import { tableColumns, tableRowClassName } from "../nodes/columns";
+import { useColumnsForWidth } from "../nodes/columns/columns-for-width";
 import { UnsupportedNode } from "../nodes/unsupported-node";
 import { useNotify } from "../notify/notify";
 import { ReorderLiveRegion } from "../reorder/drag-handle";
@@ -168,9 +169,10 @@ export function RelationTable({
   };
 
   const ctx = useMemo(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
+  const shown = useColumnsForWidth(relation.table.columns);
   const { columns, unknown } = useMemo(
-    () => tableColumns(relation.table.columns, ctx),
-    [relation.table.columns, ctx],
+    () => tableColumns(shown, ctx),
+    [shown, ctx],
   );
   const firstColumnName = useMemo(() => {
     const first = relation.table.columns.find(isKnownColumn);
