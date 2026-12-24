@@ -11,4 +11,8 @@
   td:has([data-empty-cell]) {
     display: none;
   }
+  /* The name keeps room for one button, not three. */
+  .tl-one-row-button td[class*="max-md:pr-28"] {
+    padding-right: 3rem;
+  }
 }

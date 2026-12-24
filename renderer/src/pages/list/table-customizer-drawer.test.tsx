@@ -188,7 +188,8 @@ describe("TableCustomizerDrawer & useTablePreferences", () => {
     await user.click(within(dialog).getByRole("tab", { name: "Gọn" }));
     await waitFor(
       () => {
-        const putCall = calls.find((c) => c.method === "PUT" && c.path === "/admin/_table-preferences/orders");
+        // On a slow machine the column alone is saved first.
+        const putCall = calls.findLast((c) => c.method === "PUT" && c.path === "/admin/_table-preferences/orders");
         expect(putCall).toBeTruthy();
         expect(putCall?.body).toMatchObject({
           hidden_columns: [],

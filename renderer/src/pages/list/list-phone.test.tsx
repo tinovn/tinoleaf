@@ -80,3 +80,22 @@ describe("list page on a phone", () => {
     expect(trail.textContent).toBe(links[0]!.textContent);
   });
 });
+
+describe("rows of the list", () => {
+  it("end in an arrow when opening is all they do, and in a menu otherwise", async () => {
+    const arrows = open((page) => {
+      page.table!.actions = [{ type: "edit" }];
+      delete page.table!.header_actions;
+    });
+    const arrow = await screen.findAllByRole("link", { name: /^Mở / });
+    expect(arrow[0]!.getAttribute("href")).toMatch(/^\/admin\/products\/[^/]+\/edit$/);
+    expect(screen.queryByRole("button", { name: /^Thao tác cho/ })).toBeNull();
+    arrows.unmount();
+
+    open((page) => {
+      page.table!.actions = [{ type: "edit" }, { type: "delete" }];
+    });
+    expect((await screen.findAllByRole("button", { name: /^Thao tác cho/ })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: /^Mở / })).toBeNull();
+  });
+});

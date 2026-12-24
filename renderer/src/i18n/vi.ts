@@ -128,6 +128,7 @@ export const vi = {
   filterAllOf: (label: string) => `${label}: tất cả`,
   filterKeyword: "Từ khoá",
   moreActions: "Thêm",
+  openRow: (name: string) => `Mở ${name}`,
   rowActions: (name: string) => `Thao tác cho ${name}`,
   edit: "Sửa",
   delete: "Xoá",
@@ -188,6 +189,8 @@ export const vi = {
   langEn: "English",
   // Trang xem chi tiết (Infolist)
   view: "Xem",
+  viewFacts: "Dữ kiện chính",
+  viewOverview: "Tổng quan",
   viewEmptyTitle: "Không có mục hiển thị",
   viewEmptyText: "Tài nguyên này chưa khai báo mục nào cho trang xem chi tiết.",
   // Thao tác tự định nghĩa
@@ -245,6 +248,8 @@ export const vi = {
   globalSearchFailed: "Không thể tìm kiếm lúc này. Thử lại sau.",
   // Quản lý bản ghi liên quan (Relation Managers)
   relationsTabsLabel: "Bản ghi liên quan",
+  relationMore: (rest: string) => `Xem thêm (còn ${rest})`,
+  relationRest: (rest: string) => `Còn ${rest} mục nữa`,
   relationAttach: (singular: string) => `Thêm ${singular}`,
   relationEditTitle: (singular: string) => `Sửa ${singular}`,
   relationAttachLabel: (singular: string) => `Chọn ${singular}`,

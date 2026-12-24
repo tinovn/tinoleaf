@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDown,
+  ChevronRight,
   Download,
   Eye,
   PanelRightOpen,
@@ -46,7 +47,7 @@ import { isApiError } from "../../api/errors";
 import { queryKeys, useApi } from "../../api/queries";
 import { lowerFirst, retryAfterText, useLocale, useText } from "../../i18n";
 import { formatNumber } from "../../format";
-import { tableColumns } from "../../nodes/columns";
+import { tableColumns, tableRowClassName } from "../../nodes/columns";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
 import { useNotify } from "../../notify/notify";
 import { ReorderLiveRegion } from "../../reorder/drag-handle";
@@ -243,6 +244,9 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
       ? pageHref(path, `${resource.slug}/${row._key}/edit`)
       : undefined;
   const rowHref = (row: Row) => viewHref(row) ?? editHref(row);
+  // Opening is all a row does: an arrow says so, where a menu of one item would hide it.
+  const onlyOpens =
+    !table.reorderable && actions.size === 1 && (actions.has("view") || actions.has("edit"));
   const primary = table.columns.find((c) => c.type !== "image")?.name ?? table.columns[0]?.name;
   const nameOf = useCallback(
     (row: Row) => row._title ?? String(primary && row[primary] !== undefined ? row[primary] : row._key),
@@ -550,8 +554,11 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     }
     return items;
   };
-  const moreItems = wide ? [] : moreMenu();
-  const secondaryButtons = wide && (
+  // In a group of page tabs they share one row with the filters, so two or more of them wait in the menu there too.
+  const secondaryCount = customHeaderActions.length + (table.csv_import ? 1 : 0) + (table.csv_export ? 1 : 0);
+  const secondaryInMenu = !wide || (inTabGroup && secondaryCount > 1);
+  const moreItems = secondaryInMenu ? moreMenu() : [];
+  const secondaryButtons = !secondaryInMenu && (
     <>
       {customHeaderActions.map((action) => {
         const kind = actionButtonKind(action.color, "secondary");
@@ -601,9 +608,8 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         ))}
     </>
   );
-  const hasSecondary = customHeaderActions.length > 0 || Boolean(table.csv_import || table.csv_export);
   const pageButtons =
-    createButton || (wide && hasSecondary) ? (
+    createButton || (!secondaryInMenu && secondaryCount > 0) ? (
       <>
         {secondaryButtons}
         {createButton}
@@ -730,6 +736,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           table={table}
           state={state}
           setState={setState}
+          oneRow={inTabGroup}
           shortcuts={
             hasShortcuts ? (
               <ShortcutsBar
@@ -753,6 +760,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
                     : undefined
                 }
                 onColumnsCommitted={() => setEditedColumnsViewId(null)}
+                pills={inTabGroup}
               />
             ) : undefined
           }
@@ -762,11 +770,15 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
                 {prefs.enabled && (
                   <Button
                     kind="secondary"
-                    className={cx("h-[38px] shrink-0", ROUND_ON_PHONES)}
+                    className={cx(
+                      "shrink-0",
+                      inTabGroup ? "relative size-10 justify-center px-0!" : cx("h-[38px]", ROUND_ON_PHONES),
+                    )}
                     icon={<SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={2} />}
+                    title={inTabGroup ? t.tableCustomize : undefined}
                     onClick={() => setCustomizerOpen(true)}
                   >
-                    <span className="max-md:sr-only">{t.tableCustomize}</span>
+                    <span className={inTabGroup ? "sr-only" : "max-md:sr-only"}>{t.tableCustomize}</span>
                   </Button>
                 )}
                 {moreItems.length > 0 && (
@@ -788,6 +800,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         >
           <DataTable
             className={summaryTableClassName({
+              baseClassName: cx(tableRowClassName(columns), onlyOpens && !quickViewEnabled && "tl-one-row-button"),
               hasBulk: hasBulkBar,
               hasSummaries,
               selectedCount: selected.size,
@@ -852,25 +865,39 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
                 : undefined
             }
             rowButtons={
-              quickViewEnabled
-                ? (row) =>
-                    row._can.view ? (
-                      <RowButton
-                        label={t.quickViewRowLabel(nameOf(row))}
-                        icon={<PanelRightOpen aria-hidden="true" strokeWidth={2} />}
-                        onClick={() => openPreview(row._key)}
-                      />
-                    ) : null
+              quickViewEnabled || onlyOpens
+                ? (row) => {
+                    const href = onlyOpens ? rowHref(row) : undefined;
+                    return (
+                      <>
+                        {quickViewEnabled && row._can.view && (
+                          <RowButton
+                            label={t.quickViewRowLabel(nameOf(row))}
+                            icon={<PanelRightOpen aria-hidden="true" strokeWidth={2} />}
+                            onClick={() => openPreview(row._key)}
+                          />
+                        )}
+                        {href && (
+                          <RowButton
+                            label={t.openRow(nameOf(row))}
+                            icon={<ChevronRight aria-hidden="true" strokeWidth={2} />}
+                            href={href}
+                          />
+                        )}
+                      </>
+                    );
+                  }
                 : undefined
             }
             rowActions={
-              tableReorder.enabled ||
-              actions.has("view") ||
-              actions.has("edit") ||
-              actions.has("delete") ||
-              actions.has("restore") ||
-              actions.has("force_delete") ||
-              customRowActions.length > 0
+              !onlyOpens &&
+              (tableReorder.enabled ||
+                actions.has("view") ||
+                actions.has("edit") ||
+                actions.has("delete") ||
+                actions.has("restore") ||
+                actions.has("force_delete") ||
+                customRowActions.length > 0)
                 ? rowActions
                 : undefined
             }

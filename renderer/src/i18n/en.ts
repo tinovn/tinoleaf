@@ -130,6 +130,7 @@ export const en: Text = {
   filterAllOf: (label) => `${label}: all`,
   filterKeyword: "Keyword",
   moreActions: "More",
+  openRow: (name) => `Open ${name}`,
   rowActions: (name) => `Actions for ${name}`,
   edit: "Edit",
   delete: "Delete",
@@ -182,6 +183,8 @@ export const en: Text = {
   langEn: "English",
   // Record view page (Infolist)
   view: "View",
+  viewFacts: "Key facts",
+  viewOverview: "Overview",
   viewEmptyTitle: "Nothing to display",
   viewEmptyText: "This resource has not declared any entries for the detail view.",
   // Custom actions
@@ -239,6 +242,8 @@ export const en: Text = {
   globalSearchFailed: "Could not search right now. Try again later.",
   // Relation managers
   relationsTabsLabel: "Related records",
+  relationMore: (rest) => `Show more (${rest} left)`,
+  relationRest: (rest) => `${rest} more`,
   relationAttach: (singular) => `Attach ${singular}`,
   relationEditTitle: (singular) => `Edit ${singular}`,
   relationAttachLabel: (singular) => `Select ${singular}`,

@@ -48,4 +48,20 @@ describe("row extras", () => {
     expect(container.querySelectorAll(".bg-hue-blue-bg svg")).toHaveLength(1);
     expect(container.querySelectorAll("tbody svg")).toHaveLength(1);
   });
+
+  it("lets names give way in a tight table, and never codes or text with a button beside it", () => {
+    const container = draw(
+      [
+        { type: "text", name: "name", label: "Tên", description: "sku" },
+        { type: "text", name: "company", label: "Doanh nghiệp", link: "page" },
+        { type: "text", name: "code", label: "Mã", mono: true },
+        { type: "text", name: "phone", label: "Điện thoại", copyable: true },
+      ],
+      [{ _key: "1", _can: can, name: "Bánh kem", sku: "SKU-1", company: "Lộc Phát", code: "DH-1", phone: "0900000001", _urls: { company: "/admin/companies/1" } }],
+    );
+    const held = [...container.querySelectorAll<HTMLElement>("[data-natural]")];
+    expect(held.map((cell) => [cell.dataset.natural, cell.title])).toEqual([["Bánh kem", "Bánh kem"], ["Lộc Phát", "Lộc Phát"]]);
+    // The clamp of a link is inside it: around it, the focus ring would be cut off.
+    expect(screen.getByRole("link", { name: "Lộc Phát" }).parentElement!.className).not.toMatch(/(^| )md:line-clamp-1/);
+  });
 });

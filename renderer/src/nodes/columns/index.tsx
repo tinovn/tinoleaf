@@ -1,6 +1,6 @@
 // Schema column → tino-ui DataTable column. Columns of an unknown type are left out (http-contract.md §1); the
 // list page reports them with UnsupportedNode.
-import { IconTile, type Column as TableColumn } from "../../tino-ui";
+import { cx, IconTile, type Column as TableColumn } from "../../tino-ui";
 import { isDuoIconName } from "../../actions/run-custom-action";
 import { isKnownColumn, type Color, type Column, type Row, type TextColumn, type UnknownNode } from "../../schema";
 import { BadgeCell } from "./badge-cell";
@@ -96,19 +96,40 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
 // does that without `nowrap`, whose minimum width is the whole name. A hidden line of
 // the same text, no higher than 0 and no wider than 240 px, holds the column open: short codes stay narrow and long
 // names get 240 px, more when the table has room. It is CSS content of a hidden box, so neither screen readers nor
-// text search meet the name twice. Phone cards have no columns to hold.
+// text search meet the name twice. Phone cards have no columns to hold. Other text columns give way sooner, at 112 px,
+// so that seven columns fit a laptop without a scroll bar.
 const NATURAL_WIDTH =
-  "block md:before:invisible md:before:block md:before:h-0 md:before:w-max md:before:max-w-60 md:before:overflow-hidden md:before:content-[attr(data-natural)]";
+  "block md:whitespace-normal md:before:invisible md:before:block md:before:h-0 md:before:w-max md:before:overflow-hidden md:before:content-[attr(data-natural)]";
+const CLAMP = "md:line-clamp-1 md:break-all";
+// Inside a link, so that its focus ring is not cut off.
+const CLAMP_IN_LINK = "md:[&_.truncate]:line-clamp-1 md:[&_.truncate]:break-all md:[&_.truncate]:whitespace-normal";
 
-/** `cell` of the first text column, at least as wide as its text up to 240 px. */
-function withNaturalWidth(column: TextColumn, cell: TableColumn<Row>["cell"]): TableColumn<Row>["cell"] {
+/** Text that may be cut in a tight table: not codes, months, or text with a button or an icon beside it. */
+const mayGiveWay = (column: Column): column is TextColumn =>
+  column.type === "text" &&
+  !column.mono &&
+  !column.month &&
+  !column.copyable &&
+  !column.editable &&
+  (!column.link || column.link === "page");
+
+/** `cell` of a text column, at least as wide as its text up to 240 px in the first column and 112 px in others. */
+function withNaturalWidth(
+  column: TextColumn,
+  cell: TableColumn<Row>["cell"],
+  first: boolean,
+): TableColumn<Row>["cell"] {
   const naturalWidthCell = (row: Row) => {
     const value = cellValue(row, column.name);
     if (isEmpty(value)) return cell(row);
     const { display, truncated } = truncateGraphemes(String(value), column.limit);
     return (
-      <span className={NATURAL_WIDTH} data-natural={display} title={truncated ? undefined : String(value)}>
-        <span className="md:line-clamp-1 md:break-all">{cell(row)}</span>
+      <span
+        className={cx(NATURAL_WIDTH, first ? "md:before:max-w-60" : "md:before:max-w-28")}
+        data-natural={display}
+        title={truncated ? undefined : String(value)}
+      >
+        <span className={mayGiveWay(column) && row._urls?.[column.name] ? CLAMP_IN_LINK : CLAMP}>{cell(row)}</span>
       </span>
     );
   };
@@ -123,6 +144,10 @@ function withEmptyMark(column: Column, { cell, sub }: TableColumn<Row>, ctx: Cel
   };
   return markedCell;
 }
+
+/** Rows with a second line are about 60 px high: the padding of one-line rows would make them 72. */
+export const tableRowClassName = (columns: ReadonlyArray<TableColumn<Row>>): string | undefined =>
+  columns.some((column) => column.sub) ? "md:[&_tbody_td]:py-2" : undefined;
 
 /** Known columns as DataTable columns, and the types this renderer does not know. An image column placed
  * first, before a text column, becomes that column's thumbnail (`lead`), as the design system's list puts the
@@ -143,9 +168,9 @@ export function tableColumns(
   for (const column of thumbnail ? nodes.slice(1) : nodes) {
     const tableColumn = toTableColumn(column, ctx);
     if (thumbnail && column === second) tableColumn.lead = (row) => cellOf(thumbnail, row, ctx);
-    // With a `description` the name already keeps to one line (Column.sub).
-    if (known.length === 0 && column.type === "text" && !column.description && !column.note && !column.month) {
-      tableColumn.cell = withNaturalWidth(column, tableColumn.cell);
+    const isFirst = known.length === 0;
+    if (mayGiveWay(column) || (isFirst && column.type === "text" && !column.month)) {
+      tableColumn.cell = withNaturalWidth(column, tableColumn.cell, isFirst);
     }
     if (known.length > 0) tableColumn.cell = withEmptyMark(column, tableColumn, ctx);
     known.push(tableColumn);

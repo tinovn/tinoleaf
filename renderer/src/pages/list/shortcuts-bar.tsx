@@ -1,6 +1,7 @@
 // Unified "Lối tắt" bar (`PageTabs` of tino-ui 2.21.0) combining developer-declared `TableTab` items (with async
 // scoped record counts from `GET /_tab-counts/{resource}`) and user-saved personal / team-shared shortcuts from
-// `GET /_views/{resource}` on a single horizontal tab strip without blocking `_rows`.
+// `GET /_views/{resource}` on a single horizontal tab strip without blocking `_rows`. Inside a group of page tabs they
+// are pills (`FilterChips`): two rows of underlined tabs on top of each other would look like one level.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import {
   Button,
   ConfirmDialog,
   DuoIcon,
+  FilterChips,
   Menu,
   PageTabs,
   useToast,
@@ -56,6 +58,8 @@ export interface ShortcutsBarProps {
   savedViewsItems: readonly SavedViewItem[];
   columnSnapshot?: { columnOrder: readonly string[]; hiddenColumns: readonly string[] };
   onColumnsCommitted?: () => void;
+  /** Pills instead of underlined tabs. */
+  pills?: boolean;
 }
 
 export function ShortcutsBar({
@@ -70,6 +74,7 @@ export function ShortcutsBar({
   savedViewsItems,
   columnSnapshot,
   onColumnsCommitted,
+  pills = false,
 }: ShortcutsBarProps) {
   const t = useText();
   const api = useApi();
@@ -275,7 +280,25 @@ export function ShortcutsBar({
 
   return (
     <>
-      {tabItems.length > 0 || Boolean(trailing) ? (
+      {pills && (tabItems.length > 0 || Boolean(trailing)) ? (
+        <div className="flex min-w-0 items-center gap-1.5">
+          <FilterChips
+            label={t.shortcutsLabel}
+            value={activeValue}
+            onChange={handleTabChange}
+            options={[
+              // Nothing to count needs no number.
+              ...presetTabs.map((tab): [string, string, number?] => [
+                `tab:${tab.slug}`,
+                tab.label,
+                (tab.badge && tabCounts.data?.counts[tab.slug]) || undefined,
+              ]),
+              ...savedViewsItems.map((item): [string, string] => [`view:${item.id}`, item.name]),
+            ]}
+          />
+          {trailing}
+        </div>
+      ) : tabItems.length > 0 || Boolean(trailing) ? (
         <PageTabs
           label={t.shortcutsLabel}
           value={activeValue}

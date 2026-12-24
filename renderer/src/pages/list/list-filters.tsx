@@ -5,6 +5,8 @@
 // - Row 2 (secondary, when status chips and/or `date_range` filters exist): chips on the left (shrinking with
 //   horizontal scroll when narrow) and labeled `DateRangeFilter` controls flush right at `md`+, stacked below `md`.
 // - Row 3 (active strip): removable active filter pills + "Xoá lọc".
+// With `oneRow` (a table inside a group of page tabs) everything stands on row 1 at `md`+: search, status chips or
+// preset pills, one "Bộ lọc" button with every filter in it, date ranges too, then `trailing`.
 // When `table.advanced_filters` is configured, the desktop "Bộ lọc" popover widens to ~656 px (capped at
 // `calc(100vw - 2rem)`) for single-row sentence conditions and omits the redundant panel-footer "Xoá lọc" button
 // because `SentenceFilterBuilder` already exposes "Xoá điều kiện" + "Áp dụng" and the active strip has "Xoá lọc".
@@ -53,6 +55,18 @@ import { defaultFilterValue, isSearchableTable, resetListFilters, setFilterRules
 /** Below `md` a toolbar button is a circle of 40 px on the row of the search box: its label stays for screen readers. */
 export const ROUND_ON_PHONES = "max-md:relative max-md:size-10 max-md:justify-center max-md:px-0";
 
+/** The layer an element is in, when that is a popup of its own: the calendar of a date field opens outside the panel. */
+const otherDialog = (node: Element | null, panel: Element | null) => {
+  const dialog = node?.closest("[role=dialog]") ?? null;
+  return dialog !== null && dialog !== panel;
+};
+
+/** Whether a popup opened after the panel, and so on top of it, is still there: Escape is for that one. */
+const coveredByDialog = (panel: Element | null) =>
+  [...document.querySelectorAll("[role=dialog]")].some(
+    (dialog) => panel && panel.compareDocumentPosition(dialog) & Node.DOCUMENT_POSITION_FOLLOWING && !panel.contains(dialog),
+  );
+
 interface CollapsedFilterPanelProps {
   selects: FilterBarSelect[];
   collapsedCount: number;
@@ -75,15 +89,15 @@ function CollapsedFilterPanel({ selects, collapsedCount, widePopover, labels, on
     const btn = buttonRef.current;
     pop?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) {
+      if (e.key === "Escape" && !e.defaultPrevented && !coveredByDialog(pop)) {
         e.preventDefault();
         setOpen(false);
         btn?.focus();
       }
     };
     const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (pop?.contains(target) || btn?.contains(target)) return;
+      const target = e.target as Element;
+      if (pop?.contains(target) || btn?.contains(target) || otherDialog(target, pop)) return;
       const inside = pop?.contains(document.activeElement);
       setOpen(false);
       if (inside) setTimeout(() => (!document.activeElement || document.activeElement === document.body) && btn?.focus(), 0);
@@ -198,6 +212,8 @@ export interface ListFiltersProps {
   shortcuts?: ReactNode;
   /** Optional trailing toolbar control (e.g., "Tuỳ chỉnh bảng") placed at the end of the primary row. */
   trailing?: ReactNode;
+  /** One row at `md`+ for search, pills, one button with every filter, and `trailing`. */
+  oneRow?: boolean;
   className?: string;
 }
 
@@ -212,6 +228,7 @@ export function ListFilters({
   searchPlaceholder,
   shortcuts,
   trailing,
+  oneRow = false,
   className,
 }: ListFiltersProps) {
   const t = useText();
@@ -276,10 +293,11 @@ export function ListFilters({
   }
 
   const wide = useWideScreen();
-  // On a phone every filter, date ranges too, waits behind the round button.
-  const datesInPanel = !wide && dateRangeFilters.length > 0;
+  // On a phone, and in a toolbar of one row, every filter waits behind one button, date ranges too.
+  const gather = !wide || oneRow;
+  const datesInPanel = gather && dateRangeFilters.length > 0;
   const choosers = selects.length + monthFilters.length;
-  const collapseSelects = choosers >= 2 || hasAdvancedFilters || datesInPanel || (!wide && choosers > 0);
+  const collapseSelects = choosers >= 2 || hasAdvancedFilters || datesInPanel || (gather && choosers > 0);
   const activeRules = state.rules?.rules ?? [];
   const collapsedCount = collapseSelects
     ? [...selectFilters, ...monthFilters, ...(datesInPanel ? dateRangeFilters : [])].filter((f) => (state.filters[f.name] ?? "") !== (defaultFilterValue(f) ?? "")).length +
@@ -423,6 +441,22 @@ export function ListFilters({
 
   if (controls === 0 && !trailing && !shortcuts) return null;
 
+  const pills = (className: string) =>
+    shortcuts ? (
+      <div className={className}>{shortcuts}</div>
+    ) : (
+      chipFilter && (
+        <FilterChips
+          value={state.filters[chipFilter.name] ?? ""}
+          options={[["", t.filterAll], ...choicesOf(chipFilter).map((c): [string, string] => [c.value, c.label])]}
+          onChange={set(chipFilter.name)}
+          label={chipFilter.label}
+          className={className}
+        />
+      )
+    );
+  const pillsInRow = oneRow && wide;
+
   return (
     <div
       {...search.handlers}
@@ -430,7 +464,7 @@ export function ListFilters({
       aria-label={t.listFilters(lowerFirst(label, locale))}
       className={cx("min-w-0 space-y-2.5", className)}
     >
-      {(hasSearch || collapseSelects || choosers > 0 || Boolean(trailing)) && (
+      {(hasSearch || collapseSelects || choosers > 0 || Boolean(trailing) || pillsInRow) && (
         <div className="flex flex-wrap items-center gap-2.5 max-md:flex-nowrap max-md:gap-2">
           {hasSearch && (
             <SearchBox
@@ -439,9 +473,13 @@ export function ListFilters({
               onChange={search.onChange}
               placeholder={table.search_placeholder ?? searchPlaceholder ?? t.listSearch(searchable)}
               delay={300}
-              className="min-w-0 flex-[0_1_320px] max-md:flex-[1_1_0] md:max-desk:flex-[1_1_100%]"
+              className={cx(
+                "min-w-0 max-md:flex-[1_1_0] md:max-desk:flex-[1_1_100%]",
+                pillsInRow ? "flex-[0_1_260px]" : "flex-[0_1_320px]",
+              )}
             />
           )}
+          {pillsInRow && pills("min-w-0 flex-[0_1_auto]")}
           {collapseSelects ? (
             <CollapsedFilterPanel
               selects={selects}
@@ -493,21 +531,9 @@ export function ListFilters({
         </div>
       )}
 
-      {(shortcuts || chipFilter || (dateRangeControls && !datesInPanel)) && (
+      {((!pillsInRow && (shortcuts || chipFilter)) || (dateRangeControls && !datesInPanel)) && (
         <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-2.5">
-          {shortcuts ? (
-            <div className="max-w-full min-w-0 max-md:w-full md:flex-[1_0_auto]">{shortcuts}</div>
-          ) : (
-            chipFilter && (
-              <FilterChips
-                value={state.filters[chipFilter.name] ?? ""}
-                options={[["", t.filterAll], ...choicesOf(chipFilter).map((c): [string, string] => [c.value, c.label])]}
-                onChange={set(chipFilter.name)}
-                label={chipFilter.label}
-                className="max-w-full min-w-0 max-md:w-full md:flex-[1_0_auto]"
-              />
-            )
-          )}
+          {!pillsInRow && pills("max-w-full min-w-0 max-md:w-full md:flex-[1_0_auto]")}
           {dateRangeControls && !datesInPanel && (
             <div className="flex flex-col gap-2.5 md:ml-auto md:shrink-0 md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-2">
               {dateRangeControls}

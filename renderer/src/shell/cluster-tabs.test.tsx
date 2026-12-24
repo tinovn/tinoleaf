@@ -71,6 +71,14 @@ const tablist = () => screen.findByRole("tablist", { name: "Cài đặt" });
 const menuItem = () =>
   within(screen.getByRole("navigation", { name: "Menu chính" })).getByRole("link", { name: "Cài đặt" });
 
+async function problems(root: Element): Promise<string[]> {
+  const { violations } = await axe.run(root, {
+    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+    rules: { "color-contrast": { enabled: false } },
+  });
+  return violations.map((violation) => violation.id);
+}
+
 describe("cluster tabs", () => {
   it("draws the tabs in declared order above the page, the open one selected, and lights the menu item", async () => {
     renderPanel("/admin/categories", routes());
@@ -187,6 +195,65 @@ describe("cluster tabs", () => {
     expect(within(row).getByRole("tab", { name: "Danh mục" }).textContent).toBe("Danh mục");
   });
 
+  const openToolbar = () => {
+    return renderPanel(
+      "/admin/categories",
+      [
+        ({ url }) =>
+          url.pathname === "/admin/_tab-counts/categories" ? json({ counts: { all: 7, empty: 0 } }) : undefined,
+        ...routes((page) => {
+          if (!page.table) return page;
+          page.table.csv_export = { max_rows: 5000 };
+          page.table.csv_import = { max_rows: 500, max_kb: 100, columns: [{ name: "name", label: "Tên" }] };
+          page.table.tabs = [
+            { slug: "all", label: "Tất cả", badge: true },
+            { slug: "empty", label: "Trống", badge: true },
+          ];
+          page.table.filters = [
+            { type: "ternary", name: "active", label: "Đang dùng" },
+            { type: "date_range", name: "day", label: "Ngày tạo", presets: true },
+          ];
+          return page;
+        }),
+      ],
+    );
+  };
+
+  it("puts search, preset pills, one filter button, and round buttons on one row", async () => {
+    const user = userEvent.setup();
+    const { router, container } = openToolbar();
+    const pills = await screen.findByRole("group", { name: "Lối tắt" });
+    await waitFor(() =>
+      expect(within(pills).getAllByRole("button").map((pill) => pill.textContent)).toEqual(["Tất cả7", "Trống"]),
+    );
+    expect(screen.queryByRole("tablist", { name: "Lối tắt" })).toBeNull();
+    const toolbar = screen.getByRole("group", { name: /^Bộ lọc/ });
+    expect(within(toolbar).queryByRole("combobox")).toBeNull();
+    expect(within(toolbar).queryByRole("button", { name: "Xuất CSV" })).toBeNull();
+    expect(within(toolbar).getByRole("button", { name: "Thêm" })).toBeTruthy();
+
+    await user.click(within(pills).getByRole("button", { name: /Trống/ }));
+    expect(new URLSearchParams(router.current().split("?")[1]).get("tab")).toBe("empty");
+    expect(await problems(container)).toEqual([]);
+  });
+
+  it("keeps the filter panel open while the calendar of a date range is used", async () => {
+    const user = userEvent.setup();
+    openToolbar();
+    const toolbar = await screen.findByRole("group", { name: /^Bộ lọc/ });
+    // The calendar opens outside the panel.
+    await user.click(within(toolbar).getByRole("button", { name: /^Bộ lọc/ }));
+    const panel = await screen.findByRole("dialog", { name: "Bộ lọc" });
+    expect(within(panel).getAllByRole("combobox")).toHaveLength(2);
+    await user.click(within(panel).getByRole("button", { name: /lịch|ngày/i }));
+    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(2));
+    const calendar = screen.getAllByRole("dialog").find((dialog) => dialog !== panel)!;
+    await user.click(calendar);
+    expect(panel.isConnected).toBe(true);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getAllByRole("dialog")).toEqual([panel]));
+  });
+
   it("shows no pill for a tab with nothing to count", async () => {
     renderPanel(
       "/admin/categories",
@@ -206,10 +273,6 @@ describe("cluster tabs", () => {
   it("passes axe", async () => {
     const { container } = renderPanel("/admin/categories", routes());
     await screen.findByText("Bánh kem");
-    const { violations } = await axe.run(container, {
-      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
-      rules: { "color-contrast": { enabled: false } },
-    });
-    await waitFor(() => expect(violations.map((violation) => violation.id)).toEqual([]));
+    expect(await problems(container)).toEqual([]);
   });
 });
