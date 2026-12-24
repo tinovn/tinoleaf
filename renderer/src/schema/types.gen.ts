@@ -431,6 +431,13 @@ export type ChartValueFormat = "number" | "money" | "percent";
  */
 export type RelationKind = "has_many" | "belongs_to_many";
 /**
+ * On the view page, a short view-only list among the blocks of the record: below the main column, or in the side column. The edit page draws the table (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RelationCompact".
+ */
+export type RelationCompact = "main" | "aside";
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "CustomPageBlock".
  */
@@ -642,6 +649,10 @@ export interface PanelInfo {
    * The panel is in `locale` only: no language switch, and a language stored in the browser is ignored (schema/v1 1.22); omitted when false.
    */
   single_locale?: true;
+  /**
+   * Text of entries without a value on record pages, such as "Chưa có"; the placeholder of an entry wins (schema/v1 1.23). Omitted: a dash.
+   */
+  empty_entry_text?: string;
   context_picker?: ContextPickerRef;
 }
 /**
@@ -2064,6 +2075,22 @@ export interface Infolist {
    * @minItems 1
    */
   sections: [InfolistSection, ...InfolistSection[]];
+  badge?: BadgeEntry1;
+  /**
+   * Values in a strip under the page title: text, number, money, badge, boolean or date entries. Their notes are in InfolistRecord._notes (schema/v1 1.23).
+   *
+   * @minItems 3
+   * @maxItems 5
+   */
+  facts?: [Entry, Entry, Entry] | [Entry, Entry, Entry, Entry] | [Entry, Entry, Entry, Entry, Entry];
+  /**
+   * Entries without a value are left out, and sections with nothing left too. Omitted when false (schema/v1 1.23).
+   */
+  hide_empty?: true;
+  /**
+   * Two or more relations without compact become tabs of the view page, after a first tab with the record itself. Omitted when false (schema/v1 1.23).
+   */
+  relation_tabs?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2247,6 +2274,26 @@ export interface AppEntry {
   component: AppComponentName;
 }
 /**
+ * Status beside the page title; its value is in InfolistRecord.data (schema/v1 1.23).
+ */
+export interface BadgeEntry1 {
+  type: "badge";
+  name: FieldName;
+  label: string;
+  /**
+   * @minItems 1
+   */
+  options: [BadgeOption, ...BadgeOption[]];
+  /**
+   * Take the whole row of a multi-column infolist section.
+   */
+  span?: "full";
+  /**
+   * Show the label as plain text instead of a colored badge (schema/v1 1.22); omitted when false.
+   */
+  plain?: true;
+}
+/**
  * Data: GET {path}/_widgets/{id} returns StatsData.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2348,6 +2395,7 @@ export interface RelationManager {
   can: RelationCan;
   table: Table;
   form?: Form;
+  compact?: RelationCompact;
 }
 /**
  * Permissions for a relation manager. create applies only to has_many; attach and detach apply only to belongs_to_many.
@@ -2936,6 +2984,17 @@ export interface InfolistRecord {
    */
   _props?: {
     [k: string]: AppProps;
+  };
+  _tile?: RowTile;
+  /**
+   * Line under the page title, computed for the record (schema/v1 1.23).
+   */
+  _subtitle?: string;
+  /**
+   * Colored notes computed for the record, for entries in Infolist.facts (entry name -> note) (schema/v1 1.23).
+   */
+  _notes?: {
+    [k: string]: CellNote;
   };
 }
 /**
