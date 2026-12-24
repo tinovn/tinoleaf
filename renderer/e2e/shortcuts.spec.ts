@@ -141,7 +141,7 @@ test.describe.serial("Shortcuts bar: preset tabs, async badge counts, and saved 
       expect(customizeBox).not.toBeNull();
       // "7 ngày" preset control fits its text snugly (narrower than "Ngày đặt: tất cả").
       expect(filteredPresetBox!.width).toBeLessThan(unfilteredPresetWidth - 20);
-      // Date range row sits cleanly below the shortcuts bar and flush right with "Tuỳ chỉnh bảng".
+      // Date range row sits cleanly below the shortcuts bar and flush right with "Tùy chỉnh bảng".
       expect(dateGroupBox!.y).toBeGreaterThanOrEqual(filteredShortcutsBox!.y + filteredShortcutsBox!.height - 1);
       expect(
         Math.abs(dateGroupBox!.x + dateGroupBox!.width - (customizeBox!.x + customizeBox!.width)),

@@ -73,9 +73,9 @@ for (const mode of MODES) {
     await shoot(page, `thanh-tong-da-chon-${mode.name}`);
     await page.goto("/admin/orders");
     await expect(page.getByRole("tab", { name: /^Chờ xử lý\s+\d/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Tuỳ chỉnh bảng" })).toBeVisible();
-    await page.getByRole("button", { name: "Tuỳ chỉnh bảng" }).click();
-    await expect(page.getByRole("dialog", { name: "Tuỳ chỉnh bảng" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tùy chỉnh bảng" })).toBeVisible();
+    await page.getByRole("button", { name: "Tùy chỉnh bảng" }).click();
+    await expect(page.getByRole("dialog", { name: "Tùy chỉnh bảng" })).toBeVisible();
     await shoot(page, `tuy-chinh-bang-${mode.name}`);
     const sampleRules = encodeURIComponent(
       JSON.stringify({

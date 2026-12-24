@@ -374,6 +374,13 @@ TINOLEAF_TEST_DATABASE_URL="mysql://root@127.0.0.1:3306/tinoleaf_test" \
 E2E_SHOP=php bash scripts/e2e.sh
 ```
 
+Browser checks (`.github/workflows/ci-e2e.yml`: the whole Playwright suite against the Rust Shop example, on every pull request to `main`, so also before each release):
+
+```sh
+pnpm -C renderer exec playwright install chromium
+bash scripts/e2e.sh
+```
+
 Rust CI checks (`.github/workflows/ci-rust.yml` on SQLite; `.github/workflows/ci-db.yml` runs the crate and Shop tests again on PostgreSQL 18 and MySQL 8.4, each job on its own throwaway servers from `scripts/ci-services.sh`):
 
 ```sh

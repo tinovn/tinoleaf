@@ -120,6 +120,17 @@ test("delete products into the trash, restore one and delete the others permanen
   await expect(table).not.toHaveAttribute("aria-busy", "true");
   await expect(table.locator("tbody tr")).toHaveCount(3);
   await expect(table.getByText("Đã xóa", { exact: true })).toHaveCount(3);
+
+  // The page of a record in the trash offers no action that runs, as they take only records outside it. Links stay.
+  await table.getByText(third.name, { exact: true }).click();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1, name: third.name })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Khôi phục" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Viết mô tả mẫu" })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "Xem danh mục" })).toBeVisible();
+  await page.goBack();
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+
   await page.getByRole("button", { name: `Thao tác cho ${first.name}` }).click();
   await expect(page.getByRole("menuitem", { name: "Sửa" })).toHaveCount(0);
   const restored = page.waitForResponse(
@@ -165,5 +176,7 @@ test("delete products into the trash, restore one and delete the others permanen
   await page.goto("/admin/products?q=E2E-DEL");
   await expect(table).not.toHaveAttribute("aria-busy", "true");
   await expect(table.locator("tbody tr")).toHaveCount(1);
-  await expect(table.getByRole("cell", { name: first.name, exact: true })).toBeVisible();
+  await table.getByRole("cell", { name: first.name, exact: true }).click();
+  await expect(main.getByRole("heading", { level: 1, name: first.name })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Viết mô tả mẫu" })).toBeVisible();
 });

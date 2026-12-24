@@ -1,0 +1,71 @@
+# Browser gate: all of renderer/e2e in real Chromium against the Rust Shop (examples/shop). A release is a pull request to
+# main, so none goes out with a red test here. Same runner and rules as ci-web: self-hosted (labels linuxtest,
+# tinoleaf-ci), no secrets, no `environment:`, actions pinned by commit SHA. The screenshots of shots.spec.ts stay off
+# (no SHOTS_DIR). scripts/e2e.sh makes the accounts' password and the database for each run.
+name: ci-e2e
+
+# Changes to the PHP edition alone (ci-php) do not run this workflow.
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "php/src/**"
+      - "php/tests/**"
+      - "php/database/**"
+      - "php/examples/**"
+      - "php/README.md"
+      - "php/phpunit.xml"
+      - "php/phpstan.neon"
+      - "composer.json"
+      - "composer.lock"
+      - "pint.json"
+      - ".github/workflows/ci-php.yml"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "php/src/**"
+      - "php/tests/**"
+      - "php/database/**"
+      - "php/examples/**"
+      - "php/README.md"
+      - "php/phpunit.xml"
+      - "php/phpstan.neon"
+      - "composer.json"
+      - "composer.lock"
+      - "pint.json"
+      - ".github/workflows/ci-php.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: "1"
+  # As in ci-rust, whose build cache this job shares.
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  e2e:
+    # Public repo: a pull request from a fork never reaches the self-hosted runner. Outside contributors' runs also
+    # need approval (repo setting); this guard is the second lock.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linuxtest, tinoleaf-ci]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node --version && pnpm --version
+      - run: pnpm install --frozen-lockfile
+      - run: rustup toolchain install
+      - uses: ./.github/actions/ci-cache
+        with:
+          family: rust
+      - run: pnpm -C renderer exec playwright install chromium
+      - run: bash scripts/e2e.sh </dev/null
+        env:
+          E2E_PORT: "3690"
