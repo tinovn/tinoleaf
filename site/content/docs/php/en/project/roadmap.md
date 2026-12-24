@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Full feature scope of Tinoleaf PHP 0.4.3 (schema 1.24) and planned follow-up work.
+description: Full feature scope of Tinoleaf PHP 0.4.4 (schema 1.24) and planned follow-up work.
 order: 132
 ---
 
-This page summarizes what shipped in Tinoleaf PHP `0.4.3` (`v0.4.3`, `schema/v1` `1.24`, aligned with Rust `v0.4.3` and Go `go/v0.4.3`) alongside planned next steps.
+This page summarizes what shipped in Tinoleaf PHP `0.4.4` (`v0.4.4`, `schema/v1` `1.24`, aligned with Rust `v0.4.4` and Go `go/v0.4.4`) alongside planned next steps.
+
+## Shipped in 0.4.4 {#shipped-in-0-4-4}
+
+- **Tables:** a list that fails to load no longer keeps the total and the ticked rows of the answer before it. (`CHANGELOG.md`)
 
 ## Shipped in 0.4.3 {#shipped-in-0-4-3}
 

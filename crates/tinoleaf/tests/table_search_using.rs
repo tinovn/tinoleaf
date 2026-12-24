@@ -26,7 +26,22 @@ fn whole_word(query: Builder<Product>, text: &str) -> Builder<Product> {
     query.filter(raw!("products.name = {text} or products.sku = {text}"))
 }
 
-/// `Panel::check` refuses `CASE` 1, which also has a searchable column, and 2, whose placeholder is blank.
+/// `whole_word`, but the words below fail: one with a text for the user, the others with details that no one may read.
+fn fragile(query: Builder<Product>, text: &str) -> laravel::Result<Builder<Product>> {
+    match text {
+        "wait" => return Err(UserMessage::new(WAIT).into()),
+        "wrapped" => return Err(laravel::Error::from(UserMessage::new(WAIT)).context("SECRET index 7")),
+        "blank" => return Err(UserMessage::new(" ").into()),
+        "disk" => return Err(std::io::Error::other("SECRET /var/index").into()),
+        "late" => return Err(laravel::abort_with(503, "SECRET host")),
+        "denied" => return Err(laravel::abort_with(403, "SECRET rule")),
+        _ => {}
+    }
+    Ok(whole_word(query, text))
+}
+const WAIT: &str = "Đang chuẩn bị bộ tìm. Thử lại sau ít phút.";
+
+/// `CASE` 3 searches with `fragile`. `Panel::check` refuses `CASE` 1, which also has a searchable column, and 2, whose placeholder is blank.
 struct Goods<const CASE: u8>;
 
 impl<const CASE: u8> Resource for Goods<CASE> {
@@ -45,7 +60,7 @@ impl<const CASE: u8> Resource for Goods<CASE> {
     }
     fn table(table: Table<Product>) -> Table<Product> {
         let name = TextColumn::make(Product::name).label("Sản phẩm");
-        table
+        searching::<CASE>(table)
             .column(if CASE == 1 { name.searchable() } else { name })
             .column(TextColumn::make(Product::sku).label("Mã"))
             .column(MoneyColumn::make(Product::price).label("Giá").sum())
@@ -57,7 +72,6 @@ impl<const CASE: u8> Resource for Goods<CASE> {
                     .badge(),
             )
             .export_csv(CsvExport::make().can_export(|_: &User| true))
-            .search_using(whole_word)
             .search_placeholder(if CASE == 2 { " " } else { "Tìm tên hoặc mã" })
     }
     fn form(form: Form<Product>) -> Form<Product> {
@@ -92,6 +106,14 @@ impl<const CASE: u8> Resource for Goods<CASE> {
     }
 }
 
+fn searching<const CASE: u8>(table: Table<Product>) -> Table<Product> {
+    if CASE == 3 {
+        table.try_search_using(fragile)
+    } else {
+        table.search_using(whole_word)
+    }
+}
+
 fn panel<const CASE: u8>() -> Panel<User> {
     Panel::make("admin")
         .access(common::can_use_panel)
@@ -102,7 +124,7 @@ fn panel<const CASE: u8>() -> Panel<User> {
                 .can_access(common::can_use_panel)
                 .table(
                     PageTable::<Goods<CASE>>::make("rows", "Hàng")
-                        .table(|table| table.column(TextColumn::make(Product::sku)).search_using(whole_word)),
+                        .table(|table| searching::<CASE>(table.column(TextColumn::make(Product::sku)))),
                 ),
         )
 }
@@ -110,6 +132,14 @@ fn panel<const CASE: u8>() -> Panel<User> {
 fn app() -> Application {
     let provider = tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(panel::<0>);
     common::configure_with(provider).create()
+}
+
+fn fragile_app() -> Application {
+    let provider = tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(panel::<3>);
+    // As in production: debug mode adds the details of an error to its answer.
+    common::configure_with(provider)
+        .with_envs([("APP_DEBUG", "false")])
+        .create()
 }
 
 async fn json(app: &Application, user: &User, path: &str) -> Value {
@@ -241,6 +271,61 @@ async fn the_page_shows_a_search_box_without_a_searchable_column(app: Applicatio
     assert!(columns.iter().all(|column| column.get("searchable").is_none()));
     let page = json(&app, &admin, "/admin/_schema?page=categories").await;
     assert!(page["table"].get("searchable").is_none(), "{page}");
+}
+
+#[laravel::test(app = fragile_app)]
+async fn a_failed_search_is_an_error_and_not_an_empty_result(app: Application) {
+    let admin = user("admin").await;
+    seed(&admin).await;
+    let every = json(&app, &admin, "/admin/_rows/goods").await;
+    let key = every["data"][0]["_key"].as_str().unwrap().to_owned();
+    assert_eq!(json(&app, &admin, "/admin/_rows/goods?q=cake").await["total"], 2);
+
+    let paths = [
+        "/admin/_rows/goods?q=".to_owned(),
+        "/admin/_pages/stock/_tables/rows?q=".to_owned(),
+        "/admin/_export/goods?q=".to_owned(),
+        // The rows ticked before the search failed.
+        format!("/admin/_export/goods?ids[]={key}&q="),
+    ];
+    for path in &paths {
+        for (text, status, said) in [
+            ("wait", 503, Some(WAIT)),
+            ("wrapped", 503, Some(WAIT)),
+            ("blank", 500, None),
+            ("disk", 500, None),
+            ("late", 500, None),
+            ("denied", 500, None),
+        ] {
+            // Exports are limited per minute: one failure of each kind is enough.
+            if path.contains("_export") && !["wait", "disk"].contains(&text) {
+                continue;
+            }
+            let answer = app
+                .get(format!("{path}{text}"))
+                .header("accept", "application/json")
+                .acting_as(&admin)
+                .await;
+            answer.assert_status(status);
+            let marked = answer.header("x-tinoleaf-user-message").map(|value| value.to_owned());
+            assert_eq!(marked.is_some(), said.is_some(), "{path}{text}");
+            let body = answer.json();
+            assert_schema("Error", &body);
+            if let Some(said) = said {
+                assert_eq!(body["message"], said, "{path}{text}");
+            }
+            assert!(!answer.text().contains("SECRET"), "{path}{text}: {body}");
+        }
+    }
+
+    // A failed search leaves nothing to select, and a bulk action without a selection is refused.
+    app.post("/admin/_action/goods/bulk_delete")
+        .json(json!({ "ids": [] }))
+        .header("accept", "application/json")
+        .acting_as(&admin)
+        .await
+        .assert_status(422);
+    assert_eq!(json(&app, &admin, "/admin/_rows/goods").await["total"], 3);
 }
 
 #[test]

@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf 0.2.0 to 0.4.3 milestones and planned capabilities after 0.4.3, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf 0.2.0 to 0.4.4 milestones and planned capabilities after 0.4.4, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.4.3` (`v0.4.3` and `go/v0.4.3`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.4.4` (`v0.4.4` and `go/v0.4.4`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.4.4 {#shipped-in-0-4-4}
+
+- **Tables:** `Table::try_search_using(..)` is a search that may fail: the list shows the text of a `UserMessage` with a button to try again, not "No results". (`CHANGELOG.md`)
 
 ## Shipped in 0.4.3 {#shipped-in-0-4-3}
 

@@ -299,6 +299,8 @@ Hai việc renderer làm thêm (14/12/2026, tds-04 P8), máy chủ không đổi
 
 Renderer **không** hiện nguyên văn `message` của `401`, `403`, `404`, `429`, `500` và `message` tổng của `422`: framework viết tiếng Anh; renderer dùng chữ của chính nó theo ngôn ngữ đang chọn. Chữ trong `errors` của `422` thì hiện (máy chủ Tinoleaf viết theo `panel.locale`).
 
+Ngoại lệ (từ 0.4.4): phản hồi `5xx` có header `X-Tinoleaf-User-Message: 1` thì `message` là câu ứng dụng viết cho người dùng, renderer hiện nguyên văn cùng nút thử lại. Header chỉ là dấu hiệu; câu nằm trong thân JSON (UTF-8), không nằm trong header. Máy chủ chỉ gắn header cho lỗi ứng dụng khai rõ là dành cho người dùng (Rust: `UserMessage`), hiện dùng khi `q` của bảng không tìm được (`_rows`, `_export`, `_pages/.../_tables/...`, `_relations/.../_rows`): `503` với câu đó, hoặc `500` không kèm chi tiết.
+
 ## 7. Header bảo mật
 
 Trên **mọi** phản hồi có đường dẫn dưới `{path}`, kể cả lỗi của framework (`401`, `403` CSRF, `404`, `405`, `422`, `429`): middleware đặt **trước** middleware CSRF trong nhóm `web` (Rust: `middleware().web(prepend)`; Go: `m.Web.Prepend`), và thêm một lần ở middleware toàn cục (Rust: `middleware().prepend`), vì `405` do router trả trước khi nhóm nào chạy; lọc theo `{path}`. Bản Go kiểm `405` theo cùng cách.

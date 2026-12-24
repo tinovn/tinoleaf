@@ -399,6 +399,28 @@ impl<M: Model> Table<M> {
     where
         F: Fn(Builder<M>, &str) -> Builder<M> + Send + Sync + 'static,
     {
+        self.search = Some(ErasedTableSearch::new(move |query, text: &str| Ok(search(query, text))));
+        self
+    }
+
+    /// [`search_using`](Self::search_using) for a search that may fail, such as one on an index that is still loading:
+    ///
+    /// ```ignore
+    /// table.try_search_using(|query, text| {
+    ///     let ids = index::find(text)
+    ///         .ok_or_else(|| UserMessage::new("Đang chuẩn bị bộ tìm. Thử lại sau ít phút."))?;
+    ///     Ok(query.filter(Product::id.is_in(ids)))
+    /// })
+    /// ```
+    ///
+    /// An error is never "no results": the list shows it with a button to try again, without a total or pages, and a CSV
+    /// export stops with it. The user reads the text of a [`UserMessage`](crate::UserMessage). Any other error shows a
+    /// general text, and its details go to the log.
+    #[must_use]
+    pub fn try_search_using<F>(mut self, search: F) -> Self
+    where
+        F: Fn(Builder<M>, &str) -> laravel::Result<Builder<M>> + Send + Sync + 'static,
+    {
         self.search = Some(ErasedTableSearch::new(search));
         self
     }
@@ -541,9 +563,9 @@ impl ReorderSpec {
     }
 }
 
-type TableSearchFn<M> = dyn Fn(Builder<M>, &str) -> Builder<M> + Send + Sync;
+type TableSearchFn<M> = dyn Fn(Builder<M>, &str) -> laravel::Result<Builder<M>> + Send + Sync;
 
-/// Type-erased `search_using` hook kept inside [`TableSpec`].
+/// Type-erased `search_using` or `try_search_using` hook kept inside [`TableSpec`].
 #[derive(Clone)]
 pub(crate) struct ErasedTableSearch(Arc<dyn Any + Send + Sync>);
 
@@ -554,7 +576,9 @@ impl fmt::Debug for ErasedTableSearch {
 }
 
 impl ErasedTableSearch {
-    fn new<M: 'static>(search: impl Fn(Builder<M>, &str) -> Builder<M> + Send + Sync + 'static) -> Self {
+    fn new<M: 'static>(
+        search: impl Fn(Builder<M>, &str) -> laravel::Result<Builder<M>> + Send + Sync + 'static,
+    ) -> Self {
         let search: Box<TableSearchFn<M>> = Box::new(search);
         Self(Arc::new(search))
     }
@@ -568,7 +592,7 @@ impl ErasedTableSearch {
                 "Tinoleaf search: `search_using` is of another model.",
             ));
         };
-        Ok(search(builder, text))
+        search(builder, text).map_err(|error| crate::user_message::answer(error, "Tinoleaf table search"))
     }
 }
 

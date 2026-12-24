@@ -121,6 +121,39 @@ test.describe.serial("product list", () => {
     }
   });
 
+  // The answer of a Rust app whose `Table::try_search_using` returned a `UserMessage`.
+  test("a search that fails says so with a button to try again, not \"no results\"", async () => {
+    const page = await context.newPage();
+    const text = "Đang chuẩn bị bộ tìm. Thử lại sau ít phút.";
+    let failing = true;
+    try {
+      await page.route(/\/admin\/_(rows|export)\/products\?/, (route) =>
+        failing && new URL(route.request().url()).searchParams.get("q")
+          ? route.fulfill({ status: 503, headers: { "X-Tinoleaf-User-Message": "1" }, json: { message: text } })
+          : route.continue(),
+      );
+      for (const width of [1440, 390]) {
+        failing = true;
+        await page.setViewportSize({ width, height: 900 });
+        const table = await openProducts(page);
+        await page.getByRole("searchbox", { name: /Tìm không cần dấu/ }).fill("banh kem");
+        await expect(page.getByText(text)).toBeVisible();
+        await expect(page.getByText("Không có kết quả")).toHaveCount(0);
+        await expect(page.getByRole("checkbox", { name: "Chọn hàng" })).toHaveCount(0);
+        await expect(page.getByText(RANGE_PATTERN)).toHaveCount(0);
+        await expectNoSideScroll(page, `tìm lỗi ${width}px`);
+        await expectNoViolations(page, `tìm lỗi ${width}px`);
+        if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/tim-loi-${width}.png` });
+        failing = false;
+        await page.getByRole("button", { name: "Thử lại" }).click();
+        await expect(table.locator("tbody tr").first()).toContainText(/\S/);
+        await expect(page.getByText(text)).toHaveCount(0);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
   test("IME composition sends no partial search and searches the finished word once", async () => {
     const page = await context.newPage();
     try {

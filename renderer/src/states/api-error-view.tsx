@@ -1,4 +1,5 @@
-// What a page shows for an ApiError. Server messages are never shown (http-contract.md §6): renderer text only.
+// What a page shows for an ApiError. Server messages are not shown (http-contract.md §6), only the renderer's
+// own text, except one that the app wrote for the user.
 import { Button, EmptyState, ErrorState } from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { retryAfterText, useText } from "../i18n";
@@ -60,6 +61,7 @@ export function ApiErrorView({ error, onRetry, home }: PageStateProps & { error:
     case "bad-response":
       return <ErrorState title={t.serverErrorTitle} detail={t.badResponseText} onRetry={onRetry} />;
     default:
+      if (error.kind === "server" && error.detail) return <ErrorState title={error.detail} onRetry={onRetry} />;
       return (
         <ErrorState
           title={t.serverErrorTitle}

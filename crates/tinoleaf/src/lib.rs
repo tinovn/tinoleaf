@@ -44,6 +44,7 @@ mod table;
 pub mod table_preferences;
 pub mod two_factor;
 mod upload_security;
+mod user_message;
 mod validation_text;
 pub mod value;
 pub mod vn_rules;
@@ -95,6 +96,7 @@ pub use schema::{
 };
 pub use sign_in::{SignIn, SignInProvider, SignInRequest};
 pub use table::{Table, TableTab};
+pub use user_message::UserMessage;
 pub use widget::{
     ChartData, ChartSeries, ChartWidget, DashboardPeriod, DashboardWidget, PeriodKind, PeriodQuery, ResolvedPeriod,
     Stat, StatValue, StatsWidget, TableWidget, WidgetContext,
@@ -121,6 +123,6 @@ pub mod prelude {
         RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, SavedViews, Section,
         Select, SelectFilter, SignIn, SignInProvider, SignInRequest, Stat, StatValue, StatsWidget, Tab, Table,
         TableTab, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle,
-        ToggleColumn, TypedInput, Untyped, ViewAction, When, WidgetContext,
+        ToggleColumn, TypedInput, Untyped, UserMessage, ViewAction, When, WidgetContext,
     };
 }

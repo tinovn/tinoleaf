@@ -34,6 +34,18 @@ table.search_using(|query, text| {
 - Việc bỏ dấu do bạn lo: gộp dấu dữ liệu đã lưu và `text` theo cùng một cách.
 - Tìm chung toàn panel (`globally_searchable_columns`) giữ cách tìm riêng.
 
+Cách tìm có thể thất bại, ví dụ bộ tìm đang nạp, thì dùng `Table::try_search_using`, hàm trả về `laravel::Result` (từ `0.4.4`):
+
+```rust check="try_search_using,UserMessage"
+table.try_search_using(|query, text| {
+    let ids = index::find(text)
+        .ok_or_else(|| UserMessage::new("Đang chuẩn bị bộ tìm. Thử lại sau ít phút."))?;
+    Ok(query.filter(Product::id.is_in(ids)))
+})
+```
+
+Lỗi không bao giờ hiện thành "Không có kết quả": danh sách hiện câu trong `UserMessage` cùng nút thử lại, không có dòng, tổng số hay số trang, và xuất CSV dừng lại với cùng câu đó. Mọi lỗi khác hiện câu chung, chi tiết chỉ vào nhật ký.
+
 ## Bộ lọc `SelectFilter` và `.chips()` {#select-filter}
 
 `SelectFilter::make(Column)` giữ lại những dòng có giá trị cột khớp lựa chọn:

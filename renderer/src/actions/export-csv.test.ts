@@ -166,4 +166,30 @@ describe("CSV export on ListPage", () => {
     await user.click(screen.getByRole("button", { name: "Xuất CSV" }));
     expect(await screen.findByText("Thử lại sau 30 giây.")).toBeTruthy();
   });
+
+  it("shows the text the app wrote for the user, and no other text of the server", async () => {
+    const user = userEvent.setup();
+    const wait = "Đang chuẩn bị bộ tìm. Thử lại sau ít phút.";
+    let marked = true;
+    renderPanel(
+      "/admin/orders",
+      ordersCsvRoutes([
+        (req) => {
+          if (req.url.pathname !== "/admin/_export/orders") return undefined;
+          return marked
+            ? json({ message: wait }, 503, { "X-Tinoleaf-User-Message": "1" })
+            : json({ message: "SECRET /var/index" }, 503);
+        },
+      ]),
+    );
+    await screen.findByText("10482");
+
+    await user.click(screen.getByRole("button", { name: "Xuất CSV" }));
+    expect(await screen.findByText(wait)).toBeTruthy();
+
+    marked = false;
+    await user.click(screen.getByRole("button", { name: "Xuất CSV" }));
+    expect(await screen.findByText("Máy chủ đang gặp lỗi. Thử lại sau ít phút.")).toBeTruthy();
+    expect(screen.queryByText(/SECRET/)).toBeNull();
+  });
 });

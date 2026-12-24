@@ -18,7 +18,7 @@ export type ApiErrorKind =
   | "validation"
   /** 429: `retryAfter` in seconds when the server sent Retry-After. */
   | "throttled"
-  /** 5xx. */
+  /** 5xx: `detail` is the message that the app wrote for the user, when there is one. */
   | "server"
   /** fetch failed (offline, DNS, connection reset). */
   | "network"

@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-24
+
+A table search that cannot answer says so (`schema/v1` stays at `1.24`).
+
+### Added
+
+- **`Table::try_search_using(|query, text| ..)`** (Rust): `search_using` for a search that may fail, such as one on an index that is still loading. An error is shown as an error with a button to try again, never as "No results", and stops a CSV export. The user reads the text of a `UserMessage`; the details of any other error go to the log only. `search_using` is unchanged.
+
+### Fixed
+
+- **A list that could not be loaded again** no longer keeps the total and the ticked rows of the answer before it.
+
+## [go/v0.4.4] - 2026-12-24
+
+The Laravel Go version (`schema/v1` `1.24`, same HTTP contract, byte-identical `go/dist`).
+
+### Fixed
+
+- The renderer of `0.4.4`: a list that could not be loaded again no longer keeps the total and the ticked rows of the answer before it.
+
 ## [0.4.3] - 2026-12-24
 
 One look for the tabs of a whole group, room for the second line of a table cell, and records in the trash that can only be read (`schema/v1` `1.24`, additive).

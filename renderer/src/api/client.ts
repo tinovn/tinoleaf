@@ -250,8 +250,14 @@ export function createApiClient(options: ApiClientOptions) {
       }
       case 429:
         throw new ApiError("throttled", { status, retryAfter: parseRetryAfter(res.headers.get("Retry-After")) });
-      default:
-        throw new ApiError("server", { status });
+      default: {
+        // Only a message that the app wrote for the user is shown; any other is the framework's, in English.
+        const body = res.headers.has("X-Tinoleaf-User-Message")
+          ? await json<{ message?: unknown }>(res).catch(() => undefined)
+          : undefined;
+        const detail = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : undefined;
+        throw new ApiError("server", { status, detail });
+      }
     }
   }
 

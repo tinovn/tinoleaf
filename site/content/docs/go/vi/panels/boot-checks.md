@@ -14,7 +14,7 @@ Khi `laravel.New` chạy `tinoleaf.New(panels...)`, Tinoleaf biên dịch trư�
 client := tests.New(t)
 ```
 
-| Hạng mục kiểm tra | Điều kiện bắt buộc ở `go/v0.4.3` |
+| Hạng mục kiểm tra | Điều kiện bắt buộc ở `go/v0.4.4` |
 | --- | --- |
 | Phiên bản schema bộ hiển thị | Tệp nhúng `go/dist/BUILD.txt` phải khớp `tinoleaf.SchemaVersion` (`1`) |
 | Nhiều panel | Nhiều panel có thể dùng chung một kiểu người dùng `U` đặt cạnh nhau (ví dụ `/admin` và `/warehouse`); trùng id, trùng path hoặc path lồng nhau (như `/admin` và `/admin/stock`) sẽ dừng khởi động |
