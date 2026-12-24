@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Links to other sites from table cells and view pages** (Rust `.external_url()`, Go `.ExternalURL()`, PHP `->externalUrl()`): with `.url(..)`, a complete `https://` address opens in a new tab with a mark that it leaves the panel. `.external_url_with_http()` also lets `http://` through. `javascript:`, `data:`, broken addresses, and those with a user name or password stay plain text, and the log says which column dropped one.
 - **Go and PHP:** types for the other new `schema/v1` `1.23` fields.
 
+### Security
+
+- **Strangers can no longer lock someone out of their own browser** (Rust). The limits by account (5 wrong passwords from one address in 15 minutes, 50 from anywhere in an hour, 5 codes in 5 minutes) also stopped the owner when a colleague behind the same address, or someone who only knew the email, used them up. A finished sign-in now sends an encrypted cookie, `tinoleaf_{panel}_known`, that lasts 180 days and holds the last five accounts. A browser with it has its own 10 wrong passwords in 15 minutes, and as many codes, for those accounts. The limit by address still applies, and other browsers are counted as before. The cookie signs no one in. Go and PHP are unchanged.
+
 ### Changed
 
 - **Tables in a group of page tabs have no second title.** The number of records stands beside the open tab, and the page's buttons join the row of the search box. The heading stays for screen readers. A tab with nothing to count shows no pill.

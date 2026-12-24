@@ -16,6 +16,7 @@ Tinoleaf ships its own sign-in screen (drawn directly from `data-boot` without o
    - **Per IP:** `20` attempts per `15` minutes (IPv6 grouped by `/64` prefix). `Panel::login_ip_limit(n)` changes the `20`.
    - **Per email + IP:** `5` attempts per `15` minutes—matching Laravel's starter kits so an attacker elsewhere who knows an admin's email cannot easily lock that admin out from their own IP.
    - **Per email across all IPs:** `50` attempts per `60` minutes to bound distributed credential stuffing.
+   - A browser this account has signed in from before is counted by itself instead of by email: see [Known browsers](#known-browsers).
    Exceeding any bucket returns `429` with `Retry-After` without checking the password.
 3. **Stateless password verification:** checks credentials with `Auth::validate` without opening or mutating a session.
 4. **Panel gates:** evaluates `access(user)` and `login_guard(user)`.
@@ -24,6 +25,23 @@ Tinoleaf ships its own sign-in screen (drawn directly from `data-boot` without o
 
 > [!WARNING]
 > Rate-limit counters live in your application's default cache store. Configure `trust_proxies` behind a reverse proxy so every visitor does not share `127.0.0.1`, and use a shared cache store (`database` or `redis`) when running multiple application processes.
+
+## Known browsers {#known-browsers}
+
+Limits by account stop guessing, but on their own they also let anyone who knows an email use its attempts up and keep its owner out: a colleague behind the same office address needs five tries. So a finished sign-in sends the browser a cookie, `tinoleaf_{panel}_known`, and later attempts from that browser have their own count.
+
+| | A browser the account has signed in from | Any other browser |
+| --- | --- | --- |
+| Wrong passwords | `10` per `15` minutes, for this browser and account | `5` per `15` minutes per email + IP, and `50` per `60` minutes per email |
+| Wrong codes | `10` per `15` minutes, for this browser and account | `5` per `5` minutes per account |
+| Limit per IP | Applies | Applies |
+
+- **The cookie signs no one in.** It only chooses the counter. Signing out leaves it in place.
+- **It tells nothing about an account.** It comes only with a finished sign-in, never with a refusal or while a code is awaited, and it is encrypted, `HttpOnly`, and `SameSite=Lax`.
+- **It holds the last five accounts for 180 days.** A sixth replaces the oldest.
+- **Never add it to `EncryptCookies::except`.** Anyone could then write one and get past the limits by account.
+
+Available in the Rust version. Go and PHP count every browser by account.
 
 ## Creating administrators with `make:tinoleaf-user` {#make-user}
 
@@ -76,7 +94,7 @@ Panel::make("admin")
 - **Not together with `Profile::two_factor(..)`** on any panel of the same user type: the app does not start, because a provider sign-in would skip that code. A second panel of the same user type without the provider still accepts the stored password.
 
 > [!NOTE]
-> `login_ip_limit` also caps the code step per address. That cap was `5` per `5` minutes before `0.4`, so six people behind one office address could block each other. The cap of `5` codes per `5` minutes per account stays.
+> `login_ip_limit` also caps the code step per address. That cap was `5` per `5` minutes before `0.4`, so six people behind one office address could block each other. The cap of `5` codes per `5` minutes per account stays for browsers the account has not signed in from.
 
 :::cards
 - access/password-reset | Forgot password | A one-time reset link by email that never tells which emails have an account, with rate limits.

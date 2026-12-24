@@ -11,6 +11,7 @@ pub(crate) mod csv;
 pub(crate) mod custom_pages;
 pub(crate) mod headers;
 mod infolist;
+mod known_browser;
 mod list_kpis;
 mod notifications;
 pub(crate) mod options;
