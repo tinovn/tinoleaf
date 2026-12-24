@@ -862,6 +862,12 @@ export interface Page {
    * @minItems 1
    */
   relations?: [RelationManager, ...RelationManager[]];
+  /**
+   * React components of the host application among the relations of a view page, only those the user may see on this record (schema/v1 1.23).
+   *
+   * @minItems 1
+   */
+  app_sections?: [AppSection, ...AppSection[]];
   global_search?: GlobalSearchConfig;
   /**
    * Panels the current user may access; emitted only when the user can access 2 or more panels.
@@ -2426,6 +2432,22 @@ export interface RelationCan {
   detach: boolean;
 }
 /**
+ * A React component of the host application as a section of its own on a view page: a tab with Infolist.relation_tabs, else a card with a heading below the record. Its props are in InfolistRecord._app_sections[name] (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "AppSection".
+ */
+export interface AppSection {
+  name: Slug;
+  title: string;
+  component: AppComponentName;
+  icon?: Icon;
+  /**
+   * Place, from 0, in the list of Page.relations and Page.app_sections together.
+   */
+  position: number;
+}
+/**
  * Global search bar configuration; present on Page only when the current user can search at least one resource.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2991,6 +3013,12 @@ export interface InfolistRecord {
    * Props of AppEntry entries (entry name -> JSON built by the server for this record and user); omitted when the infolist has no app entry (schema/v1 1.21).
    */
   _props?: {
+    [k: string]: AppProps;
+  };
+  /**
+   * Props of Page.app_sections (section name -> JSON built by the server for this record and user). A section without props here is not drawn; omitted when there is none (schema/v1 1.23).
+   */
+  _app_sections?: {
     [k: string]: AppProps;
   };
   _tile?: RowTile;

@@ -344,5 +344,14 @@
         ]
       }
     }
+  ],
+  "app_sections": [
+    {
+      "name": "messages",
+      "title": "Trao đổi",
+      "component": "orders.messages",
+      "icon": "chat",
+      "position": 3
+    }
   ]
 }

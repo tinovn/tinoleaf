@@ -4,7 +4,9 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { lazy, useEffect, useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import type { AppBlockProps, AppBlocks } from "../app-blocks";
 import type { InfolistRecord, Page, Row, Rows } from "../schema";
 import { fixture, json, renderPanel } from "../test-utils/render-panel";
 
@@ -28,7 +30,7 @@ const orders: Row[] = [
   { _key: "8", _can: { ...can, view: false }, code: "10491", total: 90000, status: "done" },
 ];
 
-function open(change: (page: Page, record: InfolistRecord) => void = () => {}, lists: Record<string, Rows> = {}) {
+function open(change: (page: Page, record: InfolistRecord) => void = () => {}, lists: Record<string, Rows> = {}, blocks: AppBlocks = {}) {
   const page = fixture("page.record-view") as Page;
   const record = fixture("infolist-record.record-view") as InfolistRecord;
   change(page, record);
@@ -46,7 +48,17 @@ function open(change: (page: Page, record: InfolistRecord) => void = () => {}, l
       const name = /^\/admin\/_relations\/orders\/1\/([^/]+)\/_rows$/.exec(url.pathname)?.[1];
       return name ? json(rows[name]) : undefined;
     },
-  ]);
+  ], undefined, { blocks });
+}
+function Messages({ props, page, setCount }: AppBlockProps<{ order: number; can_send: boolean }>) {
+  const [text, setText] = useState("");
+  useEffect(() => setCount?.(3), [setCount]);
+  return (
+    <section aria-label="Tin nhắn">
+      {page.record_key}: {props.order}, {props.can_send ? "gửi được" : "chỉ xem"}
+      <input aria-label="Nội dung" value={text} onChange={(event) => setText(event.target.value)} />
+    </section>
+  );
 }
 const card = async (name: RegExp) => (await screen.findByRole("heading", { level: 2, name })).closest("section")!;
 
@@ -125,23 +137,63 @@ describe("record page", () => {
     const user = userEvent.setup();
     open();
     const tabs = await screen.findByRole("tablist", { name: "10482" });
-    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Tổng quan", "Món trong đơn", "Nhật ký giao"]);
+    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Tổng quan", "Món trong đơn", "Trao đổi", "Nhật ký giao"]);
     await card(/^Giao hàng/);
     await user.click(within(tabs).getByRole("tab", { name: "Món trong đơn" }));
     expect(await screen.findByText("Bánh kem")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Giao hàng" })).toBeNull();
-    // The facts belong to the record, whatever the tab.
-    expect(screen.getByRole("region", { name: "Dữ kiện chính" })).toBeTruthy();
+    // The facts are part of the overview.
+    expect(screen.queryByRole("region", { name: "Dữ kiện chính" })).toBeNull();
+    await user.click(within(tabs).getByRole("tab", { name: "Tổng quan" }));
+    expect(within(screen.getByRole("tabpanel")).getByRole("region", { name: "Dữ kiện chính" })).toBeTruthy();
+  });
+
+  it("draws a component of the app in a tab: loaded when opened, counted by itself, kept when left", async () => {
+    const user = userEvent.setup();
+    const load = vi.fn(async () => ({ default: Messages }));
+    open(undefined, {}, { "orders.messages": lazy(load) });
+    const tabs = within(await screen.findByRole("tablist", { name: "10482" }));
+    await card(/^Giao hàng/);
+    expect(load).not.toHaveBeenCalled();
+    await user.click(tabs.getByRole("tab", { name: "Trao đổi" }));
+    const block = await screen.findByRole("region", { name: "Tin nhắn" });
+    expect(block.textContent).toBe("1: 1, gửi được");
+    await waitFor(() => expect(tabs.getByRole("tab", { name: /^Trao đổi/ }).textContent).toBe("Trao đổi3"));
+    await user.type(screen.getByRole("textbox", { name: "Nội dung" }), "chào");
+    await user.click(tabs.getByRole("tab", { name: "Món trong đơn" }));
+    expect(screen.queryByRole("region", { name: "Tin nhắn" })).toBeNull();
+    await user.click(tabs.getByRole("tab", { name: /^Trao đổi/ }));
+    expect((screen.getByRole("textbox", { name: "Nội dung" }) as HTMLInputElement).value).toBe("chào");
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("needs only one component of the app to make tabs", async () => {
+    open((page) => {
+      delete page.relations;
+    });
+    const tabs = within(await screen.findByRole("tablist", { name: "10482" }));
+    expect(tabs.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Tổng quan", "Trao đổi"]);
+  });
+
+  it("does not draw a component that got no props", async () => {
+    open((_, record) => {
+      delete record._app_sections;
+    });
+    const tabs = within(await screen.findByRole("tablist", { name: "10482" }));
+    expect(tabs.queryByRole("tab", { name: "Trao đổi" })).toBeNull();
   });
 
   it("keeps relations below the record without relation_tabs", async () => {
     open((page) => {
       delete page.infolist!.relation_tabs;
-    });
+    }, {}, { "orders.messages": Messages });
     await card(/^Giao hàng/);
     const tabs = screen.getByRole("tablist", { name: "Bản ghi liên quan" });
     expect(within(tabs).getAllByRole("tab")).toHaveLength(2);
     expect(await screen.findByText("Bánh kem")).toBeTruthy();
+    // A component of the app is a card with a heading.
+    expect(within(await card(/^Trao đổi/)).getByRole("region", { name: "Tin nhắn" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Dữ kiện chính" })).toBeTruthy();
   });
 
   it("passes axe", async () => {

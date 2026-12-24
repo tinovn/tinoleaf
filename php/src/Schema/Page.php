@@ -20,6 +20,7 @@ final readonly class Page implements JsonSerializable
      * @param  list<RelationManager>  $relations
      * @param  list<PanelLink>  $panels
      * @param  list<CustomPageBlock>  $blocks
+     * @param  list<AppSection>  $app_sections
      */
     public function __construct(
         public int $schema,
@@ -48,5 +49,8 @@ final readonly class Page implements JsonSerializable
         public ?DashboardPeriodSpec $period = null,
         public ?ListKpisSpec $list_kpis = null,
         public ?string $redirect = null,
+        /** Components of the application among the relations of a view page (schema/v1 1.23). */
+        #[ListOf(AppSection::class)]
+        public array $app_sections = [],
     ) {}
 }

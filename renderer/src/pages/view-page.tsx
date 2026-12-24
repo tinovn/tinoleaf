@@ -39,7 +39,8 @@ import {
 import { CompactRelation } from "../relations/compact-relation";
 import { ApiErrorView } from "../states/api-error-view";
 import { resourceNavIcon } from "../shell/cluster-nav";
-import { RelationManagersSection } from "../relations/relation-section";
+import { isAppSection, RelationManagersSection, recordSections, type RecordSection } from "../relations/relation-section";
+import { AppBlock } from "./custom/app-block";
 import { PageTrail } from "./page-trail";
 import { TrashedBanner } from "./trashed-banner";
 
@@ -450,11 +451,12 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
     </>
   ) : undefined;
 
-  const relations = page.relations ?? [];
-  const tables = relations.filter((relation) => !relation.compact);
-  const inTabs = Boolean(infolist.relation_tabs) && tables.length > 1;
+  const sections = recordSections(page, data).filter((section) => isAppSection(section) || !section.compact);
+  const tables = sections.filter((section) => !isAppSection(section));
+  const apps = sections.filter(isAppSection);
+  const inTabs = Boolean(infolist.relation_tabs) && (tables.length > 1 || apps.length > 0);
   const compactAt = (place: "main" | "aside") => {
-    const lists = relations.filter((relation) => relation.compact === place);
+    const lists = (page.relations ?? []).filter((relation) => relation.compact === place);
     if (lists.length === 0) return undefined;
     return lists.map((relation) => (
       <CompactRelation
@@ -476,17 +478,46 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
       </Card>
     );
 
+  const facts = <FactStrip infolist={infolist} record={data} ctx={ctx} />;
+  // Without tabs, components declared before the first table stand above the tables, the others below.
+  const firstTable = tables[0] ? sections.indexOf(tables[0]) : 0;
+  const appCards = (shown: readonly RecordSection[]) =>
+    shown.filter(isAppSection).map((app) => (
+      <Card
+        key={`${data.key}:${app.name}`}
+        className="mt-5"
+        title={app.title}
+        icon={isDuoIconName(app.icon) ? app.icon : undefined}
+        divider
+      >
+        <AppBlock component={app.component} props={data._app_sections?.[app.name]} page={page.page} />
+      </Card>
+    ));
+
   return (
     <>
       <ViewHeader page={page} icon={icon} actions={actions} infolist={infolist} record={data} />
       <TrashedBanner page={page} canRestore={data.can.restore} />
-      <FactStrip infolist={infolist} record={data} ctx={ctx} />
       {inTabs ? (
-        <RelationManagersSection page={page} relations={tables} overview={overview} />
+        <RelationManagersSection
+          key={data.key}
+          page={page}
+          relations={sections}
+          appProps={data._app_sections}
+          overview={
+            <>
+              {facts}
+              {overview}
+            </>
+          }
+        />
       ) : (
         <>
+          {facts}
           {overview}
+          {appCards(sections.slice(0, firstTable))}
           <RelationManagersSection page={page} relations={tables} />
+          {appCards(sections.slice(firstTable))}
         </>
       )}
       <ConfirmDelete

@@ -18,6 +18,12 @@
     "update": true,
     "delete": true
   },
+  "_app_sections": {
+    "messages": {
+      "order": 1,
+      "can_send": true
+    }
+  },
   "_tile": {
     "icon": "clipboard",
     "hue": "amber"

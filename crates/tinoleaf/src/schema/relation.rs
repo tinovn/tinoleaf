@@ -51,6 +51,20 @@ pub struct RelationManager {
     pub compact: Option<RelationCompact>,
 }
 
+/// React component of the host application as a section of its own on a view page (`schema/v1` 1.23): a tab with
+/// `Infolist.relation_tabs`, else a card below the record. Its props are in `InfolistRecord._app_sections[name]`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppSection {
+    /// Unique among the sections and the relations of the page.
+    pub name: String,
+    pub title: String,
+    pub component: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// Its place, from 0, in the list of `Page.relations` and `Page.app_sections` together.
+    pub position: usize,
+}
+
 /// Body of `POST {path}/_relations/{resource}/{key}/{relation}/_attach`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AttachRequest {

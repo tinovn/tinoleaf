@@ -181,8 +181,9 @@ impl<M: Model> Infolist<M> {
         self
     }
 
-    /// With two or more relations shown as tables, makes them tabs of the page: the first tab ("Tổng quan") holds the
-    /// blocks and the `.compact()` relations. Default: the relations stand below the blocks.
+    /// With two or more relations shown as tables, or one component of the app
+    /// ([`RelationManager::app`](crate::RelationManager::app)), makes them tabs of the page: the first tab ("Tổng
+    /// quan") holds the facts, the blocks and the `.compact()` relations. Default: the relations stand below the blocks.
     #[must_use]
     pub fn relation_tabs(mut self) -> Self {
         self.relation_tabs = true;
@@ -348,6 +349,7 @@ pub(crate) fn view_page(
         actions,
         widgets: Vec::new(),
         relations: Vec::new(),
+        app_sections: Vec::new(),
         global_search: None,
         panels: Vec::new(),
         notifications: None,
@@ -463,6 +465,12 @@ pub(crate) async fn project_record<R: Resource>(
             urls.insert(entry.schema.name.clone(), url);
         }
     }
+    let app_sections = R::relations()
+        .iter()
+        .filter_map(|relation| relation.as_app())
+        .filter(|app| app.is_visible(model, user))
+        .map(|app| (app.name.clone(), app.props(model, user)))
+        .collect();
     let head = &spec.head;
     let today = laravel::now().in_tz(&panel.timezone)?.date();
     let subtitle = head.subtitle.as_ref().and_then(|subtitle| subtitle.call(model, today));
@@ -523,6 +531,7 @@ pub(crate) async fn project_record<R: Resource>(
         title,
         actions,
         props,
+        app_sections,
         tile: head.tile.as_ref().and_then(|tile| tile.call(model, today)),
         subtitle: subtitle.filter(|text| !text.trim().is_empty()),
         notes,

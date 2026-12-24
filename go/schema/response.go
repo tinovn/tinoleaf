@@ -267,6 +267,8 @@ type InfolistRecord struct {
 	Actions []CustomAction    `json:"actions,omitempty"`
 	// Props holds the props of the AppEntry entries for this record and user, by entry name (schema/v1 1.21).
 	Props map[string]map[string]any `json:"_props,omitempty"`
+	// AppSections holds the props of Page.AppSections for this record and user, by section name (schema/v1 1.23).
+	AppSections map[string]map[string]any `json:"_app_sections,omitempty"`
 	// Tile is the icon tile before the page title (schema/v1 1.23).
 	Tile *RowTile `json:"_tile,omitempty"`
 	// Subtitle is the line under the page title (schema/v1 1.23).

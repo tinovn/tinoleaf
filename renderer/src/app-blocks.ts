@@ -1,5 +1,5 @@
 // React components of the host application, by the name the server sends as `component` (schema/v1 1.21: `app`
-// blocks of a custom page and `app` entries of a record page). Passed to mount({ blocks }); empty in the bundle
+// blocks of a custom page, `app` entries and `app_sections` of a record page). Passed to mount({ blocks }); empty in the bundle
 // the servers embed.
 import { createContext, type ComponentType, type LazyExoticComponent } from "react";
 import type { PageMeta } from "./schema";
@@ -10,6 +10,8 @@ export interface AppBlockProps<P = unknown> {
   props: P;
   /** The page the component is on (`record_key` and `resource` on a record page). */
   page: PageMeta;
+  /** On a tab of a record page only: the number beside the name of the tab, none until it is called. */
+  setCount?: (count: number | undefined) => void;
 }
 
 /**

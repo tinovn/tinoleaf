@@ -6,6 +6,7 @@ use std::fmt;
 
 use crate::action::{ActionCheckInfo, ActionSlot};
 use crate::app_component::{component_error, valid_component};
+use crate::app_relation::AppRelationCheckInfo;
 use crate::column::{ColumnSpec, Relation};
 use crate::commands::{Lang, sensitive_fields};
 use crate::csv::{MAX_CSV_IMPORT_KB, MAX_CSV_ROWS};
@@ -552,6 +553,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 resource.user_type(),
                 !infolist.is_empty(),
                 &relation_managers,
+                &resource.app_relation_checks(),
                 &registered,
                 &models,
             )
@@ -2449,12 +2451,14 @@ fn check_relation_managers(
     resource_user: (std::any::TypeId, &'static str),
     has_infolist: bool,
     relations: &[RelationCheckInfo],
+    app_relations: &[AppRelationCheckInfo],
     registered: &HashMap<&'static str, std::any::TypeId>,
     models: &HashSet<std::any::TypeId>,
 ) -> Result<(), String> {
     let mut seen_names = HashSet::new();
-    for rel in relations {
-        let name = rel.name.as_str();
+    let named = relations.iter().map(|rel| (rel.name.as_str(), rel.title.as_str()));
+    let named = named.chain(app_relations.iter().map(|app| (app.name.as_str(), app.title.as_str())));
+    for (name, title) in named {
         if !valid_slug(name) {
             return Err(format!(
                 "`{slug}` relation `{name}`: name must be a slug (lowercase letters, digits and `-`, 1 to 64 characters). \
@@ -2466,11 +2470,30 @@ fn check_relation_managers(
                 "`{slug}`: two relation managers use the name `{name}`. Give each relation on `{slug}` a unique slug name."
             ));
         }
-        if rel.title.trim().is_empty() {
+        if title.trim().is_empty() {
             return Err(format!(
                 "`{slug}` relation `{name}`: title cannot be empty. Pass a non-empty heading to `.title(..)`."
             ));
         }
+    }
+    for app in app_relations {
+        if !valid_component(&app.component) {
+            return Err(format!(
+                "`{slug}` relation `{}`: {}.",
+                app.name,
+                component_error(&app.component)
+            ));
+        }
+        if !has_infolist {
+            return Err(format!(
+                "`{slug}` relation `{}` is a component of the view page, but `{slug}` has no view page (`infolist`). \
+                 Implement `fn infolist` with at least one entry or remove the relation.",
+                app.name
+            ));
+        }
+    }
+    for rel in relations {
+        let name = rel.name.as_str();
         if rel.hidden_on_edit && !has_infolist {
             return Err(format!(
                 "`{slug}` relation `{name}` uses `.hidden_on_edit()`, but `{slug}` has no view page (`infolist`). \

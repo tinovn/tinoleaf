@@ -19,6 +19,7 @@ final readonly class InfolistRecord implements JsonSerializable
      * @param  list<CustomAction>  $actions
      * @param  array<string, array<string, mixed>>  $_props  Props of the `app` entries, by entry name.
      * @param  array<string, CellNote>  $_notes  Colored notes of `Infolist::$facts`, by entry name.
+     * @param  array<string, array<string, mixed>>  $_app_sections  Props of `Page::$app_sections`, by section name.
      */
     public function __construct(
         public string $key,
@@ -39,5 +40,7 @@ final readonly class InfolistRecord implements JsonSerializable
         public ?string $_subtitle = null,
         #[MapOf(CellNote::class)]
         public array $_notes = [],
+        #[MapOf('map<mixed>')]
+        public array $_app_sections = [],
     ) {}
 }

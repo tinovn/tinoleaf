@@ -13,6 +13,7 @@ export interface AppBlockViewProps {
   component: string;
   props: unknown;
   page: PageMeta;
+  setCount?: AppBlockProps["setCount"];
   /** The component fills a padless page: loading, error and unknown states bring their own padding. */
   full?: boolean;
 }
@@ -63,7 +64,7 @@ class BlockBoundary extends Component<{ children: ReactNode; frame: (state: Reac
   }
 }
 
-export function AppBlock({ component, props, page, full = false }: AppBlockViewProps) {
+export function AppBlock({ component, props, page, setCount, full = false }: AppBlockViewProps) {
   const blocks = useContext(AppBlocksContext);
   const frame = (state: ReactNode) => (full ? <div className="p-(--page-pad)">{state}</div> : state);
   // Own names only: "constructor" is a valid component name and must not find Object.prototype.
@@ -75,7 +76,7 @@ export function AppBlock({ component, props, page, full = false }: AppBlockViewP
   return (
     <BlockBoundary frame={frame}>
       <Suspense fallback={frame(<BlockLoading />)}>
-        <Block props={props} page={page} />
+        <Block props={props} page={page} setCount={setCount} />
       </Suspense>
     </BlockBoundary>
   );

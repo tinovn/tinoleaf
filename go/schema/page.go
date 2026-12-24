@@ -239,6 +239,7 @@ type Page struct {
 	Actions       []CustomAction       `json:"actions,omitempty"`
 	Widgets       Widgets              `json:"widgets,omitempty"`
 	Relations     []RelationManager    `json:"relations,omitempty"`
+	AppSections   []AppSection         `json:"app_sections,omitempty"`
 	GlobalSearch  *GlobalSearchConfig  `json:"global_search,omitzero"` // omitzero: a bar without a placeholder is {}
 	Panels        []PanelLink          `json:"panels,omitempty"`
 	Notifications *NotificationsConfig `json:"notifications,omitzero"` // omitzero: a config without options is {}
@@ -250,6 +251,17 @@ type Page struct {
 	ListKPIs      *ListKPIsSpec        `json:"list_kpis,omitempty"`
 	// Redirect is the page id to open instead, on the root page of a panel with a home page chosen per user.
 	Redirect string `json:"redirect,omitempty"`
+}
+
+// AppSection is a React component of the host application as a section of its own on a view page; its props are in
+// InfolistRecord.AppSections[Name] (schema/v1 1.23). Only the Rust version sends it.
+type AppSection struct {
+	Name      string `json:"name"`
+	Title     string `json:"title"`
+	Component string `json:"component"`
+	Icon      Icon   `json:"icon,omitempty"`
+	// Position is its place, from 0, in the list of Page.Relations and Page.AppSections together.
+	Position int `json:"position"`
 }
 
 // CustomPageBlock is one block inside Page.Blocks on a kind="custom" page, discriminated by its JSON "type" field.

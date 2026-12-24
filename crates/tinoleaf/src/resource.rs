@@ -16,6 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
+use crate::app_relation::AppRelationCheckInfo;
 use crate::column::Relation;
 use crate::csv::ExportReport;
 use crate::field::FieldSpec;
@@ -29,11 +30,11 @@ use crate::link_url::checked_optional_url;
 use crate::list_kpis::ListKpis;
 use crate::panel::Panel;
 use crate::record_title::{RecordTitle, TitlePart};
-use crate::relation_manager::{RelationCheckInfo, RelationManager};
+use crate::relation_manager::{Managed, RelationCheckInfo, RelationManager};
 use crate::schema::{
-    ActionResult, Choice, Color, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord, ListKpisData,
-    ListKpisSpec, Locale, Record, RelationCan, RelationKind, RelationManager as RelationManagerSchema, ResourceMeta,
-    RowCan, Saved, SavedViewState, TabCountsResponse, Table as SchemaTable,
+    ActionResult, AppSection, Choice, Color, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord,
+    ListKpisData, ListKpisSpec, Locale, Record, RelationCan, RelationKind, RelationManager as RelationManagerSchema,
+    ResourceMeta, RowCan, Saved, SavedViewState, TabCountsResponse, Table as SchemaTable,
 };
 use crate::table::{Table, TableSpec};
 use crate::widget::DashboardWidget;
@@ -190,6 +191,8 @@ pub(crate) struct ViewableRecord {
     pub(crate) title: String,
     pub(crate) actions: Vec<CustomAction>,
     pub(crate) relations: Vec<RelationManagerSchema>,
+    /// On the view page only.
+    pub(crate) app_sections: Vec<AppSection>,
 }
 
 /// A resource without its type parameters, so that one panel holds many.
@@ -222,6 +225,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn action_fields(&self, name: &str) -> Option<Vec<FieldSpec>>;
     /// Metadata for every relation manager declared on the resource, for `Panel::check`.
     fn relation_checks(&self) -> Vec<RelationCheckInfo>;
+    fn app_relation_checks(&self) -> Vec<AppRelationCheckInfo>;
     /// List-page header actions that `user` is allowed to run (`can_run(user)`).
     fn list_header_actions(&self, user: &U) -> Vec<CustomAction>;
     fn can_view_any(&self, user: &U) -> bool;
@@ -530,8 +534,15 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn relation_checks(&self) -> Vec<RelationCheckInfo> {
         R::relations()
-            .into_iter()
-            .map(|relation| relation.check_info())
+            .iter()
+            .filter_map(|relation| Some(relation.records()?.check_info()))
+            .collect()
+    }
+
+    fn app_relation_checks(&self) -> Vec<AppRelationCheckInfo> {
+        R::relations()
+            .iter()
+            .filter_map(|relation| Some(relation.as_app()?.check_info()))
             .collect()
     }
 
@@ -650,36 +661,49 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
                 .await?
                 .remove(0);
             let actions = resolve_header_actions::<R>(user, &model);
-            let relations = R::relations()
-                .into_iter()
-                .filter(|relation| (on_view || !relation.hidden_on_edit()) && relation.0.child_can_view_any(user))
-                .map(|relation| {
-                    let writes = can.update && (!on_view || relation.allow_on_view());
-                    let rel_can = match relation.kind() {
-                        RelationKind::HasMany => RelationCan {
-                            create: writes && relation.0.form_spec().is_some() && relation.0.child_can_create(user),
-                            attach: false,
-                            detach: false,
-                        },
-                        RelationKind::BelongsToMany => RelationCan {
-                            create: false,
-                            attach: writes,
-                            detach: writes,
-                        },
-                    };
-                    let mut rel_schema = relation.schema_for_parent(&model, rel_can);
-                    relation
-                        .0
-                        .table_spec()
-                        .gate_schema_for_user(panel, user, &mut rel_schema.table);
-                    rel_schema
-                })
-                .collect();
+            let mut relations = Vec::new();
+            let mut app_sections = Vec::new();
+            for relation in R::relations() {
+                if !on_view && relation.hidden_on_edit() {
+                    continue;
+                }
+                let relation = match &relation.0 {
+                    Managed::Records(relation) => relation,
+                    Managed::App(app) => {
+                        if app.is_visible(&model, user) {
+                            app_sections.push(app.schema(relations.len() + app_sections.len()));
+                        }
+                        continue;
+                    }
+                };
+                if !relation.child_can_view_any(user) {
+                    continue;
+                }
+                let writes = can.update && (!on_view || relation.allow_on_view());
+                let rel_can = match relation.kind() {
+                    RelationKind::HasMany => RelationCan {
+                        create: writes && relation.form_spec().is_some() && relation.child_can_create(user),
+                        attach: false,
+                        detach: false,
+                    },
+                    RelationKind::BelongsToMany => RelationCan {
+                        create: false,
+                        attach: writes,
+                        detach: writes,
+                    },
+                };
+                let mut rel_schema = relation.schema_for_parent(&model, rel_can);
+                relation
+                    .table_spec()
+                    .gate_schema_for_user(panel, user, &mut rel_schema.table);
+                relations.push(rel_schema);
+            }
             Ok(ViewableRecord {
                 can,
                 title,
                 actions,
                 relations,
+                app_sections,
             })
         })
     }

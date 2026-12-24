@@ -114,9 +114,8 @@ function visibleSummary(column: EditableColumn, value: Scalar | undefined, local
 function renderTriggerDisplay(column: EditableColumn, value: Scalar | undefined, locale: Locale) {
   if (isEmpty(value)) {
     return (
-      <span aria-hidden="true" className="text-ink-3">
-        {"\u2014"}
-      </span>
+      // Nothing to read, as in every other empty cell, but room to click.
+      <span aria-hidden="true" data-empty-value="" className="inline-block w-6" />
     );
   }
   switch (column.type) {
@@ -401,7 +400,10 @@ function InlineEditPopoverControl({
               "size-3.5 shrink-0 transition-opacity",
               open
                 ? "text-brand-ink opacity-100"
-                : "text-ink-3 opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100",
+                : isEmpty(value)
+                  ? // A phone has no hover to tell that the empty cell can be filled in.
+                    "text-ink-3 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 md:opacity-0"
+                  : "text-ink-3 opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100",
             )}
             strokeWidth={2}
           />

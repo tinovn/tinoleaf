@@ -103,8 +103,31 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 ```
 
 - **`.compact()`** draws a short list below the main column, **`.compact_aside()`** in the narrow side column: the icon tile, the name, a second line with the other columns, the badge columns at the end, and the count beside the heading. The first 10 records show, then more on request. It is view only, so it does not combine with `.allow_on_view()`, and the edit page still draws the table.
-- **`Infolist::relation_tabs()`** turns two or more relations drawn as tables into tabs of the page. The first tab, "Overview", holds the record and its short lists. Without it, the tables stand below the record.
+- **`Infolist::relation_tabs()`** turns two or more relations drawn as tables into tabs of the page. The first tab, "Overview", holds the facts, the cards of the record, and its short lists. One [component of your own](#app-relation) is enough to get tabs. Without it, the tables stand below the record.
 - **`RelationManager::siblings::<ChildResource>(name, parent_column, child_column)`** lists the records whose `child_column` holds what the open record has in `parent_column`, any column of the parent, not only its key. The open record is left out, an empty column has no siblings, and the list is view only: edit and delete actions are dropped, and writing to it answers `404`. `ChildResource::can_view_any` and `query(user)` apply as always.
+
+### A tab with your own React component {#app-relation}
+
+`RelationManager::app` puts a React component of your app among the relations, in the order of `relations()`:
+
+```rust check="RelationManager,app,title,icon,visible"
+fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
+    vec![
+        RelationManager::has_many::<ItemResource>("items", Item::order_id).into(),
+        RelationManager::app("history", "orders.history", |order: &Order, _user: &User| json!({ "order": order.id }))
+            .title("History")
+            .icon(Icon::Clock)
+            .visible(|_order, user| user.can_see_history())
+            .into(),
+    ]
+}
+```
+
+- With `Infolist::relation_tabs()` it is a tab; without it, a card with a heading below the record. The edit page leaves it out.
+- The component name and the props follow the rules of [`AppEntry`](/docs/rust/0.x/infolists#app-entry). The closure runs only for a record this user may view.
+- **`.visible(|record, user| ..)`** decides who sees it. Anyone else gets neither the tab nor the props.
+- The code of the component loads when its tab is first opened. After that it stays mounted while other tabs are open, so typed text is kept.
+- In a tab the component fills the whole width and draws its own cards. To show a number on the tab, call `setCount` from its props, for example `setCount?.(items.length)`.
 
 ## Reordering `has_many` records {#reordering}
 

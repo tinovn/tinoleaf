@@ -36,6 +36,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::app_relation::AppRelation;
 use crate::form::{Form, FormSpec};
 use crate::http::relations::{self, RelationOp, RelationReply};
 use crate::http::support::{fields_and_key, not_found};
@@ -214,25 +215,38 @@ pub(crate) trait ErasedRelationManager<M, U>: Send + Sync {
 /// A relation manager returned by [`Resource::relations`](crate::Resource::relations) for parent
 /// model `M` and panel user `U`.
 ///
-/// Build a `has_many` manager with [`RelationManager::has_many`] or a `belongs_to_many` manager
-/// with [`RelationManager::belongs_to_many`], configure `.title(..)`, `.icon(..)`, `.table(..)`,
+/// Build a `has_many` manager with [`RelationManager::has_many`], a `belongs_to_many` manager
+/// with [`RelationManager::belongs_to_many`] or a React component of the app with [`RelationManager::app`], configure `.title(..)`, `.icon(..)`, `.table(..)`,
 /// `.form(..)` or `.allow_on_view()`, then convert with `.into()` (same pattern as
 /// [`ResourceAction`](crate::ResourceAction)).
-pub struct RelationManager<M, U>(pub(crate) Arc<dyn ErasedRelationManager<M, U>>);
+pub struct RelationManager<M, U>(pub(crate) Managed<M, U>);
+
+/// What stands among the relations of a record: related records, or a React component of the app.
+pub(crate) enum Managed<M, U> {
+    Records(Arc<dyn ErasedRelationManager<M, U>>),
+    App(AppRelation<M, U>),
+}
 
 impl<M, U> Clone for RelationManager<M, U> {
     fn clone(&self) -> Self {
-        Self(self.0.clone())
+        Self(match &self.0 {
+            Managed::Records(records) => Managed::Records(Arc::clone(records)),
+            Managed::App(app) => Managed::App(app.clone()),
+        })
     }
 }
 
 impl<M, U> fmt::Debug for RelationManager<M, U> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("RelationManager")
-            .field("name", &self.0.name())
-            .field("kind", &self.0.kind())
-            .field("child", &self.0.child_slug())
-            .finish()
+        match &self.0 {
+            Managed::Records(records) => f
+                .debug_struct("RelationManager")
+                .field("name", &records.name())
+                .field("kind", &records.kind())
+                .field("child", &records.child_slug())
+                .finish(),
+            Managed::App(app) => app.fmt(f),
+        }
     }
 }
 
@@ -317,57 +331,97 @@ impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
             markers: PhantomData,
         }
     }
+
+    /// A React component of the app as a section of its own on the view page, in its place among the relations: a tab
+    /// with [`Infolist::relation_tabs`](crate::Infolist::relation_tabs), else a card with a heading below the record.
+    /// The edit page leaves it out.
+    ///
+    /// ```ignore
+    /// RelationManager::app("history", "records.history", |order: &Order, user: &User| json!({ "id": order.id }))
+    ///     .title("Lịch sử")
+    ///     .icon(Icon::Clock)
+    ///     .visible(|_order, user| user.can_see_history())
+    ///     .into()
+    /// ```
+    ///
+    /// `component` and `props` follow the rules of [`AppEntry`](crate::AppEntry): the closure runs only for a record
+    /// this user may view, and its props reach the browser. The code of a tab loads when it is first opened.
+    pub fn app<P: Serialize>(
+        name: impl Into<String>,
+        component: impl Into<String>,
+        props: impl Fn(&M, &U) -> P + Send + Sync + 'static,
+    ) -> AppRelation<M, U> {
+        AppRelation::new(name.into(), component.into(), props)
+    }
 }
 
 impl<M, U> RelationManager<M, U> {
+    /// The related records it manages; `None` for a component of the app.
+    pub(crate) fn records(&self) -> Option<&dyn ErasedRelationManager<M, U>> {
+        match &self.0 {
+            Managed::Records(records) => Some(&**records),
+            Managed::App(_) => None,
+        }
+    }
+
+    /// The component of the app; `None` for related records.
+    pub(crate) fn as_app(&self) -> Option<&AppRelation<M, U>> {
+        match &self.0 {
+            Managed::Records(_) => None,
+            Managed::App(app) => Some(app),
+        }
+    }
+
     /// Slug identifying this relation manager under `/_relations/{resource}/{key}/{name}/...`.
     #[must_use]
     pub fn name(&self) -> &str {
-        self.0.name()
+        match &self.0 {
+            Managed::Records(records) => records.name(),
+            Managed::App(app) => &app.name,
+        }
     }
 
-    /// Relationship cardinality (`has_many` or `belongs_to_many`).
+    /// Relationship cardinality (`has_many` or `belongs_to_many`); `None` for a component of the app.
     #[must_use]
-    pub fn kind(&self) -> RelationKind {
-        self.0.kind()
+    pub fn kind(&self) -> Option<RelationKind> {
+        self.records().map(ErasedRelationManager::kind)
     }
 
     /// Display heading of the relation card or tab.
     #[must_use]
     pub fn title(&self) -> &str {
-        self.0.title()
+        match &self.0 {
+            Managed::Records(records) => records.title(),
+            Managed::App(app) => &app.title,
+        }
     }
 
     /// Optional two-tone icon shown next to the relation title.
     #[must_use]
     pub fn icon(&self) -> Option<Icon> {
-        self.0.icon()
+        match &self.0 {
+            Managed::Records(records) => records.icon(),
+            Managed::App(app) => app.icon_value(),
+        }
     }
 
     /// Whether write buttons (`create`, `attach`, `detach`) stay enabled on the read-only view page.
     #[must_use]
     pub fn allow_on_view(&self) -> bool {
-        self.0.allow_on_view()
+        self.records().is_some_and(ErasedRelationManager::allow_on_view)
     }
 
     /// Whether this relation manager is omitted from the parent resource's edit page.
     #[must_use]
     pub fn hidden_on_edit(&self) -> bool {
-        self.0.hidden_on_edit()
+        self.records().is_none_or(ErasedRelationManager::hidden_on_edit)
     }
 
-    /// Builds the schema v1 `RelationManager` object with caller-computed permissions `can`.
+    /// Builds the schema v1 `RelationManager` object with caller-computed permissions `can`; `None` for a component of
+    /// the app.
     #[must_use]
-    pub fn schema(&self, can: RelationCan) -> schema::RelationManager {
-        self.0.schema(can)
-    }
-
-    pub(crate) fn schema_for_parent(&self, parent: &M, can: RelationCan) -> schema::RelationManager {
-        self.0.schema_for_parent(parent, can)
-    }
-
-    pub(crate) fn check_info(&self) -> RelationCheckInfo {
-        self.0.check_info()
+    pub fn schema(&self, can: RelationCan) -> Option<schema::RelationManager> {
+        self.records().map(|records| records.schema(can))
     }
 }
 
@@ -507,7 +561,7 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
     /// Converts this typed builder into a type-erased [`RelationManager`] for `Resource::relations`.
     #[must_use]
     pub fn into_manager(self) -> RelationManager<M, R::User> {
-        RelationManager(Arc::new(self))
+        RelationManager(Managed::Records(Arc::new(self)))
     }
 
     fn resolved_title(&self) -> &str {
@@ -871,7 +925,7 @@ impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
     /// Converts this typed builder into a type-erased [`RelationManager`] for `Resource::relations`.
     #[must_use]
     pub fn into_manager(self) -> RelationManager<M, R::User> {
-        RelationManager(Arc::new(self))
+        RelationManager(Managed::Records(Arc::new(self)))
     }
 
     fn resolved_title(&self) -> &str {

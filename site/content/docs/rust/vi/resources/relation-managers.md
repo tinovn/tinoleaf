@@ -103,8 +103,31 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 ```
 
 - **`.compact()`** vẽ danh sách gọn dưới cột chính, **`.compact_aside()`** vẽ ở cột phụ hẹp: ô icon, tên, dòng hai gồm các cột còn lại, cột nhãn ở cuối, và số đếm cạnh tiêu đề. Hiện 10 bản ghi đầu, bấm để xem thêm. Danh sách chỉ xem nên không dùng chung với `.allow_on_view()`; trang sửa vẫn vẽ bảng.
-- **`Infolist::relation_tabs()`** biến từ hai bảng con trở lên thành thẻ của trang. Thẻ đầu, "Tổng quan", giữ bản ghi và các danh sách gọn. Không khai thì các bảng nằm dưới bản ghi như cũ.
+- **`Infolist::relation_tabs()`** biến từ hai bảng con trở lên thành thẻ của trang. Thẻ đầu, "Tổng quan", giữ dải dữ kiện, các khối của bản ghi và các danh sách gọn. Chỉ một [component của ứng dụng](#component-rieng) cũng đủ để có hàng thẻ. Không khai thì các bảng nằm dưới bản ghi như cũ.
 - **`RelationManager::siblings::<ChildResource>(name, parent_column, child_column)`** liệt kê các bản ghi có `child_column` bằng giá trị `parent_column` của bản ghi đang mở; đó là cột bất kỳ của bản ghi cha, không chỉ khoá chính. Bản ghi đang mở bị bỏ ra, cột trống thì không có bản ghi cùng nhóm, và danh sách chỉ xem: thao tác sửa, xoá bị bỏ, gọi ghi thì nhận `404`. `ChildResource::can_view_any` và `query(user)` vẫn áp như thường.
+
+### Thẻ vẽ bằng component React của ứng dụng {#component-rieng}
+
+`RelationManager::app` đặt một component React của ứng dụng vào giữa các bảng con, theo đúng thứ tự trong `relations()`:
+
+```rust check="RelationManager,app,title,icon,visible"
+fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
+    vec![
+        RelationManager::has_many::<ItemResource>("items", Item::order_id).into(),
+        RelationManager::app("history", "orders.history", |order: &Order, _user: &User| json!({ "order": order.id }))
+            .title("Lịch sử")
+            .icon(Icon::Clock)
+            .visible(|_order, user| user.can_see_history())
+            .into(),
+    ]
+}
+```
+
+- Có `Infolist::relation_tabs()` thì nó là một thẻ; không có thì nó là một khối có tiêu đề nằm dưới bản ghi. Trang sửa không vẽ.
+- Tên component và props theo luật của [`AppEntry`](/vi/docs/rust/0.x/infolists#app-entry). Hàm chỉ chạy với bản ghi người dùng được xem.
+- **`.visible(|record, user| ..)`** quyết định ai thấy. Người khác không có thẻ và không nhận props.
+- Mã của component chỉ tải khi mở thẻ lần đầu. Sau đó component vẫn còn khi chuyển sang thẻ khác, nên chữ đang gõ không mất.
+- Trong thẻ, component chiếm cả bề rộng và tự vẽ khối của mình. Muốn có số trên thẻ thì gọi `setCount` nhận từ props, ví dụ `setCount?.(items.length)`.
 
 ## Kéo thả sắp xếp bản ghi con `has_many` {#sap-xep}
 

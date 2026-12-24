@@ -7,6 +7,7 @@
 
 mod action;
 mod app_component;
+mod app_relation;
 mod column;
 mod commands;
 mod content_sources;
@@ -53,6 +54,7 @@ pub use action::{
     DeleteAction, EditAction, ForceDeleteAction, HeaderAction, NoInput, ResourceAction, RestoreAction, TableBulkAction,
     TableHeaderAction, TableRowAction, TypedInput, ViewAction,
 };
+pub use app_relation::AppRelation;
 pub use column::{
     BadgeColumn, DateColumn, ImageColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn,
 };

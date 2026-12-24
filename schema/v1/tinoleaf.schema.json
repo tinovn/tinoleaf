@@ -804,6 +804,14 @@
           "minItems": 1,
           "description": "Relation managers on an edit or view page that the user may view; omitted when none are visible."
         },
+        "app_sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AppSection"
+          },
+          "minItems": 1,
+          "description": "React components of the host application among the relations of a view page, only those the user may see on this record (schema/v1 1.23)."
+        },
         "global_search": {
           "$ref": "#/$defs/GlobalSearchConfig"
         },
@@ -2042,6 +2050,37 @@
         "create",
         "attach",
         "detach"
+      ],
+      "additionalProperties": false
+    },
+    "AppSection": {
+      "type": "object",
+      "description": "A React component of the host application as a section of its own on a view page: a tab with Infolist.relation_tabs, else a card with a heading below the record. Its props are in InfolistRecord._app_sections[name] (schema/v1 1.23).",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/Slug"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "component": {
+          "$ref": "#/$defs/AppComponentName"
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Place, from 0, in the list of Page.relations and Page.app_sections together."
+        }
+      },
+      "required": [
+        "name",
+        "title",
+        "component",
+        "position"
       ],
       "additionalProperties": false
     },
@@ -4857,6 +4896,16 @@
             "$ref": "#/$defs/AppProps"
           },
           "description": "Props of AppEntry entries (entry name -> JSON built by the server for this record and user); omitted when the infolist has no app entry (schema/v1 1.21)."
+        },
+        "_app_sections": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/Slug"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/AppProps"
+          },
+          "description": "Props of Page.app_sections (section name -> JSON built by the server for this record and user). A section without props here is not drawn; omitted when there is none (schema/v1 1.23)."
         },
         "_tile": {
           "$ref": "#/$defs/RowTile"

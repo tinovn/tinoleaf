@@ -41,7 +41,9 @@ pub use profile::{
     RecoveryCodesResponse, SessionItem, SessionsResponse, TwoFactorConfirmRequest, TwoFactorLoginRequest,
     TwoFactorSetupResponse,
 };
-pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationCompact, RelationKind, RelationManager};
+pub use relation::{
+    AppSection, AttachRequest, DetachRequest, RelationCan, RelationCompact, RelationKind, RelationManager,
+};
 pub use response::{
     ActionRequest, ActionResult, BulkActionRequest, CellNote, CellUpdateRequest, ContextChoices, ContextOption,
     ErrorBody, FileItem, ForgotPasswordRequest, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus,
@@ -50,9 +52,9 @@ pub use response::{
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
-    BadgeOption, Column, ColumnKind, ColumnSummaryValue, DateFormat, DatePart, EditableCellKind, EditableCellSpec, EmptyState,
-    EmptyStateAction, Filter, FilterDisplay, FilterFieldKind, FilterFieldSpec, FilterKind, FilterMatch, FilterQuery,
-    FilterRule, FilterRuleOp, ImageRounded, SavedViewItem, SavedViewState, SavedViewsCapability,
+    BadgeOption, Column, ColumnKind, ColumnSummaryValue, DateFormat, DatePart, EditableCellKind, EditableCellSpec,
+    EmptyState, EmptyStateAction, Filter, FilterDisplay, FilterFieldKind, FilterFieldSpec, FilterKind, FilterMatch,
+    FilterQuery, FilterRule, FilterRuleOp, ImageRounded, SavedViewItem, SavedViewState, SavedViewsCapability,
     SavedViewsListResponse, Sort, SortDirection, SummaryKind, TabCountsResponse, Table, TableCustomizableSpec,
     TableDensity, TablePreferencePayload, TableTabSpec, TextLink,
 };

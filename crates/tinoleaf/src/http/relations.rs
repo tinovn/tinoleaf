@@ -88,17 +88,18 @@ pub(crate) async fn run<R: Resource>(
         .into_iter()
         .find(|relation| relation.name() == name)
         .ok_or_else(not_found)?;
+    let relation = relation.records().ok_or_else(not_found)?;
     if op.kind().is_some_and(|kind| kind != relation.kind()) {
         return Err(not_found());
     }
-    if !relation.0.child_can_view_any(&user) {
+    if !relation.child_can_view_any(&user) {
         return Err(forbidden());
     }
     if !matches!(op, RelationOp::Rows(_)) && !R::can_update(&user, &parent) {
         return Err(forbidden());
     }
     let (_, parent_key) = fields_and_key(&parent, <R::Model as Model>::META.key.name())?;
-    relation.0.run(panel, user, &parent, &parent_key, op).await
+    relation.run(panel, user, &parent, &parent_key, op).await
 }
 
 /// A `has_many` relation: children whose foreign key holds the parent's key. The server sets that key on

@@ -1,5 +1,5 @@
 //! React components of the host application drawn on a custom page ([`CustomPage::app`](crate::CustomPage::app))
-//! or a record's view page ([`AppEntry`](crate::AppEntry)): the name they are registered under and their props.
+//! or a record's view page ([`AppEntry`](crate::AppEntry), [`RelationManager::app`](crate::RelationManager::app)): the name they are registered under and their props.
 
 use std::any::{Any, TypeId, type_name};
 use std::fmt;
@@ -38,7 +38,7 @@ pub(crate) fn props_object(component: &str, props: impl Serialize) -> Map<String
     Map::new()
 }
 
-type RecordProps<M, U> = Arc<dyn Fn(&M, &U) -> Map<String, Value> + Send + Sync>;
+pub(crate) type RecordProps<M, U> = Arc<dyn Fn(&M, &U) -> Map<String, Value> + Send + Sync>;
 
 /// The props closure of an [`AppEntry`](crate::AppEntry) without its model and user types, as `EntrySpec` keeps
 /// it. [`Panel::check`](crate::Panel::check) compares the user type with the resource's.

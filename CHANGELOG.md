@@ -18,7 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Links to other sites from table cells and view pages** (Rust `.external_url()`, Go `.ExternalURL()`, PHP `->externalUrl()`): with `.url(..)`, a complete `https://` address opens in a new tab with a mark that it leaves the panel. `.external_url_with_http()` also lets `http://` through. `javascript:`, `data:`, broken addresses, and those with a user name or password stay plain text, and the log says which column dropped one.
 - **The header of a record page** (Rust): `Infolist::tile(..)`, `.badge(BadgeEntry)`, and `.subtitle(..)` put an icon tile, the status, and a second line around the name. `.facts([..])` shows three to five values in a strip under it, each with an optional colored note.
 - **`Infolist::hide_empty()`** (Rust): entries without a value are left out, and cards with nothing left.
-- **Relations among the cards of a record** (Rust): `.compact()` and `.compact_aside()` draw a short list with its count, in the main or the side column of the view page. `Infolist::relation_tabs()` turns the other relations into tabs of the page, after an "Overview" tab.
+- **Relations among the cards of a record** (Rust): `.compact()` and `.compact_aside()` draw a short list with its count, in the main or the side column of the view page. `Infolist::relation_tabs()` turns the other relations into tabs of the page, after an "Overview" tab that holds the facts and the cards of the record.
+- **`RelationManager::app(name, component, props)`** (Rust): a React component of the application as a tab of the record page, or as a card below the record without tabs. `.visible(|record, user| ..)` decides who gets the tab and its props. The code loads when the tab is opened, and `setCount` in `AppBlockProps` puts a number on it.
 - **`Panel::empty_entry_text(..)`** (Rust, Go `EmptyEntryText`, PHP `emptyEntryText`): the text of entries without a value on record pages, for the whole panel. `TextEntry::placeholder` still wins; the default stays a dash.
 - **`useRouter().refresh()`** for React components of the application: the record, lists, counts, and props of the open page are loaded again in place. Nothing is taken down, so tabs, scrolling, and typed text are kept.
 - **`RelationManager::siblings(name, parent_column, child_column)`** (Rust): a view-only list of the records that share a value with the open one, such as the other orders of its customer.
@@ -41,6 +42,7 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 
 ### Changed
 
+- **Rust: `RelationManager::kind()` and `RelationManager::schema(..)` return an `Option`**, `None` for a component of the application. Only code that inspects a relation manager is affected.
 - **Page tabs have a new look** (tino-ui `2.24.0`): a white bar with rounded corners around the tabs, and a pale pill that slides to the open one, instead of an underline across the page. Tabs of a group of pages show the icons of their pages.
 - **Tables in a group of page tabs have no second title.** The number of records stands beside the open tab, and the page's buttons join the row of the search box. The heading stays for screen readers. A tab with nothing to count shows no pill.
 - **On phones the table toolbar is one row:** search, then round buttons for filters (date ranges included), table settings, and a "More" menu with the secondary buttons. An empty cell of a row card drops its label, and record pages show one way back instead of the breadcrumb.
@@ -56,6 +58,7 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 - **Empty cells come last when a column is sorted from largest to smallest** (Rust, Go, PHP), on PostgreSQL too, in lists, CSV exports, saved views, and related tables. PostgreSQL gets `DESC NULLS LAST`, only for columns that may be NULL. On a large table, declare the index the same way: `(due_on DESC NULLS LAST, id DESC)`.
 - **Renderer:** a page the user may not open, or that does not exist, keeps the menu and the top bar, and links to the home page. Before, both were empty when such an address was opened directly.
 - **Rust: `.month()` with `.editable()` or `.relationship(..)` is refused when the panel boots**, as documented. Before, only a masked month was.
+- **Renderer:** an empty cell that can be edited in the table is blank like the others, without a dash. On phones it keeps a pencil.
 - **Renderer:** in Vietnamese the table settings are spelled "Tùy chỉnh bảng".
 - **Renderer:** in Vietnamese, the count under the page title uses the name of one record ("3 ảnh"), as the table footer does.
 
