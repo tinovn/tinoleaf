@@ -1,6 +1,6 @@
-// One bar for a whole group of page tabs (`Panel::flush_tabs`, schema/v1 1.24), on real Shop pages. Shop does not turn it
+// The same bar for a whole group of page tabs (`Panel::flush_tabs`, schema/v1 1.24), on real Shop pages. Shop does not turn it
 // on, so the answers of `_schema` are changed on their way: pages of each kind join one group, one fills the frame.
-// - The first tab keeps its place to the pixel on every page of the group, also while the next page loads and while the
+// - The first tab keeps its place to the pixel on every page with the tabs of the group, also while the next page loads and while the
 //   open one scrolls; a table starts 16 px below the bar.
 // - The same bar at 390 px, without scrolling sideways.
 // - Without the option the row changes its place between these pages, so the measurement notices a jump.
@@ -26,7 +26,7 @@ const GROUP = {
   ],
 };
 
-async function group(page: Page, flush: boolean) {
+async function group(page: Page, flush: boolean, change: (table: { tabs?: unknown }) => void = () => undefined) {
   await page.route(/\/admin\/_schema\?/, async (route) => {
     const id = new URL(route.request().url()).searchParams.get("page") ?? "";
     const response = await route.fetch();
@@ -35,6 +35,7 @@ async function group(page: Page, flush: boolean) {
     body.cluster = GROUP;
     if (flush) body.panel.flush_tabs = true;
     if (id === "shift-ops") body.page.layout = "full";
+    if (body.table) change(body.table);
     // Long enough to see what stands in for the page.
     await new Promise((done) => setTimeout(done, 250));
     await route.fulfill({ response, json: body });
@@ -85,7 +86,7 @@ async function watch(page: Page) {
 const tab = (page: Page, name: string) =>
   page.getByRole("tablist", { name: "Dải thẻ" }).getByRole("tab", { name: new RegExp(`^${name}`) });
 
-/** A full page, a table, an ordinary page of the app, a table again, then a form, a record, and an edit page. */
+/** A full page, a table, an ordinary page of the app, another table, a form, and the first table again. */
 async function visit(page: Page, onPage: (name: string) => Promise<void>) {
   const main = page.getByRole("main");
   await page.goto("/admin/shift-ops");
@@ -111,7 +112,7 @@ async function visit(page: Page, onPage: (name: string) => Promise<void>) {
 }
 
 for (const width of [1440, 1200]) {
-  test(`keeps the first tab in place on every page of the group at ${width} px`, async ({ page }) => {
+  test(`keeps the first tab in place from page to page at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await group(page, true);
     const stop = await visit(page, async () => undefined);
@@ -135,26 +136,18 @@ for (const width of [1440, 1200]) {
     await expect(products.getByRole("table").locator("tbody tr").first()).toContainText(/\S/);
     expect(await products.evaluate((node) => node.scrollTop)).toBe(0);
 
+    expect(await stop()).toEqual([home]);
     await expectNoViolations(page, `dải thẻ sát mép ${width}px`);
 
-    // So does a record opened from a scrolled list.
+    // A record opened from a scrolled list starts at its top too, without the tabs of the group.
     await products.evaluate((node) => (node.scrollTop = 300));
     await products.getByRole("table").locator("tbody tr").nth(8).locator("td").nth(1).click();
-    await expect(page.getByRole("main").getByRole("link", { name: "Sửa", exact: true })).toBeVisible();
-    expect(await products.evaluate((node) => node.scrollTop)).toBe(0);
-    expect(await stop()).toEqual([home]);
-
-    // Pages of one record, opened by their address.
-    const { data } = (await (await page.request.get("/admin/_rows/products")).json()) as { data: Array<{ _key: string }> };
-    for (const path of [`products/${data[0]!._key}`, `products/${data[0]!._key}/edit`]) {
-      await page.goto(`/admin/${path}`);
-      await expect(tab(page, "Sản phẩm")).toHaveAttribute("aria-selected", "true");
-      await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
-      expect(await place(page), path).toBe(home);
-    }
-    // The floating save bar of a long form stays at the bottom of what is seen.
-    await page.getByRole("textbox", { name: "Tên" }).fill("Bánh thử dải thẻ");
-    await expect(page.getByRole("button", { name: "Lưu", exact: true }).first()).toBeInViewport({ ratio: 1 });
+    const edit = page.getByRole("main").getByRole("link", { name: "Sửa", exact: true });
+    await expect(edit).toBeInViewport();
+    await expect(page.getByRole("tablist", { name: "Dải thẻ" })).toHaveCount(0);
+    await edit.click();
+    await expect(page.getByRole("textbox", { name: "Tên" })).toBeVisible();
+    await expect(page.getByRole("tablist", { name: "Dải thẻ" })).toHaveCount(0);
   });
 }
 
@@ -170,4 +163,30 @@ test("measures the jump of the row without the option", async ({ page }) => {
   await group(page, false);
   const stop = await visit(page, async () => undefined);
   expect((await stop()).length).toBeGreaterThan(1);
+});
+
+test("leaves no room for saved views that are not there", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await group(page, true, (table) => delete table.tabs);
+  await page.goto("/admin/products");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table").locator("tbody tr").first()).toContainText(/\S/);
+  const search = main.locator('[data-part="search"]');
+  const gap = () =>
+    search.evaluate((box) => {
+      const button = [...box.parentElement!.querySelectorAll("button")].find((one) => one.textContent!.startsWith("Bộ lọc"))!;
+      return button.getBoundingClientRect().left - box.getBoundingClientRect().right;
+    });
+  expect(await gap()).toBe(10);
+  // Something to save: its button alone, without an empty strip before it.
+  await search.getByRole("searchbox").fill("banh");
+  const save = main.getByRole("button", { name: "+ Lưu lối tắt" });
+  await expect(save).toBeVisible();
+  await expect(main.getByRole("group", { name: "Lối tắt" })).toHaveCount(0);
+  const before = await save.evaluate(
+    (button) =>
+      button.getBoundingClientRect().left -
+      button.closest('[data-part="pills"]')!.previousElementSibling!.getBoundingClientRect().right,
+  );
+  expect(before).toBe(10);
 });

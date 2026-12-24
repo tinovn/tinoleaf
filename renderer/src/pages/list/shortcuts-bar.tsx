@@ -285,20 +285,22 @@ export function ShortcutsBar({
     <>
       {pills && (tabItems.length > 0 || Boolean(trailing)) ? (
         <div className="flex min-w-0 items-center gap-1.5" data-spare-width={countlessTabs * 24}>
-          <FilterChips
-            label={t.shortcutsLabel}
-            value={activeValue}
-            onChange={handleTabChange}
-            options={[
-              // Nothing to count needs no number.
-              ...presetTabs.map((tab): [string, string, number?] => [
-                `tab:${tab.slug}`,
-                tab.label,
-                (tab.badge && tabCounts.data?.counts[tab.slug]) || undefined,
-              ]),
-              ...savedViewsItems.map((item): [string, string] => [`view:${item.id}`, item.name]),
-            ]}
-          />
+          {tabItems.length > 0 && (
+            <FilterChips
+              label={t.shortcutsLabel}
+              value={activeValue}
+              onChange={handleTabChange}
+              options={[
+                // Nothing to count needs no number.
+                ...presetTabs.map((tab): [string, string, number?] => [
+                  `tab:${tab.slug}`,
+                  tab.label,
+                  (tab.badge && tabCounts.data?.counts[tab.slug]) || undefined,
+                ]),
+                ...savedViewsItems.map((item): [string, string] => [`view:${item.id}`, item.name]),
+              ]}
+            />
+          )}
           {trailing}
         </div>
       ) : tabItems.length > 0 || Boolean(trailing) ? (

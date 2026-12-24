@@ -11,13 +11,11 @@ function pillsWidth(pills: Element): number {
   const strip = pills.querySelector('[role="group"]');
   const first = strip?.firstElementChild;
   const last = strip?.lastElementChild;
-  const spare = Number(pills.querySelector<HTMLElement>("[data-spare-width]")?.dataset.spareWidth ?? 0);
-  const row = strip?.parentElement?.parentElement;
+  const bar = pills.querySelector<HTMLElement>("[data-spare-width]");
+  const spare = Number(bar?.dataset.spareWidth ?? 0);
   let width = first && last ? last.getBoundingClientRect().right - first.getBoundingClientRect().left + spare : 0;
-  // The shortcuts bar has its buttons beside the strip.
-  if (row && row !== pills) {
-    for (const part of row.children) if (part !== strip.parentElement) width += widthOf(part) + 6;
-  }
+  // The shortcuts bar has its buttons beside the strip, or alone.
+  for (const part of bar?.children ?? []) if (part !== strip?.parentElement) width += widthOf(part) + 6;
   return width;
 }
 
@@ -35,7 +33,8 @@ export function useToolbarFits(row: RefObject<HTMLElement | null>, enabled: bool
     const measure = () => {
       const room = widthOf(element);
       if (room === 0) return;
-      const parts = [...element.children];
+      // Shortcuts without a single pill or button are not drawn.
+      const parts = [...element.children].filter((part) => part.firstElementChild?.childNodes.length !== 0 || (part as HTMLElement).dataset.part !== "pills");
       const needed = parts.map((part) => {
         const kind = (part as HTMLElement).dataset.part;
         return kind === "search" ? SEARCH_MIN : kind === "pills" ? pillsWidth(part) : widthOf(part);
