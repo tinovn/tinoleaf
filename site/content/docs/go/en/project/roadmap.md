@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf go/v0.2.0 to go/v0.4.4 milestones and planned capabilities after go/v0.4.4, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf go/v0.2.0 to go/v0.4.5 milestones and planned capabilities after go/v0.4.5, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.4.4` (synchronized with Rust `v0.4.4` and PHP `v0.4.4`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.4.5` (synchronized with Rust `v0.4.5` and PHP `v0.4.5`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.4.5 {#shipped-in-0-4-5}
+
+- **Tables:** `.HideBelow(schema.BreakpointXl)` leaves a column out of a table below `1280 px`; it stays on phone cards, in the CSV file, and in the column menu. Schema `v1.25`. (`CHANGELOG.md`)
 
 ## Shipped in go/v0.4.4 {#shipped-in-0-4-4}
 

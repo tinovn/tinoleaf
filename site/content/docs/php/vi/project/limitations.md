@@ -1,11 +1,11 @@
 ---
 title: Giới hạn đã biết ở 0.4
 navTitle: Giới hạn đã biết
-description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf bản PHP 0.4.4, trích từ CHANGELOG.md và docs/quyet-dinh.md.
+description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf bản PHP 0.4.5, trích từ CHANGELOG.md và docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf bản PHP (`0.4.4`) chia sẻ cùng hợp đồng `schema/v1` (`1.24`) với bản Rust và bản Go, và có cùng tính năng với bản Go. Component của ứng dụng, trang dạng thẻ, trang chủ theo người dùng, màu số đếm, đăng nhập qua dịch vụ khác, thứ tự riêng của tab, cách tìm riêng của bảng và chữ trong ô tìm, các tuỳ chọn của trang đăng nhập, hook sau khi xuất CSV, ghi không giao dịch và các phần thêm ở `0.4.2` ghi trong `docs/parity.md` chưa có phần khai báo ở bản PHP. Mọi ràng buộc dưới đây đều được kiểm bởi `Panel::check()`, `php artisan tinoleaf:check` hoặc ghi nhận trong `CHANGELOG.md`.
+Tinoleaf bản PHP (`0.4.5`) chia sẻ cùng hợp đồng `schema/v1` (`1.25`) với bản Rust và bản Go, và có cùng tính năng với bản Go. Component của ứng dụng, trang dạng thẻ, trang chủ theo người dùng, màu số đếm, đăng nhập qua dịch vụ khác, thứ tự riêng của tab, cách tìm riêng của bảng và chữ trong ô tìm, các tuỳ chọn của trang đăng nhập, hook sau khi xuất CSV, ghi không giao dịch và các phần thêm ở `0.4.2` ghi trong `docs/parity.md` chưa có phần khai báo ở bản PHP. Mọi ràng buộc dưới đây đều được kiểm bởi `Panel::check()`, `php artisan tinoleaf:check` hoặc ghi nhận trong `CHANGELOG.md`.
 
 ## Framework và cơ sở dữ liệu {#csdl-va-framework}
 
@@ -28,5 +28,5 @@ Tinoleaf bản PHP (`0.4.4`) chia sẻ cùng hợp đồng `schema/v1` (`1.24`) 
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình SQLite, PostgreSQL, MySQL và đánh chỉ mục tìm tiếng Việt.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều `PanelProvider` cạnh nhau trong một ứng dụng Laravel.
 - access/profile-and-two-factor | Hồ sơ và xác thực hai bước | Bật đổi mật khẩu, 2FA TOTP và quản lý phiên đăng nhập.
-- project/roadmap | Lộ trình | Xem các hạng mục của bản `0.4.4` và kế hoạch tiếp theo.
+- project/roadmap | Lộ trình | Xem các hạng mục của bản `0.4.5` và kế hoạch tiếp theo.
 :::

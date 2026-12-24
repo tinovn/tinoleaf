@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf 0.2.0 to 0.4.4 milestones and planned capabilities after 0.4.4, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf 0.2.0 to 0.4.5 milestones and planned capabilities after 0.4.5, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.4.4` (`v0.4.4` and `go/v0.4.4`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.4.5` (`v0.4.5` and `go/v0.4.5`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.4.5 {#shipped-in-0-4-5}
+
+- **Tables:** `.hide_below(Breakpoint::Xl)` leaves a column out of a table below `1280 px`; it stays on phone cards, in the CSV file, and in the column menu. Schema `v1.25`. (`CHANGELOG.md`)
 
 ## Shipped in 0.4.4 {#shipped-in-0-4-4}
 

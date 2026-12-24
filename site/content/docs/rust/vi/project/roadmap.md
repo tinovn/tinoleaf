@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.4.4 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.4.5 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.4.4` (`v0.4.4` và `go/v0.4.4`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.4.5` (`v0.4.5` và `go/v0.4.5`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.4.5 {#da-phat-hanh-0-4-5}
+
+- **Bảng:** `.hide_below(Breakpoint::Xl)` ẩn cột phụ của bảng dưới `1280 px`; cột vẫn có ở thẻ trên điện thoại, trong tệp CSV và trong menu chọn cột. Schema `v1.25`. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.4.4 {#da-phat-hanh-0-4-4}
 
