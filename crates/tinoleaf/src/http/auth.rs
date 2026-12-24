@@ -1,6 +1,7 @@
 //! `_login`, `_login/2fa`, `_logout` and `_me`. The order of `_login` is part of the contract
 //! (`schema/v1/http-contract.md` §4): take an attempt by IP, by account and IP, and by account, check the password without
-//! keeping a session, check `access` and `login_guard`, and only then keep the session. Every refusal
+//! keeping a session, check `access` and `login_guard`, and only then keep the session. A browser the account has
+//! signed in from before is counted by itself instead of by account ([`KnownBrowser`]). Every refusal
 //! gives the same `422`, so the answer does not tell whether an account exists or may use the panel.
 
 use std::net::IpAddr;
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::sync::Arc;
 
+use super::known_browser::{self, KnownBrowser};
 use crate::i18n::Text;
 use crate::panel::{FindUser, Panel};
 use crate::schema::{LoginChallengeResponse, Me};
@@ -50,6 +52,24 @@ fn account_limit() -> Limit {
     Limit::per(50, 60.minutes())
 }
 
+/// The counters by account an attempt takes from, cleared by a success: this browser's own when the account has
+/// signed in from it before, and otherwise the two that every stranger shares.
+fn password_counters(panel_id: &str, browser: Option<&str>, account: &str, ip: &str) -> Vec<(String, Limit)> {
+    match browser {
+        Some(browser) => vec![(
+            format!("tinoleaf:{panel_id}:login:browser:{browser}|{account}"),
+            known_browser::limit(),
+        )],
+        None => vec![
+            (
+                format!("tinoleaf:{panel_id}:login:account-ip:{account}|{ip}"),
+                account_ip_limit(),
+            ),
+            (format!("tinoleaf:{panel_id}:login:account:{account}"), account_limit()),
+        ],
+    }
+}
+
 /// Body of `POST {path}/_login/2fa`: a 6-digit code from the app, or one recovery code.
 #[laravel::input]
 #[validate(anyone)]
@@ -63,6 +83,9 @@ struct PendingTwoFactor {
     user_id: Value,
     remember: bool,
     expires_at: i64,
+    /// The email typed, as [`login_rate_key`] gives it.
+    #[serde(default)]
+    account: String,
 }
 
 /// A sign-in whose password the panel's [`SignInProvider`](crate::SignInProvider) accepted, waiting for a code,
@@ -105,6 +128,18 @@ fn pending_provider_key(panel_id: &str) -> String {
     format!("tinoleaf.{panel_id}.pending_sign_in")
 }
 
+/// The counter of codes by account: this browser's own when the account has signed in from it before, and
+/// otherwise `shared`.
+fn code_counter(panel_id: &str, browser: Option<&str>, account: &str, shared: String) -> (String, Limit) {
+    match browser {
+        Some(browser) => (
+            format!("tinoleaf:{panel_id}:2fa:browser:{browser}|{account}"),
+            known_browser::limit(),
+        ),
+        None => (shared, two_factor_limit()),
+    }
+}
+
 /// `two_factor`: a panel of the app offers two-step sign-in (one session serves every panel).
 pub(crate) async fn login<U: Authenticatable>(
     auth: Auth<U>,
@@ -130,11 +165,12 @@ pub(crate) async fn login<U: Authenticatable>(
     let account = login_rate_key(email);
     let ip = ip_key(request.ip());
     let by_ip = format!("tinoleaf:{}:login:ip:{ip}", panel.id);
-    let by_account_ip = format!("tinoleaf:{}:login:account-ip:{account}|{ip}", panel.id);
-    let by_account = format!("tinoleaf:{}:login:account:{account}", panel.id);
+    let browser = KnownBrowser::id_for(&panel.id, &request, &account);
+    let by_account = password_counters(&panel.id, browser.as_deref(), &account, &ip);
     rate_limit::attempt(&by_ip, login_ip_limit(panel.login_ip_limit)).await??;
-    rate_limit::attempt(&by_account_ip, account_ip_limit()).await??;
-    rate_limit::attempt(&by_account, account_limit()).await??;
+    for (counter, limit) in &by_account {
+        rate_limit::attempt(counter, *limit).await??;
+    }
 
     if let Some(provider) = &panel.sign_in {
         let request = SignInRequest::new(request);
@@ -145,8 +181,7 @@ pub(crate) async fn login<U: Authenticatable>(
         if let SignIn::Refused(text) = answer {
             invalid!(email => text.unwrap_or_else(|| Text::LoginFailed.get(locale).to_owned()));
         }
-        rate_limit::clear(&by_account_ip).await?;
-        rate_limit::clear(&by_account).await?;
+        clear(&by_account).await?;
         let expires_at = now() + PENDING_SECONDS;
         return go_on(&auth, &panel, &request, answer, account, expires_at).await;
     }
@@ -156,8 +191,7 @@ pub(crate) async fn login<U: Authenticatable>(
     let Some(user) = user.filter(|user| panel.allows(user) && panel.passes_login_guard(user)) else {
         invalid!(email => Text::LoginFailed.get(locale));
     };
-    rate_limit::clear(&by_account_ip).await?;
-    rate_limit::clear(&by_account).await?;
+    clear(&by_account).await?;
     let remember = input.remember.unwrap_or(false);
     if two_factor && TwoFactor::enabled(&auth_id_text(&user)?).await?.is_some() {
         // Not signed in yet: a new session id, and the sign-in waits in it for the code.
@@ -169,6 +203,7 @@ pub(crate) async fn login<U: Authenticatable>(
                 user_id: serde_json::to_value(user.auth_id())?,
                 remember,
                 expires_at: now() + PENDING_SECONDS,
+                account,
             },
         );
         return Ok(Json(LoginChallengeResponse {
@@ -178,7 +213,15 @@ pub(crate) async fn login<U: Authenticatable>(
     }
     // A new session id (no fixation); the remember cookie only when asked for.
     auth.login(&user).remember(remember).await?;
-    Ok(StatusCode::NO_CONTENT.into_response())
+    let known = KnownBrowser::cookie(&panel.id, &panel.path, &request, &account)?;
+    Ok(StatusCode::NO_CONTENT.into_response().with_cookie(known))
+}
+
+async fn clear(counters: &[(String, Limit)]) -> laravel::Result<()> {
+    for (counter, _) in counters {
+        rate_limit::clear(counter).await?;
+    }
+    Ok(())
 }
 
 /// The provider's answer, refused when the panel does not let its user in. A refusal or an error undoes what the
@@ -221,6 +264,7 @@ async fn go_on<U: Authenticatable>(
             session.forget(&key);
             // Never remembered: the cookie would sign the user in again without asking the provider.
             auth.login(&user).await?;
+            request.with_cookie(KnownBrowser::cookie(&panel.id, &panel.path, request, &account)?);
             StatusCode::NO_CONTENT.into_response()
         }
         SignIn::TwoFactor(pending) => {
@@ -267,7 +311,9 @@ pub(crate) async fn provider_two_factor<U: Authenticatable>(
     if code.is_empty() {
         invalid!(code => Text::TwoFactorCodeRequired.get(locale));
     }
-    let (by_ip, by_account) = two_factor_counters(&panel.id, &waiting.account, request.ip());
+    let (by_ip, shared) = two_factor_counters(&panel.id, &waiting.account, request.ip());
+    let browser = KnownBrowser::id_for(&panel.id, &request, &waiting.account);
+    let by_account = code_counter(&panel.id, browser.as_deref(), &waiting.account, shared);
     take_code_attempt(&panel, session, &key, &by_ip, &by_account).await?;
 
     let before = session.all();
@@ -283,7 +329,7 @@ pub(crate) async fn provider_two_factor<U: Authenticatable>(
         invalid!(code => text.unwrap_or_else(|| Text::TwoFactorCodeWrong.get(locale).to_owned()));
     }
     if accepted {
-        rate_limit::clear(&by_account).await?;
+        rate_limit::clear(&by_account.0).await?;
     }
     go_on(&auth, &panel, &request, answer, waiting.account, waiting.expires_at).await
 }
@@ -295,11 +341,11 @@ async fn take_code_attempt<U: Send + Sync + 'static>(
     session: &Session,
     key: &str,
     by_ip: &str,
-    by_account: &str,
+    (by_account, account_limit): &(String, Limit),
 ) -> laravel::Result<()> {
     for (counter, limit) in [
         (by_ip, login_ip_limit(panel.login_ip_limit)),
-        (by_account, two_factor_limit()),
+        (by_account.as_str(), *account_limit),
     ] {
         if let Err(refused) = rate_limit::attempt(counter, limit).await? {
             session.forget(key);
@@ -310,15 +356,15 @@ async fn take_code_attempt<U: Send + Sync + 'static>(
 }
 
 /// The second step of a sign-in: a code from the app (each time step once) or a recovery code (each once).
-/// Five tries per account in five minutes, and `login_ip_limit` per IP address in fifteen; past them the waiting sign-in is dropped and
-/// the password is asked again. `access` and `login_guard` are checked again, since the user may have been
+/// Five tries per account in five minutes (a browser it has signed in from has its own count), and
+/// `login_ip_limit` per IP address in fifteen; past them the waiting sign-in is dropped and the password is asked again. `access` and `login_guard` are checked again, since the user may have been
 /// locked in between.
 pub(crate) async fn login_two_factor<U: Authenticatable>(
     auth: Auth<U>,
     panel: Arc<Panel<U>>,
     find_user: FindUser<U>,
     request: Request,
-) -> laravel::Result<StatusCode> {
+) -> laravel::Result<Response> {
     let locale = panel.locale;
     let input: TwoFactorLoginInput = request.validate().await?;
     let session = request.session()?.clone();
@@ -338,7 +384,9 @@ pub(crate) async fn login_two_factor<U: Authenticatable>(
         Value::String(id) => id.clone(),
         other => other.to_string(),
     };
-    let (by_ip, by_account) = two_factor_counters(&panel.id, &user_id, request.ip());
+    let (by_ip, shared) = two_factor_counters(&panel.id, &user_id, request.ip());
+    let browser = KnownBrowser::id_for(&panel.id, &request, &pending.account);
+    let by_account = code_counter(&panel.id, browser.as_deref(), &user_id, shared);
     take_code_attempt(&panel, &session, &key, &by_ip, &by_account).await?;
 
     let user = find_user(pending.user_id)
@@ -361,9 +409,10 @@ pub(crate) async fn login_two_factor<U: Authenticatable>(
         invalid!(code => Text::TwoFactorCodeWrong.get(locale));
     }
     session.forget(&key);
-    rate_limit::clear(&by_account).await?;
+    rate_limit::clear(&by_account.0).await?;
     auth.login(&user).remember(pending.remember).await?;
-    Ok(StatusCode::NO_CONTENT)
+    let known = KnownBrowser::cookie(&panel.id, &panel.path, &request, &pending.account)?;
+    Ok(StatusCode::NO_CONTENT.into_response().with_cookie(known))
 }
 
 /// The account a sign-in attempt counts against: the email in compatibility form, without marks, in lower

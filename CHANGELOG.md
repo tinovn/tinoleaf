@@ -34,6 +34,10 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 - **Tests and screenshots** that name the old classes (`h-11`, `rounded-t-lg`, `bg-brand-fill`) or show tabs change. Props, ARIA roles, and keys do not.
 - **After a component changes the data of its page**, call `useRouter().refresh()` instead of reloading the page.
 
+### Security
+
+- **Strangers can no longer lock someone out of their own browser** (Rust). The limits by account (5 wrong passwords from one address in 15 minutes, 50 from anywhere in an hour, 5 codes in 5 minutes) also stopped the owner when a colleague behind the same address, or someone who only knew the email, used them up. A finished sign-in now sends an encrypted cookie, `tinoleaf_{panel}_known`, that lasts 180 days and holds the last five accounts. A browser with it has its own 10 wrong passwords in 15 minutes, and as many codes, for those accounts. The limit by address still applies, and other browsers are counted as before. The cookie signs no one in. Go and PHP are unchanged.
+
 ### Changed
 
 - **Page tabs have a new look** (tino-ui `2.24.0`): a white bar with rounded corners around the tabs, and a pale pill that slides to the open one, instead of an underline across the page. Tabs of a group of pages show the icons of their pages.
