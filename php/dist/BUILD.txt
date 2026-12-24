@@ -1,15 +1,15 @@
-renderer 0.4.1
+renderer 0.4.2
 schema 1
-tino-ui 2.24.1
-source d4e254eaf394f27eb9f482cc1a6863f8c2c439cb
-chunks/account-views-DZoXtri4.js 15049 bytes, gzip 4463
-chunks/app-DMtOt7Ot.js 846106 bytes, gzip 244092
-chunks/chart-widget-Bar7mybp.js 27622 bytes, gzip 9165
-chunks/datetime-popover-panels-uOKmxXRX.js 88052 bytes, gzip 25212
-chunks/form-extras-kE11NXfu.js 26436 bytes, gzip 8130
+tino-ui 2.24.2
+source 05634e44bd4329a41365bb9229fc540e422bc34e
+chunks/account-views-DsDEU0C1.js 15049 bytes, gzip 4464
+chunks/app-DY3WsIyg.js 846251 bytes, gzip 244132
+chunks/chart-widget-B5o5wl4J.js 27622 bytes, gzip 9165
+chunks/datetime-popover-panels-Bsomq91a.js 88052 bytes, gzip 25213
+chunks/form-extras-CUx47KnP.js 26436 bytes, gzip 8130
 chunks/leaf-scene-engine-DvZdjrbo.js 590230 bytes, gzip 146919
-chunks/list-overlays-CzzeUJC_.js 23457 bytes, gzip 7733
-chunks/locale-en-fLsyDFeV.js 29132 bytes, gzip 9412
+chunks/list-overlays-AeXCrAkw.js 23457 bytes, gzip 7734
+chunks/locale-en-BfOWQz-L.js 29132 bytes, gzip 9414
 chunks/rolldown-runtime-XKyaHtl9.js 726 bytes, gzip 429
 chunks/vi-lunar-Dc-KT5rM.js 4990 bytes, gzip 2475
 fonts/ibm-plex-sans-latin-latin-ext-vietnamese.woff2 58904 bytes, gzip 57153
