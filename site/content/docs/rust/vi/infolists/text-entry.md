@@ -65,7 +65,7 @@ TextEntry::make(Order::code).copyable()
 
 ### `placeholder` {#placeholder}
 
-Đặt chuỗi văn bản màu mờ hiển thị khi giá trị là `null` hoặc chuỗi rỗng (mặc định hiển thị `—`).
+Đặt chuỗi văn bản màu mờ hiển thị khi giá trị là `null` hoặc chuỗi rỗng (mặc định: chữ của `.empty_entry_text("Chưa có")` ở [panel](/vi/docs/rust/0.x/panels), hoặc `—`).
 
 ```rust check="TextEntry,make,placeholder"
 TextEntry::make(Customer::phone).placeholder("Chưa cập nhật")
@@ -77,6 +77,28 @@ TextEntry::make(Customer::phone).placeholder("Chưa cập nhật")
 
 ```rust check="TextEntry,make,relationship"
 TextEntry::make(Order::customer_id).relationship(Customer::name)
+```
+
+### `display` {#display}
+
+Gửi đi chữ dựng ở máy chủ thay cho giá trị, ví dụ số điện thoại đã che (`tinoleaf::vn_rules::mask_vn_phone`) hoặc ghép nhiều cột thành một dòng (chỉ bản Rust, từ `0.4.2`). Giá trị của cột không rời máy chủ, và nút sao chép chép đúng chữ đang hiện. Trả `None` thì hiện `placeholder`.
+
+```rust check="TextEntry,make,label,display"
+TextEntry::make(Customer::phone)
+    .label("Điện thoại")
+    .display(|customer: &Customer| Some(mask_vn_phone(&customer.phone)))
+```
+
+Ứng dụng dừng lúc khởi động khi có mục hoặc dữ kiện khác hiện cùng cột đó, hoặc khi dùng cùng `.relationship(..)`.
+
+### `color` {#color}
+
+Tô màu giá trị theo bản ghi. Có ở `TextEntry`, `NumberEntry`, `MoneyEntry` và `DateEntry` (chỉ bản Rust, từ `0.4.2`). Hàm nhận bản ghi và ngày hôm nay theo múi giờ của panel, như `.note(..)` ở bảng; trả `None` thì giữ màu thường. Màu chỉ để gây chú ý, nên nhãn hoặc giá trị vẫn phải tự nói lên điều đó.
+
+```rust check="MoneyEntry,make,label,color,Color,Danger"
+MoneyEntry::make(Customer::debt)
+    .label("Còn nợ")
+    .color(|customer: &Customer, _today| (customer.debt > 0).then_some(Color::Danger))
 ```
 
 ### `column_span_full` {#column-span-full}
@@ -100,6 +122,21 @@ Gắn liên kết tương đối cho mục chữ trên trang xem (`_infolist` g�
 - dài tối đa `2048` ký tự.
 
 URL sai luật hoặc closure trả `None` bị bỏ khỏi `_urls` (mục vẽ văn bản bình thường) và máy chủ ghi `warn` tối đa một lần cho mỗi mục trong một request.
+
+### `external_url` {#external-url}
+
+Đi cùng `.url(..)` để mở trang của nơi khác: giá trị thành liên kết mở thẻ mới (`rel="noopener noreferrer"`), có biểu tượng nhỏ và chữ cho người dùng trình đọc màn hình báo là mở ra ngoài.
+
+```rust check="TextEntry,make,label,url,external_url"
+TextEntry::make(Post::link)
+    .label("Bài viết")
+    .url(|post: &Post| Some(post.link.clone()))
+    .external_url()
+```
+
+- Chỉ nhận địa chỉ `https://` đầy đủ. `.external_url_with_http()` nhận thêm `http://`.
+- `javascript:`, `data:`, đường dẫn trong ứng dụng, địa chỉ hỏng hoặc có tên người dùng, mật khẩu thì hiện chữ thường. Máy chủ ghi nhật ký tên trường và luật, mỗi lượt gọi một lần, không ghi địa chỉ vì có thể chứa mật khẩu. Trình duyệt kiểm lại lần nữa.
+- `.external_url()` thay cho `.download()`, và ứng dụng không khởi động nếu thiếu `.url(..)`.
 
 :::cards
 - infolists | Infolist | Tổ chức thẻ `InfolistSection` và cột phụ `.aside()`.

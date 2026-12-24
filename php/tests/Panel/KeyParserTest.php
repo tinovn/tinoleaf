@@ -73,8 +73,8 @@ final class KeyParserTest extends TestCase
         $this->assertSame('Dashboard', I18n::dashboard(Locale::En));
         $this->assertSame('Thêm', I18n::create(Locale::Vi));
         $this->assertSame('New', I18n::create(Locale::En));
-        $this->assertSame('Đã xoá 10 bản ghi', I18n::deletedTitle(Locale::Vi, 10, 10));
-        $this->assertSame('Đã xoá 8 trong 10 bản ghi', I18n::deletedTitle(Locale::Vi, 8, 10));
+        $this->assertSame('Đã xóa 10 bản ghi', I18n::deletedTitle(Locale::Vi, 10, 10));
+        $this->assertSame('Đã xóa 8 trong 10 bản ghi', I18n::deletedTitle(Locale::Vi, 8, 10));
         $this->assertSame('Deleted 8 of 10 records', I18n::deletedTitle(Locale::En, 8, 10));
         $this->assertSame('Đã chuyển 3 bản ghi vào thùng rác', I18n::trashedTitle(Locale::Vi, 3, 3));
         $this->assertSame('Cần ít nhất 1 mục.', I18n::repeaterMinItems(Locale::Vi, 1));

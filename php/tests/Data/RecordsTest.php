@@ -202,7 +202,7 @@ final class RecordsTest extends TestCase
         $resBody = (string) $res->getContent();
         JsonSchema::assert('ActionResult', $resBody);
         $this->assertSame('warning', $res->json('notification.status'));
-        $this->assertSame('Đã xoá 1 trong 2 bản ghi', $res->json('notification.title'));
+        $this->assertSame('Đã xóa 1 trong 2 bản ghi', $res->json('notification.title'));
         $this->assertSame(3, RcProductModel::query()->count());
 
         $this->actingAs($staff)->postJson('/admin/_action/products/bulk_delete', [

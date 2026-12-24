@@ -10,28 +10,31 @@ use laravel::db::Builder;
 use laravel::http::{Request, Response};
 use laravel::model::{Column, Model};
 use laravel::time::Timestamp;
+use laravel::time::civil::Date;
 use laravel::validation::ValidatesRequest;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
+use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction, checked_action_url};
+use crate::app_relation::AppRelationCheckInfo;
 use crate::column::Relation;
 use crate::csv::ExportReport;
 use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
+use crate::http::record_title::record_titles;
 use crate::http::relations::{self, RelationOp, RelationReply};
-use crate::http::support::{fields_and_key, forbidden};
+use crate::http::support::{fields_and_key, forbidden, parse_key};
 use crate::http::{actions, cell_edit, csv, options, records, rows, saved_views, search, trash, uploads};
-use crate::infolist::{Infolist, InfolistSpec};
-use crate::link_url::checked_optional_url;
+use crate::infolist::{Infolist, InfolistSpec, Projection, Reads, project};
 use crate::list_kpis::ListKpis;
 use crate::panel::Panel;
-use crate::relation_manager::{RelationCheckInfo, RelationManager};
+use crate::record_title::{RecordTitle, TitlePart};
+use crate::relation_manager::{Managed, RelationCheckInfo, RelationManager};
 use crate::schema::{
-    ActionResult, Choice, Color, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord, ListKpisData,
-    ListKpisSpec, Locale, Record, RelationCan, RelationKind, RelationManager as RelationManagerSchema, ResourceMeta,
-    RowCan, Saved, SavedViewState, TabCountsResponse, Table as SchemaTable,
+    ActionResult, AppSection, Choice, Color, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord,
+    ListKpisData, ListKpisSpec, Locale, Record, RelationCan, RelationKind, RelationManager as RelationManagerSchema,
+    ResourceMeta, RowCan, Saved, SavedViewState, TabCountsResponse, Table as SchemaTable,
 };
 use crate::table::{Table, TableSpec};
 use crate::widget::DashboardWidget;
@@ -98,6 +101,12 @@ pub trait Resource: Send + Sync + 'static {
     /// String columns searched by panel-wide global search (`⌘K`). Default: empty (excluded from global search).
     fn globally_searchable_columns() -> &'static [Column<Self::Model, String>] {
         &[]
+    }
+
+    /// What names a record on its pages, in breadcrumbs, delete dialogs, row labels and global search. Default: the first
+    /// table column a person can read — text, a date, a label, or the title of a related record — and never a UUID.
+    fn record_title() -> RecordTitle<Self::Model> {
+        RecordTitle::new()
     }
 
     /// Optional secondary line shown under the record title in global search results. Default: `None`.
@@ -182,6 +191,8 @@ pub(crate) struct ViewableRecord {
     pub(crate) title: String,
     pub(crate) actions: Vec<CustomAction>,
     pub(crate) relations: Vec<RelationManagerSchema>,
+    /// On the view page only.
+    pub(crate) app_sections: Vec<AppSection>,
 }
 
 /// A resource without its type parameters, so that one panel holds many.
@@ -205,6 +216,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn infolist(&self) -> InfolistSpec;
     /// Column names searched by panel-wide global search (`⌘K`). Empty when global search is disabled on this resource.
     fn globally_searchable_columns(&self) -> Vec<&'static str>;
+    fn title_relations(&self) -> Vec<Relation>;
     /// Name of the soft-delete timestamp column when soft deletes are enabled on the resource.
     fn soft_delete_column(&self) -> Option<&'static str>;
     /// Metadata for every custom action declared on the table or edit/view page header, for `Panel::check`.
@@ -213,6 +225,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn action_fields(&self, name: &str) -> Option<Vec<FieldSpec>>;
     /// Metadata for every relation manager declared on the resource, for `Panel::check`.
     fn relation_checks(&self) -> Vec<RelationCheckInfo>;
+    fn app_relation_checks(&self) -> Vec<AppRelationCheckInfo>;
     /// List-page header actions that `user` is allowed to run (`can_run(user)`).
     fn list_header_actions(&self, user: &U) -> Vec<CustomAction>;
     fn can_view_any(&self, user: &U) -> bool;
@@ -256,6 +269,9 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     /// Subquery selecting `_tl_rel.<pk>` from `TargetResource::query(user)` (live rows only) where
     /// `title` equals `value`.
     fn scoped_title_eq_ids(&self, user: &U, title: &'static str, value: &str) -> Builder;
+    /// `_tl_key` and `_tl_title` of the live rows of `TargetResource::query(user)`, for a join that adds no row.
+    /// `None` when that query joins other tables itself, because a record may then come more than once.
+    fn scoped_titles(&self, user: &U, title: &'static str) -> laravel::Result<Option<Builder>>;
     /// Correlated scalar subquery selecting `_tl_rel.<title>` from `TargetResource::query(user)` (live rows only)
     /// where `_tl_rel.<pk> = outer_fk` (`LIMIT 1`).
     fn scoped_title_subquery(&self, user: &U, title: &'static str, outer_fk: laravel::db::Expr) -> Builder;
@@ -266,6 +282,16 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         user: &'a U,
         key: &'a str,
     ) -> BoxFuture<'a, laravel::Result<InfolistRecord>>;
+    /// What the infolist of another resource reads from record `key` of this one. `None` alike when there is no such
+    /// record and when `user` may not view it.
+    fn related_record<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        key: &'a str,
+        reads: &'a Reads<'a>,
+        today: Date,
+    ) -> BoxFuture<'a, laravel::Result<Option<Projection>>>;
     /// `user_id` is the user's id as text, which staged uploads are checked against.
     fn store<'a>(
         &'a self,
@@ -354,7 +380,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     ) -> BoxFuture<'a, laravel::Result<Vec<Choice>>>;
     fn global_search<'a>(
         &'a self,
-        path: &'a str,
+        panel: &'a Panel<U>,
         user: &'a U,
         q: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<GlobalSearchHit>>>;
@@ -367,6 +393,14 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         name: &'a str,
         op: RelationOp<'a>,
     ) -> BoxFuture<'a, laravel::Result<RelationReply>>;
+    /// `_relation-counts`: how many rows the relations `names` of record `key` have (all of them when empty).
+    fn relation_counts<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
+        key: &'a str,
+        names: &'a [&'a str],
+    ) -> BoxFuture<'a, laravel::Result<TabCountsResponse>>;
     /// `_export`: the rows `query` matches, or the `ids` it selects, as a CSV file of at most `max_rows`, with
     /// what it holds.
     fn export_csv<'a>(
@@ -402,12 +436,7 @@ pub(crate) fn resolve_header_actions<R: Resource>(user: &R::User, model: &R::Mod
         }
         let mut schema = action.schema().clone();
         if action.0.is_link() {
-            let Some(url) = checked_optional_url(
-                action.0.resolve_url(model),
-                "action",
-                action.name(),
-                &mut warned_action_urls,
-            ) else {
+            let Some(url) = checked_action_url(action.0.as_ref(), model, &mut warned_action_urls) else {
                 continue;
             };
             schema.url = Some(url);
@@ -521,8 +550,15 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn relation_checks(&self) -> Vec<RelationCheckInfo> {
         R::relations()
-            .into_iter()
-            .map(|relation| relation.check_info())
+            .iter()
+            .filter_map(|relation| Some(relation.records()?.check_info()))
+            .collect()
+    }
+
+    fn app_relation_checks(&self) -> Vec<AppRelationCheckInfo> {
+        R::relations()
+            .iter()
+            .filter_map(|relation| Some(relation.as_app()?.check_info()))
             .collect()
     }
 
@@ -543,6 +579,15 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn can_create(&self, user: &R::User) -> bool {
         R::can_create(user)
+    }
+
+    fn title_relations(&self) -> Vec<Relation> {
+        R::record_title()
+            .parts
+            .iter()
+            .filter_map(TitlePart::relation)
+            .cloned()
+            .collect()
     }
 
     fn has_list_kpis(&self) -> bool {
@@ -628,38 +673,53 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
             if !on_view && !can.update {
                 return Err(forbidden());
             }
-            let title = records::title::<R>(&model)?;
+            let title = record_titles::<R>(panel, user, std::slice::from_ref(&model))
+                .await?
+                .remove(0);
             let actions = resolve_header_actions::<R>(user, &model);
-            let relations = R::relations()
-                .into_iter()
-                .filter(|relation| (on_view || !relation.hidden_on_edit()) && relation.0.child_can_view_any(user))
-                .map(|relation| {
-                    let writes = can.update && (!on_view || relation.allow_on_view());
-                    let rel_can = match relation.kind() {
-                        RelationKind::HasMany => RelationCan {
-                            create: writes && relation.0.form_spec().is_some() && relation.0.child_can_create(user),
-                            attach: false,
-                            detach: false,
-                        },
-                        RelationKind::BelongsToMany => RelationCan {
-                            create: false,
-                            attach: writes,
-                            detach: writes,
-                        },
-                    };
-                    let mut rel_schema = relation.schema_for_parent(&model, rel_can);
-                    relation
-                        .0
-                        .table_spec()
-                        .gate_schema_for_user(panel, user, &mut rel_schema.table);
-                    rel_schema
-                })
-                .collect();
+            let mut relations = Vec::new();
+            let mut app_sections = Vec::new();
+            for relation in R::relations() {
+                if !on_view && relation.hidden_on_edit() {
+                    continue;
+                }
+                let relation = match &relation.0 {
+                    Managed::Records(relation) => relation,
+                    Managed::App(app) => {
+                        if app.is_visible(&model, user) {
+                            app_sections.push(app.schema(relations.len() + app_sections.len()));
+                        }
+                        continue;
+                    }
+                };
+                if !relation.child_can_view_any(user) {
+                    continue;
+                }
+                let writes = can.update && (!on_view || relation.allow_on_view());
+                let rel_can = match relation.kind() {
+                    RelationKind::HasMany => RelationCan {
+                        create: writes && relation.form_spec().is_some() && relation.child_can_create(user),
+                        attach: false,
+                        detach: false,
+                    },
+                    RelationKind::BelongsToMany => RelationCan {
+                        create: false,
+                        attach: writes,
+                        detach: writes,
+                    },
+                };
+                let mut rel_schema = relation.schema_for_parent(&model, rel_can);
+                relation
+                    .table_spec()
+                    .gate_schema_for_user(panel, user, &mut rel_schema.table);
+                relations.push(rel_schema);
+            }
             Ok(ViewableRecord {
                 can,
                 title,
                 actions,
                 relations,
+                app_sections,
             })
         })
     }
@@ -702,6 +762,23 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         sub
     }
 
+    fn scoped_titles(&self, user: &R::User, title: &'static str) -> laravel::Result<Option<Builder>> {
+        let live = trash::live::<R>(user).unordered();
+        let sql = live.to_sql()?.text().to_ascii_lowercase();
+        if sql.contains(" join ") || sql.contains(" union ") {
+            return Ok(None);
+        }
+        let key = <R::Model as Model>::META.key.name();
+        let mut sub = laravel::db::table(laravel::db::sub(live, "_tl_rel")).select([
+            laravel::db::col(format!("_tl_rel.{key}")).alias("_tl_key"),
+            laravel::db::col(format!("_tl_rel.{title}")).alias("_tl_title"),
+        ]);
+        if let Some(conn) = <R::Model as Model>::META.connection {
+            sub = sub.connection(conn);
+        }
+        Ok(Some(sub))
+    }
+
     fn scoped_title_subquery(&self, user: &R::User, title: &'static str, outer_fk: laravel::db::Expr) -> Builder {
         let live = trash::live::<R>(user).unordered();
         let key = <R::Model as Model>::META.key.name();
@@ -728,6 +805,32 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
             }
             let (model, can) = records::viewable::<R>(user, key).await?;
             crate::infolist::project_record::<R>(panel, user, &model, can).await
+        })
+    }
+
+    fn related_record<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        key: &'a str,
+        reads: &'a Reads<'a>,
+        today: Date,
+    ) -> BoxFuture<'a, laravel::Result<Option<Projection>>> {
+        Box::pin(async move {
+            if !R::can_view_any(user) {
+                return Ok(None);
+            }
+            let Some(key) = parse_key::<<R::Model as Model>::Key>(key) else {
+                return Ok(None);
+            };
+            let Some(model) = trash::live::<R>(user).find(key).await? else {
+                return Ok(None);
+            };
+            if !R::can_view(user, &model) {
+                return Ok(None);
+            }
+            let (fields, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
+            project(panel, user, &model, &fields, reads, today).await.map(Some)
         })
     }
 
@@ -864,11 +967,11 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn global_search<'a>(
         &'a self,
-        path: &'a str,
+        panel: &'a Panel<R::User>,
         user: &'a R::User,
         q: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<GlobalSearchHit>>> {
-        Box::pin(search::hits::<R>(path, user, q))
+        Box::pin(search::hits::<R>(panel, user, q))
     }
 
     fn run_relation<'a>(
@@ -880,6 +983,16 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         op: RelationOp<'a>,
     ) -> BoxFuture<'a, laravel::Result<RelationReply>> {
         Box::pin(relations::run::<R>(panel, user, key, name, op))
+    }
+
+    fn relation_counts<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: Arc<R::User>,
+        key: &'a str,
+        names: &'a [&'a str],
+    ) -> BoxFuture<'a, laravel::Result<TabCountsResponse>> {
+        Box::pin(relations::counts::<R>(panel, user, key, names))
     }
 
     fn export_csv<'a>(

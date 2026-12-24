@@ -4,10 +4,12 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { vi as viText } from "../../i18n/vi";
-import type { Row, TextColumn } from "../../schema";
+import type { Row, TextColumn, TextEntry } from "../../schema";
 import { DataTable, TinoUIProvider } from "../../tino-ui";
 import { createRouter } from "../../router";
 import { createRouterLink } from "../../router-link";
+import type { EntryContext } from "../entries/entry-props";
+import { TextEntryView } from "../entries/text-entry";
 import type { CellContext } from "./cell-props";
 import { toTableColumn } from "./index";
 import { TextCell, truncateGraphemes } from "./text-cell";
@@ -93,6 +95,36 @@ describe("TextCell with limit", () => {
     await user.click(trigger);
     expect(document.activeElement).toBe(trigger);
     expect(tooltip.hidden).toBe(false);
+  });
+
+  it("wraps up to `lines` lines, and offers the whole text only when more lines are needed", async () => {
+    const user = userEvent.setup();
+    const full = "NGUYEN VAN AN thanh toan hoa don HD 2412 tien thue may chu thang 12 nam 2026";
+    let needed = 40;
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(40);
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(() => needed);
+    const cell = <TextCell column={{ ...baseColumn, lines: 2 }} value={full} row={row} ctx={ctx} />;
+
+    const fitting = render(cell);
+    expect(fitting.container.firstElementChild!.className).toContain("md:line-clamp-2");
+    expect(screen.queryByRole("button")).toBeNull();
+    fitting.unmount();
+
+    needed = 60;
+    render(cell);
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: full }));
+    expect(screen.getByRole("tooltip").textContent).toBe(full);
+    vi.restoreAllMocks();
+  });
+
+  it("lets a code without spaces break on a phone's card, so the card is never wider than the screen", () => {
+    const code = "MBVCB7741209TRANMYDUYENCHUYENTIENBANHKEM";
+    const { container, rerender } = render(<TextCell column={{ ...baseColumn, limit: 30 }} value={code} row={row} ctx={ctx} />);
+    const text = () => container.querySelector("[data-cell-text]")!.className;
+    expect(text()).toContain("max-md:wrap-anywhere");
+    rerender(<TextCell column={{ ...baseColumn, link: "page" }} value={code} row={{ ...row, _urls: { [baseColumn.name]: "/admin/x" } }} ctx={ctx} />);
+    expect(text()).toContain("max-md:wrap-anywhere");
   });
 
   it("copies the full untruncated text when copyable and limit are both set", async () => {
@@ -434,5 +466,41 @@ describe("toTableColumn with description", () => {
       (v) => `${v.id} (${v.impact ?? "unknown"}): ${v.help} [${v.nodes.map((n) => n.target.join(" ")).join(" | ")}]`,
     );
     expect(summary).toEqual([]);
+  });
+});
+
+describe("TextCell and TextEntryView with link external", () => {
+  const url = "https://example.com/bai-viet?id=1";
+  const column: TextColumn = { type: "text", name: "note", label: "Bài viết", link: "external" };
+
+  it("opens another site in a new tab, says so, and shows the full address on hover", () => {
+    render(<TextCell column={column} value={url} row={{ ...row, _urls: { note: url } }} ctx={ctx} />);
+    const link = screen.getByRole("link", { name: `${url} ${viText.opensNewTab}` });
+    expect(link.getAttribute("href")).toBe(url);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.getAttribute("title")).toBe(url);
+    expect(link.querySelector("svg")).not.toBeNull();
+  });
+
+  it("keeps the words for screen readers when the text is shortened", () => {
+    render(<TextCell column={{ ...column, limit: 12 }} value={url} row={{ ...row, _urls: { note: url } }} ctx={ctx} />);
+    expect(screen.getByRole("link", { name: `${url} ${viText.opensNewTab}` }).textContent).toContain("https://exam…");
+  });
+
+  it("shows plain text for an address the browser refuses, and for one on a column that did not opt in", () => {
+    const bad = "https://user:pass@example.com";
+    const { rerender } = render(<TextCell column={column} value={bad} row={{ ...row, _urls: { note: bad } }} ctx={ctx} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    rerender(<TextCell column={{ ...column, link: "page" }} value={url} row={{ ...row, _urls: { note: url } }} ctx={ctx} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(url)).toBeTruthy();
+  });
+
+  it("does the same on a view page", () => {
+    const entry: TextEntry = { type: "text", name: "note", label: "Bài viết", link: "external" };
+    render(<TextEntryView entry={entry} value="Bài giới thiệu" ctx={{ ...ctx, urls: { note: url } } as EntryContext} />);
+    const link = screen.getByRole("link", { name: `Bài giới thiệu ${viText.opensNewTab}` });
+    expect([link.getAttribute("href"), link.getAttribute("target")]).toEqual([url, "_blank"]);
   });
 });

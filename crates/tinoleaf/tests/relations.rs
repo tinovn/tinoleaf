@@ -327,6 +327,49 @@ async fn checks_run_parent_first_then_child(app: Application) {
 }
 
 #[laravel::test(app = app)]
+async fn counts_follow_the_same_checks_as_the_rows(app: Application) {
+    let admin = user("admin").await;
+    let staff = user("staff").await;
+    let cakes = category("Bánh kem").await;
+    let internal = category("Nội bộ").await;
+    let hidden = category("Ẩn").await;
+    product("Bánh dâu", "DAU", &cakes, Some(&staff), true).await;
+    product("Bánh dừa", "DUA", &cakes, None, true).await;
+    let combo = create!(Combo { name: "Combo sáng" }).await.unwrap();
+    combo.categories().attach([cakes.id, internal.id]).await.unwrap();
+
+    let path = |resource: &str, key: u64| format!("/admin/_relation-counts/{resource}/{key}");
+    for (user, path, status) in [
+        (None, path("categories", cakes.id), 401),
+        (Some(&admin), path("nope", cakes.id), 404),
+        (Some(&admin), path("categories", 999_999), 404),
+        (Some(&staff), path("categories", internal.id), 404),
+        (Some(&staff), path("categories", hidden.id), 403),
+    ] {
+        send(&app, user, "GET", &path, Value::Null).await.assert_status(status);
+    }
+    for (user, path, counts) in [
+        (
+            &admin,
+            path("categories", cakes.id),
+            json!({ "products": 2, "read-only": 2 }),
+        ),
+        (
+            &staff,
+            path("categories", cakes.id),
+            json!({ "products": 1, "read-only": 1 }),
+        ),
+        (&admin, path("combos", combo.id), json!({ "categories": 2 })),
+        // One of the joined categories is out of the staff's sight.
+        (&staff, path("combos", combo.id), json!({ "categories": 1 })),
+    ] {
+        let response = send(&app, Some(user), "GET", &path, Value::Null).await;
+        response.assert_status(200);
+        assert_eq!(response.json()["counts"], counts, "{path}");
+    }
+}
+
+#[laravel::test(app = app)]
 async fn create_sets_the_parents_key_whatever_the_body_sends(app: Application) {
     let admin = user("admin").await;
     let cakes = category("Bánh kem").await;

@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { en } from "./en";
 import { lowerFirst } from "./index";
+import { getLocaleUiLabels } from "./registry";
 import { vi, type Text } from "./vi";
 
 const VI_LOWER = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
@@ -28,6 +29,7 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   listTotal: [["1.204", "sản phẩm"]],
   listEmptyTitle: [["sản phẩm"]],
   filterAllOf: [["Trạng thái"]],
+  openRow: [["Bánh mì"]],
   rowActions: [["Bánh mì"]],
   copyValue: [["Mã sản phẩm"]],
   formCreate: [["sản phẩm"]],
@@ -57,6 +59,8 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   softDeleted: [["sản phẩm"]],
   tabErrorCount: [[1], [2]],
   relationAttach: [["nhãn"]],
+  relationMore: [["11"]],
+  relationRest: [["40"]],
   relationEditTitle: [["đơn hàng"]],
   relationAttachLabel: [["nhãn"]],
   relationAttachPlaceholder: [["nhãn"]],
@@ -183,6 +187,23 @@ describe.each(locales)("%s.ts values", (_, text) => {
       expect(value).not.toBe("");
       expect(value).not.toMatch(/undefined|NaN|\[object/);
     }
+  });
+});
+
+describe("spelling of Vietnamese", () => {
+  // "Xóa", not "Xoá": the mark stands on the first vowel when nothing follows the pair. "quý" and "toán" are not that case.
+  const OLD = /(?<!q)(?:o[áàảãạéèẻẽẹ]|u[ýỳỷỹỵ])(?!\p{L})/iu;
+
+  it("has one style in the panel's texts and in the labels of the design system", () => {
+    expect(OLD.test("Xoá") && OLD.test("tuỳ chọn") && !OLD.test("quý, quỹ, toán, khoảng, Xóa")).toBe(true);
+    const labels = getLocaleUiLabels("vi")!;
+    const written = [
+      ...keys.flatMap((key) =>
+        typeof vi[key] === "string" ? [vi[key]] : samples[key as FnKey].map((args) => String(call(vi[key], args))),
+      ),
+      ...Object.values(labels).map((label) => (typeof label === "function" ? String(call(label, ["1", "2", "3"])) : String(label))),
+    ];
+    expect(written.filter((text) => OLD.test(text))).toEqual([]);
   });
 });
 

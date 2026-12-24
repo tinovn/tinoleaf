@@ -284,6 +284,7 @@ final class ColumnsBuilderTest extends TestCase
         $col = TextColumn::make('note')
             ->label('Ghi chú')
             ->limit(20)
+            ->lines(3)
             ->searchable()
             ->sortable()
             ->mono()
@@ -305,6 +306,7 @@ final class ColumnsBuilderTest extends TestCase
         $json = Json::encode($col->toSchema());
         JsonSchema::assert('TextColumn', $json);
         $this->assertSame(20, $this->decode($json)['limit']);
+        $this->assertSame(3, $this->decode($json)['lines']);
 
         // Out-of-range limits stay recorded on the builder so PanelChecker reports a structured boot error.
         $this->assertSame(0, TextColumn::make('title')->limit(0)->getLimit());
@@ -327,6 +329,15 @@ final class ColumnsBuilderTest extends TestCase
         $dlJson = Json::encode($dlCol->toSchema());
         JsonSchema::assert('TextColumn', $dlJson);
         $this->assertSame('download', $this->decode($dlJson)['link']);
+
+        $external = TextColumn::make('link')->url(static fn (object $r): string => 'https://example.com')->externalUrl();
+        $externalJson = Json::encode($external->toSchema());
+        JsonSchema::assert('TextColumn', $externalJson);
+        $this->assertSame('external', $this->decode($externalJson)['link']);
+        $this->assertSame('https://example.com', $external->resolveSafeUrl((object) []));
+        $this->assertFalse($external->allowsUrl('http://example.com'));
+        $this->assertArrayNotHasKey('url', $external->droppedUrlContext('https://user:pass@example.com'));
+        $this->assertTrue($external->externalUrlWithHttp()->allowsUrl('http://example.com'));
 
         // Download without URL does not emit link in schema, while preserving isDownload() for PanelChecker.
         $dlOnly = TextColumn::make('file_name')->download();
@@ -410,7 +421,7 @@ final class ColumnsBuilderTest extends TestCase
         $badge = BadgeColumn::make('status')
             ->option('new', 'Mới', Color::Info)
             ->option('done', 'Xong', Color::Success)
-            ->option('cancel', 'Huỷ', Color::Danger)
+            ->option('cancel', 'Hủy', Color::Danger)
             ->editableOptions([
                 new Choice('new', 'Mới'),
                 'done' => 'Xong',

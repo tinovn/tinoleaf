@@ -416,7 +416,11 @@ impl Resource for MatrixAdvOrders {
                     .label("Khách hàng")
                     .belongs_to(RelCustomer::name),
             )
-            .column(NumberColumn::make(MatrixAdvOrder::items_count).label("Số món"))
+            .column(
+                NumberColumn::make(MatrixAdvOrder::items_count)
+                    .label("Số món")
+                    .sortable(),
+            )
             .column(MoneyColumn::make(MatrixAdvOrder::total).label("Tổng"))
             .column(
                 BadgeColumn::make(MatrixAdvOrder::status)
@@ -426,7 +430,11 @@ impl Resource for MatrixAdvOrders {
             )
             .column(ToggleColumn::make(MatrixAdvOrder::is_priority).label("Ưu tiên"))
             .column(DateColumn::make(MatrixAdvOrder::placed_at).label("Lúc đặt"))
-            .column(DateColumn::make(MatrixAdvOrder::delivery_date).label("Ngày giao"))
+            .column(
+                DateColumn::make(MatrixAdvOrder::delivery_date)
+                    .label("Ngày giao")
+                    .sortable(),
+            )
             .saved_views()
             .tab(TableTab::all("Tất cả").badge())
             .tab(
@@ -1074,4 +1082,52 @@ async fn saved_views_and_tab_counts_matrix_across_databases(app: Application) {
         .map(|r| r["code"].as_str().unwrap())
         .collect();
     assert_eq!(staff_codes, ["SV-HCM-BIG"]);
+}
+
+/// PostgreSQL counts NULL as the largest value, the others as the smallest: largest first, empty cells come last on
+/// all of them, in the order of the key.
+#[laravel::test(app = matrix_app)]
+async fn empty_cells_come_last_in_descending_order_across_databases(app: Application) {
+    let staff = user("staff").await;
+    let noon = civil::date(2026, 12, 5)
+        .at(12, 0, 0, 0)
+        .in_tz("UTC")
+        .unwrap()
+        .timestamp();
+    for (code, count) in [("A", None), ("B", Some(2)), ("C", Some(9)), ("D", None), ("E", Some(2))] {
+        create!(MatrixAdvOrder {
+            code: code,
+            branch: "HCM",
+            status: "new",
+            is_priority: false,
+            items_count: count,
+            delivery_date: count.map(|day| civil::date(2026, 12, day as i8)),
+            placed_at: noon,
+        })
+        .await
+        .unwrap();
+    }
+    for column in ["items_count", "delivery_date"] {
+        let rows = app
+            .get(format!("/admin/_rows/matrix-adv-orders?sort={column}&dir=desc"))
+            .acting_as(&staff)
+            .await
+            .assert_ok()
+            .json();
+        let codes: Vec<&str> = rows["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["code"].as_str().unwrap())
+            .collect();
+        assert_eq!(codes, ["C", "E", "B", "D", "A"], "{column}");
+    }
+    // A column that is never empty keeps the plain order.
+    let rows = app
+        .get("/admin/_rows/matrix-adv-orders?sort=code&dir=desc")
+        .acting_as(&staff)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(rows["data"][0]["code"], "E");
 }

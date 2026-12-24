@@ -25,9 +25,41 @@ type Row struct {
 	Media      map[string]string `json:"media,omitempty"`
 	URLs       map[string]string `json:"_urls,omitempty"`
 	ActionURLs map[string]string `json:"_action_urls,omitempty"`
-	Version    string            `json:"_version,omitempty"`
-	Values     map[string]Scalar `json:",embed"`
+	// Notes are colored second lines computed for the record, by column name (schema/v1 1.23).
+	Notes map[string]CellNote `json:"_notes,omitempty"`
+	// Tile is the icon tile before the first cell (schema/v1 1.23).
+	Tile *RowTile `json:"_tile,omitempty"`
+	// Title is the record's name, when its first cell does not say it (schema/v1 1.23).
+	Title   string            `json:"_title,omitempty"`
+	Version string            `json:"_version,omitempty"`
+	Values  map[string]Scalar `json:",embed"`
 }
+
+// CellNote is a short text under a cell, computed for the record (schema/v1 1.23).
+type CellNote struct {
+	Text  string `json:"text"`
+	Color Color  `json:"color,omitempty"`
+}
+
+// RowTile is the icon tile before the first cell of a row (schema/v1 1.23).
+type RowTile struct {
+	Icon Icon `json:"icon"`
+	Hue  Hue  `json:"hue"`
+}
+
+// Hue is the color of an icon tile: it tells kinds apart and says nothing about status (schema/v1 1.23).
+type Hue string
+
+// Hues of icon tiles.
+const (
+	HueGreen  Hue = "green"
+	HueBlue   Hue = "blue"
+	HueViolet Hue = "violet"
+	HueAmber  Hue = "amber"
+	HueRed    Hue = "red"
+	HueTeal   Hue = "teal"
+	HueSlate  Hue = "slate"
+)
 
 // PaginatorLink is a single navigation link emitted by the framework paginator.
 type PaginatorLink struct {
@@ -235,6 +267,31 @@ type InfolistRecord struct {
 	Actions []CustomAction    `json:"actions,omitempty"`
 	// Props holds the props of the AppEntry entries for this record and user, by entry name (schema/v1 1.21).
 	Props map[string]map[string]any `json:"_props,omitempty"`
+	// AppSections holds the props of Page.AppSections for this record and user, by section name (schema/v1 1.23).
+	AppSections map[string]map[string]any `json:"_app_sections,omitempty"`
+	// Tile is the icon tile before the page title (schema/v1 1.23).
+	Tile *RowTile `json:"_tile,omitempty"`
+	// Subtitle is the line under the page title (schema/v1 1.23).
+	Subtitle string `json:"_subtitle,omitempty"`
+	// Notes holds the colored notes of Infolist.Facts, by entry name (schema/v1 1.23).
+	Notes map[string]CellNote `json:"_notes,omitempty"`
+	// Colors holds the colors of entry values, by entry name (schema/v1 1.23).
+	Colors map[string]Color `json:"_colors,omitempty"`
+	// Sections holds what sections with a name show besides their entries, by section name (schema/v1 1.23).
+	Sections map[string]SectionHead `json:"_sections,omitempty"`
+}
+
+// SectionHead is what a section of an infolist shows besides its entries (schema/v1 1.23).
+type SectionHead struct {
+	Lead *SectionLead `json:"lead,omitempty"`
+	// URL is the address of InfolistSection.Link.
+	URL string `json:"url,omitempty"`
+}
+
+// SectionLead is the record a section is about, drawn with its initials (schema/v1 1.23).
+type SectionLead struct {
+	Name string `json:"name"`
+	Sub  string `json:"sub,omitempty"`
 }
 
 // Saved is the response of POST (201) and PATCH (200) on _records.

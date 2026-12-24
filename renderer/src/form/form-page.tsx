@@ -7,7 +7,6 @@ import { Check, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from "react";
 import {
   Banner,
-  Breadcrumbs,
   Button,
   Card,
   FormGrid,
@@ -23,14 +22,14 @@ import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { ActionDialog, actionIcon } from "../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../actions/confirm-delete";
-import { LinkActionButton } from "../actions/link-action";
+import { LinkActionButton, linkActionUrl } from "../actions/link-action";
 import { redirectHref } from "../actions/run-bulk-delete";
 import { actionButtonKind, actionRunKey, useCustomActionRunner } from "../actions/run-custom-action";
 import { retryAfterText, useLocale, useText, type Text } from "../i18n";
 import { FieldNode, type FieldContext, type FieldIds } from "../nodes/fields";
 import { UnsupportedNode } from "../nodes/unsupported-node";
 import { useNotify } from "../notify/notify";
-import { isSafeLinkUrl, loginHref, pageHref, useRouter } from "../router";
+import { loginHref, pageHref, useRouter } from "../router";
 import {
   isKnownField,
   type Field,
@@ -45,7 +44,7 @@ import {
 } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
 import { LoadingState } from "../states/loading-state";
-import { clusterBreadcrumb } from "../shell/cluster-nav";
+import { PageTrail } from "../pages/page-trail";
 import { CONTEXT_CHANGED_EVENT, type ContextChangedDetail } from "../shell/context-picker";
 import { TrashedBanner } from "../pages/trashed-banner";
 import { RelationManagersSection } from "../relations/relation-section";
@@ -139,7 +138,11 @@ function EditForm({ page, form, resource, recordKey }: { page: Page; form: Form;
       <>
         <FormHeader page={page} />
         {record.isError && !record.isFetching ? (
-          <ApiErrorView error={record.error} onRetry={() => void record.refetch()} />
+          <ApiErrorView
+            error={record.error}
+            onRetry={() => void record.refetch()}
+            home={pageHref(page.panel.path, "")}
+          />
         ) : (
           <LoadingState />
         )}
@@ -163,15 +166,9 @@ function EditForm({ page, form, resource, recordKey }: { page: Page; form: Form;
 }
 
 function FormHeader({ page, actions }: { page: Page; actions?: ReactNode }) {
-  const resource = page.page.resource;
   return (
     <>
-      {resource && (
-        <Breadcrumbs
-          className="mb-3"
-          items={[...clusterBreadcrumb(page), [resource.label, pageHref(page.panel.path, resource.slug)], [page.page.title]]}
-        />
-      )}
+      <PageTrail page={page} />
       <PageHeader title={page.page.title} actions={actions} />
     </>
   );
@@ -553,7 +550,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
       {t.delete}
     </Button>
   ) : undefined;
-  const customActions = (record ? (page.actions ?? []) : []).filter((a) => !a.link || isSafeLinkUrl(a.url));
+  const customActions = (record ? (page.actions ?? []) : []).filter((a) => !a.link || linkActionUrl(a, a.url));
   const primaryAction = customActions.find((a) => a.color === "success");
   const secondaryCustomActions = customActions.filter((a) => a !== primaryAction);
   const renderCustomAction = (action: (typeof customActions)[number], allowPrimary: boolean) => {

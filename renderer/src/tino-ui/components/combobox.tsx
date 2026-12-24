@@ -1,4 +1,4 @@
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Ô chọn có tìm (chọn quan hệ: khách hàng, dự án, website…). role="combobox" + listbox, aria-activedescendant.
 // Chế độ tại chỗ (mặc định): gõ để lọc không phân biệt hoa thường, bỏ dấu. Chế độ máy chủ (`onQueryChange`): gửi từ
 // khoá sau `delay` ms (mặc định 300) và hiện nguyên `options` máy chủ trả về; `loading` hiện trạng thái đang tải.

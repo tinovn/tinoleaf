@@ -7,7 +7,7 @@ use super::form::Form;
 use super::infolist::Infolist;
 use super::notification::NotificationsConfig;
 use super::profile::{PanelArea, ProfileCapabilities};
-use super::relation::RelationManager;
+use super::relation::{AppSection, RelationManager};
 use super::search::GlobalSearchConfig;
 use super::table::Table;
 use super::widget::{DashboardPeriodSpec, ListKpisSpec, Widget};
@@ -209,6 +209,9 @@ pub struct PanelInfo {
     /// The panel is in `locale` only, without a language switch (`schema/v1` 1.22); omitted when false.
     #[serde(default, skip_serializing_if = "is_false")]
     pub single_locale: bool,
+    /// Text of entries without a value on record pages (`schema/v1` 1.23); `None` draws a dash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_entry_text: Option<String>,
     /// Working-context picker shown in the top bar's left slot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_picker: Option<ContextPickerRef>,
@@ -433,6 +436,16 @@ pub struct Page {
     /// Relation managers on an edit or view page that the user may view.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub relations: Vec<RelationManager>,
+    /// React components of the application among the relations of a view page (`schema/v1` 1.23).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub app_sections: Vec<AppSection>,
+    /// The server answers `_relation-counts/{resource}/{key}` for this page (`schema/v1` 1.23); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "super::common::deserialize_const_true",
+        skip_serializing_if = "super::common::is_false"
+    )]
+    pub relation_counts: bool,
     /// Global search bar configuration when the user can search at least one resource.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<GlobalSearchConfig>,

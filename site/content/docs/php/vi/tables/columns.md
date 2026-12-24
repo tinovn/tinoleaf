@@ -41,7 +41,7 @@ Gọi `->hideBelow(Breakpoint::Md)` (ẩn dưới `768 px`) hoặc `->hideBelow(
 
 :::cards
 - tables/inline-editing | Sửa trực tiếp trong ô | Bật `->editable()` trên `TextColumn`, `NumberColumn`, `MoneyColumn` và `BadgeColumn`.
-- tables/customizing-tables | Tuỳ chỉnh bảng | Cho phép mỗi nhân viên ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng.
+- tables/customizing-tables | Tùy chỉnh bảng | Cho phép mỗi nhân viên ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Kết hợp cột `->searchable()` với `SelectFilter` và `TernaryFilter`.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu các giá trị `Color` và `Breakpoint`.
 :::

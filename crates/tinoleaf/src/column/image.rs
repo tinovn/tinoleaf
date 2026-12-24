@@ -22,7 +22,7 @@ impl<M: Model> ImageColumn<M> {
     /// Takes the column of a `FileUpload` field: `String`, `Option<String>` or a list of strings.
     pub fn make<T: FileValue>(column: Column<M, T>) -> Self {
         Self {
-            base: ColumnBase::new(column.name()),
+            base: ColumnBase::new(&column),
             rounded: None,
             model: PhantomData,
         }

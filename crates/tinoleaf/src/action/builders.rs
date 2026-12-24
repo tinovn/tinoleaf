@@ -26,7 +26,10 @@ struct ActionBase {
     confirm: Option<ActionConfirm>,
     fields: Vec<FieldSpec>,
     link: bool,
+    /// Fixed address of a page-header link.
+    url: Option<String>,
     new_tab: bool,
+    external: bool,
 }
 
 impl ActionBase {
@@ -39,7 +42,9 @@ impl ActionBase {
             confirm: None,
             fields: Vec::new(),
             link: false,
+            url: None,
             new_tab: false,
+            external: false,
         }
     }
 
@@ -89,8 +94,9 @@ impl ActionBase {
             confirm: self.confirm.clone(),
             fields: self.fields.iter().map(|f| f.schema.clone()).collect(),
             link: self.link,
-            url: None,
+            url: self.url.clone(),
             new_tab: self.new_tab,
+            external: self.external,
         }
     }
 }
@@ -277,6 +283,16 @@ impl<M, U> Action<M, U, NoInput> {
     /// Requires `.url(..)`; enforced at boot by `Panel::check()`.
     #[must_use]
     pub fn new_tab(mut self) -> Self {
+        self.base.new_tab = true;
+        self
+    }
+
+    /// Lets `.url(..)` open another site, always in a new tab. Only complete `https://` addresses pass, by the rule of
+    /// [`TextEntry::external_url`](crate::TextEntry::external_url); any other hides the action for that record and is
+    /// logged once per action in a request.
+    #[must_use]
+    pub fn external_url(mut self) -> Self {
+        self.base.external = true;
         self.base.new_tab = true;
         self
     }
@@ -526,6 +542,26 @@ impl<U> HeaderAction<U, NoInput> {
             handler: None,
             input: PhantomData,
         }
+    }
+
+    /// Turns this action into a link (`schema/v1` 1.23): a path of the app with its query, such as
+    /// `/admin/calendar?post=new`, or an `https://` address, which opens in a new tab. The button shows to users for
+    /// whom `can_run` is true. Checked when the panel boots. Cannot be combined with `.handle(..)`, `.field(..)`, or
+    /// `.confirm*(..)`.
+    #[must_use]
+    pub fn url(mut self, url: impl Into<String>) -> Self {
+        let url = url.into();
+        self.base.link = true;
+        self.base.new_tab |= !url.starts_with('/');
+        self.base.url = Some(url);
+        self
+    }
+
+    /// Opens a link action in a new browser tab. Requires `.url(..)`.
+    #[must_use]
+    pub fn new_tab(mut self) -> Self {
+        self.base.new_tab = true;
+        self
     }
 
     /// Async handler receiving `ctx`.

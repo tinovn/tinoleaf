@@ -1,4 +1,4 @@
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 import { CalendarDays, Clock, X } from "lucide-react";
 import {
   Component,

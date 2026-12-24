@@ -12,7 +12,7 @@ use laravel::time::ToSpan;
 use laravel::validation::invalid;
 use std::sync::Arc;
 
-use super::records::title;
+use super::record_title::record_titles;
 use super::support::{current_user, fields_and_key};
 use super::trash;
 use crate::i18n::Text;
@@ -61,14 +61,19 @@ pub(crate) async fn show<U: Authenticatable>(
         if resource.globally_searchable_columns().is_empty() || !resource.can_view_any(&user) {
             continue;
         }
-        hits.extend(resource.global_search(&panel.path, &user, q).await?);
+        hits.extend(resource.global_search(&panel, &user, q).await?);
     }
     hits.truncate(MAX_HITS);
     Ok(Json(GlobalSearchResponse { hits }))
 }
 
 /// The records of `R` matching `q` on its globally searchable columns, as hits.
-pub(crate) async fn hits<R: Resource>(path: &str, user: &R::User, q: &str) -> laravel::Result<Vec<GlobalSearchHit>> {
+pub(crate) async fn hits<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    q: &str,
+) -> laravel::Result<Vec<GlobalSearchHit>> {
+    let path = panel.path.as_str();
     let columns: Vec<&'static str> = R::globally_searchable_columns()
         .iter()
         .map(|column| column.name())
@@ -91,9 +96,11 @@ pub(crate) async fn hits<R: Resource>(path: &str, user: &R::User, q: &str) -> la
         .filter_map(|col| Some((col.source, col.mask?)))
         .collect();
     let has_view_page = !R::infolist(crate::infolist::Infolist::new()).into_spec().is_empty();
+    let titles = record_titles::<R>(panel, user, &models).await?;
     models
         .iter()
-        .map(|model| {
+        .zip(titles)
+        .map(|(model, mut hit_title)| {
             let (fields, key) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
             let viewable = R::can_view(user, model);
             let segment = encode_query(&key);
@@ -104,7 +111,6 @@ pub(crate) async fn hits<R: Resource>(path: &str, user: &R::User, q: &str) -> la
             } else {
                 format!("{path}/{}?q={}", R::SLUG, encode_query(q))
             };
-            let mut hit_title = title::<R>(model)?;
             let mut hit_subtitle = R::global_search_subtitle(model).filter(|subtitle| !subtitle.is_empty());
             for (source, mode) in &masked_columns {
                 if let Some(serde_json::Value::String(raw)) = fields.get(*source)

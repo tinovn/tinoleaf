@@ -6,19 +6,22 @@ use std::fmt;
 
 use crate::action::{ActionCheckInfo, ActionSlot};
 use crate::app_component::{component_error, valid_component};
+use crate::app_relation::AppRelationCheckInfo;
 use crate::column::{ColumnSpec, Relation};
 use crate::commands::{Lang, sensitive_fields};
 use crate::csv::{MAX_CSV_IMPORT_KB, MAX_CSV_ROWS};
 use crate::custom_page::CustomPageBlockEntry;
+use crate::entry::EntrySpec;
 use crate::field::FieldSpec;
 use crate::filter::FilterSpec;
 use crate::form::FormSpec;
+use crate::infolist::{InfolistSpec, SecondLine};
 use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
-    BulkAction, ClusterLayout, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldCondition,
-    FieldKind, FieldSpan, FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection, SectionItem,
-    VnTextFormat,
+    BulkAction, ClusterLayout, ColumnKind, ConditionOp, ConditionValue, CustomAction, DateFormat, DatePart, EntryKind,
+    FieldCondition, FieldKind, FieldSpan, FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection,
+    SectionItem, TextLink, VnTextFormat,
 };
 use crate::table::TableSpec;
 use crate::upload_security::{MAX_KB, RASTER_IMAGES, refused_type, valid_directory};
@@ -163,6 +166,11 @@ impl<U: Send + Sync + 'static> Panel<U> {
             && (label.trim().is_empty() || label.chars().count() > 40)
         {
             return fail("environment_label must be 1 to 40 characters.".into());
+        }
+        if let Some(text) = &self.empty_entry_text
+            && (text.trim().is_empty() || text.chars().count() > 40)
+        {
+            return fail("empty_entry_text must be 1 to 40 characters.".into());
         }
         if let Some(picker) = &self.context_picker {
             if picker.label.trim().is_empty() || picker.label.chars().count() > 40 {
@@ -365,6 +373,25 @@ impl<U: Send + Sync + 'static> Panel<U> {
                          `.name(..)`."
                     ));
                 }
+                let same_name = |other: &&EntrySpec| other.schema.name == name;
+                if entry.display.is_some() && infolist.entries.iter().filter(same_name).count() > 1 {
+                    return fail(format!(
+                        "`{slug}` infolist: `{name}` uses `.display(..)`, so no other entry or fact may show that column; \
+                         make the other one from another column."
+                    ));
+                }
+                if entry.display.is_some() && entry.relation.is_some() {
+                    return fail(format!(
+                        "`{slug}` infolist: text entry `{name}` uses both `.display(..)` and `.relationship(..)`; remove \
+                         one of them."
+                    ));
+                }
+                if entry.related.is_some() && matches!(entry.schema.kind, EntryKind::Image { .. }) {
+                    return fail(format!(
+                        "`{slug}` infolist: image entry `{name}` is in a section of a related record, which takes every \
+                         entry but an image."
+                    ));
+                }
                 if let EntryKind::App { component } = &entry.schema.kind {
                     if !valid_component(component) {
                         return fail(format!("`{slug}` infolist: {}.", component_error(component)));
@@ -397,13 +424,40 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 if matches!(entry.schema.kind, EntryKind::Image { .. }) {
                     check_image_source(slug, "infolist entry", &entry.schema.name, &form).or_else(fail)?;
                 }
-                if matches!(entry.schema.kind, EntryKind::Text { link: Some(_), .. }) && entry.url.is_none() {
+                if let EntryKind::Text { link: Some(link), .. } = &entry.schema.kind
+                    && entry.url.is_none()
+                {
+                    let option = link_option(*link);
                     return fail(format!(
-                        "`{slug}` infolist: text entry `{}` uses `.download()` without `.url(..)`; add \
-                         `.url(|record| ...)` or remove `.download()`.",
+                        "`{slug}` infolist: text entry `{}` uses `{option}` without `.url(..)`; add \
+                         `.url(|record| ...)` or remove `{option}`.",
                         entry.schema.name
                     ));
                 }
+            }
+            let facts = &infolist.schema.facts;
+            if !facts.is_empty() && !(3..=5).contains(&facts.len()) {
+                return fail(format!(
+                    "`{slug}` infolist: facts([..]) takes 3 to 5 values, not {}.",
+                    facts.len()
+                ));
+            }
+            for entry in infolist.entries.iter().map(|entry| &entry.schema).chain(facts) {
+                if let EntryKind::Date { format, lunar, part } = entry.kind {
+                    check_date_part(&format!("`{slug}` infolist"), "entry", &entry.name, format, lunar, part)
+                        .or_else(fail)?;
+                }
+            }
+            if let Some(fact) = facts.iter().find(|fact| {
+                matches!(
+                    fact.kind,
+                    EntryKind::Image { .. } | EntryKind::Json { .. } | EntryKind::App { .. }
+                )
+            }) {
+                return fail(format!(
+                    "`{slug}` infolist: fact `{}` must be a text, number, money, badge, boolean or date entry.",
+                    fact.name
+                ));
             }
             if let Some(columns) = infolist.schema.columns
                 && !(1..=3).contains(&columns)
@@ -420,6 +474,17 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     return fail(format!(
                         "`{slug}` infolist: section {} columns({columns}) must be 1, 2 or 3.",
                         index + 1
+                    ));
+                }
+            }
+            for section in &infolist.sections {
+                if let Some(SecondLine::Related { link, .. }) = &section.lead {
+                    check_relation(slug, link, &models).or_else(fail)?;
+                }
+                if section.lead.is_some() && section.related.is_none() {
+                    return fail(format!(
+                        "`{slug}` infolist: a section uses `.lead(..)` or `.lead_related(..)` without `InfolistSection::related(..)`; its name \
+                         comes from the related record."
                     ));
                 }
             }
@@ -496,13 +561,17 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 &table,
             )
             .or_else(fail)?;
+            for relation in &resource.title_relations() {
+                check_relation(slug, relation, &models).or_else(fail)?;
+            }
             let relations = table
                 .columns
                 .iter()
-                .filter_map(|c| c.relation.as_ref())
+                .flat_map(ColumnSpec::relations)
                 .chain(table.filters.iter().filter_map(|f| f.relation.as_ref()))
                 .chain(form.fields.iter().filter_map(|f| f.relation.as_ref()))
-                .chain(infolist.entries.iter().filter_map(|e| e.relation.as_ref()));
+                .chain(infolist.entries.iter().filter_map(|e| e.relation.as_ref()))
+                .chain(infolist.entries.iter().filter_map(|e| e.related.as_ref()));
             for relation in relations {
                 check_relation(slug, relation, &models).or_else(fail)?;
             }
@@ -515,8 +584,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
             check_relation_managers(
                 slug,
                 resource.user_type(),
-                !infolist.is_empty(),
+                &infolist,
                 &relation_managers,
+                &resource.app_relation_checks(),
                 &registered,
                 &models,
             )
@@ -558,7 +628,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             {
                 return fail(format!("widget `{id}` shows {limit} rows; use 1 to 100."));
             }
-            for relation in widget.0.columns().iter().filter_map(|column| column.relation.as_ref()) {
+            for relation in widget.0.columns().iter().flat_map(ColumnSpec::relations) {
                 check_relation(&format!("widget {id}"), relation, &models).or_else(fail)?;
             }
             check_column_limits(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
@@ -730,6 +800,14 @@ fn check_file_upload(
         }
     }
     Ok(())
+}
+
+/// The builder method behind a link that needs an address.
+fn link_option(link: TextLink) -> &'static str {
+    match link {
+        TextLink::External => ".external_url()",
+        TextLink::Page | TextLink::Download => ".download()",
+    }
 }
 
 /// An image column or entry shows the files of the form's `FileUpload` field of the same name.
@@ -1194,9 +1272,55 @@ fn check_table_search(where_table: &str, table: &TableSpec) -> Result<(), String
     }
 }
 
+/// `.date_only()` and `.time_only()` choose a part of a timestamp: a plain date has one part, and a lunar date needs the
+/// date.
+fn check_date_part(
+    place: &str,
+    node: &str,
+    name: &str,
+    format: DateFormat,
+    lunar: bool,
+    part: Option<DatePart>,
+) -> Result<(), String> {
+    let option = match part {
+        None => return Ok(()),
+        Some(DatePart::Date) => ".date_only()",
+        Some(DatePart::Time) => ".time_only()",
+    };
+    if format == DateFormat::Date {
+        return Err(format!(
+            "{place}: date {node} `{name}` holds a date without a time, so `{option}` does nothing; remove it."
+        ));
+    }
+    if lunar && part == Some(DatePart::Time) {
+        return Err(format!(
+            "{place}: date {node} `{name}` uses `.lunar()` with `.time_only()`, which shows no date; remove one of them."
+        ));
+    }
+    Ok(())
+}
+
 fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), String> {
+    if let Some(column) = columns.iter().skip(1).find(|column| column.tile.is_some()) {
+        return Err(format!(
+            "{where_table}: `.tile(..)` on column `{}` belongs on the first column of the table.",
+            column.schema.name
+        ));
+    }
     for column in columns {
-        if let ColumnKind::Text { limit, link, .. } = column.schema.kind {
+        if let ColumnKind::Date { format, lunar, part } = column.schema.kind {
+            check_date_part(where_table, "column", &column.schema.name, format, lunar, part)?;
+        }
+        if matches!(column.schema.kind, ColumnKind::Text { month: true, .. })
+            && (column.relation.is_some() || column.editable || column.mask.is_some())
+        {
+            return Err(format!(
+                "{where_table}: column `{}` with `.month()` cannot also use `.relationship(..)`, `.editable()` or \
+                 `.mask*(..)`.",
+                column.schema.name
+            ));
+        }
+        if let ColumnKind::Text { limit, lines, link, .. } = column.schema.kind {
             if let Some(limit) = limit
                 && !(1..=500).contains(&limit)
             {
@@ -1205,10 +1329,21 @@ fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), 
                     column.schema.name
                 ));
             }
-            if link.is_some() && column.url.is_none() {
+            if let Some(lines) = lines
+                && !(2..=4).contains(&lines)
+            {
                 return Err(format!(
-                    "{where_table}: text column `{}` uses `.download()` without `.url(..)`; add `.url(|record| ...)` \
-                     or remove `.download()`.",
+                    "{where_table}: text column `{}` lines({lines}) must be between 2 and 4.",
+                    column.schema.name
+                ));
+            }
+            if let Some(link) = &link
+                && column.url.is_none()
+            {
+                let option = link_option(*link);
+                return Err(format!(
+                    "{where_table}: text column `{}` uses `{option}` without `.url(..)`; add `.url(|record| ...)` or \
+                     remove `{option}`.",
                     column.schema.name
                 ));
             }
@@ -1855,6 +1990,13 @@ fn check_advanced_filters(
                 reason.text(Lang::En)
             ));
         }
+        if adv.contains_using.is_some()
+            && (adv.relation.is_some() || adv.schema.kind != crate::schema::FilterFieldKind::Text)
+        {
+            return Err(format!(
+                "{where_table}: advanced filter `{name}`: `.contains_using(..)` only applies to `FilterField::text`."
+            ));
+        }
         if let Some(rel) = &adv.relation {
             check_relation(slug_for_rel, rel, models)?;
             if !crate::search::sql::plain_identifier(rel.foreign_key)
@@ -2355,14 +2497,17 @@ fn check_empty_action(where_table: &str, table: &TableSpec) -> Result<(), String
 fn check_relation_managers(
     slug: &str,
     resource_user: (std::any::TypeId, &'static str),
-    has_infolist: bool,
+    infolist: &InfolistSpec,
     relations: &[RelationCheckInfo],
+    app_relations: &[AppRelationCheckInfo],
     registered: &HashMap<&'static str, std::any::TypeId>,
     models: &HashSet<std::any::TypeId>,
 ) -> Result<(), String> {
+    let has_infolist = !infolist.is_empty();
     let mut seen_names = HashSet::new();
-    for rel in relations {
-        let name = rel.name.as_str();
+    let named = relations.iter().map(|rel| (rel.name.as_str(), rel.title.as_str()));
+    let named = named.chain(app_relations.iter().map(|app| (app.name.as_str(), app.title.as_str())));
+    for (name, title) in named {
         if !valid_slug(name) {
             return Err(format!(
                 "`{slug}` relation `{name}`: name must be a slug (lowercase letters, digits and `-`, 1 to 64 characters). \
@@ -2374,16 +2519,59 @@ fn check_relation_managers(
                 "`{slug}`: two relation managers use the name `{name}`. Give each relation on `{slug}` a unique slug name."
             ));
         }
-        if rel.title.trim().is_empty() {
+        if title.trim().is_empty() {
             return Err(format!(
                 "`{slug}` relation `{name}`: title cannot be empty. Pass a non-empty heading to `.title(..)`."
             ));
         }
+    }
+    for app in app_relations {
+        if !valid_component(&app.component) {
+            return Err(format!(
+                "`{slug}` relation `{}`: {}.",
+                app.name,
+                component_error(&app.component)
+            ));
+        }
+        if !has_infolist {
+            return Err(format!(
+                "`{slug}` relation `{}` is a component of the view page, but `{slug}` has no view page (`infolist`). \
+                 Implement `fn infolist` with at least one entry or remove the relation.",
+                app.name
+            ));
+        }
+    }
+    for rel in relations {
+        let name = rel.name.as_str();
         if rel.hidden_on_edit && !has_infolist {
             return Err(format!(
                 "`{slug}` relation `{name}` uses `.hidden_on_edit()`, but `{slug}` has no view page (`infolist`). \
                  Implement `fn infolist` with at least one entry or remove `.hidden_on_edit()`."
             ));
+        }
+        if rel.compact && !has_infolist {
+            return Err(format!(
+                "`{slug}` relation `{name}` uses `.compact()`, but `{slug}` has no view page (`infolist`). Implement \
+                 `fn infolist` with at least one entry or remove `.compact()`."
+            ));
+        }
+        if rel.compact && rel.allow_on_view {
+            return Err(format!(
+                "`{slug}` relation `{name}`: a `.compact()` list is view only; remove `.compact()` or `.allow_on_view()`."
+            ));
+        }
+        if let Some(rows) = rel.preview {
+            if !(1..=10).contains(&rows) {
+                return Err(format!(
+                    "`{slug}` relation `{name}`: preview({rows}) must be 1 to 10 rows."
+                ));
+            }
+            if !infolist.schema.relation_tabs || !has_infolist || rel.compact {
+                return Err(format!(
+                    "`{slug}` relation `{name}` uses `.preview(..)`, which shows the first rows of a tab in the overview. \
+                     Add `.relation_tabs()` to the `infolist` of `{slug}` and do not combine it with `.compact()`."
+                ));
+            }
         }
         if registered.get(rel.child_slug) != Some(&rel.child_model.0) {
             return Err(format!(
@@ -2413,7 +2601,7 @@ fn check_relation_managers(
                 ));
             }
             check_relation_column(&format!("`{where_rel}` table"), column)?;
-            if let Some(col_rel) = &column.relation {
+            for col_rel in column.relations() {
                 check_relation(&where_rel, col_rel, models)?;
             }
         }
@@ -2525,6 +2713,14 @@ fn check_actions(
             ));
         }
         if action.has_url {
+            if let Some(url) = &action.schema.url
+                && !crate::link_url::is_safe_header_url(url)
+            {
+                return Err(format!(
+                    "{where_label}: `.url(..)` must start with `/` (not `//`) or `https://`, with no `\\`, white space or \
+                     control characters, at most 2048 characters."
+                ));
+            }
             if action.has_handle {
                 return Err(format!(
                     "{where_label}: cannot combine `.url(..)` with `.handle(..)`; remove one of them."
@@ -2545,7 +2741,8 @@ fn check_actions(
         } else {
             if action.schema.new_tab {
                 return Err(format!(
-                    "{where_label}: `.new_tab()` requires `.url(..)`; add `.url(|record| ...)` or remove `.new_tab()`."
+                    "{where_label}: `.new_tab()` and `.external_url()` require `.url(..)`; add `.url(|record| ...)` or \
+                     remove them."
                 ));
             }
             if !action.has_handle {
@@ -2905,7 +3102,7 @@ fn check_custom_pages<U: Send + Sync + 'static>(
                         {
                             return Err(format!("widget `{wid}` shows {limit} rows; use 1 to 100."));
                         }
-                        for relation in widget.0.columns().iter().filter_map(|column| column.relation.as_ref()) {
+                        for relation in widget.0.columns().iter().flat_map(ColumnSpec::relations) {
                             check_relation(&format!("widget {wid}"), relation, models)?;
                         }
                         check_column_limits(&format!("widget `{wid}`"), widget.0.columns())?;
@@ -3009,7 +3206,7 @@ fn check_custom_pages<U: Send + Sync + 'static>(
                             ));
                         }
                         check_relation_column(&format!("`{where_block}`"), column)?;
-                        if let Some(rel) = &column.relation {
+                        for rel in column.relations() {
                             check_relation(&where_block, rel, models)?;
                         }
                     }

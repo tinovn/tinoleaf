@@ -12,8 +12,8 @@ import { BadgeTonesContext, badgeText, badgeTones } from "./nav-badge";
 
 const FALLBACK_CURRENT = "__cluster_current__";
 
-/** Leading breadcrumb entry for a page inside a cluster, pointing to the cluster root page. None for tabs: the row
- * above the page already says it. */
+/** Leading breadcrumb entry for a page inside a cluster, pointing to the cluster root page. None for tabs: the list, which
+ * comes next, is a tab of the group itself. */
 export function clusterBreadcrumb(page: Page): Array<[string, string?]> {
   if (!page.cluster || page.cluster.layout === "tabs") return [];
   return [[page.cluster.label, pageHref(page.panel.path, page.cluster.slug)]];

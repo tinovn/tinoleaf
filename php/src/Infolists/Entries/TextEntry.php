@@ -25,6 +25,10 @@ final class TextEntry extends Entry
 
     private bool $download = false;
 
+    private bool $external = false;
+
+    private bool $externalHttp = false;
+
     public static function make(string $column): self
     {
         return new self($column);
@@ -74,6 +78,32 @@ final class TextEntry extends Entry
     public function download(bool $download = true): self
     {
         $this->download = $download;
+        if ($download) {
+            $this->external = false;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Lets url() open another site: the value becomes a link in a new tab, marked as leaving the panel. Only complete
+     * https:// addresses pass; anything else (http://, javascript:, an address with a user name or password, a broken
+     * one) stays plain text and is logged once per request. Replaces download().
+     */
+    public function externalUrl(): self
+    {
+        $this->download = false;
+        $this->external = true;
+        $this->externalHttp = false;
+
+        return $this;
+    }
+
+    /** The same as externalUrl(), and plain http:// addresses pass too. */
+    public function externalUrlWithHttp(): self
+    {
+        $this->externalUrl();
+        $this->externalHttp = true;
 
         return $this;
     }
@@ -115,6 +145,31 @@ final class TextEntry extends Entry
         return $this->download;
     }
 
+    public function isExternal(): bool
+    {
+        return $this->external;
+    }
+
+    /** Whether the link of this node may open $url: same-origin, or another site after externalUrl(). */
+    public function allowsUrl(string $url): bool
+    {
+        return $this->external ? UrlRule::isSafeExternal($url, $this->externalHttp) : UrlRule::isSafeRelative($url);
+    }
+
+    /**
+     * What the log says about a dropped address. One of another site may hold a password and stays out of it.
+     *
+     * @return array<string, string>
+     */
+    public function droppedUrlContext(string $url): array
+    {
+        return $this->external
+            ? ['rule' => $this->externalHttp
+                ? 'externalUrlWithHttp() opens only complete https:// or http:// addresses without user info'
+                : 'externalUrl() opens only complete https:// addresses without user info; externalUrlWithHttp() also opens http:// ones']
+            : ['url' => $url, 'rule' => 'URLs must start with "/"; externalUrl() opens another site'];
+    }
+
     /** Evaluates the URL callback for $record without safety filtering; returns null when unset or empty. */
     public function resolveUrl(object $record): ?string
     {
@@ -130,11 +185,11 @@ final class TextEntry extends Entry
         return $url;
     }
 
-    /** Evaluates the URL callback for $record and returns it only when it satisfies UrlRule::isSafeRelative(). */
+    /** Evaluates the URL callback for $record and returns it only when allowsUrl() accepts it. */
     public function resolveSafeUrl(object $record): ?string
     {
         $url = $this->resolveUrl($record);
-        if ($url === null || ! UrlRule::isSafeRelative($url)) {
+        if ($url === null || ! $this->allowsUrl($url)) {
             return null;
         }
 
@@ -145,7 +200,11 @@ final class TextEntry extends Entry
     {
         $link = null;
         if ($this->urlResolver !== null) {
-            $link = $this->download ? TextLink::Download : TextLink::Page;
+            $link = match (true) {
+                $this->external => TextLink::External,
+                $this->download => TextLink::Download,
+                default => TextLink::Page,
+            };
         }
 
         return new SchemaTextEntry(

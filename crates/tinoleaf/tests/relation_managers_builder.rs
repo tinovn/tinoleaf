@@ -540,7 +540,7 @@ fn has_many_schema_matches_customer_relations_fixture() {
     assert_eq!(relations.len(), 1);
     let rel = &relations[0];
     assert_eq!(rel.name(), "orders");
-    assert_eq!(rel.kind(), RelationKind::HasMany);
+    assert_eq!(rel.kind(), Some(RelationKind::HasMany));
     assert_eq!(rel.title(), "Đơn hàng của khách");
     assert_eq!(rel.icon(), Some(Icon::Clipboard));
     assert!(!rel.allow_on_view());
@@ -561,7 +561,7 @@ fn belongs_to_many_schema_matches_product_tags_fixture() {
     assert_eq!(relations.len(), 1);
     let rel = &relations[0];
     assert_eq!(rel.name(), "tags");
-    assert_eq!(rel.kind(), RelationKind::BelongsToMany);
+    assert_eq!(rel.kind(), Some(RelationKind::BelongsToMany));
     assert_eq!(rel.title(), "Nhãn sản phẩm");
     assert_eq!(rel.icon(), Some(Icon::Tag));
     assert!(!rel.allow_on_view());
@@ -584,7 +584,7 @@ fn resource_relations_defaults_and_allow_on_view() {
     assert_eq!(cat_relations.len(), 1);
     assert!(cat_relations[0].allow_on_view());
     assert_eq!(cat_relations[0].icon(), Some(Icon::Cube));
-    let schema = cat_relations[0].schema(RelationCan::default());
+    let schema = cat_relations[0].schema(RelationCan::default()).unwrap();
     assert!(schema.form.is_none());
     assert_eq!(schema.table.columns.len(), 1);
 

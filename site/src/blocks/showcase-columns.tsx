@@ -531,7 +531,7 @@ function ShortcutsShowcase({ en, text }: { en: boolean; text: typeof rendererVi 
           value={activeKey}
           onChange={selectShortcutOrTab}
           tabs={tabItems}
-          className="mb-0!"
+          className="mb-0"
           trailing={
             isDirty ? (
               <Button

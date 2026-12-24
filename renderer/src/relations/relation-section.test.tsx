@@ -457,7 +457,7 @@ describe("RelationManagersSection on edit, create, and view pages", () => {
     await user.click(within(row1).getByRole("button", { name: "Thao tác" }));
     await user.click(await screen.findByRole("menuitem", { name: "Gỡ" }));
     const confirmOne = await screen.findByRole("dialog", { name: "Gỡ nhãn?" });
-    expect(within(confirmOne).getByText(/Bản ghi gốc không bị xoá/)).toBeTruthy();
+    expect(within(confirmOne).getByText(/Bản ghi gốc không bị xóa/)).toBeTruthy();
     await user.click(within(confirmOne).getByRole("button", { name: "Gỡ" }));
 
     await waitFor(() => {
@@ -531,7 +531,7 @@ describe("RelationManagersSection on edit, create, and view pages", () => {
     await user.click(within(dialog).getByRole("button", { name: "Tạo đơn hàng" }));
     expect(await within(dialog).findByText("Mã đơn này đã tồn tại.")).toBeTruthy();
     expect((within(dialog).getByLabelText(/Mã đơn/) as HTMLInputElement).value).toBe("DH-10482");
-    await user.click(within(dialog).getByRole("button", { name: "Huỷ" }));
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
@@ -539,9 +539,9 @@ describe("RelationManagersSection on edit, create, and view pages", () => {
     // Single delete of child row calls DELETE endpoint.
     const row102 = screen.getByText("DH-10485").closest("tr")!;
     await user.click(within(row102).getByRole("button", { name: "Thao tác" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Xoá" }));
-    const delDialog = await screen.findByRole("dialog", { name: "Xoá đơn hàng?" });
-    await user.click(within(delDialog).getByRole("button", { name: "Xoá" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Xóa" }));
+    const delDialog = await screen.findByRole("dialog", { name: "Xóa đơn hàng?" });
+    await user.click(within(delDialog).getByRole("button", { name: "Xóa" }));
     await waitFor(() => {
       expect(screen.queryByText("DH-10485")).toBeNull();
     });

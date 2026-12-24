@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        },
+        {
+          "label": "Khách hàng",
+          "page": "customers",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Danh mục",
+          "page": "categories",
+          "icon": "tag"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Dịch vụ",
+    "resource": {
+      "slug": "services",
+      "label": "Dịch vụ",
+      "singular_label": "dịch vụ"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "name",
+        "label": "Dịch vụ",
+        "description": "plan",
+        "tile": true
+      },
+      {
+        "type": "text",
+        "name": "customer.name",
+        "label": "Khách hàng",
+        "description": "company.name"
+      },
+      {
+        "type": "money",
+        "name": "price",
+        "label": "Giá gia hạn",
+        "currency": "VND"
+      },
+      {
+        "type": "date",
+        "name": "due_on",
+        "label": "Hạn gia hạn",
+        "format": "date",
+        "note": true
+      },
+      {
+        "type": "text",
+        "name": "period",
+        "label": "Tháng",
+        "month": true
+      },
+      {
+        "type": "text",
+        "name": "post_url",
+        "label": "Bài viết",
+        "link": "external", "lines": 2
+      }
+    ],
+    "filters": [
+      {
+        "type": "month",
+        "name": "period",
+        "label": "Tháng"
+      }
+    ]
+  }
+}

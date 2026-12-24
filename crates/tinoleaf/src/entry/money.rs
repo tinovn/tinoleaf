@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 
-use super::{EntryBase, InfolistEntry, entry_options};
+use super::{EntryBase, InfolistEntry, entry_color, entry_options};
 use crate::schema::EntryKind;
 use crate::value::IntegerValue;
 
@@ -18,6 +18,7 @@ pub struct MoneyEntry<M> {
 }
 
 entry_options!(MoneyEntry);
+entry_color!(MoneyEntry);
 
 impl<M: Model> MoneyEntry<M> {
     /// Takes an integer column: VND in dong, other currencies in their smallest unit.

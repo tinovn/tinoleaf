@@ -68,9 +68,9 @@ describe("RepeaterField standalone behaviors", () => {
     ]);
 
     // Locked card has badge "Đã khoá" and NO delete button.
-    expect(screen.getByText("Đã khoá")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Xoá: Mục khoá" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Xoá: Mục thường" })).toBeTruthy();
+    expect(screen.getByText("Đã khóa")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Xóa: Mục khoá" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Xóa: Mục thường" })).toBeTruthy();
 
     // Clone locked card: copy has no `code`, `locked: false`, and sits right below index 0 (at index 1).
     await user.click(screen.getByRole("button", { name: "Nhân bản: Mục khoá" }));
@@ -84,10 +84,10 @@ describe("RepeaterField standalone behaviors", () => {
     expect((screen.getByRole("button", { name: "Nhân bản: Mục thường" }) as HTMLButtonElement).disabled).toBe(true);
 
     // Deleting a populated item asks for confirmation.
-    await user.click(screen.getByRole("button", { name: "Xoá: Mục thường" }));
+    await user.click(screen.getByRole("button", { name: "Xóa: Mục thường" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText('Xoá "Mục thường"?')).toBeTruthy();
-    await user.click(within(dialog).getByRole("button", { name: "Xoá" }));
+    expect(within(dialog).getByText('Xóa "Mục thường"?')).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Xóa" }));
     expect(getLatest()).toHaveLength(2);
     expect(addBtn.disabled).toBe(false);
 
@@ -95,16 +95,16 @@ describe("RepeaterField standalone behaviors", () => {
     await user.click(addBtn);
     expect(getLatest()).toHaveLength(3);
     expect(screen.getByText("Mục 3")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Xoá: Mục 3" }));
+    await user.click(screen.getByRole("button", { name: "Xóa: Mục 3" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(getLatest()).toHaveLength(2);
 
     // Delete the cloned item (has data -> confirm); now at min_items = 1, only locked item remains without delete.
-    await user.click(screen.getByRole("button", { name: "Xoá: Mục khoá" }));
+    await user.click(screen.getByRole("button", { name: "Xóa: Mục khoá" }));
     const dialog2 = await screen.findByRole("dialog");
-    await user.click(within(dialog2).getByRole("button", { name: "Xoá" }));
+    await user.click(within(dialog2).getByRole("button", { name: "Xóa" }));
     expect(getLatest()).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: /^Xoá:/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Xóa:/ })).toBeNull();
   });
 
   it("hides Delete when min_items equals current count and when an item has a locked level-2 descendant", () => {
@@ -141,9 +141,9 @@ describe("RepeaterField standalone behaviors", () => {
     ]);
 
     // Parent item with locked level-2 child cannot be deleted.
-    expect(screen.queryByRole("button", { name: "Xoá: Nhóm chứa con khoá" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xóa: Nhóm chứa con khóa" })).toBeNull();
     // Free parent item can be deleted.
-    expect(screen.getByRole("button", { name: "Xoá: Nhóm tự do" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Xóa: Nhóm tự do" })).toBeTruthy();
   });
 
   it("collapses and expands cards when collapsible is enabled", async () => {
@@ -176,7 +176,7 @@ describe("RepeaterField standalone behaviors", () => {
     expect((screen.getByRole("button", { name: "Sắp xếp mục 1: A" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Chuyển xuống: A" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Nhân bản: A" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: /^Xoá:/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Xóa:/ })).toBeNull();
     for (const input of screen.getAllByLabelText("Tiêu đề") as HTMLInputElement[]) {
       expect(input.disabled).toBe(true);
     }
@@ -294,7 +294,7 @@ describe("RepeaterField on FormPage (2-level payload and dotted 422 errors)", ()
             {
               message: "Validation failed.",
               errors: {
-                option_groups: ["Không xoá được «Kích cỡ» vì đã khoá."],
+                option_groups: ["Không xóa được «Kích cỡ» vì đã khóa."],
               },
             },
             422,
@@ -305,6 +305,6 @@ describe("RepeaterField on FormPage (2-level payload and dotted 422 errors)", ()
     await screen.findByText("Nhóm lựa chọn");
 
     await user.click(screen.getByRole("button", { name: "Lưu" }));
-    expect(await screen.findByText("Không xoá được «Kích cỡ» vì đã khoá.")).toBeTruthy();
+    expect(await screen.findByText("Không xóa được «Kích cỡ» vì đã khóa.")).toBeTruthy();
   });
 });

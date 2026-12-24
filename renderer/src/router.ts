@@ -2,6 +2,7 @@
 // Routes and page ids: schema/v1/http-contract.md §2. Segments starting with "_" belong to the API.
 // "forgot-password" and "reset-password" are pages only with Boot.password_reset; otherwise they stay resource slugs.
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import { refreshPage } from "./shell/refresh-page";
 
 export type Route =
   | { name: "login" }
@@ -105,6 +106,23 @@ export function isSafeLinkUrl(url: unknown): url is string {
 }
 
 /**
+ * Address of another site for a `TextColumn` or `TextEntry` with `link: "external"`: a complete `https://` one, or an
+ * `http://` one that the server let through, without user info, backslashes, whitespace or control characters.
+ */
+export function isSafeExternalUrl(url: unknown): url is string {
+  if (typeof url !== "string" || !/^https?:\/\/[^/?#@]+(?:[/?#]|$)/.test(url)) return false;
+  if (url.length > MAX_SAFE_LINK_URL_LENGTH || !isSafeLinkUrl(url.slice(url.indexOf("/") + 1))) return false;
+  if (!URL.canParse(url)) return false;
+  const { username, password } = new URL(url);
+  return !username && !password;
+}
+
+/** Address of a page-header link: a safe relative one, or an absolute https one without user info. */
+export function isSafeHeaderUrl(url: unknown): url is string {
+  return isSafeLinkUrl(url) || (isSafeExternalUrl(url) && url.startsWith("https://"));
+}
+
+/**
  * `next` after sign-in: only a path inside the panel (not the login page itself), else null.
  * Rejects other origins, "//host", backslashes and paths that leave the panel after normalising "..".
  */
@@ -155,6 +173,12 @@ export interface Router {
   ): void;
   /** Registers an unsaved-changes leave blocker; multiple form blocks on one page can register simultaneously. */
   registerBlocker(blocker: NavigationBlocker): () => void;
+  /**
+   * Loads the data of the open page again, in place: the record, the lists, the counts, and the props of `app` blocks.
+   * Components stay mounted, so the open tab, the scroll position, and what is typed in a form are kept. A failed
+   * request keeps what is on screen. Resolves when the new data is there.
+   */
+  refresh(): Promise<void>;
   /** Full page load (used when the signed-in user or working context changed). */
   reload(): void;
 }
@@ -441,6 +465,7 @@ export function createRouter(win: Window = window): Router {
       }
       void proceed(commitLeave);
     },
+    refresh: refreshPage,
     reload: () => win.location.reload(),
   };
 

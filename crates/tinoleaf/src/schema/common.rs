@@ -19,6 +19,19 @@ pub enum Color {
     Neutral,
 }
 
+/// Color of an icon tile: it tells kinds apart and says nothing about status (`schema/v1` 1.23).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Hue {
+    Green,
+    Blue,
+    Violet,
+    Amber,
+    Red,
+    Teal,
+    Slate,
+}
+
 /// Hide a column below this width: `md` = 768 px, `lg` = 1024 px.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -70,9 +70,26 @@ No endpoint trusts the browser interface:
 | `infolist(..)` | Optional fn | Declarative `Infolist<Self::Model>` for the read-only view page (empty by default) |
 | `globally_searchable_columns()` | Optional fn | String columns `&'static [Column<Self::Model, String>]` indexed by panel-wide `⌘K` global search (`&[]` by default) |
 | `global_search_subtitle(record)` | Optional fn | Secondary `Option<String>` line shown below the record title in `⌘K` hits (`None` by default) |
+| `record_title()` | Optional fn | What names a record; by default the first table column a person can read |
 | `query(user)` | Function | `Builder<Self::Model>` scoping every read and write for `user` |
 | `can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete` | Functions | Required server-side authorization checks (no permissive defaults) |
 | `create`, `update`, `delete` | Async functions | Model persistence hooks preserving ORM events and timestamps |
 | `navigation_badge(user)` | Optional async fn | Optional live counter displayed beside the menu item (`Ok(None)` by default) |
 | `navigation_badge_color(user)` | Optional fn | Color of that counter (`None` by default; since `0.4`) |
 | `relations()` | Optional fn | `Vec<RelationManager<Self::Model, Self::User>>` rendered below edit and view pages (empty by default) |
+
+## The name of a record {#record-title}
+
+View and edit pages, breadcrumbs, the browser tab, delete dialogs, row labels, and global search all call a record by the same name. By default it is the first table column a person can read: text, a date in the panel's language, a badge label, or the title of a related record. A UUID or ULID is never shown; a record with nothing readable is called by its resource alone.
+
+When no single column is enough, declare the parts:
+
+```rust check="Resource,RecordTitle,record_title"
+fn record_title() -> RecordTitle<DailyReport> {
+    RecordTitle::new()
+        .related(DailyReport::person_id, Person::name)
+        .column(DailyReport::day)
+}
+```
+
+This gives "Ha Tran, 21 Dec 2026". Empty parts are left out. A related title appears only to users who may see that record in its own resource, and a masked column stays masked.

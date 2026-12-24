@@ -58,7 +58,7 @@ impl SignInProvider<User> for Elsewhere {
             "needs code" => Ok(SignIn::TwoFactor(
                 json!({ "email": email, "ticket": "ticket-of-elsewhere" }),
             )),
-            "closed" => Ok(SignIn::Refused(Some("Tài khoản đã khoá ở Elsewhere.".to_owned()))),
+            "closed" => Ok(SignIn::Refused(Some("Tài khoản đã khóa ở Elsewhere.".to_owned()))),
             "broken" => {
                 request.session()?.put("elsewhere.token", "half-done");
                 Err(laravel::Error::msg("Elsewhere does not answer"))
@@ -174,7 +174,7 @@ async fn a_refusal_shows_the_provider_text_under_the_email(app: Application) {
     password_step(&app, "lan@example.com", "closed")
         .await
         .assert_status(422)
-        .assert_json_path("errors.email.0", "Tài khoản đã khoá ở Elsewhere.")
+        .assert_json_path("errors.email.0", "Tài khoản đã khóa ở Elsewhere.")
         .assert_guest();
 }
 

@@ -9,11 +9,15 @@ export function DateEntryView({ entry, value, ctx }: EntryProps<DateEntry>) {
   if (isEmpty(value)) return <EmptyValue />;
   if (typeof value !== "string") return <span className="tabular-nums">{String(value)}</span>;
   const text =
-    entry.format === "datetime" ? formatDateTime(value, ctx.locale, ctx.timezone) : formatDate(value, ctx.locale);
+    entry.format === "datetime"
+      ? formatDateTime(value, ctx.locale, ctx.timezone, entry.part)
+      : formatDate(value, ctx.locale);
   const lunar = calendar?.lunarFromIsoValue(value, entry.format, ctx.timezone);
   if (!calendar || !lunar) {
+    // A time alone says its day on hover.
+    const title = entry.part === "time" ? formatDateTime(value, ctx.locale, ctx.timezone) : undefined;
     return (
-      <time dateTime={value} className="tabular-nums">
+      <time dateTime={value} title={title} className="tabular-nums">
         {text}
       </time>
     );

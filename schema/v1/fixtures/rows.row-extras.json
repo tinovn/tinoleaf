@@ -1,0 +1,82 @@
+{
+  "current_page": 1,
+  "data": [
+    {
+      "_key": "3",
+      "_can": {
+        "view": true,
+        "update": true,
+        "delete": false
+      },
+      "_tile": {
+        "icon": "cube",
+        "hue": "blue"
+      },
+      "_notes": {
+        "due_on": {
+          "text": "còn 3 ngày",
+          "color": "warning"
+        }
+      },
+      "name": "may-chu-01",
+      "plan": "Gói máy chủ 4",
+      "customer.name": "Nguyễn Tấn Lộc",
+      "company.name": "Công ty Lộc Phát",
+      "price": 1250000,
+      "due_on": "2026-12-27",
+      "period": "2026-12",
+      "post_url": "https://example.com/bai-viet?id=1",
+      "_urls": {
+        "post_url": "https://example.com/bai-viet?id=1"
+      }
+    },
+    {
+      "_key": "2",
+      "_can": {
+        "view": true,
+        "update": true,
+        "delete": false
+      },
+      "_tile": {
+        "icon": "tag",
+        "hue": "amber"
+      },
+      "_notes": {
+        "due_on": {
+          "text": "quá hạn 5 ngày",
+          "color": "danger"
+        }
+      },
+      "name": "thu-dien-tu",
+      "plan": "Gói thư 25",
+      "customer.name": "Lê Bảo An",
+      "company.name": null,
+      "price": 1140000,
+      "due_on": "2026-12-19"
+    },
+    {
+      "_key": "1",
+      "_can": {
+        "view": true,
+        "update": true,
+        "delete": false
+      },
+      "_notes": {
+        "due_on": {
+          "text": "còn 235 ngày"
+        }
+      },
+      "name": "trang-web",
+      "plan": null,
+      "customer.name": "Phạm Phương Linh",
+      "company.name": null,
+      "price": 1080000,
+      "due_on": "2027-08-16"
+    }
+  ],
+  "from": 1,
+  "to": 3,
+  "last_page": 1,
+  "per_page": 25,
+  "total": 3
+}

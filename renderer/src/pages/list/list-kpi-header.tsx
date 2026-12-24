@@ -14,6 +14,7 @@ import {
 } from "../../tino-ui";
 import { isDuoIconName } from "../../actions/run-custom-action";
 import { queryKeys, useApi } from "../../api/queries";
+import { useEmptyText } from "../../nodes/entries/entry-props";
 import { formatMoneyCompact, formatNumber, formatPercent } from "../../format";
 import { useText } from "../../i18n";
 import { leavingPage } from "../../nodes/widgets/stats-widget";
@@ -80,6 +81,7 @@ export function ListKpiHeader({
 }: ListKpiHeaderProps) {
   const api = useApi();
   const t = useText();
+  const emptyText = useEmptyText();
   const [chartsOpen, setChartsOpen] = useState(false);
   const [hasOpenedCharts, setHasOpenedCharts] = useState(false);
 
@@ -139,7 +141,7 @@ export function ListKpiHeader({
           return {
             id: tile.id,
             label: tile.label,
-            value: "—",
+            value: emptyText,
             icon,
             hue,
             tone,
@@ -162,7 +164,7 @@ export function ListKpiHeader({
           return {
             id: tile.id,
             label: tile.label,
-            value: "—",
+            value: emptyText,
             icon,
             hue,
             tone,

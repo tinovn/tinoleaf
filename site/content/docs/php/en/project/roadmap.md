@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Full feature scope of Tinoleaf PHP 0.4.1 (schema 1.22) and planned follow-up work.
+description: Full feature scope of Tinoleaf PHP 0.4.2 (schema 1.23) and planned follow-up work.
 order: 132
 ---
 
-This page summarizes what shipped in Tinoleaf PHP `0.4.1` (`v0.4.1`, `schema/v1` `1.22`, aligned with Rust `v0.4.1` and Go `go/v0.4.1`) alongside planned next steps.
+This page summarizes what shipped in Tinoleaf PHP `0.4.2` (`v0.4.2`, `schema/v1` `1.23`, aligned with Rust `v0.4.2` and Go `go/v0.4.2`) alongside planned next steps.
+
+## Shipped in 0.4.2 {#shipped-in-0-4-2}
+
+- **Tables and record pages:** `TextColumn::lines(..)` wraps a column that must be read up to 2 to 4 lines, `TextColumn::externalUrl()` links to other sites, and `Panel::emptyEntryText(..)` sets the text of empty entries. Empty cells sort last on every database, and a record in the trash can no longer be edited. Schema `v1.23`; the other additions of `0.4.2` are in the Rust version. (`CHANGELOG.md`)
 
 ## Shipped in 0.4.1 {#shipped-in-0-4-1}
 

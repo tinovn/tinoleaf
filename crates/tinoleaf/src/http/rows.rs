@@ -9,18 +9,21 @@ use laravel::db::{self, Builder, FromRow, Row as DbRow, Selection, col};
 use laravel::http::{Json, Request};
 use laravel::model::Model;
 use laravel::numeric::Decimal;
+use laravel::pagination::Paginator;
 use laravel::routing::Params;
 use laravel::validation::invalid;
 use serde_json::{Map, Number, Value};
 use std::sync::Arc;
 
+use super::record_title::{browser_names_rows, record_titles};
 use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
 use super::{cell_edit, trash, uploads};
+use crate::action::checked_action_url;
 use crate::column::{ColumnSpec, Relation};
 use crate::commands::sensitive_fields;
 use crate::form::{Form, FormSpec};
 use crate::i18n::Text;
-use crate::link_url::checked_optional_url;
+use crate::link_url::checked_scoped_url;
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{ColumnKind, ColumnSummaryValue, Row, RowAction, RowCan, Sort, SortDirection, SummaryKind};
@@ -116,15 +119,8 @@ async fn rows_of_inner<R: Resource>(
     builder: Builder<R::Model>,
 ) -> laravel::Result<Value> {
     let builder = filtered::<R>(panel, user, &query, &table, builder)?;
-    let summary_builder = builder.clone();
-    let page = builder
-        .paginate(page_size(query.per_page, table.schema.per_page))
-        .await?;
-    let summaries = if page.total() > 0 {
-        compute_summaries::<R>(&summary_builder, &table.columns, page.items().first()).await?
-    } else {
-        BTreeMap::new()
-    };
+    let per_page = page_size(query.per_page, table.schema.per_page);
+    let (page, summaries) = page_with_summaries::<R>(&builder, per_page, &table.columns).await?;
     let rows = project_inner::<R>(
         panel,
         user,
@@ -136,6 +132,8 @@ async fn rows_of_inner<R: Resource>(
         true,
     )
     .await?;
+    let mut rows = rows;
+    name_rows::<R>(panel, user, &table, page.items(), &mut rows).await?;
     let mut rows = rows.into_iter();
     let page = page.map(|_| rows.next().expect("one row for each model of the page"));
     let mut payload = serde_json::to_value(page)?;
@@ -145,6 +143,50 @@ async fn rows_of_inner<R: Resource>(
         obj.insert("summaries".to_owned(), serde_json::to_value(summaries)?);
     }
     Ok(payload)
+}
+
+/// How many rows a relation's table shows when it opens: in sight, out of the trash, within its default filters.
+pub(crate) async fn count_of<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    table: &TableSpec,
+    builder: Builder<R::Model>,
+) -> laravel::Result<u64> {
+    let query = RowsQuery {
+        sort: None,
+        dir: None,
+        q: String::new(),
+        per_page: None,
+        filter: table
+            .filters
+            .iter()
+            .filter_map(|filter| Some((filter.schema.name.clone(), filter.schema.kind.default_value()?.into())))
+            .collect(),
+        trashed: None,
+        rules: None,
+        tab: None,
+    };
+    filtered::<R>(panel, user, &query, table, builder)?
+        .unordered()
+        .count()
+        .await
+}
+
+/// Gives each row its record's name, unless the first column of `table` already says it.
+pub(crate) async fn name_rows<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    table: &TableSpec,
+    models: &[R::Model],
+    rows: &mut [Row],
+) -> laravel::Result<()> {
+    if browser_names_rows::<R>(table, rows) {
+        return Ok(());
+    }
+    for (row, title) in rows.iter_mut().zip(record_titles::<R>(panel, user, models).await?) {
+        row.title = Some(title);
+    }
+    Ok(())
 }
 
 struct SummaryRow(Vec<Option<Number>>);
@@ -194,19 +236,40 @@ fn decode_summary_number(row: &DbRow, idx: usize) -> laravel::Result<Option<Numb
     Ok(opt.and_then(f64_to_json_number))
 }
 
+/// The page of `builder` the request asks for, and the totals of every row it matches, read side by side. Inside a
+/// transaction, or with a single connection, the second waits for the first.
+pub(crate) async fn page_with_summaries<R: Resource>(
+    builder: &Builder<R::Model>,
+    per_page: u64,
+    columns: &[ColumnSpec],
+) -> laravel::Result<(Paginator<R::Model>, BTreeMap<String, ColumnSummaryValue>)> {
+    let (page, summaries) = tokio::join!(
+        builder.paginate(per_page).into_future(),
+        compute_summaries::<R>(builder, columns)
+    );
+    let (page, mut summaries) = (page?, summaries?);
+    if page.total() == 0 {
+        summaries.clear();
+    }
+    // A column the model does not serialize has no total either.
+    if let Some(model) = page.items().first().filter(|_| !summaries.is_empty()) {
+        let (fields, _) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
+        summaries.retain(|name, _| {
+            let column = columns.iter().find(|column| column.schema.name == *name);
+            column.is_some_and(|column| fields.contains_key(column.source))
+        });
+    }
+    Ok((page, summaries))
+}
+
 /// Computes `Rows.summaries` in a single bound aggregate SQL query over `builder` (before pagination,
 /// stripped of `ORDER BY`). Only server-declared, non-sensitive numeric/money columns are aggregated.
-pub(crate) async fn compute_summaries<R: Resource>(
+async fn compute_summaries<R: Resource>(
     builder: &Builder<R::Model>,
     columns: &[ColumnSpec],
-    sample_model: Option<&R::Model>,
 ) -> laravel::Result<BTreeMap<String, ColumnSummaryValue>> {
     let key_name = <R::Model as Model>::META.key.name();
     let is_user_model = TypeId::of::<R::Model>() == TypeId::of::<R::User>();
-    let sample_fields = match sample_model {
-        Some(model) => Some(fields_and_key(model, key_name)?.0),
-        None => None,
-    };
 
     let mut slots: Vec<(&str, SummaryKind)> = Vec::new();
     let mut selections: Vec<Selection> = Vec::new();
@@ -226,11 +289,6 @@ pub(crate) async fn compute_summaries<R: Resource>(
             continue;
         }
         if sensitive_fields::reason(column.source, false, column.source == key_name, is_user_model).is_some() {
-            continue;
-        }
-        if let Some(fields) = &sample_fields
-            && !fields.contains_key(column.source)
-        {
             continue;
         }
         for &kind in summaries {
@@ -478,6 +536,20 @@ pub(crate) fn filtered<R: Resource>(
     let AppliedSort { target, direction, .. } = resolve_sort(panel, user, query, table, key)?;
     match target {
         SortTarget::Plain(sort) => {
+            // PostgreSQL counts NULL as the largest value: say where it goes, so that empty cells come last as on the
+            // other databases. Only for a column that may be NULL, because the order then needs an index of its own.
+            if direction == SortDirection::Desc
+                && sort != key
+                && table.sorts_nulls(sort)
+                && let Some(order) = search::sql::desc_nulls_last(
+                    search::connection_driver(<R::Model as Model>::META.connection)?,
+                    model_table,
+                    sort,
+                    key,
+                )
+            {
+                return Ok(builder.order_by(order.desc()));
+            }
             let order = |name: &str| match direction {
                 SortDirection::Asc => column(name).asc(),
                 SortDirection::Desc => column(name).desc(),
@@ -489,19 +561,17 @@ pub(crate) fn filtered<R: Resource>(
             }
         }
         SortTarget::Relation(relation) => {
-            if let Some(sub_expr) = relation.order_expr(panel, user, model_table) {
-                let null_last = laravel::db::expr(sub_expr.clone().is_null()).asc();
-                let by_title = match direction {
-                    SortDirection::Asc => sub_expr.asc(),
-                    SortDirection::Desc => sub_expr.desc(),
-                };
-                builder = builder
-                    .order_by(null_last)
-                    .order_by(by_title)
-                    .order_by(column(key).asc());
-            } else {
-                builder = builder.order_by(column(key).desc());
-            }
+            let (joined, title) = relation.join_title(panel, user, builder)?;
+            builder = match title {
+                Some(title) => joined
+                    .order_by(db::expr(title.clone().is_null()).asc())
+                    .order_by(match direction {
+                        SortDirection::Asc => title.asc(),
+                        SortDirection::Desc => title.desc(),
+                    })
+                    .order_by(column(key).asc()),
+                None => joined.order_by(column(key).desc()),
+            };
         }
     }
     Ok(builder)
@@ -573,12 +643,7 @@ async fn project_inner<R: Resource>(
                 let allowed = action.can_run(user, model);
                 if action.is_link() {
                     let url = if allowed {
-                        checked_optional_url(
-                            action.resolve_url(model),
-                            "action",
-                            action.name(),
-                            &mut warned_action_urls,
-                        )
+                        checked_action_url(action.as_ref(), model, &mut warned_action_urls)
                     } else {
                         None
                     };
@@ -600,7 +665,11 @@ async fn project_inner<R: Resource>(
     }
 
     let mut related: HashMap<(&'static str, &'static str), HashMap<String, Value>> = HashMap::new();
-    for relation in columns.iter().filter_map(|c| c.relation.as_ref()) {
+    let relations: Vec<&Relation> = columns.iter().flat_map(ColumnSpec::relations).collect();
+    for relation in relations {
+        if related.contains_key(&(relation.foreign_key, relation.title)) {
+            continue;
+        }
         let keys: BTreeSet<String> = rows
             .iter()
             .filter_map(|(fields, _, _, _)| fields.get(relation.foreign_key))
@@ -639,6 +708,17 @@ async fn project_inner<R: Resource>(
     } else {
         HashMap::new()
     };
+    let title_of = |relation: &Relation, fields: &Map<String, Value>| {
+        fields
+            .get(relation.foreign_key)
+            .and_then(|fk| related.get(&(relation.foreign_key, relation.title))?.get(&text(fk)))
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    let today = match columns.iter().any(|c| c.note.is_some() || c.tile.is_some()) {
+        true => Some(laravel::now().in_tz(&panel.timezone)?.date()),
+        false => None,
+    };
     let mut warned_url_columns: HashSet<&str> = HashSet::new();
     Ok(models
         .iter()
@@ -647,6 +727,8 @@ async fn project_inner<R: Resource>(
             let mut values = Map::new();
             let mut media = BTreeMap::new();
             let mut urls = BTreeMap::new();
+            let mut notes = BTreeMap::new();
+            let mut tile = None;
             let masked_row_raws: Vec<&str> = if apply_mask && !mask_by_source.is_empty() {
                 mask_by_source
                     .keys()
@@ -657,12 +739,15 @@ async fn project_inner<R: Resource>(
                 Vec::new()
             };
             for column in columns {
+                if let Some(today) = today {
+                    let note = column.note.as_ref().and_then(|note| note.call(model, today));
+                    if let Some(note) = note.filter(|note| !note.text.trim().is_empty()) {
+                        notes.insert(column.schema.name.clone(), note);
+                    }
+                    tile = tile.or_else(|| column.tile.as_ref()?.call(model, today));
+                }
                 let mut value = match &column.relation {
-                    Some(relation) => fields
-                        .get(relation.foreign_key)
-                        .and_then(|fk| related.get(&(relation.foreign_key, relation.title))?.get(&text(fk)))
-                        .cloned()
-                        .unwrap_or(Value::Null),
+                    Some(relation) => title_of(relation, &fields),
                     None => fields.get(column.source).cloned().unwrap_or(Value::Null),
                 };
                 let mut raw_masked_col: Option<String> = None;
@@ -692,8 +777,9 @@ async fn project_inner<R: Resource>(
                                 .iter()
                                 .any(|raw| crate::vn_rules::masked_url_leaks_raw(&candidate, raw)));
                     if !leaks
-                        && let Some(url) = checked_optional_url(
+                        && let Some(url) = checked_scoped_url(
                             Some(candidate),
+                            resolver.scope,
                             "column",
                             &column.schema.name,
                             &mut warned_url_columns,
@@ -708,7 +794,10 @@ async fn project_inner<R: Resource>(
                     ..
                 } = &column.schema.kind
                 {
-                    let mut desc_val = fields.get(description).cloned().unwrap_or(Value::Null);
+                    let mut desc_val = match &column.description_relation {
+                        Some(relation) => title_of(relation, &fields),
+                        None => fields.get(description).cloned().unwrap_or(Value::Null),
+                    };
                     if apply_mask
                         && let Some(mode) = mask_by_source.get(description.as_str())
                         && let Value::String(raw) = &desc_val
@@ -726,6 +815,9 @@ async fn project_inner<R: Resource>(
                 media,
                 urls,
                 action_urls,
+                notes,
+                tile,
+                title: None,
                 version,
                 values,
             }

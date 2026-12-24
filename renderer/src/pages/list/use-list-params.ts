@@ -71,6 +71,7 @@ export function defaultFilterValue(filter: Filter): string | undefined {
     const to = filter.default_to ?? "";
     return from || to ? `${from}..${to}` : undefined;
   }
+  if (filter.type === "month") return undefined;
   return typeof filter.default === "string" && filter.default !== "" ? filter.default : undefined;
 }
 

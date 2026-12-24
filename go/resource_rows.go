@@ -522,13 +522,23 @@ func (c *compiledResource[M, U]) listQuery(r *web.Request, p *Panel[U], user *U,
 	if relSortCol != nil {
 		target := p.resourceOf(relSortCol.relation.target.Type)
 		nullFlag, titleSub := target.scopedSortSubqueries(r, user, relSortCol.relation.title, qualified(relSortCol.source))
-		builder = builder.OrderBySub(nullFlag)
+		// PostgreSQL puts NULL last in ascending order, the other databases in descending order: no need to look twice.
+		if postgres := db.From(r).Dialect() == db.Postgres; postgres == (direction == db.Desc) {
+			builder = builder.OrderBySub(nullFlag)
+		}
 		if direction == db.Desc {
 			builder = builder.OrderBySubDesc(titleSub)
 		} else {
 			builder = builder.OrderBySub(titleSub)
 		}
 		builder = builder.OrderByDirection(qualified(c.m.model.Key), db.Asc)
+	} else if table, key := c.m.model.Table, c.m.model.Key.Name; direction == db.Desc && sort.Name != key &&
+		sort.Type.Kind() == reflect.Pointer && db.From(r).Dialect() == db.Postgres &&
+		plainIdentifier(table) && plainIdentifier(sort.Name) && plainIdentifier(key) {
+		// PostgreSQL counts NULL as the largest value: say where it goes, so that empty cells come last as on the
+		// other databases. Only for a field that may be NULL, because the order then needs an index of its own.
+		builder = builder.OrderByRaw(quoteColumn(db.Postgres, table, sort.Name) + " desc nulls last, " +
+			quoteColumn(db.Postgres, table, key) + " desc")
 	} else {
 		builder = builder.OrderByDirection(qualified(sort), direction)
 		if sort.Name != c.m.model.Key.Name {
@@ -734,7 +744,7 @@ func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], 
 						}
 					}
 					if !leaks {
-						if isSafeRelativeURL(rawURL) {
+						if col.external.allows(rawURL) {
 							if rows[i].URLs == nil {
 								rows[i].URLs = map[string]string{}
 							}
@@ -743,8 +753,11 @@ func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], 
 							warnedURL = true
 							if col.mask.enabled() {
 								slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL on masked column", "resource", c.m.slug, "column", col.name)
+							} else if col.external != linkSameSite {
+								// An address of another site may hold a password: it stays out of the log.
+								slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL", "resource", c.m.slug, "column", col.name, "rule", col.external.rule())
 							} else {
-								slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL", "resource", c.m.slug, "column", col.name, "url", rawURL)
+								slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL", "resource", c.m.slug, "column", col.name, "url", rawURL, "rule", col.external.rule())
 							}
 						}
 					}

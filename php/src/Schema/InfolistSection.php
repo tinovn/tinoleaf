@@ -20,5 +20,9 @@ final readonly class InfolistSection implements JsonSerializable
         public ?string $description = null,
         public bool $aside = false,
         public ?int $columns = null,
+        /** Key of the section in InfolistRecord::$_sections; it is drawn only when the record has that key (schema/v1 1.23). */
+        public ?string $name = null,
+        /** Text of the link at the end of the title row (schema/v1 1.23). */
+        public ?string $link = null,
     ) {}
 }

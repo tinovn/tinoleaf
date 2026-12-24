@@ -132,7 +132,7 @@ func TestDeleteAndBulkDelete(t *testing.T) {
 	if err := jsonUnmarshal(res.Body, &result); err != nil {
 		t.Fatal(err)
 	}
-	if result.Notification.Status != tinoschema.NotificationWarning || result.Notification.Title != "Đã xoá 1 trong 2 bản ghi" {
+	if result.Notification.Status != tinoschema.NotificationWarning || result.Notification.Title != "Đã xóa 1 trong 2 bản ghi" {
 		t.Errorf("notification %+v", result.Notification)
 	}
 	if n, _ := model.Query[Product]().Count(s.c.Context()); n != 3 {

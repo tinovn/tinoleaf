@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDown,
+  ChevronRight,
   Download,
   Eye,
   PanelRightOpen,
@@ -13,7 +14,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   Breadcrumbs,
   Button,
@@ -23,6 +24,7 @@ import {
   PageHeader,
   RowButton,
   StatusBadge,
+  cx,
   setPage,
   useTinoLink,
   useToast,
@@ -32,7 +34,7 @@ import { ActionDialog, actionIcon } from "../../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
 import { ConfirmForceDelete, type ForceDeleteTarget } from "../../actions/confirm-force-delete";
 import { useCsvExport } from "../../actions/export-csv";
-import { buildRowLinkMenuItem, EmptyStateActionButton } from "../../actions/link-action";
+import { buildHeaderLinkMenuItem, buildRowLinkMenuItem, EmptyStateActionButton, HeaderLinkButton } from "../../actions/link-action";
 import { BULK_MAX, redirectHref } from "../../actions/run-bulk-delete";
 import {
   actionButtonKind,
@@ -45,7 +47,7 @@ import { isApiError } from "../../api/errors";
 import { queryKeys, useApi } from "../../api/queries";
 import { lowerFirst, retryAfterText, useLocale, useText } from "../../i18n";
 import { formatNumber } from "../../format";
-import { tableColumns } from "../../nodes/columns";
+import { tableColumns, tableRowClassName } from "../../nodes/columns";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
 import { useNotify } from "../../notify/notify";
 import { ReorderLiveRegion } from "../../reorder/drag-handle";
@@ -58,10 +60,12 @@ import {
 import { isSafeLinkUrl, pageHref, useRouter } from "../../router";
 import type { Page, Row, Table } from "../../schema";
 import { clusterBreadcrumb, resourceNavIcon } from "../../shell/cluster-nav";
+import { TabGroupContext } from "../../shell/tab-group-context";
 import { ApiErrorView } from "../../states/api-error-view";
+import { useWideScreen } from "../../use-wide-screen";
 import { LazyOverlay } from "../../lazy/lazy-boundary";
 import { listOverlaysLoader } from "../../lazy/loaders";
-import { ListFilters } from "./list-filters";
+import { ListFilters, ROUND_ON_PHONES } from "./list-filters";
 import { ListKpiHeader } from "./list-kpi-header";
 import { buildSummaryTableFooter, hasSummaryColumns, summaryTableClassName } from "./selection-summary-bar";
 import { ShortcutsBar, useSavedViews } from "./shortcuts-bar";
@@ -240,9 +244,12 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
       ? pageHref(path, `${resource.slug}/${row._key}/edit`)
       : undefined;
   const rowHref = (row: Row) => viewHref(row) ?? editHref(row);
+  // Opening is all a row does: an arrow says so, where a menu of one item would hide it.
+  const onlyOpens =
+    !table.reorderable && actions.size === 1 && (actions.has("view") || actions.has("edit"));
   const primary = table.columns.find((c) => c.type !== "image")?.name ?? table.columns[0]?.name;
   const nameOf = useCallback(
-    (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key),
+    (row: Row) => row._title ?? String(primary && row[primary] !== undefined ? row[primary] : row._key),
     [primary],
   );
   const activeTabSpec = useMemo(
@@ -468,6 +475,8 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   );
 
   const label = lowerFirst(resource.label, locale);
+  // Vietnamese counts take the name of one record ("3 mẫu chào"), as under the table; English takes the plural.
+  const countNoun = locale === "vi" ? resource.singular_label : label;
   // Sub-title: how many records there are; while searching or filtering the table footer gives the count instead.
   const hasRules = Boolean(state.rules?.rules.length);
   const filtering =
@@ -479,11 +488,19 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     Boolean(state.view);
   const sub = page.list_kpis
     ? rows.data
-      ? t.listTotal(formatNumber(rows.data.total, locale), label)
+      ? t.listTotal(formatNumber(rows.data.total, locale), countNoun)
       : <span aria-hidden="true">{"\u00a0"}</span>
     : rows.data && !filtering
-      ? t.listTotal(formatNumber(rows.data.total, locale), label)
+      ? t.listTotal(formatNumber(rows.data.total, locale), countNoun)
       : undefined;
+  // The count beside the open tab: every record of the table, so searching or filtering leaves it alone.
+  const wide = useWideScreen();
+  const setTabCount = useContext(TabGroupContext);
+  const inTabGroup = setTabCount !== null;
+  const allRecords = filtering || rows.isPlaceholderData ? undefined : rows.data?.total;
+  useEffect(() => {
+    if (allRecords !== undefined) setTabCount?.(resource.slug, allRecords);
+  }, [setTabCount, resource.slug, allRecords]);
   const icon = resourceNavIcon(page, resource.slug);
   const createButton = can.create ? (
     <Button
@@ -493,69 +510,113 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
       {t.listCreate(resource.singular_label)}
     </Button>
   ) : undefined;
-  const headerActions =
-    customHeaderActions.length > 0 || table.csv_import || table.csv_export || createButton ? (
-      <>
-        {customHeaderActions.map((action) => {
-          const target = { kind: "header" as const, name: action.label };
-          return (
-            <Button
-              key={action.name}
-              kind={actionButtonKind(action.color, "secondary")}
-              icon={actionIcon(action.icon, "md")}
-              disabled={custom.runningKey === actionRunKey(action.name, target)}
-              onClick={() => custom.trigger(action, target)}
-            >
-              {action.label}
-            </Button>
-          );
-        })}
-        {table.csv_import && (
+  // On a phone only the main button stays a button; the others wait in one round menu beside the search box.
+  const canPickMask = Boolean(table.csv_export?.can_export_unmasked) && csvExport.busy === null;
+  const exportMenu: MenuItem[] = [
+    { key: "masked", label: t.csvExportMaskedOption, onSelect: () => void csvExport.exportRows(state, undefined, false) },
+    { key: "unmasked", label: t.csvExportUnmaskedOption, onSelect: () => void csvExport.exportRows(state, undefined, true) },
+  ].map((item) => ({ ...item, icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} /> }));
+  const moreMenu = (): MenuItem[] => {
+    const items: MenuItem[] = [];
+    for (const action of customHeaderActions) {
+      if (action.link) {
+        const link = buildHeaderLinkMenuItem(action, path, t.opensNewTab);
+        if (link) items.push(link);
+        continue;
+      }
+      const target = { kind: "header" as const, name: action.label };
+      items.push({
+        key: `custom:${action.name}`,
+        label: action.label,
+        icon: actionIcon(action.icon, "md"),
+        tone: action.color === "danger" ? "danger" : undefined,
+        disabled: custom.runningKey === actionRunKey(action.name, target),
+        onSelect: () => custom.trigger(action, target),
+      });
+    }
+    if (table.csv_import) {
+      items.push({
+        key: "import",
+        label: t.csvImport,
+        icon: <Upload aria-hidden="true" className="size-4" strokeWidth={2} />,
+        onSelect: () => setImportOpen(true),
+      });
+    }
+    if (canPickMask) items.push(...exportMenu);
+    else if (table.csv_export) {
+      items.push({
+        key: "export",
+        label: csvExport.busy === "all" ? t.csvExporting : t.csvExport,
+        icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} />,
+        disabled: csvExport.busy !== null,
+        onSelect: () => void csvExport.exportRows(state),
+      });
+    }
+    return items;
+  };
+  // In a group of page tabs they share one row with the filters, so two or more of them wait in the menu there too.
+  const secondaryCount = customHeaderActions.length + (table.csv_import ? 1 : 0) + (table.csv_export ? 1 : 0);
+  const secondaryInMenu = !wide || (inTabGroup && secondaryCount > 1);
+  const moreItems = secondaryInMenu ? moreMenu() : [];
+  const secondaryButtons = !secondaryInMenu && (
+    <>
+      {customHeaderActions.map((action) => {
+        const kind = actionButtonKind(action.color, "secondary");
+        if (action.link) return <HeaderLinkButton key={action.name} action={action} base={path} kind={kind} />;
+        const target = { kind: "header" as const, name: action.label };
+        return (
+          <Button
+            key={action.name}
+            kind={kind}
+            icon={actionIcon(action.icon, "md")}
+            disabled={custom.runningKey === actionRunKey(action.name, target)}
+            onClick={() => custom.trigger(action, target)}
+          >
+            {action.label}
+          </Button>
+        );
+      })}
+      {table.csv_import && (
+        <Button
+          kind="secondary"
+          icon={<Upload aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+          onClick={() => setImportOpen(true)}
+        >
+          {t.csvImport}
+        </Button>
+      )}
+      {table.csv_export &&
+        (canPickMask ? (
+          <Menu
+            label={t.csvExport}
+            triggerClassName="inline-flex h-10 items-center justify-center gap-2 rounded-ctl bg-panel px-4 text-sm font-semibold whitespace-nowrap text-ink shadow-ctl transition-colors duration-200 hover:text-brand-ink"
+            items={exportMenu}
+          >
+            <Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />
+            {t.csvExport}
+            <ChevronDown aria-hidden="true" className="size-3.5 text-ink-3" strokeWidth={2} />
+          </Menu>
+        ) : (
           <Button
             kind="secondary"
-            icon={<Upload aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
-            onClick={() => setImportOpen(true)}
+            icon={<Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+            disabled={csvExport.busy !== null}
+            onClick={() => void csvExport.exportRows(state)}
           >
-            {t.csvImport}
+            {csvExport.busy === "all" ? t.csvExporting : t.csvExport}
           </Button>
-        )}
-        {table.csv_export &&
-          (table.csv_export.can_export_unmasked && csvExport.busy === null ? (
-            <Menu
-              label={t.csvExport}
-              triggerClassName="inline-flex h-10 items-center justify-center gap-2 rounded-ctl bg-panel px-4 text-sm font-semibold whitespace-nowrap text-ink shadow-ctl transition-colors duration-200 hover:text-brand-ink"
-              items={[
-                {
-                  key: "masked",
-                  label: t.csvExportMaskedOption,
-                  icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} />,
-                  onSelect: () => void csvExport.exportRows(state, undefined, false),
-                },
-                {
-                  key: "unmasked",
-                  label: t.csvExportUnmaskedOption,
-                  icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} />,
-                  onSelect: () => void csvExport.exportRows(state, undefined, true),
-                },
-              ]}
-            >
-              <Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />
-              {t.csvExport}
-              <ChevronDown aria-hidden="true" className="size-3.5 text-ink-3" strokeWidth={2} />
-            </Menu>
-          ) : (
-            <Button
-              kind="secondary"
-              icon={<Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
-              disabled={csvExport.busy !== null}
-              onClick={() => void csvExport.exportRows(state)}
-            >
-              {csvExport.busy === "all" ? t.csvExporting : t.csvExport}
-            </Button>
-          ))}
+        ))}
+    </>
+  );
+  const pageButtons =
+    createButton || (!secondaryInMenu && secondaryCount > 0) ? (
+      <>
+        {secondaryButtons}
         {createButton}
       </>
     ) : undefined;
+  // In a group of page tabs the tab already names the table: its buttons join the row of the search box.
+  const buttonsInToolbar = inTabGroup && wide ? pageButtons : undefined;
 
   const quickViewInfolist = table.quick_view ? page.infolist : undefined;
   const quickViewEnabled = Boolean(quickViewInfolist);
@@ -642,7 +703,14 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   return (
     <>
       {breadcrumbs.length > 0 && <Breadcrumbs className="mb-3" items={[...breadcrumbs, [page.page.title]]} />}
-      <PageHeader title={page.page.title} sub={sub} actions={headerActions} />
+      {inTabGroup ? (
+        <>
+          <h1 className="sr-only">{page.page.title}</h1>
+          {!wide && createButton && <div className="mb-3 grid">{createButton}</div>}
+        </>
+      ) : (
+        <PageHeader title={page.page.title} sub={sub} actions={pageButtons} />
+      )}
       {page.list_kpis && (
         <ListKpiHeader
           key={resource.slug}
@@ -668,6 +736,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           table={table}
           state={state}
           setState={setState}
+          oneRow={inTabGroup}
           shortcuts={
             hasShortcuts ? (
               <ShortcutsBar
@@ -691,19 +760,36 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
                     : undefined
                 }
                 onColumnsCommitted={() => setEditedColumnsViewId(null)}
+                pills={inTabGroup}
               />
             ) : undefined
           }
           trailing={
-            prefs.enabled ? (
-              <Button
-                kind="secondary"
-                className="h-[38px] shrink-0 max-md:px-3.5"
-                icon={<SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={2} />}
-                onClick={() => setCustomizerOpen(true)}
-              >
-                {t.tableCustomize}
-              </Button>
+            prefs.enabled || moreItems.length > 0 || buttonsInToolbar ? (
+              <>
+                {prefs.enabled && (
+                  <Button
+                    kind="secondary"
+                    className={cx(
+                      "shrink-0",
+                      inTabGroup ? "relative size-10 justify-center px-0!" : cx("h-[38px]", ROUND_ON_PHONES),
+                    )}
+                    icon={<SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={2} />}
+                    title={inTabGroup ? t.tableCustomize : undefined}
+                    onClick={() => setCustomizerOpen(true)}
+                  >
+                    <span className={inTabGroup ? "sr-only" : "max-md:sr-only"}>{t.tableCustomize}</span>
+                  </Button>
+                )}
+                {moreItems.length > 0 && (
+                  <Menu
+                    label={t.moreActions}
+                    items={moreItems}
+                    triggerClassName="size-10 shrink-0 bg-panel text-ink shadow-ctl"
+                  />
+                )}
+                {buttonsInToolbar}
+              </>
             ) : undefined
           }
         />
@@ -714,6 +800,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         >
           <DataTable
             className={summaryTableClassName({
+              baseClassName: cx(tableRowClassName(columns), onlyOpens && !quickViewEnabled && "tl-one-row-button"),
               hasBulk: hasBulkBar,
               hasSummaries,
               selectedCount: selected.size,
@@ -778,25 +865,39 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
                 : undefined
             }
             rowButtons={
-              quickViewEnabled
-                ? (row) =>
-                    row._can.view ? (
-                      <RowButton
-                        label={t.quickViewRowLabel(nameOf(row))}
-                        icon={<PanelRightOpen aria-hidden="true" strokeWidth={2} />}
-                        onClick={() => openPreview(row._key)}
-                      />
-                    ) : null
+              quickViewEnabled || onlyOpens
+                ? (row) => {
+                    const href = onlyOpens ? rowHref(row) : undefined;
+                    return (
+                      <>
+                        {quickViewEnabled && row._can.view && (
+                          <RowButton
+                            label={t.quickViewRowLabel(nameOf(row))}
+                            icon={<PanelRightOpen aria-hidden="true" strokeWidth={2} />}
+                            onClick={() => openPreview(row._key)}
+                          />
+                        )}
+                        {href && (
+                          <RowButton
+                            label={t.openRow(nameOf(row))}
+                            icon={<ChevronRight aria-hidden="true" strokeWidth={2} />}
+                            href={href}
+                          />
+                        )}
+                      </>
+                    );
+                  }
                 : undefined
             }
             rowActions={
-              tableReorder.enabled ||
-              actions.has("view") ||
-              actions.has("edit") ||
-              actions.has("delete") ||
-              actions.has("restore") ||
-              actions.has("force_delete") ||
-              customRowActions.length > 0
+              !onlyOpens &&
+              (tableReorder.enabled ||
+                actions.has("view") ||
+                actions.has("edit") ||
+                actions.has("delete") ||
+                actions.has("restore") ||
+                actions.has("force_delete") ||
+                customRowActions.length > 0)
                 ? rowActions
                 : undefined
             }

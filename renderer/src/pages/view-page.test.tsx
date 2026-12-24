@@ -92,7 +92,7 @@ describe("view page", () => {
     // Action buttons: Edit link + Delete button
     const editLink = screen.getByRole("link", { name: "Sửa" });
     expect(editLink.getAttribute("href")).toBe("/admin/orders/1/edit");
-    expect(screen.getByRole("button", { name: "Xoá" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Xóa" })).toBeTruthy();
 
     // Strictly read-only: no <input>, <textarea>, <select> on the view page.
     expect(document.querySelectorAll("input, textarea, select").length).toBe(0);
@@ -119,7 +119,7 @@ describe("view page", () => {
     expect(screen.getByText("Đã thanh toán")).toBeTruthy();
     expect(screen.getByText("—")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Sửa" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Xoá" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xóa" })).toBeNull();
   });
 
   it("shows loading skeleton, then error state with retry, and recovers on retry", async () => {
@@ -169,7 +169,7 @@ describe("view page", () => {
                     infolist={pageDoc.infolist!}
                     headerActions={<button type="button">In hoá đơn</button>}
                     renderActions={({ actions }) => (
-                      <span>{`${actions.length} thao tác tuỳ chọn`}</span>
+                      <span>{`${actions.length} thao tác tùy chọn`}</span>
                     )}
                   />
                 </ToastProvider>
@@ -182,7 +182,7 @@ describe("view page", () => {
 
     expect(await screen.findByText("Lan Nguyễn")).toBeTruthy();
     expect(screen.getByRole("button", { name: "In hoá đơn" })).toBeTruthy();
-    expect(screen.getByText("2 thao tác tuỳ chọn")).toBeTruthy();
+    expect(screen.getByText("2 thao tác tùy chọn")).toBeTruthy();
   });
 
   it("deletes the record after confirmation and redirects back to the resource list", async () => {
@@ -210,9 +210,9 @@ describe("view page", () => {
     });
 
     expect(await screen.findByText("Lan Nguyễn")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Xoá" }));
+    await user.click(screen.getByRole("button", { name: "Xóa" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Xoá" }));
+    await user.click(within(dialog).getByRole("button", { name: "Xóa" }));
 
     await waitFor(() => expect(deleted).toBe(true));
     await waitFor(() => expect(router.current()).toBe("/admin/orders"));

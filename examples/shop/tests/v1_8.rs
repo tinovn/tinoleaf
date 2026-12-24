@@ -283,7 +283,7 @@ async fn seeders_populate_v18_option_groups_positions_and_locked_protection(app:
     del_locked.assert_status(422);
     assert_eq!(
         del_locked.json()["errors"]["option_groups"][0],
-        json!("Không xoá được «Kích cỡ» vì đã khoá.")
+        json!("Không xóa được «Kích cỡ» vì đã khóa.")
     );
 
     // Seeded categories have positions 1..=6.

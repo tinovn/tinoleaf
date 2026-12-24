@@ -236,6 +236,9 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
     let mut used = BTreeSet::new();
     used.extend(types_of(&page["table"]["columns"], "column"));
     used.extend(types_of(&page["table"]["filters"], "filter"));
+    // Only Rust builds month filters, so they stand in a fixture of their own.
+    let extras = read_json(&schema_dir().join("fixtures/page.row-extras.json"));
+    used.extend(types_of(&extras["table"]["filters"], "filter"));
     used.extend(types_of(&page["table"]["actions"], "action"));
     used.extend(types_of(&page["table"]["bulk_actions"], "bulk_action"));
     for section in page["form"]["sections"].as_array().unwrap() {
@@ -665,12 +668,12 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
         ),
         (
             "ActionConfirm",
-            json!({"kind": "reason", "title": "Huỷ", "min_reason": 0}),
+            json!({"kind": "reason", "title": "Hủy", "min_reason": 0}),
             "min_reason below 1",
         ),
         (
             "ActionConfirm",
-            json!({"kind": "reason", "title": "Huỷ", "min_reason": 501}),
+            json!({"kind": "reason", "title": "Hủy", "min_reason": 501}),
             "min_reason above 500",
         ),
         ("ActionRequest", json!({"ids": []}), "empty ids in action request"),
@@ -1422,14 +1425,18 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
                 sortable: false,
                 searchable: false,
                 hide_below: None,
+                note: false,
+                tile: false,
                 kind: ColumnKind::Text {
                     description: None,
                     mono: false,
                     copyable: false,
                     limit: None,
+                    lines: None,
                     link: None,
                     editable: None,
                     masked: false,
+                    month: false,
                 },
             }],
             filters: Vec::new(),
@@ -1453,6 +1460,8 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
             search_placeholder: None,
         },
         form: None,
+        compact: None,
+        preview: None,
     };
     let rel_json = serde_json::to_value(&relation).unwrap();
     assert!(rel_json.get("icon").is_none());
@@ -1516,6 +1525,8 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         sortable: false,
         searchable: false,
         hide_below: None,
+        note: false,
+        tile: false,
         kind: ColumnKind::Image { rounded: None },
     };
     let img_col_json = serde_json::to_value(&minimal_img_col).unwrap();
@@ -1531,6 +1542,8 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         sortable: false,
         searchable: false,
         hide_below: Some(Breakpoint::Md),
+        note: false,
+        tile: false,
         kind: ColumnKind::Image {
             rounded: Some(ImageRounded::Full),
         },
@@ -1588,6 +1601,9 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         media: BTreeMap::new(),
         urls: BTreeMap::new(),
         action_urls: BTreeMap::new(),
+        notes: BTreeMap::new(),
+        tile: None,
+        title: None,
         version: None,
         values: serde_json::Map::new(),
     };
@@ -1611,6 +1627,9 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         )]),
         urls: BTreeMap::new(),
         action_urls: BTreeMap::new(),
+        notes: BTreeMap::new(),
+        tile: None,
+        title: None,
         version: None,
         values: serde_json::Map::from_iter([("name".to_owned(), json!("Bánh kem"))]),
     };
@@ -1696,18 +1715,23 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
         sortable: false,
         searchable: false,
         hide_below: None,
+        note: false,
+        tile: false,
         kind: ColumnKind::Text {
             description: None,
             mono: false,
             copyable: false,
             limit: None,
+            lines: None,
             link: None,
             editable: None,
             masked: false,
+            month: false,
         },
     };
     let col_no_limit_json = serde_json::to_value(&text_col_no_limit).unwrap();
     assert!(col_no_limit_json.get("limit").is_none());
+    assert!(col_no_limit_json.get("lines").is_none());
     assert!(col_no_limit_json.get("link").is_none());
     assert!(errors(&validator(&root, "TextColumn"), &col_no_limit_json).is_empty());
     round_trip::<Column>("text_col_no_limit", &col_no_limit_json);
@@ -1718,18 +1742,23 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
         sortable: false,
         searchable: false,
         hide_below: None,
+        note: false,
+        tile: false,
         kind: ColumnKind::Text {
             description: None,
             mono: false,
             copyable: false,
             limit: Some(40),
+            lines: Some(3),
             link: None,
             editable: None,
             masked: false,
+            month: false,
         },
     };
     let col_limit_json = serde_json::to_value(&text_col_limit).unwrap();
     assert_eq!(col_limit_json["limit"], json!(40));
+    assert_eq!(col_limit_json["lines"], json!(3));
     assert!(errors(&validator(&root, "TextColumn"), &col_limit_json).is_empty());
     round_trip::<Column>("text_col_limit", &col_limit_json);
 
@@ -2014,14 +2043,18 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         sortable: false,
         searchable: false,
         hide_below: None,
+        note: false,
+        tile: false,
         kind: ColumnKind::Text {
             description: None,
             mono: false,
             copyable: false,
             limit: None,
+            lines: None,
             link: None,
             editable: None,
             masked: false,
+            month: false,
         },
     };
     let plain_table = Table {
@@ -2420,14 +2453,18 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             sortable: false,
             searchable: false,
             hide_below: None,
+            note: false,
+            tile: false,
             kind: ColumnKind::Text {
                 description: None,
                 mono: true,
                 copyable: false,
                 limit: None,
+                lines: None,
                 link: Some(link),
                 editable: None,
                 masked: false,
+                month: false,
             },
         };
         let col_val = serde_json::to_value(&col).unwrap();
@@ -2486,6 +2523,9 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             ("long_url".to_owned(), max_url.clone()),
         ]),
         action_urls: BTreeMap::new(),
+        notes: BTreeMap::new(),
+        tile: None,
+        title: None,
         version: None,
         values: serde_json::Map::from_iter([("code".to_owned(), json!("10482"))]),
     };
@@ -2508,6 +2548,12 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         title: None,
         actions: Vec::new(),
         props: BTreeMap::new(),
+        app_sections: BTreeMap::new(),
+        tile: None,
+        subtitle: None,
+        notes: BTreeMap::new(),
+        colors: BTreeMap::new(),
+        sections: BTreeMap::new(),
     };
     let info_no_urls_val = serde_json::to_value(&info_no_urls).unwrap();
     assert!(info_no_urls_val.get("_urls").is_none());
@@ -2534,6 +2580,12 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         title: None,
         actions: Vec::new(),
         props: BTreeMap::new(),
+        app_sections: BTreeMap::new(),
+        tile: None,
+        subtitle: None,
+        notes: BTreeMap::new(),
+        colors: BTreeMap::new(),
+        sections: BTreeMap::new(),
     };
     let info_urls_val = serde_json::to_value(&info_with_urls).unwrap();
     assert!(errors(&validator(&root, "InfolistRecord"), &info_urls_val).is_empty());
@@ -2638,7 +2690,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         ("//evil.example", "protocol-relative URL"),
         ("/a\\b", "backslash in URL"),
         ("/a b", "space in URL"),
-        ("http://x", "absolute http URL"),
+        ("https://user:pass@x", "external URL with user info"),
         ("", "empty URL"),
         ("/a\tb", "tab in URL"),
         ("/a\nb", "newline in URL"),
@@ -2710,6 +2762,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         link: false,
         url: None,
         new_tab: false,
+        external: false,
     };
     let plain_action_val = serde_json::to_value(&plain_action).unwrap();
     assert!(plain_action_val.get("link").is_none());
@@ -2728,6 +2781,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         link: true,
         url: Some("/admin/categories/1/edit".to_owned()),
         new_tab: false,
+        external: false,
     };
     let header_link_val = serde_json::to_value(&header_link_action).unwrap();
     assert_eq!(header_link_val["link"], json!(true));
@@ -2746,6 +2800,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         link: true,
         url: None,
         new_tab: true,
+        external: false,
     });
     let row_link_val = serde_json::to_value(&row_link_action).unwrap();
     assert_eq!(row_link_val["link"], json!(true));
@@ -2773,6 +2828,9 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             ("root".to_owned(), "/".to_owned()),
             ("long-link".to_owned(), max_url.clone()),
         ]),
+        notes: BTreeMap::new(),
+        tile: None,
+        title: None,
         version: None,
         values: serde_json::Map::from_iter([("code".to_owned(), json!("10482"))]),
     };
@@ -3082,6 +3140,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
             compact_topbar: false,
             hide_staff_badge: false,
             single_locale: false,
+            empty_entry_text: None,
             context_picker: None,
         },
         navigation: vec![],
@@ -3104,6 +3163,8 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
         actions: vec![],
         widgets: vec![],
         relations: vec![],
+        app_sections: vec![],
+        relation_counts: false,
         global_search: None,
         panels: vec![],
         notifications: None,
@@ -3876,6 +3937,12 @@ fn v1_19_contract_round_trips_and_rejects_invalid_shapes() {
         title: None,
         actions: Vec::new(),
         props: BTreeMap::new(),
+        app_sections: BTreeMap::new(),
+        tile: None,
+        subtitle: None,
+        notes: BTreeMap::new(),
+        colors: BTreeMap::new(),
+        sections: BTreeMap::new(),
     };
     let vi_val = serde_json::to_value(&versioned_infolist).unwrap();
     assert_eq!(vi_val["version"], json!(version));
@@ -3892,6 +3959,9 @@ fn v1_19_contract_round_trips_and_rejects_invalid_shapes() {
         media: BTreeMap::new(),
         urls: BTreeMap::new(),
         action_urls: BTreeMap::new(),
+        notes: BTreeMap::new(),
+        tile: None,
+        title: None,
         version: Some(version.clone()),
         values: serde_json::Map::from_iter([("name".to_owned(), json!("Cà phê"))]),
     };
@@ -4226,8 +4296,15 @@ fn v1_20_contract_validation_and_round_trip() {
             link: false,
             url: None,
             new_tab: false,
+            external: false,
         }],
         props: BTreeMap::new(),
+        app_sections: BTreeMap::new(),
+        tile: None,
+        subtitle: None,
+        notes: BTreeMap::new(),
+        colors: BTreeMap::new(),
+        sections: BTreeMap::new(),
     };
     let qi_val = serde_json::to_value(&quick_infolist).unwrap();
     assert_eq!(qi_val["title"], json!("Lan Nguyễn"));

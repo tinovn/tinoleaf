@@ -5,18 +5,21 @@
 //! any write or attach list (`403` before `422`). Every child query starts from `Child::query(user)`
 //! narrowed to the parent, so a child of another parent, or one out of the user's sight, is `404`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::db::{Builder, Condition, col};
 use laravel::http::{Created, Json, Request, Response, StatusCode};
 use laravel::model::Model;
+use laravel::rate_limit::{self, Limit};
 use laravel::routing::Params;
+use laravel::time::ToSpan;
 use laravel::validation::invalid;
 use serde_json::Value;
 use std::sync::Arc;
 
 use super::actions::{BulkInput, MAX_IDS};
+use super::auth::auth_id_text;
 use super::records::{
     apply_reorder, check_field_relations, find, in_scope, parse_reorder_keys, prepare_write, validate_with_deferred,
 };
@@ -29,7 +32,9 @@ use crate::join::JoinTable;
 use crate::panel::Panel;
 use crate::relation_manager::ForeignKey;
 use crate::resource::Resource;
-use crate::schema::{ActionResult, Choice, Notification, NotificationStatus, Options, RelationKind, Saved};
+use crate::schema::{
+    ActionResult, Choice, Notification, NotificationStatus, Options, RelationKind, Saved, TabCountsResponse,
+};
 use crate::search::{self, MAX_QUERY_CHARS, qualified};
 use crate::table::TableSpec;
 
@@ -39,6 +44,7 @@ const MAX_CHOICES: u64 = 50;
 /// What a request asks of a relation.
 pub(crate) enum RelationOp<'a> {
     Rows(Box<RowsQuery>),
+    Count,
     Create(&'a mut Request),
     Update(&'a str, &'a mut Request),
     Delete(&'a str),
@@ -52,7 +58,7 @@ impl RelationOp<'_> {
     /// The kind of relation the operation needs; rows are read from either.
     fn kind(&self) -> Option<RelationKind> {
         match self {
-            Self::Rows(_) => None,
+            Self::Rows(_) | Self::Count => None,
             Self::Create(_) | Self::Update(..) | Self::Delete(_) | Self::Reorder(_) => Some(RelationKind::HasMany),
             Self::AttachOptions(_) | Self::Attach(_) | Self::Detach(_) => Some(RelationKind::BelongsToMany),
         }
@@ -62,11 +68,51 @@ impl RelationOp<'_> {
 /// The answer to a [`RelationOp`].
 pub(crate) enum RelationReply {
     Rows(Value),
+    Count(u64),
     Saved(Saved),
     Deleted,
     Reordered,
     Options(Options),
     Done(ActionResult),
+}
+
+/// The record `key` whose relations are asked for, once the user may view it.
+async fn parent<R: Resource>(user: &R::User, key: &str) -> laravel::Result<R::Model> {
+    if !R::can_view_any(user) {
+        return Err(forbidden());
+    }
+    let parent = find::<R>(user, key).await?;
+    if !R::can_view(user, &parent) {
+        return Err(forbidden());
+    }
+    Ok(parent)
+}
+
+/// The number of rows of each relation of a record in `names` (all of them when empty), by name. A relation this user
+/// may not list, or that does not exist, is left out.
+pub(crate) async fn counts<R: Resource>(
+    panel: &Panel<R::User>,
+    user: Arc<R::User>,
+    key: &str,
+    names: &[&str],
+) -> laravel::Result<TabCountsResponse> {
+    let parent = parent::<R>(&user, key).await?;
+    let (_, parent_key) = fields_and_key(&parent, <R::Model as Model>::META.key.name())?;
+    let mut counts = BTreeMap::new();
+    for relation in R::relations() {
+        let Some(relation) = relation.records() else {
+            continue;
+        };
+        let name = relation.name();
+        if !(names.is_empty() || names.contains(&name)) || !relation.child_can_view_any(&user) {
+            continue;
+        }
+        let reply = relation.run(panel, Arc::clone(&user), &parent, &parent_key, RelationOp::Count);
+        if let RelationReply::Count(count) = reply.await? {
+            counts.insert(name.to_owned(), count);
+        }
+    }
+    Ok(TabCountsResponse { counts })
 }
 
 /// Checks the parent and the relation, then runs `op` on its children.
@@ -77,28 +123,23 @@ pub(crate) async fn run<R: Resource>(
     name: &str,
     op: RelationOp<'_>,
 ) -> laravel::Result<RelationReply> {
-    if !R::can_view_any(&user) {
-        return Err(forbidden());
-    }
-    let parent = find::<R>(&user, key).await?;
-    if !R::can_view(&user, &parent) {
-        return Err(forbidden());
-    }
+    let parent = parent::<R>(&user, key).await?;
     let relation = R::relations()
         .into_iter()
         .find(|relation| relation.name() == name)
         .ok_or_else(not_found)?;
+    let relation = relation.records().ok_or_else(not_found)?;
     if op.kind().is_some_and(|kind| kind != relation.kind()) {
         return Err(not_found());
     }
-    if !relation.0.child_can_view_any(&user) {
+    if !relation.child_can_view_any(&user) {
         return Err(forbidden());
     }
-    if !matches!(op, RelationOp::Rows(_)) && !R::can_update(&user, &parent) {
+    if !matches!(op, RelationOp::Rows(_) | RelationOp::Count) && !R::can_update(&user, &parent) {
         return Err(forbidden());
     }
     let (_, parent_key) = fields_and_key(&parent, <R::Model as Model>::META.key.name())?;
-    relation.0.run(panel, user, &parent, &parent_key, op).await
+    relation.run(panel, user, &parent, &parent_key, op).await
 }
 
 /// A `has_many` relation: children whose foreign key holds the parent's key. The server sets that key on
@@ -127,6 +168,12 @@ pub(crate) async fn has_many<R: Resource>(
             let builder = R::query(&user).filter(of_parent);
             Ok(RelationReply::Rows(
                 rows::rows_of_relation::<R>(panel, &user, *query, table, form.is_some(), builder).await?,
+            ))
+        }
+        RelationOp::Count => {
+            let builder = R::query(&user).filter(of_parent);
+            Ok(RelationReply::Count(
+                rows::count_of::<R>(panel, &user, &table, builder).await?,
             ))
         }
         RelationOp::Create(request) => {
@@ -193,7 +240,7 @@ pub(crate) async fn has_many<R: Resource>(
                 return Ok(RelationReply::Saved(Saved { key }));
             }
             let child = child_of::<R>(R::query(&user).filter(of_parent), child_key).await?;
-            if !R::can_update(&user, &child) {
+            if !R::can_update(&user, &child) || trash::is_trashed::<R>(&child) {
                 return Err(forbidden());
             }
             let (held, _) = fields_and_key(&child, <R::Model as Model>::META.key.name())?;
@@ -235,6 +282,36 @@ pub(crate) async fn has_many<R: Resource>(
     }
 }
 
+/// Records whose `foreign` column holds `group`, without the record `open`: rows only, and none without a group.
+pub(crate) async fn siblings<R: Resource>(
+    panel: &Panel<R::User>,
+    user: Arc<R::User>,
+    group: Option<&str>,
+    foreign: &dyn ForeignKey<R::Model>,
+    table: TableSpec,
+    open: Option<&str>,
+    op: RelationOp<'_>,
+) -> laravel::Result<RelationReply> {
+    let query = match op {
+        RelationOp::Rows(query) => Some(query),
+        RelationOp::Count => None,
+        _ => return Err(not_found()),
+    };
+    let of_group = match group {
+        Some(group) => foreign.condition(group).ok_or_else(not_found)?,
+        None => among::<R>(&[])?,
+    };
+    let mut builder = R::query(&user).filter(of_group);
+    if let Some(key) = open.and_then(parse_key::<<R::Model as Model>::Key>) {
+        let meta = <R::Model as Model>::META;
+        builder = builder.filter(col(qualified(meta.table, meta.key.name())).ne(key));
+    }
+    Ok(match query {
+        Some(query) => RelationReply::Rows(rows::rows_of::<R>(panel, &user, *query, table, builder).await?),
+        None => RelationReply::Count(rows::count_of::<R>(panel, &user, &table, builder).await?),
+    })
+}
+
 /// The child `raw` among `children`; `404` when it is not one of them.
 async fn child_of<R: Resource>(children: Builder<R::Model>, raw: &str) -> laravel::Result<R::Model> {
     let key = parse_key::<<R::Model as Model>::Key>(raw).ok_or_else(not_found)?;
@@ -260,6 +337,12 @@ pub(crate) async fn belongs_to_many<M: Send + Sync, R: Resource>(
             let builder = R::query(&user).filter(among::<R>(&joined)?);
             Ok(RelationReply::Rows(
                 rows::rows_of::<R>(panel, &user, *query, table, builder).await?,
+            ))
+        }
+        RelationOp::Count => {
+            let builder = R::query(&user).filter(among::<R>(&joined)?);
+            Ok(RelationReply::Count(
+                rows::count_of::<R>(panel, &user, &table, builder).await?,
             ))
         }
         RelationOp::AttachOptions(q) => {
@@ -392,6 +475,32 @@ pub(crate) async fn rows<U: Authenticatable>(
         RelationReply::Rows(rows) => Ok(Json(rows)),
         _ => Err(unexpected()),
     }
+}
+
+#[laravel::query]
+struct CountsQuery {
+    /// Names of relations, joined by `,`.
+    #[default]
+    relations: String,
+}
+
+/// `_relation-counts/{resource}/{key}`: one request for the numbers on every tab of a record's page.
+pub(crate) async fn show_counts<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Arc<Panel<U>>,
+    Params((slug, key)): Params<(String, String)>,
+    request: Request,
+) -> laravel::Result<Json<TabCountsResponse>> {
+    let user = Arc::new(current_user(&auth).await?);
+    let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
+    let query: CountsQuery = request.query().await?;
+    let names: Vec<&str> = query.relations.split(',').filter(|name| !name.is_empty()).collect();
+    rate_limit::attempt(
+        &format!("tinoleaf:{}:relation-counts:{}", panel.id, auth_id_text(&*user)?),
+        Limit::per(60, 1.minutes()),
+    )
+    .await??;
+    Ok(Json(resource.relation_counts(&panel, user, &key, &names).await?))
 }
 
 pub(crate) async fn create<U: Authenticatable>(

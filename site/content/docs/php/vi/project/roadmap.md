@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.4.1 (schema 1.22) và các hạng mục kế hoạch cho các bản tiếp theo.
+description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.4.2 (schema 1.23) và các hạng mục kế hoạch cho các bản tiếp theo.
 order: 132
 ---
 
-Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.4.1` (`v0.4.1`, `schema/v1` `1.22`, đồng bộ cùng Rust `v0.4.1` và Go `go/v0.4.1`) và kế hoạch cho giai đoạn tiếp theo.
+Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.4.2` (`v0.4.2`, `schema/v1` `1.23`, đồng bộ cùng Rust `v0.4.2` và Go `go/v0.4.2`) và kế hoạch cho giai đoạn tiếp theo.
+
+## Đã phát hành ở 0.4.2 {#da-phat-hanh-0-4-2}
+
+- **Bảng và trang bản ghi:** `TextColumn::lines(..)` cho cột cần đọc xuống 2 đến 4 dòng, `TextColumn::externalUrl()` mở liên kết sang trang khác, và `Panel::emptyEntryText(..)` đặt chữ cho mục trống. Ô trống xếp cuối trên mọi cơ sở dữ liệu, và bản ghi trong thùng rác không sửa được nữa. Schema `v1.23`; các phần còn lại của `0.4.2` ở bản Rust. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.4.1 {#da-phat-hanh-0-4-1}
 
@@ -34,7 +38,7 @@ Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `
 ## Đã phát hành ở 0.3.0 {#da-phat-hanh-0-3-0}
 
 - **Trang tuỳ biến, bộ chọn kỳ Tổng quan và sắp xếp/tìm theo cột quan hệ `belongs_to`:** `Panel::customPage(CustomPage::make(..))` ghép trang độc lập từ khối widget, bảng tài nguyên thu hẹp (`PageTable`) và biểu mẫu tuỳ biến (`PageForm`); `Panel::dashboardPeriod(DashboardPeriod::standard() | make())` bổ sung mốc kỳ và khoảng tuỳ chọn kèm so sánh kỳ trước (`ResolvedPeriod`, `StatValue::previousValue`, `comparePrevious`); `TextColumn::relationship` / `belongsTo` hỗ trợ `->sortable()` và tìm không dấu `->searchable()` theo đúng `Resource::query($user)` đích trên SQLite, PostgreSQL và MySQL. Schema `v1.14` (`CHANGELOG.md`).
-- **Lọc khoảng ngày, câu điều kiện nâng cao, tuỳ chỉnh bảng và sửa trực tiếp trong ô:** `DateRangeFilter` có mốc nhanh theo múi giờ panel, `Table::advancedFilters()` / `AdvancedFilterField` ghép điều kiện `all`/`any` (`?rules=`), `Table::customizable()` đổi thứ tự/ẩn hiện cột và mật độ dòng (`Panel::tablePreferences()` + migration `tinoleaf_table_preferences` tự đăng ký), cùng `->editable()` sửa nhanh qua popover trên `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
+- **Lọc khoảng ngày, câu điều kiện nâng cao, tùy chỉnh bảng và sửa trực tiếp trong ô:** `DateRangeFilter` có mốc nhanh theo múi giờ panel, `Table::advancedFilters()` / `AdvancedFilterField` ghép điều kiện `all`/`any` (`?rules=`), `Table::customizable()` đổi thứ tự/ẩn hiện cột và mật độ dòng (`Panel::tablePreferences()` + migration `tinoleaf_table_preferences` tự đăng ký), cùng `->editable()` sửa nhanh qua popover trên `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
 - **Dải lối tắt (tab có số đếm & góc nhìn đã lưu), quên mật khẩu và thanh tổng cột:** `Table::tab(TableTab::all|make)` kèm `_tab-counts` bất đồng bộ và `Panel::savedViews(SavedViews::make())` cá nhân/nhóm (migration `tinoleaf_saved_views`); `Panel::passwordReset(PasswordReset::make())` với liên kết ký HMAC chống dò tài khoản (`PasswordResetMail`); và `->sum()` / `->avg()` / `->min()` / `->max()` trên `MoneyColumn` / `NumberColumn` kèm thanh tổng tức thì theo dòng đang chọn (có nút chuyển qua lại tổng toàn bảng mà không bỏ tick). Renderer lên tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Đã phát hành ở 0.2.13 {#da-phat-hanh-0-2-13}

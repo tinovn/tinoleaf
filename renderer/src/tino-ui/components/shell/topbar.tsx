@@ -1,4 +1,4 @@
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Thanh trên 68, cùng màu thanh bên (token frame-*):
 // trái: nút mở ngăn kéo (≤1024) · nút thu gọn (≥1025) · `left` (bộ chọn ngữ cảnh không phải tài khoản như website WAF, hoặc StaffBadge) · ô tìm ⌘K
 // phải: `alert` (TopbarAlert) · `right` (LiveLink, QuotaChip gộp gói + hạn mức, EnvChip) · sáng/tối (`theme`) · `actions` · menu tài khoản (`AccountMenu`, kèm đổi tài khoản nếu nhiều tài khoản).

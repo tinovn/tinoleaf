@@ -66,6 +66,6 @@ it("plain shows the label, or the value without an option, and no badge", () => 
   for (const [value, text] of [["paid", "Đã thanh toán"], ["archived", "archived"]]) {
     const { container } = render(<BadgeCell column={{ ...column, plain: true }} value={value} row={row} ctx={ctx} />);
     expect(container.textContent).toBe(text);
-    expect(container.children).toHaveLength(0);
+    expect(container.querySelector('[class*="rounded"]')).toBeNull();
   }
 });

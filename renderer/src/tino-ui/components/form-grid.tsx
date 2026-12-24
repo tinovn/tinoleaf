@@ -1,4 +1,4 @@
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Lưới trường trong biểu mẫu hoặc thẻ (2.15.0): 1 cột dưới 768 px, 2 cột từ 768 px (`md:grid-cols-2`),
 // gap-x 20 px, gap-y 16 px; trường trải hết ô (không max-w).
 // Con rộng hết hàng dùng `<FormGrid.Full>`; hàng nút đặt cuối cùng, canh trái, rộng hết hàng dùng `<FormGrid.Actions>`.

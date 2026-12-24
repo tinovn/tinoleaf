@@ -133,7 +133,10 @@ final class FixtureRoundTripTest extends TestCase
         foreach ($page->table->columns as $col) {
             $gotTypes['column:'.$col->type] = true;
         }
-        foreach ($page->table->filters as $flt) {
+        // Only Rust builds month filters, so they stand in a fixture of their own.
+        $extras = Json::decode(Page::class, (string) file_get_contents(JsonSchema::schemaDirectory().'/fixtures/page.row-extras.json'));
+        $this->assertNotNull($extras->table);
+        foreach ([...$page->table->filters, ...$extras->table->filters] as $flt) {
             $gotTypes['filter:'.$flt->type] = true;
         }
         foreach ($page->table->actions as $act) {

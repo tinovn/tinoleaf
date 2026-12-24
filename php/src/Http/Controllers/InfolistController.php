@@ -136,7 +136,7 @@ final class InfolistController
             if ($entry instanceof TextEntry && $entry->getUrlResolver() !== null) {
                 $rawUrl = $entry->resolveUrl($record);
                 if ($rawUrl !== null && $rawUrl !== '') {
-                    if (UrlRule::isSafeRelative($rawUrl)) {
+                    if ($entry->allowsUrl($rawUrl)) {
                         $urls[$entryName] = $rawUrl;
                     } elseif (! isset($warnedEntries[$entryName])) {
                         $warnedEntries[$entryName] = true;
@@ -144,8 +144,7 @@ final class InfolistController
                             'panel' => $panel->getId(),
                             'resource' => $slug,
                             'entry' => $entryName,
-                            'url' => $rawUrl,
-                        ]);
+                        ] + $entry->droppedUrlContext($rawUrl));
                     }
                 }
             }

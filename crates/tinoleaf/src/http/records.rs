@@ -28,7 +28,7 @@ use crate::form::Form;
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ColumnKind, FieldKind, Locale, Record, ReorderRequest, RowCan, Saved};
+use crate::schema::{FieldKind, Locale, Record, ReorderRequest, RowCan, Saved};
 use crate::table::{ErasedBeforeReorder, ReorderSpec, Table};
 
 /// The record of `R` that `raw` names, among the records the user may see.
@@ -62,22 +62,6 @@ pub(crate) async fn viewable<R: Resource>(user: &R::User, raw: &str) -> laravel:
     // A record in the trash is not deleted again.
     can.delete &= !can.trashed;
     Ok((model, can))
-}
-
-/// A record's title: the value of the table's first column, past image columns as the list shows it, when
-/// it is a text column of the model, else the resource label and the key (`Sản phẩm 12`).
-pub(crate) fn title<R: Resource>(model: &R::Model) -> laravel::Result<String> {
-    let (fields, key) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
-    let table = R::table(Table::new()).into_spec();
-    let first = table
-        .columns
-        .iter()
-        .find(|column| !matches!(column.schema.kind, ColumnKind::Image { .. }))
-        .filter(|column| column.relation.is_none() && matches!(column.schema.kind, ColumnKind::Text { .. }))
-        .and_then(|column| fields.get(column.source))
-        .map(text)
-        .filter(|title| !title.is_empty());
-    Ok(first.unwrap_or_else(|| format!("{} {key}", R::label())))
 }
 
 /// The fields of the form, a relationship `select` as the related key in text plus its title.
@@ -752,7 +736,7 @@ pub(crate) async fn update<R: Resource>(
     }
 
     let model = find::<R>(&user, raw).await?;
-    if !R::can_update(&user, &model) {
+    if !R::can_update(&user, &model) || trash::is_trashed::<R>(&model) {
         return Err(forbidden());
     }
     let fields = R::form(Form::new()).into_spec().fields;

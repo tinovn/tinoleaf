@@ -28,7 +28,7 @@ async fn a_partial_delete_says_how_many(app: Application) {
     assert_eq!(
         response.json(),
         json!({ "notification": {
-            "status": "warning", "title": "Đã xoá 2 trong 3 bản ghi", "body": "1 bản ghi không có quyền xoá."
+            "status": "warning", "title": "Đã xóa 2 trong 3 bản ghi", "body": "1 bản ghi không có quyền xóa."
         } })
     );
     let left = app
@@ -48,7 +48,7 @@ async fn a_full_delete_succeeds(app: Application) {
     let b = product("B", "B-1", &cakes, None, true).await;
     bulk(&app, &admin, &[&a, &b, &a]).await.assert_ok().assert_json_path(
         "notification",
-        json!({ "status": "success", "title": "Đã xoá 2 bản ghi" }),
+        json!({ "status": "success", "title": "Đã xóa 2 bản ghi" }),
     );
 }
 

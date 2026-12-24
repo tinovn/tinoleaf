@@ -1,12 +1,12 @@
 ---
-title: Tuỳ chỉnh bảng
-navTitle: Tuỳ chỉnh bảng
+title: Tùy chỉnh bảng
+navTitle: Tùy chỉnh bảng
 groupTitle: Hướng dẫn
-description: Bật ngăn kéo Tuỳ chỉnh bảng trong Go để người dùng ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng lưu theo tài khoản.
+description: Bật ngăn kéo Tùy chỉnh bảng trong Go để người dùng ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng lưu theo tài khoản.
 order: 53
 ---
 
-Tinoleaf cho phép mỗi nhân viên tự điều chỉnh các cột hiển thị, kéo thả sắp xếp thứ tự cột (bằng chuột hoặc bàn phím `Space` + `↑`/`↓`) và chọn mật độ dòng (**Thoáng** hoặc **Gọn**) qua nút **Tuỳ chỉnh bảng** mở ngăn kéo `Drawer` bên phải.
+Tinoleaf cho phép mỗi nhân viên tự điều chỉnh các cột hiển thị, kéo thả sắp xếp thứ tự cột (bằng chuột hoặc bàn phím `Space` + `↑`/`↓`) và chọn mật độ dòng (**Thoáng** hoặc **Gọn**) qua nút **Tùy chỉnh bảng** mở ngăn kéo `Drawer` bên phải.
 
 ## Bật tuỳ chỉnh trên `Table` {#bat-tuy-chinh-table}
 

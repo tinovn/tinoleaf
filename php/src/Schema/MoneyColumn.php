@@ -31,6 +31,9 @@ final readonly class MoneyColumn implements Column, JsonSerializable
         public array $summaries = [],
         #[ValueKind('const_true')]
         public bool $in_words = false,
+        /** Rows may carry a colored second line for this column (schema/v1 1.23). */
+        #[ValueKind('const_true')]
+        public bool $note = false,
     ) {
         $this->type = self::TYPE;
     }

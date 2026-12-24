@@ -35,6 +35,22 @@ DateEntry::make(Order::placed_at)
 DateEntry::make(Order::placed_at).label("Đặt lúc")
 ```
 
+### `date_only` {#date-only}
+
+Chỉ hiện ngày của cột `Timestamp`, theo múi giờ của panel: `2026-12-23T18:00Z` ở Việt Nam là 24/12/2026. Gọi trên cột `civil::Date` thì panel báo lỗi lúc khởi động.
+
+```rust check="DateEntry,make,date_only"
+DateEntry::make(Order::placed_at).date_only()
+```
+
+### `time_only` {#time-only}
+
+Chỉ hiện giờ (`01:00`), cho cột đứng cạnh cột ngày. Trỏ vào thì thấy đủ ngày giờ. Không dùng chung với `.lunar()`.
+
+```rust check="DateEntry,make,time_only"
+DateEntry::make(Order::placed_at).time_only()
+```
+
 ### `column_span_full` {#column-span-full}
 
 Cho mục chiếm trọn một hàng trong section nhiều cột.

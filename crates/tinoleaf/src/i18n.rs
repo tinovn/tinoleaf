@@ -136,7 +136,7 @@ impl Text {
             (Self::Dashboard, Locale::En) => "Dashboard",
             (Self::Create, Locale::Vi) => "Thêm",
             (Self::Create, Locale::En) => "New",
-            (Self::SearchTooLong, Locale::Vi) => "Từ khoá tìm kiếm dài tối đa 100 ký tự.",
+            (Self::SearchTooLong, Locale::Vi) => "Từ khóa tìm kiếm dài tối đa 100 ký tự.",
             (Self::SearchTooLong, Locale::En) => "The search text may have at most 100 characters.",
             (Self::UnknownSort, Locale::Vi) => "Bảng không sắp xếp được theo cột này.",
             (Self::UnknownSort, Locale::En) => "The table cannot be sorted by this column.",
@@ -152,9 +152,9 @@ impl Text {
             (Self::ReorderKeys, Locale::En) => "The order must list 1 to 200 rows, none twice.",
             (Self::OptionsRequestInvalid, Locale::Vi) => "Dữ liệu yêu cầu danh sách lựa chọn không hợp lệ.",
             (Self::OptionsRequestInvalid, Locale::En) => "The options request payload is not valid.",
-            (Self::TablePrefBodyTooLarge, Locale::Vi) => "Nội dung tuỳ chỉnh bảng tối đa 16 KB.",
+            (Self::TablePrefBodyTooLarge, Locale::Vi) => "Nội dung tùy chỉnh bảng tối đa 16 KB.",
             (Self::TablePrefBodyTooLarge, Locale::En) => "The table preferences payload may be at most 16 KB.",
-            (Self::TablePrefInvalidPayload, Locale::Vi) => "Dữ liệu tuỳ chỉnh bảng không hợp lệ.",
+            (Self::TablePrefInvalidPayload, Locale::Vi) => "Dữ liệu tùy chỉnh bảng không hợp lệ.",
             (Self::TablePrefInvalidPayload, Locale::En) => "The table preferences payload is not valid.",
             (Self::TablePrefTooManyColumns, Locale::Vi) => "Danh sách cột tối đa 64 cột.",
             (Self::TablePrefTooManyColumns, Locale::En) => "Column lists may contain at most 64 columns.",
@@ -170,7 +170,7 @@ impl Text {
             (Self::CellRequestInvalid, Locale::En) => "The cell update payload is not valid.",
             (Self::CellColumnNotEditable, Locale::Vi) => "Cột này không cho phép sửa trực tiếp.",
             (Self::CellColumnNotEditable, Locale::En) => "This column cannot be edited inline.",
-            (Self::CellFieldLocked, Locale::Vi) => "Trường này đang bị khoá trên bản ghi hiện tại.",
+            (Self::CellFieldLocked, Locale::Vi) => "Trường này đang bị khóa trên bản ghi hiện tại.",
             (Self::CellFieldLocked, Locale::En) => "This field is locked on the current record.",
             (Self::UnknownTab, Locale::Vi) => "Tab lọc không tồn tại trên bảng này.",
             (Self::UnknownTab, Locale::En) => "This filter tab is not declared on the table.",
@@ -188,7 +188,7 @@ impl Text {
             (Self::UnknownRange, Locale::En) => "The chart has no such time range.",
             (Self::UnknownPeriod, Locale::Vi) => "Kỳ thống kê không hợp lệ.",
             (Self::UnknownPeriod, Locale::En) => "The period is not valid.",
-            (Self::CustomPeriodNotAllowed, Locale::Vi) => "Kỳ tuỳ chọn chưa được bật trên trang tổng quan này.",
+            (Self::CustomPeriodNotAllowed, Locale::Vi) => "Kỳ tùy chọn chưa được bật trên trang tổng quan này.",
             (Self::CustomPeriodNotAllowed, Locale::En) => "Custom date ranges are not enabled on this dashboard.",
             (Self::PeriodDateRequired, Locale::Vi) => "Ngày phải có định dạng YYYY-MM-DD hợp lệ.",
             (Self::PeriodDateRequired, Locale::En) => "The date must be a valid YYYY-MM-DD value.",
@@ -199,7 +199,7 @@ impl Text {
             (Self::CompareNotAllowed, Locale::Vi) => "Chế độ so với kỳ trước không hợp lệ hoặc chưa được bật.",
             (Self::CompareNotAllowed, Locale::En) => "Period comparison is not valid or not enabled.",
             (Self::ForceDeleteConflict, Locale::Vi) => {
-                "Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này."
+                "Không xóa vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này."
             }
             (Self::ForceDeleteConflict, Locale::En) => {
                 "Could not delete permanently: other data still refers to this record."
@@ -255,8 +255,8 @@ pub(crate) fn action_skipped_body(locale: Locale, skipped: usize) -> String {
 /// Title of a bulk delete: `Đã xoá 10 bản ghi`, or `Đã xoá 8 trong 10 bản ghi` when some were skipped.
 pub(crate) fn deleted_title(locale: Locale, deleted: usize, selected: usize) -> String {
     match (locale, deleted == selected) {
-        (Locale::Vi, true) => format!("Đã xoá {deleted} bản ghi"),
-        (Locale::Vi, false) => format!("Đã xoá {deleted} trong {selected} bản ghi"),
+        (Locale::Vi, true) => format!("Đã xóa {deleted} bản ghi"),
+        (Locale::Vi, false) => format!("Đã xóa {deleted} trong {selected} bản ghi"),
         (Locale::En, true) => format!("Deleted {deleted} records"),
         (Locale::En, false) => format!("Deleted {deleted} of {selected} records"),
     }
@@ -310,8 +310,8 @@ pub(crate) fn restored_body(locale: Locale, skipped: usize) -> String {
 /// Title of a force delete: `Đã xoá vĩnh viễn 10 bản ghi`, or `Đã xoá vĩnh viễn 8 trong 10 bản ghi`.
 pub(crate) fn force_deleted_title(locale: Locale, deleted: usize, selected: usize) -> String {
     match (locale, deleted == selected) {
-        (Locale::Vi, true) => format!("Đã xoá vĩnh viễn {deleted} bản ghi"),
-        (Locale::Vi, false) => format!("Đã xoá vĩnh viễn {deleted} trong {selected} bản ghi"),
+        (Locale::Vi, true) => format!("Đã xóa vĩnh viễn {deleted} bản ghi"),
+        (Locale::Vi, false) => format!("Đã xóa vĩnh viễn {deleted} trong {selected} bản ghi"),
         (Locale::En, true) => format!("Permanently deleted {deleted} records"),
         (Locale::En, false) => format!("Permanently deleted {deleted} of {selected} records"),
     }
@@ -320,7 +320,7 @@ pub(crate) fn force_deleted_title(locale: Locale, deleted: usize, selected: usiz
 /// Why records of a bulk force delete were skipped.
 pub(crate) fn force_deleted_body(locale: Locale, skipped: usize) -> String {
     match locale {
-        Locale::Vi => format!("{skipped} bản ghi không có quyền xoá vĩnh viễn."),
+        Locale::Vi => format!("{skipped} bản ghi không có quyền xóa vĩnh viễn."),
         Locale::En => format!("{skipped} records may not be permanently deleted."),
     }
 }
@@ -328,7 +328,7 @@ pub(crate) fn force_deleted_body(locale: Locale, skipped: usize) -> String {
 /// Why records of a bulk delete were skipped.
 pub(crate) fn deleted_body(locale: Locale, skipped: usize) -> String {
     match locale {
-        Locale::Vi => format!("{skipped} bản ghi không có quyền xoá."),
+        Locale::Vi => format!("{skipped} bản ghi không có quyền xóa."),
         Locale::En => format!("{skipped} records may not be deleted."),
     }
 }
@@ -474,14 +474,14 @@ pub(crate) mod repeater {
 
     pub(crate) fn duplicate_key(locale: Locale) -> &'static str {
         match locale {
-            Locale::Vi => "Khoá phần tử bị trùng.",
+            Locale::Vi => "Khóa phần tử bị trùng.",
             Locale::En => "Duplicate item key.",
         }
     }
 
     pub(crate) fn locked_remove(locale: Locale, label: &str) -> String {
         match locale {
-            Locale::Vi => format!("Không xoá được «{label}» vì đã khoá."),
+            Locale::Vi => format!("Không xóa được «{label}» vì đã khóa."),
             Locale::En => format!("«{label}» is locked and cannot be removed."),
         }
     }

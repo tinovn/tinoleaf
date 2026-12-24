@@ -1,0 +1,57 @@
+{
+  "key": "1",
+  "data": {
+    "customer.name": "Lan Nguyễn",
+    "phone": "0900000001",
+    "address": "12 Lê Lợi, Quận 1",
+    "note": null,
+    "paid": false,
+    "invoice": null,
+    "complaint": "",
+    "status": "ship",
+    "total": 450000,
+    "items_count": 3,
+    "due_on": "2026-12-20",
+    "customer_id.Customer.phone": "090***0001",
+    "customer_id.Customer.debt": 1250000,
+    "customer_id.Customer.since": "2021-03-14",
+    "customer_id.Customer.paid": 28750000
+  },
+  "can": {
+    "view": true,
+    "update": true,
+    "delete": true
+  },
+  "_app_sections": {
+    "messages": {
+      "order": 1,
+      "can_send": true
+    }
+  },
+  "_tile": {
+    "icon": "clipboard",
+    "hue": "amber"
+  },
+  "_subtitle": "Lan Nguyễn · đặt ngày 14/12/2026",
+  "_notes": {
+    "due_on": {
+      "text": "quá hạn 4 ngày",
+      "color": "danger"
+    },
+    "customer_id.Customer.paid": {
+      "text": "23 lần từ 01/2025"
+    }
+  },
+  "_colors": {
+    "customer_id.Customer.debt": "danger"
+  },
+  "_sections": {
+    "s2": {
+      "lead": {
+        "name": "Lan Nguyễn",
+        "sub": "lan@example.com"
+      },
+      "url": "/admin/customers/7"
+    }
+  }
+}

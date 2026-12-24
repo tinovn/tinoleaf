@@ -7,6 +7,7 @@
 
 mod action;
 mod app_component;
+mod app_relation;
 mod column;
 mod commands;
 mod content_sources;
@@ -29,10 +30,12 @@ mod panel_check;
 mod password_reset;
 mod profile;
 mod provider;
+mod record_title;
 mod relation_manager;
 pub mod renderer;
 mod request_context;
 mod resource;
+mod row_extra;
 pub mod saved_views;
 pub mod schema;
 mod search;
@@ -51,6 +54,7 @@ pub use action::{
     DeleteAction, EditAction, ForceDeleteAction, HeaderAction, NoInput, ResourceAction, RestoreAction, TableBulkAction,
     TableHeaderAction, TableRowAction, TypedInput, ViewAction,
 };
+pub use app_relation::AppRelation;
 pub use column::{
     BadgeColumn, DateColumn, ImageColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn,
 };
@@ -66,24 +70,27 @@ pub use field::{
     MoneyInput, MultiSelect, NumberInput, OptionsContext, Radio, Repeater, Select, TagsInput, TextInput, Textarea,
     Toggle, Untyped, When,
 };
-pub use filter::{DateRangeFilter, FilterField, SelectFilter, TableFilter, TernaryFilter};
+pub use filter::{DateRangeFilter, FilterField, MonthFilter, SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Fieldset, Form, Section, Tab, Tabs};
-pub use infolist::{Infolist, InfolistSection};
+pub use infolist::{Fact, Infolist, InfolistSection, RelatedFact};
 pub use list_kpis::{ListKpi, ListKpiValue, ListKpis};
 pub use panel::{ContextPicker, Panel};
 pub use panel_check::PanelError;
 pub use password_reset::PasswordReset;
 pub use profile::Profile;
 pub use provider::TinoleafServiceProvider;
-pub use relation_manager::{BelongsToManyRelation, ForeignKeyColumn, HasManyRelation, RelationManager, TitleColumn};
+pub use record_title::RecordTitle;
+pub use relation_manager::{
+    BelongsToManyRelation, ForeignKeyColumn, HasManyRelation, RelationManager, SiblingRelation, TitleColumn,
+};
 pub use renderer::Renderer;
 pub use request_context::RequestContext;
 pub use resource::Resource;
 pub use saved_views::SavedViews;
 pub use schema::{
-    Appearance, Choice, ChoiceWithDescription, ColumnSummaryValue, ContextChoices, ContextOption, Corners, LoginHero,
-    Palette, PanelFont, RepeaterItem, SCHEMA_VERSION, SavedViewItem, SavedViewState, SavedViewsCapability,
-    SavedViewsListResponse, SummaryKind, TabCountsResponse, TableCustomizableSpec, TableDensity,
+    Appearance, CellNote, Choice, ChoiceWithDescription, ColumnSummaryValue, ContextChoices, ContextOption, Corners,
+    Hue, LoginHero, Palette, PanelFont, RepeaterItem, SCHEMA_VERSION, SavedViewItem, SavedViewState,
+    SavedViewsCapability, SavedViewsListResponse, SummaryKind, TabCountsResponse, TableCustomizableSpec, TableDensity,
     TablePreferencePayload, TableTabSpec,
 };
 pub use sign_in::{SignIn, SignInProvider, SignInRequest};
@@ -96,24 +103,24 @@ pub use widget::{
 /// `use tinoleaf::prelude::*;` in a resource file.
 pub mod prelude {
     pub use crate::schema::{
-        ActionConfirm, ActionConfirmKind, Appearance, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant,
-        Choice, ChoiceWithDescription, Color, ContextChoices, ContextOption, Corners, DashboardPeriodSpec,
-        FilterFieldKind, FilterFieldSpec, FilterMatch, FilterQuery, FilterRule, FilterRuleOp, Icon, Locale, LoginHero,
-        Palette, PanelFont, PeriodPreset, PeriodPresetKind, RelationCan, RelationKind, RepeaterItem, SortDirection,
-        SummaryKind, TableDensity, WidgetSpan,
+        ActionConfirm, ActionConfirmKind, Appearance, Breakpoint, CellNote, ChartRangeOption, ChartValueFormat,
+        ChartVariant, Choice, ChoiceWithDescription, Color, ContextChoices, ContextOption, Corners,
+        DashboardPeriodSpec, FilterFieldKind, FilterFieldSpec, FilterMatch, FilterQuery, FilterRule, FilterRuleOp, Hue,
+        Icon, Locale, LoginHero, Palette, PanelFont, PeriodPreset, PeriodPresetKind, RelationCan, RelationKind,
+        RepeaterItem, SortDirection, SummaryKind, TableDensity, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, AppEntry, BadgeColumn, BadgeEntry, BooleanEntry,
         BulkCustomAction, BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries,
         ChartWidget, CheckboxList, ContentSources, ContextPicker, CsvExport, CsvImport, CustomPage, DashboardPeriod,
         DateColumn, DateEntry, DatePicker, DateRangeFilter, DateTimePicker, DeleteAction, EditAction, ExportReport,
-        Fieldset, FileUpload, FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist,
-        InfolistSection, JsonEntry, JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput,
-        MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext,
-        PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RelationManager, Repeater, ResolvedPeriod,
-        Resource, ResourceAction, RestoreAction, SavedViews, Section, Select, SelectFilter, SignIn, SignInProvider,
-        SignInRequest, Stat, StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs, TagsInput, TernaryFilter,
-        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When,
-        WidgetContext,
+        Fact, Fieldset, FileUpload, FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry,
+        Infolist, InfolistSection, JsonEntry, JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry,
+        MoneyInput, MonthFilter, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext,
+        PageForm, PageFormContext, PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RecordTitle,
+        RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, SavedViews, Section,
+        Select, SelectFilter, SignIn, SignInProvider, SignInRequest, Stat, StatValue, StatsWidget, Tab, Table,
+        TableTab, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle,
+        ToggleColumn, TypedInput, Untyped, ViewAction, When, WidgetContext,
     };
 }

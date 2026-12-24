@@ -52,6 +52,7 @@ type TextColumn struct {
 	mono     bool
 	copyable bool
 	limit    int
+	lines    int
 }
 
 // NewTextColumn returns a text column for field, a pointer into the model prototype such as &p.Name.
@@ -63,14 +64,7 @@ func NewTextColumn[T any](field *T) *TextColumn {
 		if c.def.description.valid() {
 			desc = n.Description
 		}
-		var link schema.TextLink
-		if c.def.url != nil {
-			if c.def.download {
-				link = schema.TextLinkDownload
-			} else {
-				link = schema.TextLinkPage
-			}
-		}
+		link := textLink(c.def.url, c.def.download, c.def.external)
 		var editable *schema.EditableCellSpec
 		if c.def.editable {
 			editable = &schema.EditableCellSpec{Kind: schema.EditableCellText}
@@ -85,6 +79,7 @@ func NewTextColumn[T any](field *T) *TextColumn {
 			Mono:        c.mono,
 			Copyable:    c.copyable,
 			Limit:       c.limit,
+			Lines:       c.lines,
 			Link:        link,
 			Editable:    editable,
 			Masked:      c.def.mask.enabled(),
@@ -146,6 +141,16 @@ func (c *TextColumn) Limit(chars int) *TextColumn {
 	return c
 }
 
+// Lines wraps the text by words up to n lines (2..=4), then an ellipsis; hovering, tapping, or focusing shows the
+// full text. For values that must be read in the table, such as the content of a bank transfer. Without it a column
+// keeps to one line; the cards of a phone show the whole text.
+func (c *TextColumn) Lines(n int) *TextColumn {
+	c.lines = n
+	c.def.lines = n
+	c.def.hasLines = true
+	return c
+}
+
 // Relationship displays the title field of the related record instead of the foreign key:
 // NewTextColumn(&p.CategoryID).Relationship(func(c *Category) *string { return &c.Name }).
 // The related model must have a resource in the panel.
@@ -182,6 +187,23 @@ func (c *TextColumn) URL[M any](fn func(*M) string) *TextColumn {
 // Requires URL(..) to be set on the same column.
 func (c *TextColumn) Download() *TextColumn {
 	c.def.download = true
+	c.def.external = linkSameSite
+	return c
+}
+
+// ExternalURL lets URL(..) open another site: each cell becomes a link in a new tab, marked as leaving the panel.
+// Only complete https:// addresses pass; anything else (http://, javascript:, an address with a user name or
+// password, a broken one) stays plain text and is logged once per request. It replaces Download().
+func (c *TextColumn) ExternalURL() *TextColumn {
+	c.def.download = false
+	c.def.external = linkExternal
+	return c
+}
+
+// ExternalURLWithHTTP is ExternalURL, and plain http:// addresses pass too.
+func (c *TextColumn) ExternalURLWithHTTP() *TextColumn {
+	c.def.download = false
+	c.def.external = linkExternalWithHTTP
 	return c
 }
 

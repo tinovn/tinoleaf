@@ -1,4 +1,4 @@
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Mọi chữ hiển thị của tino-ui. App truyền `labels` (Partial) vào TinoUIProvider để đè bản tiếng Việt.
 export interface Labels {
   close: string;

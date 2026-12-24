@@ -11,8 +11,8 @@ const MAX_COUNT = 99;
 export const badgeText = (badge: number | undefined): number | string | undefined =>
   badge !== undefined && badge > MAX_COUNT ? `${MAX_COUNT}+` : badge;
 
-// An open menu item has a solid fill: the pill gets the panel colour there, the tone stays in the number.
-const ON_SELECTED = "aria-[current=page]:[&_.tabular-nums]:bg-panel";
+// An open item or tab has a fill of its own: the pill gets the panel colour there, the tone stays in the number.
+const ON_SELECTED = "aria-[current=page]:[&_.tabular-nums]:bg-panel aria-selected:[&_.tabular-nums]:bg-panel";
 
 /** For the link around the pill (its only `tabular-nums` element). */
 const BADGE_TONE: Record<Color, string> = {

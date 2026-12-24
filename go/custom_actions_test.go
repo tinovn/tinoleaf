@@ -202,7 +202,7 @@ func TestCustomActionPanelCheckRejections(t *testing.T) {
 		},
 		"reserved bulk_delete": {
 			withTable(func(t *Table) {
-				t.BulkAction(NewBulkAction[checkProduct, checkUser]("bulk_delete", "Xoá").CanRun(allowRecord[checkProduct]).Handle(noopBulk))
+				t.BulkAction(NewBulkAction[checkProduct, checkUser]("bulk_delete", "Xóa").CanRun(allowRecord[checkProduct]).Handle(noopBulk))
 			}),
 			"reserved action name",
 		},
@@ -232,7 +232,7 @@ func TestCustomActionPanelCheckRejections(t *testing.T) {
 		},
 		"min_reason out of range": {
 			withTable(func(t *Table) {
-				t.Action(NewAction[checkProduct, checkUser]("cancel", "Huỷ").ConfirmReason("Huỷ?", "", 0).CanRun(allowRecord[checkProduct]).Handle(noopRecord))
+				t.Action(NewAction[checkProduct, checkUser]("cancel", "Hủy").ConfirmReason("Hủy?", "", 0).CanRun(allowRecord[checkProduct]).Handle(noopRecord))
 			}),
 			"min_reason(0)",
 		},
@@ -269,7 +269,7 @@ func TestCustomActionPanelCheckRejections(t *testing.T) {
 		},
 		"duplicate dialog field": {
 			withTable(func(t *Table) {
-				t.Action(NewAction[checkProduct, checkUser]("cancel", "Huỷ").
+				t.Action(NewAction[checkProduct, checkUser]("cancel", "Hủy").
 					Field(NewInputText("reason", "Lý do 1")).
 					Field(NewInputText("reason", "Lý do 2")).
 					CanRun(allowRecord[checkProduct]).

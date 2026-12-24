@@ -133,6 +133,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 	if p.environmentLabel != "" && (strings.TrimSpace(p.environmentLabel) == "" || utf8.RuneCountInString(p.environmentLabel) > 40) {
 		return fail("EnvironmentLabel must be 1 to 40 characters.")
 	}
+	if p.emptyEntryText != "" && (strings.TrimSpace(p.emptyEntryText) == "" || utf8.RuneCountInString(p.emptyEntryText) > 40) {
+		return fail("EmptyEntryText must be 1 to 40 characters.")
+	}
 	if p.contextPickerSet {
 		if p.contextPicker == nil {
 			return fail("ContextPicker(..) requires non-nil NewContextPicker(label, endpoint).")
@@ -1296,6 +1299,9 @@ func checkColumnLimits(where string, cols []compiledColumn) error {
 		if c.hasLimit && (c.limit < 1 || c.limit > 500) {
 			return fmt.Errorf("`%s` table: column `%s` Limit(%d) must be between 1 and 500.", where, c.name, c.limit)
 		}
+		if c.hasLines && (c.lines < 2 || c.lines > 4) {
+			return fmt.Errorf("`%s` table: column `%s` Lines(%d) must be between 2 and 4.", where, c.name, c.lines)
+		}
 	}
 	return nil
 }
@@ -1598,6 +1604,9 @@ func checkColumnURLs(where string, cols []compiledColumn, modelType reflect.Type
 		if c.download && c.url == nil {
 			return fmt.Errorf("`%s` table: column `%s` sets Download() without URL(..); add .URL(..) or remove .Download().", where, c.name)
 		}
+		if c.external != linkSameSite && c.url == nil {
+			return fmt.Errorf("`%s` table: column `%s` sets ExternalURL() without URL(..); add .URL(..) or remove .ExternalURL().", where, c.name)
+		}
 		if c.url != nil && modelType != nil && c.url.modelType != modelType {
 			return fmt.Errorf("`%s` table: column `%s` URL(..) model type `%s` does not match table model `%s`.", where, c.name, c.url.modelType, modelType)
 		}
@@ -1609,6 +1618,9 @@ func checkEntryURLs(where string, entries []compiledEntry, modelType reflect.Typ
 	for _, e := range entries {
 		if e.download && e.url == nil {
 			return fmt.Errorf("`%s` infolist: entry `%s` sets Download() without URL(..); add .URL(..) or remove .Download().", where, e.name)
+		}
+		if e.external != linkSameSite && e.url == nil {
+			return fmt.Errorf("`%s` infolist: entry `%s` sets ExternalURL() without URL(..); add .URL(..) or remove .ExternalURL().", where, e.name)
 		}
 		if e.url != nil && modelType != nil && e.url.modelType != modelType {
 			return fmt.Errorf("`%s` infolist: entry `%s` URL(..) model type `%s` does not match resource model `%s`.", where, e.name, e.url.modelType, modelType)

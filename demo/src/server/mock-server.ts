@@ -1617,7 +1617,7 @@ export function createIndustryServer(
           !Array.isArray(body.hidden_columns) ||
           (body.density !== "default" && body.density !== "compact")
         ) {
-          return validationResponse({ column_order: ["Cấu hình tuỳ chỉnh bảng không hợp lệ."] });
+          return validationResponse({ column_order: ["Cấu hình tùy chỉnh bảng không hợp lệ."] });
         }
         const orderSet = new Set(body.column_order);
         const hiddenSet = new Set(body.hidden_columns);

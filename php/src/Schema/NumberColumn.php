@@ -6,6 +6,7 @@ namespace Tinoleaf\Schema;
 
 use JsonSerializable;
 use Tinoleaf\Schema\Attributes\ListOf;
+use Tinoleaf\Schema\Attributes\ValueKind;
 
 /** Formatted numeric table column with optional decimals and suffix ($defs/NumberColumn). */
 final readonly class NumberColumn implements Column, JsonSerializable
@@ -28,6 +29,9 @@ final readonly class NumberColumn implements Column, JsonSerializable
         public ?EditableCellSpec $editable = null,
         #[ListOf(SummaryKind::class)]
         public array $summaries = [],
+        /** Rows may carry a colored second line for this column (schema/v1 1.23). */
+        #[ValueKind('const_true')]
+        public bool $note = false,
     ) {
         $this->type = self::TYPE;
     }

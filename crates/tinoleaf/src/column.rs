@@ -21,8 +21,11 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 
 use crate::label::{default_label, relation_key};
-use crate::link_url::ErasedUrlResolver;
-use crate::schema::{self, Breakpoint, Choice, ColumnKind, EditableCellKind, EditableCellSpec, TextLink};
+use crate::link_url::{ErasedUrlResolver, LinkScope};
+use crate::row_extra::ErasedRecordFn;
+use crate::schema::{
+    self, Breakpoint, CellNote, Choice, ColumnKind, EditableCellKind, EditableCellSpec, Hue, Icon, RowTile, TextLink,
+};
 use crate::vn_rules::MaskMode;
 
 /// A `belongs_to` link used to show or choose a related record: the server reads `title` of the record
@@ -67,6 +70,12 @@ pub(crate) struct ColumnSpec {
     pub(crate) schema: schema::Column,
     /// Model column the value comes from (the foreign key for a relationship column).
     pub(crate) source: &'static str,
+    pub(crate) note: Option<ErasedRecordFn<CellNote>>,
+    pub(crate) tile: Option<ErasedRecordFn<RowTile>>,
+    /// The `belongs_to` link whose title is the second line (`TextColumn::description_related`).
+    pub(crate) description_relation: Option<Relation>,
+    /// Whether `source` may be NULL, by the type of the model field.
+    pub(crate) nullable: bool,
     pub(crate) relation: Option<Relation>,
     /// Optional per-record safe relative link URL resolver (`TextColumn::url`).
     pub(crate) url: Option<ErasedUrlResolver>,
@@ -76,6 +85,13 @@ pub(crate) struct ColumnSpec {
     pub(crate) editable_options: Option<Vec<Choice>>,
     /// Optional server-side PII masking rule (`TextColumn::mask*`).
     pub(crate) mask: Option<MaskMode>,
+}
+
+impl ColumnSpec {
+    /// The `belongs_to` links whose titles the cells show: the column's own and its second line's.
+    pub(crate) fn relations(&self) -> impl Iterator<Item = &Relation> {
+        self.relation.iter().chain(&self.description_relation)
+    }
 }
 
 /// A column of a table of model `M`, as [`Table::column`](crate::Table::column) takes it. Every column
@@ -95,25 +111,35 @@ impl<M> TableColumn<M> {
     }
 }
 
+/// Whether a model field of type `T` holds NULL. The column builders put no bound on `T`, so the name of the type is
+/// all there is to ask; `a_field_that_may_be_null_is_told_by_its_type` keeps this true.
+pub(crate) fn is_nullable<T>() -> bool {
+    std::any::type_name::<T>().starts_with("core::option::Option<")
+}
+
 /// Options every column builder has. A builder keeps one in `base` and gets the methods from
 /// `column_options!`.
 #[derive(Clone, Debug)]
 pub(crate) struct ColumnBase {
     pub(crate) column: &'static str,
+    pub(crate) nullable: bool,
     pub(crate) label: Option<String>,
     pub(crate) sortable: bool,
     pub(crate) searchable: bool,
     pub(crate) hide_below: Option<Breakpoint>,
+    pub(crate) note: Option<ErasedRecordFn<CellNote>>,
 }
 
 impl ColumnBase {
-    pub(crate) fn new(column: &'static str) -> Self {
+    pub(crate) fn new<M, T>(column: &Column<M, T>) -> Self {
         Self {
-            column,
+            column: column.name(),
+            nullable: is_nullable::<T>(),
             label: None,
             sortable: false,
             searchable: false,
             hide_below: None,
+            note: None,
         }
     }
 
@@ -126,9 +152,15 @@ impl ColumnBase {
                 sortable: self.sortable,
                 searchable: self.searchable,
                 hide_below: self.hide_below,
+                note: self.note.is_some(),
+                tile: false,
                 kind,
             },
             source: self.column,
+            note: self.note,
+            tile: None,
+            description_relation: None,
+            nullable: self.nullable,
             relation,
             url: None,
             editable: false,
@@ -138,9 +170,29 @@ impl ColumnBase {
     }
 }
 
-/// `label`, `sortable` and `hide_below` for a column builder with a `base: ColumnBase` field.
+/// `label`, `sortable`, `hide_below` and `note` for a column builder with a `base: ColumnBase` field.
 macro_rules! column_options {
     ($builder:ident) => {
+        impl<M: laravel::model::Model> $builder<M> {
+            /// A short text under each cell, computed for the record and today's date in the panel's time zone
+            /// (`schema/v1` 1.23): "3 days left" in [`Color::Warning`](crate::schema::Color::Warning). `None` or a
+            /// blank text shows nothing. CSV exports leave it out.
+            ///
+            /// ```ignore
+            /// DateColumn::make(Order::due_on).note(|order: &Order, today| {
+            ///     (order.due_on < today).then(|| CellNote::new("Quá hạn").color(Color::Danger))
+            /// })
+            /// ```
+            #[must_use]
+            pub fn note<F>(mut self, note: F) -> Self
+            where
+                F: Fn(&M, laravel::time::civil::Date) -> Option<$crate::schema::CellNote> + Send + Sync + 'static,
+            {
+                self.base.note = Some($crate::row_extra::ErasedRecordFn::new(note));
+                self
+            }
+        }
+
         impl<M> $builder<M> {
             /// Header label. Default: from the column name (`category_id` → `Category`).
             #[must_use]
@@ -172,14 +224,19 @@ pub(crate) use column_options;
 pub struct TextColumn<M> {
     base: ColumnBase,
     description: Option<&'static str>,
+    description_relation: Option<Relation>,
+    tile: Option<ErasedRecordFn<RowTile>>,
     mono: bool,
     copyable: bool,
     limit: Option<u16>,
+    lines: Option<u8>,
     relation: Option<Relation>,
     url: Option<ErasedUrlResolver>,
     download: bool,
+    external: Option<LinkScope>,
     editable: bool,
     mask: Option<MaskMode>,
+    month: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -188,16 +245,21 @@ column_options!(TextColumn);
 impl<M: Model> TextColumn<M> {
     pub fn make<T>(column: Column<M, T>) -> Self {
         Self {
-            base: ColumnBase::new(column.name()),
+            base: ColumnBase::new(&column),
             description: None,
+            description_relation: None,
+            tile: None,
             mono: false,
             copyable: false,
             limit: None,
+            lines: None,
             relation: None,
             url: None,
             download: false,
+            external: None,
             editable: false,
             mask: None,
+            month: false,
             model: PhantomData,
         }
     }
@@ -216,10 +278,40 @@ impl<M: Model> TextColumn<M> {
         self
     }
 
+    /// Shows the title of another `belongs_to` record of the row as a second line, such as the company under the
+    /// customer: `.description_related(Order::company_id, Company::name)`. Its titles load in one query for the page,
+    /// within what the user may see in that resource.
+    #[must_use]
+    pub fn description_related<K, R: Model, V: 'static>(mut self, key: Column<M, K>, title: Column<R, V>) -> Self {
+        self.description_relation = Some(Relation::for_column(key.name(), title));
+        self
+    }
+
+    /// An icon tile before each cell, computed for the record and today's date in the panel's time zone
+    /// (`schema/v1` 1.23). Only on the first column of the table.
+    #[must_use]
+    pub fn tile<F>(mut self, tile: F) -> Self
+    where
+        F: Fn(&M, laravel::time::civil::Date) -> Option<(Icon, Hue)> + Send + Sync + 'static,
+    {
+        self.tile = Some(ErasedRecordFn::new(move |record: &M, today| {
+            tile(record, today).map(|(icon, hue)| RowTile { icon, hue })
+        }));
+        self
+    }
+
     /// Monospaced, for codes.
     #[must_use]
     pub fn mono(mut self) -> Self {
         self.mono = true;
+        self
+    }
+
+    /// The column holds months as `2026-11`: cells show `11/2026` in the panel's language, while sorting,
+    /// [`MonthFilter`](crate::MonthFilter), and CSV exports keep the stored value (`schema/v1` 1.23).
+    #[must_use]
+    pub fn month(mut self) -> Self {
+        self.month = true;
         self
     }
 
@@ -235,6 +327,15 @@ impl<M: Model> TextColumn<M> {
     #[must_use]
     pub fn limit(mut self, chars: u16) -> Self {
         self.limit = Some(chars);
+        self
+    }
+
+    /// Wraps the text by words up to `lines` lines (`2..=4`), then an ellipsis; hovering, tapping, or focusing shows the
+    /// full text. For values that must be read in the table, such as the content of a bank transfer. Without it a column
+    /// keeps to one line; the cards of a phone show the whole text.
+    #[must_use]
+    pub fn lines(mut self, lines: u8) -> Self {
+        self.lines = Some(lines);
         self
     }
 
@@ -271,6 +372,25 @@ impl<M: Model> TextColumn<M> {
     #[must_use]
     pub fn download(mut self) -> Self {
         self.download = true;
+        self.external = None;
+        self
+    }
+
+    /// Lets `.url(..)` open another site: each cell becomes a link in a new tab, marked as leaving the panel. Only
+    /// complete `https://` addresses pass; anything else (`http://`, `javascript:`, an address with a user name or
+    /// password, a broken one) stays plain text and is logged once per column in a request. Replaces `.download()`.
+    #[must_use]
+    pub fn external_url(mut self) -> Self {
+        self.external = Some(LinkScope::External { http: false });
+        self.download = false;
+        self
+    }
+
+    /// The same as [`external_url`](Self::external_url), and plain `http://` addresses pass too.
+    #[must_use]
+    pub fn external_url_with_http(mut self) -> Self {
+        self.external = Some(LinkScope::External { http: true });
+        self.download = false;
         self
     }
 
@@ -312,11 +432,13 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             Some(relation) => relation_key(relation.foreign_key, relation.title),
             None => column.base.column.to_owned(),
         };
-        let link = match (column.url.is_some(), column.download) {
-            (_, true) => Some(TextLink::Download),
-            (true, false) => Some(TextLink::Page),
-            (false, false) => None,
+        let link = match (column.external, column.download, column.url.is_some()) {
+            (Some(_), _, _) => Some(TextLink::External),
+            (None, true, _) => Some(TextLink::Download),
+            (None, false, true) => Some(TextLink::Page),
+            (None, false, false) => None,
         };
+        let scope = column.external.unwrap_or_default();
         let editable = column.editable.then_some(EditableCellSpec {
             kind: EditableCellKind::Text,
             required: false,
@@ -327,18 +449,37 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             options: None,
         });
         let kind = ColumnKind::Text {
-            description: column.description.map(str::to_owned),
+            description: match &column.description_relation {
+                Some(relation) => Some(relation_key(relation.foreign_key, relation.title)),
+                None => column.description.map(str::to_owned),
+            },
             mono: column.mono,
             copyable: column.copyable,
             limit: column.limit,
+            lines: column.lines,
             link,
             editable,
             masked: column.mask.is_some(),
+            month: column.month,
         };
         let mut spec = column.base.spec(name, kind, column.relation);
-        spec.url = column.url;
+        spec.url = column.url.map(|url| url.with_scope(scope));
         spec.editable = column.editable;
         spec.mask = column.mask;
+        spec.schema.tile = column.tile.is_some();
+        spec.tile = column.tile;
+        spec.description_relation = column.description_relation;
         TableColumn::new(spec)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_nullable;
+
+    #[test]
+    fn a_field_that_may_be_null_is_told_by_its_type() {
+        assert!(is_nullable::<Option<String>>() && is_nullable::<Option<laravel::time::Timestamp>>());
+        assert!(!is_nullable::<String>() && !is_nullable::<i64>() && !is_nullable::<Vec<Option<i64>>>());
     }
 }

@@ -1,11 +1,17 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.4.1 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.4.2 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.4.1` (`v0.4.1` và `go/v0.4.1`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.4.2` (`v0.4.2` và `go/v0.4.2`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.4.2 {#da-phat-hanh-0-4-2}
+
+- **Trang bản ghi:** `Infolist::tile(..)`, `.badge(..)`, `.subtitle(..)` và `.facts([..])` đưa icon, trạng thái và các giá trị chính lên đầu trang; `Infolist::relation_tabs()` đổi quan hệ thành thẻ, và `RelationManager::app(..)` thêm component React của riêng bạn; `InfolistSection::related(..)` hiện một bản ghi khác. (`CHANGELOG.md`)
+- **Bảng:** `.note(..)` cho mọi cột, `TextColumn::description_related(..)`, `.tile(..)`, `.month()`, `.lines(n)` và `.external_url()`; `FilterField::contains_using(..)` trả lời bộ lọc nâng cao bằng điều kiện của riêng bạn. Ô trống xếp cuối trên mọi cơ sở dữ liệu. (`CHANGELOG.md`)
+- **Component React của ứng dụng:** `TabRowActions` đặt nút vào cuối hàng thẻ trang, và `useRouter().refresh()` tải lại dữ liệu của trang ngay tại chỗ. Schema `v1.23`. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.4.1 {#da-phat-hanh-0-4-1}
 
@@ -39,7 +45,7 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` �
 ## Đã phát hành ở 0.3.0 {#da-phat-hanh-0-3-0}
 
 - **Trang tuỳ biến, bộ chọn kỳ Tổng quan và sắp xếp/tìm theo cột quan hệ `belongs_to`:** `Panel::custom_page(CustomPage::make(..))` ghép trang độc lập từ khối widget, bảng tài nguyên thu hẹp (`PageTable`) và biểu mẫu tuỳ biến (`PageForm`); `Panel::dashboard_period(DashboardPeriod::standard() | new())` bổ sung mốc kỳ và khoảng tuỳ chọn kèm so sánh kỳ trước (`StatValue::previous_value`, `compare_previous`); `TextColumn::relationship` / `belongs_to` hỗ trợ `.sortable()` và tìm không dấu `.searchable()` theo đúng `query(user)` đích trên SQLite, PostgreSQL và MySQL. Schema `v1.14` (`CHANGELOG.md`).
-- **Lọc khoảng ngày, câu điều kiện nâng cao, tuỳ chỉnh bảng và sửa trực tiếp trong ô:** `DateRangeFilter` có mốc nhanh theo múi giờ panel, `Table::advanced_filters()` / `FilterField` ghép điều kiện `all`/`any` (`?rules=`), `Table::customizable()` đổi thứ tự/ẩn hiện cột và mật độ dòng (`Panel::table_preferences()` + `tinoleaf::table_preferences::create_table`), cùng `.editable()` sửa nhanh qua popover trên `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
+- **Lọc khoảng ngày, câu điều kiện nâng cao, tùy chỉnh bảng và sửa trực tiếp trong ô:** `DateRangeFilter` có mốc nhanh theo múi giờ panel, `Table::advanced_filters()` / `FilterField` ghép điều kiện `all`/`any` (`?rules=`), `Table::customizable()` đổi thứ tự/ẩn hiện cột và mật độ dòng (`Panel::table_preferences()` + `tinoleaf::table_preferences::create_table`), cùng `.editable()` sửa nhanh qua popover trên `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
 - **Dải lối tắt (tab có số đếm & góc nhìn đã lưu), quên mật khẩu và thanh tổng cột:** `Table::tab(TableTab::all|make)` kèm `_tab-counts` bất đồng bộ và `Panel::saved_views(SavedViews::make())` cá nhân/nhóm (`tinoleaf::saved_views::create_table`); `Panel::password_reset(PasswordReset::make())` với liên kết ký HMAC chống dò tài khoản; và `.sum()` / `.avg()` / `.min()` / `.max()` trên `MoneyColumn` / `NumberColumn` kèm thanh tổng tức thì theo dòng đang chọn (có nút chuyển qua lại tổng toàn bảng mà không bỏ tick). Renderer lên tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Đã phát hành ở 0.2.13 {#da-phat-hanh-0-2-13}

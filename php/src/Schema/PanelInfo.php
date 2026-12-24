@@ -31,5 +31,7 @@ final readonly class PanelInfo implements JsonSerializable
         /** The panel is in `locale` only, without a language switch (schema/v1 1.22). */
         #[ValueKind('const_true')]
         public bool $single_locale = false,
+        /** Text of entries without a value on record pages (schema/v1 1.23); null draws a dash. */
+        public ?string $empty_entry_text = null,
     ) {}
 }

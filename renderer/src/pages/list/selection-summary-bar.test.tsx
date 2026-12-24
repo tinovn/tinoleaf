@@ -266,12 +266,12 @@ describe("SelectionSummaryBar", () => {
 
     const bar = screen.getByTestId("selection-summary-bar");
     expect(bar.getAttribute("data-summary-mode")).toBe("selected");
-    expect(screen.getByRole("button", { name: "Xoá đã chọn" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Xóa đã chọn" })).toBeTruthy();
 
     await user.click(within(bar).getByRole("button", { name: "Xem tổng toàn bảng" }));
     expect(bar.getAttribute("data-summary-mode")).toBe("all");
     expect((rowCheckboxes[1] as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByRole("button", { name: "Xoá đã chọn" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Xóa đã chọn" })).toBeTruthy();
     expect(within(bar).getByRole("button", { name: "Xem tổng đã chọn" })).toBeTruthy();
   });
 

@@ -1,4 +1,4 @@
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Viền focus chỉ cho bàn phím (2.7.0). Bấm chuột vào nút thì nút giữ focus nhưng không có viền (:focus-visible không
 // khớp). Chromium lại bật :focus-visible cho phần tử đang có focus khi người dùng nhấn MỘT PHÍM BẤT KỲ không kèm Cmd/
 // Ctrl/Alt: Shift (chụp màn hình bằng Shift+Cmd+4, cuộn ngang bằng Shift + lăn chuột), PageDown, mũi tên để cuộn trang.

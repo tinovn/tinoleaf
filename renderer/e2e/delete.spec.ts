@@ -67,11 +67,11 @@ test("delete products into the trash, restore one and delete the others permanen
 
   const first = PRODUCTS[0]!;
   await page.getByRole("button", { name: `Thao tác cho ${first.name}` }).click();
-  await page.getByRole("menuitem", { name: "Xoá" }).click();
-  const singleDialog = page.getByRole("dialog", { name: "Xoá sản phẩm?" });
+  await page.getByRole("menuitem", { name: "Xóa" }).click();
+  const singleDialog = page.getByRole("dialog", { name: "Xóa sản phẩm?" });
   await expect(singleDialog).toBeVisible();
   await expect(singleDialog).toContainText(first.name);
-  await singleDialog.getByRole("button", { name: "Huỷ" }).click();
+  await singleDialog.getByRole("button", { name: "Hủy" }).click();
   await expect(singleDialog).toBeHidden();
   expect(deleteCalls, "cancelling delete sends no DELETE request").toBe(0);
   await expect(table.getByRole("cell", { name: first.name, exact: true })).toBeVisible();
@@ -79,7 +79,7 @@ test("delete products into the trash, restore one and delete the others permanen
 
   // Confirm row-menu delete: first product disappears, the other two stay.
   await page.getByRole("button", { name: `Thao tác cho ${first.name}` }).click();
-  await page.getByRole("menuitem", { name: "Xoá" }).click();
+  await page.getByRole("menuitem", { name: "Xóa" }).click();
   await expect(singleDialog).toBeVisible();
   const deletedOne = page.waitForResponse(
     (res) =>
@@ -99,8 +99,8 @@ test("delete products into the trash, restore one and delete the others permanen
   await table.getByRole("row", { name: new RegExp(third.name) }).getByRole("checkbox", { name: "Chọn hàng" }).check();
   await expect(page.getByText("2 đã chọn")).toBeVisible();
 
-  await page.getByRole("button", { name: "Xoá đã chọn" }).click();
-  const bulkDialog = page.getByRole("dialog", { name: "Xoá 2 sản phẩm?" });
+  await page.getByRole("button", { name: "Xóa đã chọn" }).click();
+  const bulkDialog = page.getByRole("dialog", { name: "Xóa 2 sản phẩm?" });
   await expect(bulkDialog).toBeVisible();
 
   const bulkDeleted = page.waitForResponse(
@@ -119,7 +119,7 @@ test("delete products into the trash, restore one and delete the others permanen
   await page.goto("/admin/products?q=E2E-DEL&trashed=only");
   await expect(table).not.toHaveAttribute("aria-busy", "true");
   await expect(table.locator("tbody tr")).toHaveCount(3);
-  await expect(table.getByText("Đã xoá", { exact: true })).toHaveCount(3);
+  await expect(table.getByText("Đã xóa", { exact: true })).toHaveCount(3);
   await page.getByRole("button", { name: `Thao tác cho ${first.name}` }).click();
   await expect(page.getByRole("menuitem", { name: "Sửa" })).toHaveCount(0);
   const restored = page.waitForResponse(
@@ -132,10 +132,10 @@ test("delete products into the trash, restore one and delete the others permanen
 
   // Delete the second permanently: the button stays off until its name is typed.
   await page.getByRole("button", { name: `Thao tác cho ${second.name}` }).click();
-  await page.getByRole("menuitem", { name: "Xoá vĩnh viễn" }).click();
-  const forceDialog = page.getByRole("dialog", { name: "Xoá vĩnh viễn sản phẩm?" });
+  await page.getByRole("menuitem", { name: "Xóa vĩnh viễn" }).click();
+  const forceDialog = page.getByRole("dialog", { name: "Xóa vĩnh viễn sản phẩm?" });
   await expect(forceDialog).toBeVisible();
-  const forceButton = forceDialog.getByRole("button", { name: "Xoá vĩnh viễn" });
+  const forceButton = forceDialog.getByRole("button", { name: "Xóa vĩnh viễn" });
   await expect(forceButton).toBeDisabled();
   await forceDialog.getByRole("textbox", { name: `Gõ "${second.name}" để xác nhận` }).fill(second.name);
   const forced = page.waitForResponse(
@@ -144,20 +144,20 @@ test("delete products into the trash, restore one and delete the others permanen
   );
   await forceButton.click();
   expect((await forced).status()).toBe(200);
-  await expect(page.getByRole("status").filter({ hasText: "Đã xoá vĩnh viễn 1 bản ghi" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Đã xóa vĩnh viễn 1 bản ghi" })).toBeVisible();
   await expect(table.locator("tbody tr")).toHaveCount(1);
 
   // Bulk-delete the last one permanently.
   await table.getByRole("row", { name: new RegExp(third.name) }).getByRole("checkbox", { name: "Chọn hàng" }).check();
-  await page.getByRole("button", { name: "Xoá vĩnh viễn đã chọn" }).click();
-  const bulkForceDialog = page.getByRole("dialog", { name: "Xoá vĩnh viễn 1 sản phẩm?" });
+  await page.getByRole("button", { name: "Xóa vĩnh viễn đã chọn" }).click();
+  const bulkForceDialog = page.getByRole("dialog", { name: "Xóa vĩnh viễn 1 sản phẩm?" });
   await expect(bulkForceDialog).toBeVisible();
   const bulkForced = page.waitForResponse(
     (res) =>
       res.request().method() === "POST" &&
       new URL(res.url()).pathname === "/admin/_action/products/bulk_force_delete",
   );
-  await bulkForceDialog.getByRole("button", { name: "Xoá vĩnh viễn" }).click();
+  await bulkForceDialog.getByRole("button", { name: "Xóa vĩnh viễn" }).click();
   expect((await bulkForced).status()).toBe(200);
   await expect(table.getByText("Không có kết quả")).toBeVisible();
 

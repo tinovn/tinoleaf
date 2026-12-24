@@ -294,7 +294,11 @@ final class RecordWriter
                 return self::errorResponse(404, 'Not Found');
             }
 
-            if (! $resourceClass::canUpdate($user, $record) || ! ResourceInspector::hasDeclaredForm($resourceClass)) {
+            if (
+                ! $resourceClass::canUpdate($user, $record)
+                || ! ResourceInspector::hasDeclaredForm($resourceClass)
+                || RecordScope::isTrashed($resourceClass, $record)
+            ) {
                 return self::errorResponse(403, 'This action is unauthorized.');
             }
 

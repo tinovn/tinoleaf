@@ -154,7 +154,7 @@ final class GlobalSearchTest extends TestCase
         $tooLong = str_repeat('a', 101);
         $refused = $this->actingAs($admin)->getJson('/admin/_search?q='.$tooLong)->assertStatus(422);
         JsonSchema::assert('ValidationError', (string) $refused->getContent());
-        $this->assertSame('Từ khoá tìm kiếm dài tối đa 100 ký tự.', $refused->json('errors.q.0'));
+        $this->assertSame('Từ khóa tìm kiếm dài tối đa 100 ký tự.', $refused->json('errors.q.0'));
 
         // Exactly 100 multibyte Unicode characters is accepted.
         $exactUnicode = str_repeat('á', 100);

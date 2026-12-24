@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::action::CustomAction;
-use super::common::{Choice, is_false};
+use super::common::{Choice, Color, Hue, Icon, is_false};
 
 /// What the current user may do with one record.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +26,40 @@ pub struct RowCan {
     pub editable_columns: Vec<String>,
 }
 
+/// Short text under a cell, computed for the record (`schema/v1` 1.23): "3 days left".
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CellNote {
+    pub text: String,
+    /// `None` = the muted color of a second line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+}
+
+impl CellNote {
+    pub fn new(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            color: None,
+        }
+    }
+
+    /// For a deadline that is near ([`Color::Warning`]) or past ([`Color::Danger`]).
+    #[must_use]
+    pub fn color(mut self, color: Color) -> Self {
+        self.color = Some(color);
+        self
+    }
+}
+
+/// Icon tile before the first cell of a row (`schema/v1` 1.23).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RowTile {
+    pub icon: Icon,
+    pub hue: Hue,
+}
+
 /// One record of a list: `_key`, `_can`, optional `media` URLs, optional `_urls` links, optional `_action_urls` for row link actions, and the declared columns only.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Row {
@@ -42,6 +76,15 @@ pub struct Row {
     /// Same-origin relative URLs for row link actions the current user may follow (action slug → safe relative URL).
     #[serde(rename = "_action_urls", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub action_urls: BTreeMap<String, String>,
+    /// Colored second lines (column name → note), for the columns with `note` (`schema/v1` 1.23).
+    #[serde(rename = "_notes", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub notes: BTreeMap<String, CellNote>,
+    /// The record's name, when its first cell does not say it (`schema/v1` 1.23).
+    #[serde(rename = "_title", default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Icon tile of the column with `tile` (`schema/v1` 1.23).
+    #[serde(rename = "_tile", default, skip_serializing_if = "Option::is_none")]
+    pub tile: Option<RowTile>,
     /// Opaque record version token emitted when optimistic concurrency checking is enabled (`schema/v1` 1.19).
     #[serde(rename = "_version", default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
@@ -127,6 +170,44 @@ pub struct InfolistRecord {
     /// Props of the `app` entries for this record and user, by entry name (`schema/v1` 1.21); omitted when empty.
     #[serde(rename = "_props", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub props: BTreeMap<String, Map<String, Value>>,
+    /// Props of `Page.app_sections` for this record and user, by section name (`schema/v1` 1.23); a section without
+    /// props here is not drawn. Omitted when empty.
+    #[serde(rename = "_app_sections", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub app_sections: BTreeMap<String, Map<String, Value>>,
+    /// Icon tile before the title (`schema/v1` 1.23).
+    #[serde(rename = "_tile", default, skip_serializing_if = "Option::is_none")]
+    pub tile: Option<RowTile>,
+    /// Line under the title (`schema/v1` 1.23).
+    #[serde(rename = "_subtitle", default, skip_serializing_if = "Option::is_none")]
+    pub subtitle: Option<String>,
+    /// Colored notes of `Infolist.facts`, by entry name (`schema/v1` 1.23); omitted when empty.
+    #[serde(rename = "_notes", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub notes: BTreeMap<String, CellNote>,
+    /// Colors of entry values, by entry name (`schema/v1` 1.23); omitted when empty.
+    #[serde(rename = "_colors", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub colors: BTreeMap<String, Color>,
+    /// What sections with a name show besides their entries (`schema/v1` 1.23). A section whose record does not exist or
+    /// may not be viewed is absent, and so are its entries in `data`.
+    #[serde(rename = "_sections", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sections: BTreeMap<String, SectionHead>,
+}
+
+/// What a section of an infolist shows besides its entries (`schema/v1` 1.23).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SectionHead {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead: Option<SectionLead>,
+    /// Address of `InfolistSection.link`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// The record a section is about: drawn with its initials (`schema/v1` 1.23).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SectionLead {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub: Option<String>,
 }
 
 /// Response of `POST` (201) and `PATCH` (200) on `_records`.

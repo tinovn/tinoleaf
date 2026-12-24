@@ -1,29 +1,45 @@
 // What a page shows for an ApiError. Server messages are never shown (http-contract.md §6): renderer text only.
-import { EmptyState, ErrorState } from "../tino-ui";
+import { Button, EmptyState, ErrorState } from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { retryAfterText, useText } from "../i18n";
 import { SCHEMA_VERSION } from "../schema";
 
-export function NotFoundState() {
-  const t = useText();
-  return <EmptyState icon="help" title={t.notFoundTitle} text={t.notFoundText} />;
+interface PageStateProps {
+  /** Address of the panel's home page, when the whole page is refused; a part of a page has no such link. */
+  home?: string;
 }
 
-export function ForbiddenState() {
+function HomeLink({ home }: { home: string }) {
   const t = useText();
-  return <EmptyState icon="lock" title={t.forbiddenTitle} text={t.forbiddenText} />;
+  return (
+    <Button kind="secondary" href={home}>
+      {t.goHome}
+    </Button>
+  );
 }
 
-export function ApiErrorView({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function NotFoundState({ home }: PageStateProps) {
+  const t = useText();
+  const action = home === undefined ? undefined : <HomeLink home={home} />;
+  return <EmptyState icon="help" title={t.notFoundTitle} text={t.notFoundText} action={action} />;
+}
+
+export function ForbiddenState({ home }: PageStateProps) {
+  const t = useText();
+  const action = home === undefined ? undefined : <HomeLink home={home} />;
+  return <EmptyState icon="lock" title={t.forbiddenTitle} text={t.forbiddenText} action={action} />;
+}
+
+export function ApiErrorView({ error, onRetry, home }: PageStateProps & { error: unknown; onRetry?: () => void }) {
   const t = useText();
   if (!isApiError(error)) {
     return <ErrorState title={t.serverErrorTitle} detail={t.badResponseText} onRetry={onRetry} />;
   }
   switch (error.kind) {
     case "not-found":
-      return <NotFoundState />;
+      return <NotFoundState home={home} />;
     case "forbidden":
-      return <ForbiddenState />;
+      return <ForbiddenState home={home} />;
     // Leaving the page (login) or reloading it: nothing useful to draw meanwhile.
     case "unauthenticated":
     case "user-changed":

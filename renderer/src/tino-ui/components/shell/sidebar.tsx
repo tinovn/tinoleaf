@@ -1,4 +1,4 @@
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Thanh bên 264 (thu gọn 84 từ 1025 px: icon trên, chữ 10.5 dưới; ≤1024 px là ngăn kéo).
 // Không chứa logo hay tên tool cố định: app truyền `brand` (cấu hình 4 tool ở brand/products.ts).
 // Không hiện thanh cuộn: menu dài thì có nút "Xem thêm / Lên đầu" ở đáy.
@@ -125,7 +125,9 @@ export function Sidebar({ brand, groups, current, footer, env }: SidebarProps) {
 
   // Mở trang hoặc đổi trang: cuộn danh sách để mục đang chọn nằm trong vùng nhìn (2.8.0; menu dài ở 1440×900
   // để mục cuối khuất dưới nút "Xem thêm"). Chỉ cuộn danh sách, không cuộn trang. Chạy lại khi nút "Xem thêm"
-  // hiện ra (danh sách ngắn đi 44 px).
+  // hiện ra (danh sách ngắn đi 44 px), nhưng không khi nút chỉ đổi chiều: nút đổi chiều đúng lúc người dùng cuộn tới
+  // cuối, chạy lại lúc đó là kéo danh sách giật ngược về mục đang chọn.
+  const hasMore = more !== null;
   useEffect(() => {
     const n = nav.current;
     const cur = n?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -134,7 +136,7 @@ export function Sidebar({ brand, groups, current, footer, env }: SidebarProps) {
     const item = cur.getBoundingClientRect();
     if (item.top < box.top) n.scrollTop += item.top - box.top - 8;
     else if (item.bottom > box.bottom) n.scrollTop += item.bottom - box.bottom + 8;
-  }, [current, more]);
+  }, [current, hasMore]);
 
   return (
     <>

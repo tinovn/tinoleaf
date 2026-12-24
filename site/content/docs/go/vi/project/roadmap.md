@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.4.1 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.4.2 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.4.1` (đồng bộ với Rust `v0.4.1` và PHP `v0.4.1`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.4.2` (đồng bộ với Rust `v0.4.2` và PHP `v0.4.2`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở go/v0.4.2 {#da-phat-hanh-0-4-2}
+
+- **Bảng và trang bản ghi:** `TextColumn.Lines(..)` cho cột cần đọc xuống 2 đến 4 dòng, `TextColumn.ExternalURL()` mở liên kết sang trang khác, và `Panel.EmptyEntryText(..)` đặt chữ cho mục trống. Ô trống xếp cuối trên mọi cơ sở dữ liệu, và bản ghi trong thùng rác không sửa được nữa. Schema `v1.23`; các phần còn lại của `0.4.2` ở bản Rust. (`CHANGELOG.md`)
 
 ## Đã phát hành ở go/v0.4.1 {#da-phat-hanh-0-4-1}
 
@@ -34,7 +38,7 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.
 ## Đã phát hành ở go/v0.3.0 {#da-phat-hanh-0-3-0}
 
 - **Trang tuỳ biến, bộ chọn kỳ Tổng quan và sắp xếp/tìm theo cột quan hệ `belongs_to`:** `Panel.CustomPage(NewCustomPage[U](..))` ghép trang độc lập từ khối widget, bảng tài nguyên thu hẹp (`NewPageTable`) và biểu mẫu tuỳ biến (`NewPageForm`); `Panel.DashboardPeriod(StandardDashboardPeriod() | NewDashboardPeriod())` bổ sung mốc kỳ và khoảng tuỳ chọn kèm so sánh kỳ trước (`PeriodFromContext`, `StatValue.PreviousValue`, `ComparePrevious`); `TextColumn.Relationship` / `BelongsTo` hỗ trợ `.Sortable()` và tìm không dấu `.Searchable()` theo đúng `Query` đích trên SQLite, PostgreSQL và MySQL. Schema `v1.14` (`CHANGELOG.md`).
-- **Lọc khoảng ngày, câu điều kiện nâng cao, tuỳ chỉnh bảng và sửa trực tiếp trong ô:** `NewDateRangeFilter` có mốc nhanh theo múi giờ panel, `Table.AdvancedFilters()` / `New*FilterField` ghép điều kiện `all`/`any` (`?rules=`), `Table.Customizable()` đổi thứ tự/ẩn hiện cột và mật độ dòng (`Panel.TablePreferences()` + `CreateTablePreferencesTable`), cùng `.Editable()` sửa nhanh qua popover trên `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
+- **Lọc khoảng ngày, câu điều kiện nâng cao, tùy chỉnh bảng và sửa trực tiếp trong ô:** `NewDateRangeFilter` có mốc nhanh theo múi giờ panel, `Table.AdvancedFilters()` / `New*FilterField` ghép điều kiện `all`/`any` (`?rules=`), `Table.Customizable()` đổi thứ tự/ẩn hiện cột và mật độ dòng (`Panel.TablePreferences()` + `CreateTablePreferencesTable`), cùng `.Editable()` sửa nhanh qua popover trên `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
 - **Dải lối tắt (tab có số đếm & góc nhìn đã lưu), quên mật khẩu và thanh tổng cột:** `Table.Tab(NewAllTableTab|NewTableTab)` kèm `_tab-counts` bất đồng bộ và `Panel.SavedViews(NewSavedViews())` cá nhân/nhóm (`CreateSavedViewsTable`); `Panel.PasswordReset(NewPasswordReset())` với liên kết ký HMAC chống dò tài khoản; và `.Sum()` / `.Avg()` / `.Min()` / `.Max()` trên `MoneyColumn` / `NumberColumn` kèm thanh tổng tức thì theo dòng đang chọn (có nút chuyển qua lại tổng toàn bảng mà không bỏ tick). Renderer lên tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Đã phát hành ở go/v0.2.13 {#da-phat-hanh-0-2-13}

@@ -1,15 +1,15 @@
-renderer 0.4.1
+renderer 0.4.2
 schema 1
-tino-ui 2.23.0
-source 200edcf8
-chunks/account-views-DBXf4ZTq.js 15049 bytes, gzip 4462
-chunks/app-Dl7u1kuG.js 819080 bytes, gzip 235737
-chunks/chart-widget-Zi12tVtO.js 27624 bytes, gzip 9168
-chunks/datetime-popover-panels-Qsnppy1i.js 88051 bytes, gzip 25203
-chunks/form-extras-BztJxSOI.js 26439 bytes, gzip 8135
+tino-ui 2.24.2
+source 05634e44bd4329a41365bb9229fc540e422bc34e
+chunks/account-views-DsDEU0C1.js 15049 bytes, gzip 4464
+chunks/app-DY3WsIyg.js 846251 bytes, gzip 244132
+chunks/chart-widget-B5o5wl4J.js 27622 bytes, gzip 9165
+chunks/datetime-popover-panels-Bsomq91a.js 88052 bytes, gzip 25213
+chunks/form-extras-CUx47KnP.js 26436 bytes, gzip 8130
 chunks/leaf-scene-engine-DvZdjrbo.js 590230 bytes, gzip 146919
-chunks/list-overlays-Yh_EAdfH.js 23438 bytes, gzip 7721
-chunks/locale-en-BiKzmK-5.js 28897 bytes, gzip 9314
+chunks/list-overlays-AeXCrAkw.js 23457 bytes, gzip 7734
+chunks/locale-en-BfOWQz-L.js 29132 bytes, gzip 9414
 chunks/rolldown-runtime-XKyaHtl9.js 726 bytes, gzip 429
 chunks/vi-lunar-Dc-KT5rM.js 4990 bytes, gzip 2475
 fonts/ibm-plex-sans-latin-latin-ext-vietnamese.woff2 58904 bytes, gzip 57153
@@ -17,5 +17,5 @@ fonts/inter-latin-latin-ext-vietnamese.woff2 115848 bytes, gzip 115826
 fonts/jetbrains-mono-latin-latin-ext-vietnamese.woff2 35812 bytes, gzip 35845
 fonts/nunito-latin-latin-ext-vietnamese.woff2 45128 bytes, gzip 44947
 fonts/source-sans-3-latin-latin-ext-vietnamese.woff2 107176 bytes, gzip 107208
-tinoleaf.css 117637 bytes, gzip 20530
+tinoleaf.css 121358 bytes, gzip 21156
 tinoleaf.js 33 bytes, gzip 53

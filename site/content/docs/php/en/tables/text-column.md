@@ -113,6 +113,14 @@ Truncates the rendered cell text to `$chars` characters (`1..500`, enforced at b
 
 {{php-snippet:order-note-limit}}
 
+### `lines` {#lines}
+
+For a column that must be read in full, such as the content of a bank transfer: from the `md` breakpoint up, the text wraps by words onto at most that many lines (`2` to `4`), then ends in "…" with the full text on hover, tap, or focus. Without it a text column keeps to one line. On phones, row cards always show the whole text. `Panel::check()` refuses `->lines($n)` outside this range.
+
+```php check="TextColumn,make,label,lines"
+TextColumn::make('content')->label('Content')->lines(2)
+```
+
 ### `url` and `download` {#url-download}
 
 Links each cell to a per-record relative path via `->url(fn (Model $record): ?string)` (return `''` or `null` to omit the link for that row), applied across `_rows`, `RelationManager` tables, and `TableWidget`. Chain `->download()` to emit `link: "download"` (rendered as `<a href download>` with a download icon). The renderer draws a native `<a href>` that bypasses the SPA router so `_files/...` and download endpoints work directly.
@@ -122,6 +130,21 @@ Links each cell to a per-record relative path via `->url(fn (Model $record): ?st
 - **URL rule:** must start with `/`, second character must not be `/` (blocks `//evil`), no `\`, no whitespace or control characters, and at most `2048` characters. Unsafe URLs are stripped from `_urls` by the server (logging at most one `warn` per column per request) and re-checked by the renderer.
 - **Boot checks:** calling `->download()` without `->url(..)` stops startup in `Panel::check()`.
 - **CSV export:** continues to export plain cell text only, never URLs.
+
+### `externalUrl` {#external-url}
+
+With `->url(..)`, opens a page of another site: the value becomes a link in a new tab (`rel="noopener noreferrer"`), with a small icon and words for screen readers that say it leaves the panel. A long address is cut with an ellipsis and shown in full on hover.
+
+```php check="TextColumn,label,url,externalUrl"
+TextColumn::make('link')
+    ->label('Article')
+    ->url(fn (Post $post): string => $post->link)
+    ->externalUrl();
+```
+
+- Only complete `https://` addresses pass. `->externalUrlWithHttp()` also accepts `http://`.
+- `javascript:`, `data:`, a path of the app, a broken address, or one with a user name or password stays plain text. The server logs the column and the rule once per request, without the address, which may hold a password. The browser checks again.
+- `->externalUrl()` replaces `->download()`, and stops startup when there is no `->url(..)`. CSV exports keep the text of the cell in full.
 
 ### `editable` {#editable}
 

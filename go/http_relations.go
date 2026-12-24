@@ -383,7 +383,7 @@ func (c *compiledResource[M, U]) updateChild(r *web.Request, p *Panel[U], user *
 	if err != nil {
 		return web.Fail(err)
 	}
-	if ok, err := allowed(r, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil {
+	if ok, err := allowed(r, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil || c.trashed(record) {
 		return web.Fail(forbiddenOr(err))
 	}
 	prep, err := prepareWrite(r, p.locale, rel.form.fields, record)

@@ -78,7 +78,7 @@ final class AdminV18Test extends TestCase
                 ['code' => 'g_2', 'name' => 'Màu kem phủ', 'display' => 'swatch', 'swatch_note' => 'Màu thực phẩm tự nhiên'],
             ],
         ])->assertStatus(422);
-        $this->assertStringContainsString('Không xoá được «Kích cỡ» vì đã khoá.', (string) $delLocked->getContent());
+        $this->assertStringContainsString('Không xóa được «Kích cỡ» vì đã khóa.', (string) $delLocked->getContent());
 
         // Adding a new value to g_1 and a new group stamps g_4 and global v_7 / v_8.
         $this->actingAs($boss)->patchJson("/admin/_records/products/{$cakeKey}", [

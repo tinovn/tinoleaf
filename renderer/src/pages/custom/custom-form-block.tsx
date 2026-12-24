@@ -535,6 +535,7 @@ function CustomFormBlockInner({
                 value={resolvedTab}
                 onChange={setActiveTab}
                 tabs={tabItems}
+                surface="panel"
               />
             )}
             {hasTabs ? (

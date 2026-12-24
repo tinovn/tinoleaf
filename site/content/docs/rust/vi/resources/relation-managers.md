@@ -67,7 +67,7 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 | Tuỳ chọn | Mặc định | Công dụng |
 | --- | --- | --- |
 | `.title(..)` | `ChildResource::plural_label()` | Tiêu đề hiển thị trên thẻ `Card` hoặc nhãn tab |
-| `.icon(..)` | `ChildResource::ICON` | Biểu tượng hai lớp đặt cạnh tiêu đề |
+| `.icon(..)` | `ChildResource::ICON` | Biểu tượng hai lớp ở khối khi chưa có dòng nào |
 | `.table(\|t\| ..)` | `ChildResource::table(..)` | Tuỳ biến cột, bộ lọc, thao tác dòng, `.reorderable(..)` / `.before_reorder(..)` và sắp xếp mặc định |
 | `.form(\|f\| ..)` | Không có (`None`) | Biểu mẫu hộp thoại tạo/sửa nhanh cho `has_many` (hỗ trợ `Repeater`, `visible_when` và `disabled_when`) |
 | `.allow_on_view()` | `false` (chỉ đọc) | Cho phép giữ các nút ghi (`create`, `attach`, `detach`) trên trang Xem chi tiết |
@@ -83,6 +83,53 @@ Gọi `.hidden_on_edit()` trên builder `has_many` hoặc `belongs_to_many` khi 
 - Trên trang sửa (`GET {path}/_schema?page={resource}/{key}/edit`), các quan hệ có `.hidden_on_edit()` bị loại khỏi `Page.relations` (và bỏ luôn khoá `relations` khi không còn quan hệ nào).
 - Trên trang xem (`GET {path}/_schema?page={resource}/{key}`), quan hệ hiển thị bình thường; mọi endpoint `_relations/**` giữ nguyên.
 - `Panel::check` dừng ứng dụng lúc khởi động nếu resource cha không khai báo `infolist` (vì khi đó quan hệ sẽ không xuất hiện ở đâu).
+
+## Danh sách gọn, thẻ và bản ghi cùng nhóm {#o-trang-xem}
+
+Ở trang xem, bảng con có thể nằm cùng các thẻ của bản ghi (chỉ bản Rust, từ `0.4.2`):
+
+```rust check="RelationManager,siblings,has_many,title,compact_aside,compact"
+fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
+    vec![
+        RelationManager::siblings::<OrderResource>("same-customer", Order::customer_id, Order::customer_id)
+            .title("Đơn khác của khách")
+            .compact_aside()
+            .into(),
+        RelationManager::has_many::<PaymentResource>("payments", Payment::order_id).compact().into(),
+        RelationManager::has_many::<ItemResource>("items", Item::order_id).into(),
+        RelationManager::has_many::<EventResource>("events", Event::order_id).into(),
+    ]
+}
+```
+
+- **`.compact()`** vẽ danh sách gọn dưới cột chính, **`.compact_aside()`** vẽ ở cột phụ hẹp: ô icon, tên, dòng hai gồm các cột còn lại, cột nhãn ở cuối, và số đếm cạnh tiêu đề. Hiện 10 bản ghi đầu, bấm để xem thêm. Danh sách chỉ xem nên không dùng chung với `.allow_on_view()`; trang sửa vẫn vẽ bảng.
+- **`Infolist::relation_tabs()`** biến từ hai bảng con trở lên thành thẻ của trang. Thẻ đầu, "Tổng quan", giữ dải dữ kiện, các khối của bản ghi và các danh sách gọn. Chỉ một bảng có `.preview(..)` hoặc một [component của ứng dụng](#component-rieng) cũng đủ để có hàng thẻ. Không khai thì các bảng nằm dưới bản ghi như cũ.
+- **Số trên thẻ** có ngay sau khi trang hiện: một lượt gọi đếm mọi bảng con, theo `query(user)` của từng resource và bộ lọc mặc định của bảng. Bảng con mà người dùng không được xem thì không có thẻ lẫn số.
+- **`.preview(3)`** giữ bảng con là thẻ, đồng thời đưa 3 dòng đầu (1 tới 10) vào cột chính của thẻ "Tổng quan", kèm tổng số và nút "Xem tất cả" mở thẻ. Hai nơi dùng chung một lượt tải. Cần `relation_tabs()` và không đi cùng `.compact()`; `Panel::check` báo khi khai sai.
+- **`RelationManager::siblings::<ChildResource>(name, parent_column, child_column)`** liệt kê các bản ghi có `child_column` bằng giá trị `parent_column` của bản ghi đang mở; đó là cột bất kỳ của bản ghi cha, không chỉ khoá chính. Bản ghi đang mở bị bỏ ra, cột trống thì không có bản ghi cùng nhóm, và danh sách chỉ xem: thao tác sửa, xoá bị bỏ, gọi ghi thì nhận `404`. `ChildResource::can_view_any` và `query(user)` vẫn áp như thường.
+
+### Thẻ vẽ bằng component React của ứng dụng {#component-rieng}
+
+`RelationManager::app` đặt một component React của ứng dụng vào giữa các bảng con, theo đúng thứ tự trong `relations()`:
+
+```rust check="RelationManager,app,title,icon,visible"
+fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
+    vec![
+        RelationManager::has_many::<ItemResource>("items", Item::order_id).into(),
+        RelationManager::app("history", "orders.history", |order: &Order, _user: &User| json!({ "order": order.id }))
+            .title("Lịch sử")
+            .icon(Icon::Clock)
+            .visible(|_order, user| user.can_see_history())
+            .into(),
+    ]
+}
+```
+
+- Có `Infolist::relation_tabs()` thì nó là một thẻ; không có thì nó là một khối có tiêu đề nằm dưới bản ghi. Trang sửa không vẽ.
+- Tên component và props theo luật của [`AppEntry`](/vi/docs/rust/0.x/infolists#app-entry). Hàm chỉ chạy với bản ghi người dùng được xem.
+- **`.visible(|record, user| ..)`** quyết định ai thấy. Người khác không có thẻ và không nhận props.
+- Mã của component chỉ tải khi mở thẻ lần đầu. Sau đó component vẫn còn khi chuyển sang thẻ khác, nên chữ đang gõ không mất.
+- Trong thẻ, component chiếm cả bề rộng và tự vẽ khối của mình. Muốn có số trên thẻ thì gọi `setCount` nhận từ props, ví dụ `setCount?.(items.length)`.
 
 ## Kéo thả sắp xếp bản ghi con `has_many` {#sap-xep}
 

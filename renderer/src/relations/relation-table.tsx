@@ -1,6 +1,6 @@
 // Embedded server-mode DataTable for one RelationManager inside a Card.
 // Matches DS patterns `chi-tiet/index.tsx` + `danh-sach/index.tsx`:
-// - Card header with title, icon, and right action button ("Tạo <con>" for has_many, "Thêm <con>" for belongs_to_many)
+// - Card header with title and right action button ("Tạo <con>" for has_many, "Thêm <con>" for belongs_to_many)
 // - Local IME-safe search, pagination 10/25/50, 4 states (loading, empty, error, data)
 // - Create/Edit/Attach modals and confirmed single/bulk delete or detach without touching parent form state.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,7 +24,7 @@ import type { RowsParams } from "../api/client";
 import { useApi } from "../api/queries";
 import { formatNumber } from "../format";
 import { lowerFirst, retryAfterText, useLocale, useText } from "../i18n";
-import { tableColumns } from "../nodes/columns";
+import { tableColumns, tableRowClassName } from "../nodes/columns";
 import { UnsupportedNode } from "../nodes/unsupported-node";
 import { useNotify } from "../notify/notify";
 import { ReorderLiveRegion } from "../reorder/drag-handle";
@@ -57,6 +57,8 @@ export interface RelationTableProps {
   parentKey: string;
   relation: RelationManager;
   onTotalLoaded?: (relationName: string, total: number) => void;
+  /** The page already asked for the first rows (`RelationManager.preview`): show those instead of asking again. */
+  previewed?: boolean;
 }
 
 type ConfirmTarget =
@@ -64,7 +66,7 @@ type ConfirmTarget =
   | { kind: "detach-one"; key: string; name: string }
   | { kind: "detach-many"; keys: string[] };
 
-function initialTableState(relation: RelationManager): ListState {
+export function initialTableState(relation: RelationManager): ListState {
   const rawPerPage = relation.table.per_page;
   const pageSize =
     rawPerPage && (RELATION_PAGE_SIZES as readonly number[]).includes(rawPerPage) ? rawPerPage : 10;
@@ -74,7 +76,7 @@ function initialTableState(relation: RelationManager): ListState {
   return { q: "", filters: defaultFilters(relation.table), sort, page: 1, pageSize, cursor: null };
 }
 
-function toRowsParams(state: ListState): RowsParams {
+export function toRowsParams(state: ListState): RowsParams {
   const params: RowsParams = {
     page: state.page,
     per_page: state.pageSize,
@@ -94,6 +96,7 @@ function toRowsParams(state: ListState): RowsParams {
 }
 
 function rowDisplayName(row: Row, firstColName?: string): string {
+  if (row._title) return row._title;
   const val = firstColName ? row[firstColName] : undefined;
   if (val !== null && val !== undefined && String(val).trim() !== "") return String(val);
   return `#${row._key}`;
@@ -105,6 +108,7 @@ export function RelationTable({
   parentKey,
   relation,
   onTotalLoaded,
+  previewed = false,
 }: RelationTableProps) {
   const t = useText();
   const locale = useLocale();
@@ -141,6 +145,8 @@ export function RelationTable({
     queryKey: relationQueryKeys.rows(parentResource, parentKey, relation.name, params),
     queryFn: ({ signal }) => api.relationRows(parentResource, parentKey, relation.name, params, signal),
     placeholderData: keepPreviousData,
+    // `refresh()` or a write may have come in between: rows marked as out of date are loaded again.
+    refetchOnMount: (query) => !previewed || query.state.isInvalidated,
   });
 
   // Report unfiltered total up to PageTabs counter pill once loaded.
@@ -383,7 +389,6 @@ export function RelationTable({
     </Button>
   ) : undefined;
 
-  const cardIcon = isDuoIconName(relation.icon) ? relation.icon : undefined;
   const emptyTitle = relation.table.empty_state?.title ?? t.relationEmptyTitle(pluralLower);
   const emptyText =
     relation.table.empty_state?.description ??
@@ -428,7 +433,7 @@ export function RelationTable({
 
   return (
     <>
-      <Card title={relation.title} icon={cardIcon} actions={headerButton} divider>
+      <Card title={relation.title} actions={headerButton} divider>
         {unknown.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-2">
             {unknown.map((type, i) => (
@@ -455,6 +460,7 @@ export function RelationTable({
         <div className={tableReorder.enabled ? REORDER_TABLE_WRAPPER_CLASS : undefined}>
           <DataTable
             className={summaryTableClassName({
+              baseClassName: tableRowClassName(columns),
               hasBulk: canDetach,
               hasSummaries,
               selectedCount: selected.size,
@@ -482,7 +488,7 @@ export function RelationTable({
             }
             empty={
               <EmptyState
-                icon={cardIcon ?? "doc"}
+                icon={isDuoIconName(relation.icon) ? relation.icon : "doc"}
                 title={emptyTitle}
                 text={emptyText}
                 action={emptyAction}

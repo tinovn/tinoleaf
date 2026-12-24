@@ -20,7 +20,7 @@ mod table;
 mod widget;
 
 pub use action::{ActionConfirm, ActionConfirmKind, BulkAction, CustomAction, RowAction};
-pub use common::{Breakpoint, Choice, ChoiceWithDescription, Color, Icon, Locale};
+pub use common::{Breakpoint, Choice, ChoiceWithDescription, Color, Hue, Icon, Locale};
 pub use csv::{CsvExportSpec, CsvImportColumn, CsvImportFailed, CsvImportResult, CsvImportRowError, CsvImportSpec};
 pub use form::{
     ConditionOp, ConditionValue, Field, FieldCondition, FieldKind, FieldSpan, Fieldset, Form, FormTab, RepeaterField,
@@ -41,18 +41,20 @@ pub use profile::{
     RecoveryCodesResponse, SessionItem, SessionsResponse, TwoFactorConfirmRequest, TwoFactorLoginRequest,
     TwoFactorSetupResponse,
 };
-pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, RelationManager};
+pub use relation::{
+    AppSection, AttachRequest, DetachRequest, RelationCan, RelationCompact, RelationKind, RelationManager,
+};
 pub use response::{
-    ActionRequest, ActionResult, BulkActionRequest, CellUpdateRequest, ContextChoices, ContextOption, ErrorBody,
-    FileItem, ForgotPasswordRequest, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus, Options,
-    OptionsRequest, Record, RecordConflictError, RecordInput, ReorderRequest, ResetPasswordRequest, Row, RowCan, Rows,
-    Saved, ValidationError,
+    ActionRequest, ActionResult, BulkActionRequest, CellNote, CellUpdateRequest, ContextChoices, ContextOption,
+    ErrorBody, FileItem, ForgotPasswordRequest, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus,
+    Options, OptionsRequest, Record, RecordConflictError, RecordInput, ReorderRequest, ResetPasswordRequest, Row,
+    RowCan, RowTile, Rows, Saved, SectionHead, SectionLead, ValidationError,
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
-    BadgeOption, Column, ColumnKind, ColumnSummaryValue, DateFormat, EditableCellKind, EditableCellSpec, EmptyState,
-    EmptyStateAction, Filter, FilterDisplay, FilterFieldKind, FilterFieldSpec, FilterKind, FilterMatch, FilterQuery,
-    FilterRule, FilterRuleOp, ImageRounded, SavedViewItem, SavedViewState, SavedViewsCapability,
+    BadgeOption, Column, ColumnKind, ColumnSummaryValue, DateFormat, DatePart, EditableCellKind, EditableCellSpec,
+    EmptyState, EmptyStateAction, Filter, FilterDisplay, FilterFieldKind, FilterFieldSpec, FilterKind, FilterMatch,
+    FilterQuery, FilterRule, FilterRuleOp, ImageRounded, SavedViewItem, SavedViewState, SavedViewsCapability,
     SavedViewsListResponse, Sort, SortDirection, SummaryKind, TabCountsResponse, Table, TableCustomizableSpec,
     TableDensity, TablePreferencePayload, TableTabSpec, TextLink,
 };

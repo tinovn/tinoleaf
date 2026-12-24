@@ -52,11 +52,18 @@ export function formatDate(value: string, locale: Locale): string {
   });
 }
 
+/** "2026-11" → "11/2026" (vi), "Nov 2026" (en); anything else is shown as sent. */
+export function formatMonth(value: string, locale: Locale): string {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value);
+  if (!m) return value;
+  return locale === "vi" ? `${m[2]}/${m[1]}` : formatDate(`${value}-01`, "en").replace(/^\d+ /, "");
+}
+
 const HAS_OFFSET = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
 
-/** RFC 3339 → "14/12/2026 12:33" (vi), "14 Dec 2026, 12:33" (en) in the panel time zone. Unparseable values are
- *  shown as sent. */
-export function formatDateTime(value: string, locale: Locale, timeZone: string): string {
+/** RFC 3339 → "14/12/2026 12:33" (vi), "14 Dec 2026, 12:33" (en) in the panel time zone, or only that `part` of it.
+ *  Unparseable values are shown as sent. */
+export function formatDateTime(value: string, locale: Locale, timeZone: string, part?: "date" | "time"): string {
   const at = new Date(HAS_OFFSET.test(value) ? value : `${value}Z`);
   if (Number.isNaN(at.getTime())) return value;
   const parts = Object.fromEntries(
@@ -72,9 +79,10 @@ export function formatDateTime(value: string, locale: Locale, timeZone: string):
       .formatToParts(at)
       .map((p) => [p.type, p.value]),
   );
-  if (locale === "vi") return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
-  const date = formatDate(`${parts.year}-${parts.month}-${parts.day}`, "en");
-  return `${date}, ${pad(Number(parts.hour))}:${parts.minute}`;
+  const date = formatDate(`${parts.year}-${parts.month}-${parts.day}`, locale);
+  const time = `${pad(Number(parts.hour))}:${parts.minute}`;
+  if (part) return part === "date" ? date : time;
+  return locale === "vi" ? `${date} ${time}` : `${date}, ${time}`;
 }
 
 /** Large amounts in short form for figures: 128400000 VND → "128,4 tr" (vi), "₫128.4M" (en); below a million as

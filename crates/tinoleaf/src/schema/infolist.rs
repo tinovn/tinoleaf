@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::common::{deserialize_const_true, is_false};
-use super::table::{BadgeOption, DateFormat, TextLink};
+use super::table::{BadgeOption, DateFormat, DatePart, TextLink};
 
 /// Read-only view layout of a record view page.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -10,6 +10,27 @@ pub struct Infolist {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub columns: Option<u8>,
     pub sections: Vec<InfolistSection>,
+    /// Status beside the title, always a `badge` entry (`schema/v1` 1.23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<Entry>,
+    /// Three to five values in a strip under the title (`schema/v1` 1.23); omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub facts: Vec<Entry>,
+    /// Leaves out entries without a value, and sections with nothing left (`schema/v1` 1.23); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub hide_empty: bool,
+    /// Relations below the record become tabs of the page when there are two or more, after one for the record itself
+    /// (`schema/v1` 1.23); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub relation_tabs: bool,
 }
 
 /// Group of read-only entries on a record view page.
@@ -25,6 +46,13 @@ pub struct InfolistSection {
     /// 1, 2 or 3. `None` = 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub columns: Option<u8>,
+    /// Key of the section in `InfolistRecord._sections` (`schema/v1` 1.23). A section with a name is drawn only when the
+    /// record has that key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Text of the link at the end of the title row, drawn when `_sections` has its address (`schema/v1` 1.23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
     pub entries: Vec<Entry>,
 }
 
@@ -107,6 +135,9 @@ pub enum EntryKind {
             skip_serializing_if = "is_false"
         )]
         lunar: bool,
+        /// Show only this part of a timestamp (`schema/v1` 1.23); the value stays whole.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        part: Option<DatePart>,
     },
     Image {
         #[serde(default, skip_serializing_if = "is_false")]

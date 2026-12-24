@@ -349,9 +349,9 @@ describe("ShortcutsBar & SaveShortcutDialog", () => {
 
     // 4. Delete the shortcut and confirm URL returns cleanly to default tab.
     await user.click(screen.getByRole("button", { name: "Thao tác lối tắt Đơn ưu tiên sáng" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Xoá lối tắt" }));
-    const confirmDialog = screen.getByRole("dialog", { name: 'Xoá lối tắt "Đơn ưu tiên sáng"?' });
-    await user.click(within(confirmDialog).getByRole("button", { name: "Xoá" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Xóa lối tắt" }));
+    const confirmDialog = screen.getByRole("dialog", { name: 'Xóa lối tắt "Đơn ưu tiên sáng"?' });
+    await user.click(within(confirmDialog).getByRole("button", { name: "Xóa" }));
 
     await waitFor(() =>
       expect(within(screen.getByRole("tablist", { name: "Lối tắt" })).queryByRole("tab", { name: "Đơn ưu tiên sáng" })).toBeNull(),

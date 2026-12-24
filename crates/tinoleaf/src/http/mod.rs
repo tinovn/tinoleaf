@@ -11,12 +11,14 @@ pub(crate) mod csv;
 pub(crate) mod custom_pages;
 pub(crate) mod headers;
 mod infolist;
+mod known_browser;
 mod list_kpis;
 mod notifications;
 pub(crate) mod options;
 pub(crate) mod options_access;
 mod password_reset;
 mod profile;
+pub(crate) mod record_title;
 pub(crate) mod records;
 pub(crate) mod relations;
 pub(crate) mod reorder_access;
@@ -462,6 +464,15 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                     "/_tab-counts/{resource}",
                     on_panel!(panel, |auth: Auth<U>, params: Params<String>| {
                         saved_views::tab_counts(auth, panel, params).await
+                    }),
+                );
+                // The numbers on the tabs of a record's page (schema v1.23).
+                route.get(
+                    "/_relation-counts/{resource}/{parent}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String)>,
+                                      request: Request| {
+                        relations::show_counts(auth, panel, params, request).await
                     }),
                 );
                 // Fixed business KPI strip above resource list tables (schema v1.20).

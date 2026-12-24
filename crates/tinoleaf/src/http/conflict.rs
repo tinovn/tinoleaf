@@ -201,7 +201,7 @@ pub(crate) fn collect_join_slots<R: Resource>(fields: &[FieldSpec]) -> Vec<JoinS
         }
     }
     for rel in R::relations() {
-        if let Some((method_id, table)) = rel.0.join_info() {
+        if let Some((method_id, table)) = rel.records().and_then(|records| records.join_info()) {
             slots.push(JoinSlot {
                 slot_key: format!("r:{}", rel.name()),
                 field_name: None,

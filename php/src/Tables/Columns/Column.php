@@ -128,12 +128,22 @@ abstract class Column
         return false;
     }
 
+    public function isExternal(): bool
+    {
+        return false;
+    }
+
     public function getDescriptionColumn(): ?string
     {
         return null;
     }
 
     public function getLimit(): ?int
+    {
+        return null;
+    }
+
+    public function getLines(): ?int
     {
         return null;
     }

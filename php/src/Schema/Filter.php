@@ -12,5 +12,6 @@ interface Filter
         'select' => SelectFilter::class,
         'ternary' => TernaryFilter::class,
         'date_range' => DateRangeFilter::class,
+        'month' => MonthFilter::class,
     ];
 }

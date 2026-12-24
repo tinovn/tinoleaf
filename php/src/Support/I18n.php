@@ -23,7 +23,7 @@ final class I18n
         'choice_not_allowed' => ['Lựa chọn này không có trong danh sách.', 'This choice is not in the list.'],
         'dashboard' => ['Tổng quan', 'Dashboard'],
         'create' => ['Thêm', 'New'],
-        'search_too_long' => ['Từ khoá tìm kiếm dài tối đa 100 ký tự.', 'The search text may have at most 100 characters.'],
+        'search_too_long' => ['Từ khóa tìm kiếm dài tối đa 100 ký tự.', 'The search text may have at most 100 characters.'],
         'unknown_sort' => ['Bảng không sắp xếp được theo cột này.', 'The table cannot be sorted by this column.'],
         'unknown_direction' => ['Chiều sắp xếp là asc hoặc desc.', 'The sort direction is asc or desc.'],
         'unknown_filter' => ['Bộ lọc hoặc giá trị lọc không hợp lệ.', 'The filter or its value is not valid.'],
@@ -38,7 +38,7 @@ final class I18n
         'unknown_range' => ['Biểu đồ không có khoảng thời gian này.', 'The chart has no such time range.'],
         'unknown_period' => ['Kỳ thống kê không hợp lệ.', 'The period is not valid.'],
         'custom_period_not_allowed' => [
-            'Kỳ tuỳ chọn chưa được bật trên trang tổng quan này.',
+            'Kỳ tùy chọn chưa được bật trên trang tổng quan này.',
             'Custom date ranges are not enabled on this dashboard.',
         ],
         'period_date_required' => [
@@ -54,7 +54,7 @@ final class I18n
             'Period comparison is not valid or not enabled.',
         ],
         'force_delete_conflict' => [
-            'Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.',
+            'Không xóa vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.',
             'Could not delete permanently: other data still refers to this record.',
         ],
         'two_factor_code_required' => ['Nhập mã xác thực.', 'Enter the verification code.'],
@@ -102,7 +102,7 @@ final class I18n
         'json_too_large' => ['Nội dung JSON tối đa 65536 byte.', 'JSON content may be at most 65536 bytes.'],
         'repeater_must_be_array' => ['Giá trị phải là danh sách các mục.', 'The value must be a list of items.'],
         'repeater_item_must_be_object' => ['Mỗi mục phải là một đối tượng hợp lệ.', 'Each item must be a valid object.'],
-        'repeater_duplicate_key' => ['Khoá phần tử bị trùng trong danh sách.', 'Duplicate item key in list.'],
+        'repeater_duplicate_key' => ['Khóa phần tử bị trùng trong danh sách.', 'Duplicate item key in list.'],
         'repeater_required_field' => ['Trường này là bắt buộc.', 'This field is required.'],
         'repeater_expected_string' => ['Giá trị phải là chuỗi văn bản.', 'The value must be a string.'],
         'repeater_expected_number' => ['Giá trị phải là số.', 'The value must be a number.'],
@@ -123,11 +123,11 @@ final class I18n
             'This field is not allowed in the request.',
         ],
         'table_pref_body_too_large' => [
-            'Nội dung tuỳ chỉnh bảng tối đa 16 KB.',
+            'Nội dung tùy chỉnh bảng tối đa 16 KB.',
             'The table preferences payload may be at most 16 KB.',
         ],
         'table_pref_invalid_payload' => [
-            'Dữ liệu tuỳ chỉnh bảng không hợp lệ.',
+            'Dữ liệu tùy chỉnh bảng không hợp lệ.',
             'The table preferences payload is not valid.',
         ],
         'table_pref_too_many_columns' => [
@@ -159,7 +159,7 @@ final class I18n
             'This column cannot be edited inline.',
         ],
         'cell_field_locked' => [
-            'Trường này đang bị khoá trên bản ghi hiện tại.',
+            'Trường này đang bị khóa trên bản ghi hiện tại.',
             'This field is locked on the current record.',
         ],
         'unknown_tab' => [
@@ -298,14 +298,14 @@ final class I18n
 
     public static function deletedTitle(Locale $locale, int $deleted, int $selected): string
     {
-        return self::countTitle($locale, $deleted, $selected, 'Đã xoá', '', 'Deleted', '');
+        return self::countTitle($locale, $deleted, $selected, 'Đã xóa', '', 'Deleted', '');
     }
 
     public static function deletedBody(Locale $locale, int $skipped): string
     {
         return $locale === Locale::En
             ? sprintf('%d records may not be deleted.', $skipped)
-            : sprintf('%d bản ghi không có quyền xoá.', $skipped);
+            : sprintf('%d bản ghi không có quyền xóa.', $skipped);
     }
 
     public static function trashedTitle(Locale $locale, int $trashed, int $selected): string
@@ -327,14 +327,14 @@ final class I18n
 
     public static function forceDeletedTitle(Locale $locale, int $deleted, int $selected): string
     {
-        return self::countTitle($locale, $deleted, $selected, 'Đã xoá vĩnh viễn', '', 'Permanently deleted', '');
+        return self::countTitle($locale, $deleted, $selected, 'Đã xóa vĩnh viễn', '', 'Permanently deleted', '');
     }
 
     public static function forceDeletedBody(Locale $locale, int $skipped): string
     {
         return $locale === Locale::En
             ? sprintf('%d records may not be permanently deleted.', $skipped)
-            : sprintf('%d bản ghi không có quyền xoá vĩnh viễn.', $skipped);
+            : sprintf('%d bản ghi không có quyền xóa vĩnh viễn.', $skipped);
     }
 
     public static function reasonTooShort(Locale $locale, int $minimum): string
@@ -443,7 +443,7 @@ final class I18n
     {
         return $locale === Locale::En
             ? sprintf('«%s» is locked and cannot be removed.', $label)
-            : sprintf('Không xoá được «%s» vì đã khoá.', $label);
+            : sprintf('Không xóa được «%s» vì đã khóa.', $label);
     }
 
     public static function repeaterMaxLength(Locale $locale, int $max): string

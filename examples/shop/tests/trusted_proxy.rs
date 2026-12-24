@@ -97,8 +97,13 @@ fn assert_subpath_cookies(response: &TestResponse, expected_session_cookie: &str
         cookies.iter().any(|c| c.starts_with("XSRF-TOKEN=")),
         "expected XSRF-TOKEN cookie in {cookies:?}"
     );
-    let expected_path_attr = format!("path={}", expected_path.to_ascii_lowercase());
     for cookie in &cookies {
+        // The cookie of a known browser goes to the panel alone, not to the rest of the app.
+        let expected_path = match cookie.starts_with("tinoleaf_admin_known=") {
+            true => format!("{expected_path}/admin"),
+            false => expected_path.to_owned(),
+        };
+        let expected_path_attr = format!("path={expected_path}");
         let attrs: Vec<String> = cookie
             .split(';')
             .skip(1)

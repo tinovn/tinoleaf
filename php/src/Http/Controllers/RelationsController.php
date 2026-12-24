@@ -192,7 +192,7 @@ final class RelationsController
                 return self::errorResponse(404, 'Not Found');
             }
 
-            if (! $childClass::canUpdate($user, $childRecord)) {
+            if (! $childClass::canUpdate($user, $childRecord) || RecordScope::isTrashed($childClass, $childRecord)) {
                 return self::errorResponse(403, 'This action is unauthorized.');
             }
 

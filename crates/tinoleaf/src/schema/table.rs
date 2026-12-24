@@ -83,6 +83,12 @@ pub struct Column {
     pub searchable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hide_below: Option<Breakpoint>,
+    /// Rows may carry a note for this column in `_notes` (`schema/v1` 1.23); omitted when false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub note: bool,
+    /// Rows may carry an icon tile for this column in `_tile`: the first text column only (`schema/v1` 1.23).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tile: bool,
     #[serde(flatten)]
     pub kind: ColumnKind,
 }
@@ -140,6 +146,9 @@ pub enum ColumnKind {
         /// Show at most this many characters, then an ellipsis; full text on hover and keyboard focus.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         limit: Option<u16>,
+        /// Wrap by words up to this many lines, 2 to 4; one line without it (`schema/v1` 1.23).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lines: Option<u8>,
         /// Render the cell as a plain `<a href>` link bypassing the SPA router using `Row._urls[name]`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         link: Option<TextLink>,
@@ -152,6 +161,13 @@ pub enum ColumnKind {
             skip_serializing_if = "is_false"
         )]
         masked: bool,
+        /// The value is a month as `YYYY-MM`, shown as `11/2026` (`schema/v1` 1.23); omitted when false.
+        #[serde(
+            default,
+            deserialize_with = "deserialize_const_true",
+            skip_serializing_if = "is_false"
+        )]
+        month: bool,
     },
     Number {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -208,6 +224,9 @@ pub enum ColumnKind {
             skip_serializing_if = "is_false"
         )]
         lunar: bool,
+        /// Show only this part of a timestamp (`schema/v1` 1.23); the value stays whole.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        part: Option<DatePart>,
     },
     Image {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -229,6 +248,8 @@ pub enum ImageRounded {
 pub enum TextLink {
     Page,
     Download,
+    /// A page of another site, in a new tab (`schema/v1` 1.23).
+    External,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -243,6 +264,14 @@ pub struct BadgeOption {
 pub enum DateFormat {
     Date,
     Datetime,
+}
+
+/// The part of a timestamp that a date column or entry shows (`schema/v1` 1.23).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DatePart {
+    Date,
+    Time,
 }
 
 /// Sent as `filter[name]=<value>`; a ternary filter sends `true` or `false`.
@@ -290,6 +319,28 @@ pub enum FilterKind {
         #[serde(default, skip_serializing_if = "is_false")]
         presets: bool,
     },
+    /// One month as `YYYY-MM` (`schema/v1` 1.23).
+    Month,
+}
+
+impl FilterKind {
+    /// What the filter holds when a table opens, as `filter[name]` sends it.
+    pub(crate) fn default_value(&self) -> Option<String> {
+        match self {
+            Self::Select { default, .. } => default.clone().filter(|value| !value.is_empty()),
+            Self::Ternary { default, .. } => default.map(|value| value.to_string()),
+            Self::DateRange {
+                default_from,
+                default_to,
+                ..
+            } if default_from.is_some() || default_to.is_some() => Some(format!(
+                "{}..{}",
+                default_from.as_deref().unwrap_or_default(),
+                default_to.as_deref().unwrap_or_default()
+            )),
+            Self::DateRange { .. } | Self::Month => None,
+        }
+    }
 }
 
 /// Kind of a field declared in [`Table::advanced_filters`].

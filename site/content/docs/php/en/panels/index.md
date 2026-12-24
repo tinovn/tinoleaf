@@ -22,6 +22,7 @@ Each subclass of `Tinoleaf\PanelProvider` defines a complete admin area mounted 
 | `->logo('/logo.svg')` | `''` (Tinoleaf leaf) | Same-origin logo image replacing the leaf in the sidebar, sign-in header, and sign-in illustration (unless `loginScene()` or `loginHero()` is set) |
 | `->loginScene()` | Off | Keeps the 3D leaf illustration (tinted by `chromeColor`) on the sign-in screen even when `logo()` is set |
 | `->loginHero(LoginHero::make(..))` | `null` | Replaces the sign-in illustration with a same-origin image plus optional `label()`, `title()`, and `text()` (mutually exclusive with `loginScene()`) |
+| `->emptyEntryText('Not set')` | `—` | Text of entries without a value on record pages, 1–40 characters (since `0.4.2`). The placeholder of a `TextEntry` wins for its entry. Table cells stay empty |
 | `->compactTopbar()` | Off | Moves theme toggle, language switch, and `environmentLabel` from the top bar into the account menu at every viewport width |
 | `->contextPicker(ContextPicker::make(..))` | `null` | Adds a `TopbarPicker` on the left of the top bar wired to a same-origin `GET`/`PUT` endpoint |
 | `->brandColor('#1a40a0')` | `''` (Tino green) | `#rrggbb` accent color for primary buttons, active nav items, and brand ink, auto-adjusted to WCAG AA contrast in light and dark mode |

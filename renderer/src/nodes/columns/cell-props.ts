@@ -33,3 +33,19 @@ export function cellValue(row: Row, name: string): Scalar | undefined {
 /** Empty cells (null, undefined, "") show nothing: DataTable keeps the row height. */
 export const isEmpty = (value: Scalar | undefined): value is null | undefined | "" =>
   value === null || value === undefined || value === "";
+
+/** Text with a button, a link, or an icon around it: one line in a table, and up to three on a phone's card, by words.
+ * `wrap-anywhere`, unlike `break-words`, also lets the box around a code without spaces be as narrow as the card. */
+export const CELL_TEXT = "min-w-0 md:truncate max-md:line-clamp-3 max-md:wrap-anywhere max-md:whitespace-normal";
+
+const LINES: Partial<Record<number, string>> = {
+  2: "md:line-clamp-2",
+  3: "md:line-clamp-3",
+  4: "md:line-clamp-4",
+};
+
+/** Text of a column with `lines`: wraps by words, up to that many lines in a table and in full on a phone's card. */
+export const linesClass = (column: { lines?: number }): string | undefined => {
+  const clamp = column.lines && LINES[column.lines];
+  return clamp ? `min-w-0 whitespace-normal wrap-anywhere ${clamp}` : undefined;
+};

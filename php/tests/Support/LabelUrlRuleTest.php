@@ -58,4 +58,41 @@ final class LabelUrlRuleTest extends TestCase
     {
         $this->assertSame($safe, UrlRule::isSafeRelative($url));
     }
+
+    public function test_external_url_rule(): void
+    {
+        $longest = 'https://example.com/'.str_repeat('a', 2028);
+        foreach (['https://example.com', 'https://example.com:8443/a?b=1&c=@d#e', 'https://tiệm-bánh.vn/bài-viết', $longest] as $good) {
+            $this->assertTrue(UrlRule::isSafeExternal($good), $good);
+        }
+        $refused = [
+            '',
+            '/admin',
+            '//example.com',
+            'example.com',
+            'https://',
+            'https:///a',
+            'https://?a',
+            'https://a..b/c',
+            'https://.vn',
+            'https://user@example.com',
+            'https://user:pass@example.com',
+            'https://example.com:port/',
+            'https://example.com:99999/',
+            'https://example.com:/',
+            'https://exa%6dple.com',
+            'https://example.com/a b',
+            'https://example.com\\@evil.example',
+            "https://example.com/a\nb",
+            'javascript:alert(1)',
+            'data:text/html,x',
+            'ftp://example.com',
+            $longest.'a',
+        ];
+        foreach ($refused as $url) {
+            $this->assertFalse(UrlRule::isSafeExternal($url, http: true), $url);
+        }
+        $this->assertFalse(UrlRule::isSafeExternal('http://example.com/a'));
+        $this->assertTrue(UrlRule::isSafeExternal('http://example.com/a', http: true));
+    }
 }

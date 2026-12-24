@@ -73,7 +73,7 @@ Relations: []tinoleaf.RelationOf[models.Product, models.User]{
 | Method | Default | Purpose |
 | --- | --- | --- |
 | `.Title(s)` | `child.PluralLabel` | Card heading or tab label |
-| `.Icon(icon)` | `child.Icon` | Two-layer icon shown beside the heading |
+| `.Icon(icon)` | `child.Icon` | Two-layer icon of the block while it has no rows |
 | `.Table(fn)` | `child.Table` | Custom columns, filters, row actions, `.Reorderable(..)`, and `.BeforeReorder(..)` (`has_many`) |
 | `.Form(fn)` | `nil` | Modal create/edit form for `has_many` (supports `VisibleWhen`, `DisabledWhen`, and `NewRepeater`) |
 | `.AllowOnView()` | `false` (read-only) | Keeps write controls (`create`, `attach`, `detach`, `reorder`) enabled on the view page |

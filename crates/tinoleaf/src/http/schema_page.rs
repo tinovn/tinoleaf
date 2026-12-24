@@ -237,7 +237,9 @@ pub(crate) async fn show<U: Authenticatable>(
             );
             page.page.trashed = viewable.can.trashed;
             page.global_search = global_search(&panel, &user);
+            page.relation_counts = !viewable.relations.is_empty();
             page.relations = viewable.relations;
+            page.app_sections = viewable.app_sections;
             page.panels = panels.links(&panel, &user);
             page.notifications = notifications(&panel, &user).await?;
             page.cluster = cluster;
@@ -296,7 +298,9 @@ pub(crate) async fn show<U: Authenticatable>(
                 .collect(),
             _ => Vec::new(),
         },
+        relation_counts: !relations.is_empty(),
         relations,
+        app_sections: Vec::new(),
         global_search: global_search(&panel, &user),
         panels: panels.links(&panel, &user),
         notifications: notifications(&panel, &user).await?,

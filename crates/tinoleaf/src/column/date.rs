@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 
 use super::{ColumnBase, TableColumn, column_options};
-use crate::schema::{ColumnKind, DateFormat};
+use crate::schema::{ColumnKind, DateFormat, DatePart};
 use crate::value::TemporalValue;
 
 /// A column shown as a date (`civil::Date`) or a date and time in the panel time zone (`Timestamp`):
@@ -13,6 +13,7 @@ pub struct DateColumn<M> {
     base: ColumnBase,
     format: DateFormat,
     lunar: bool,
+    part: Option<DatePart>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -22,9 +23,10 @@ impl<M: Model> DateColumn<M> {
     /// Takes a date or timestamp column; its type decides whether the time is shown.
     pub fn make<T: TemporalValue>(column: Column<M, T>) -> Self {
         Self {
-            base: ColumnBase::new(column.name()),
+            base: ColumnBase::new(&column),
             format: T::FORMAT,
             lunar: false,
+            part: None,
             model: PhantomData,
         }
     }
@@ -35,6 +37,22 @@ impl<M: Model> DateColumn<M> {
         self.lunar = true;
         self
     }
+
+    /// Shows only the date of a `Timestamp`, in the panel time zone. Sorting, filters, and CSV files keep the whole
+    /// value.
+    #[must_use]
+    pub fn date_only(mut self) -> Self {
+        self.part = Some(DatePart::Date);
+        self
+    }
+
+    /// Shows only the time of a `Timestamp`, in the panel time zone, with the date and time on hover. Sorting,
+    /// filters, and CSV files keep the whole value.
+    #[must_use]
+    pub fn time_only(mut self) -> Self {
+        self.part = Some(DatePart::Time);
+        self
+    }
 }
 
 impl<M> From<DateColumn<M>> for TableColumn<M> {
@@ -43,6 +61,7 @@ impl<M> From<DateColumn<M>> for TableColumn<M> {
         let kind = ColumnKind::Date {
             format: column.format,
             lunar: column.lunar,
+            part: column.part,
         };
         TableColumn::new(column.base.spec(name, kind, None))
     }

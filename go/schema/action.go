@@ -42,6 +42,8 @@ type CustomAction struct {
 	URL string `json:"url,omitempty"`
 	// NewTab is true when a link action opens in a new browser tab.
 	NewTab bool `json:"new_tab,omitzero"`
+	// External is true for a link action of a record that opens another site (schema/v1 1.23).
+	External bool `json:"external,omitzero"`
 }
 
 // MarshalJSONTo encodes CustomAction with "type": "custom".

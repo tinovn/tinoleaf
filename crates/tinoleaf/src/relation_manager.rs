@@ -36,14 +36,17 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::app_relation::AppRelation;
 use crate::form::{Form, FormSpec};
 use crate::http::relations::{self, RelationOp, RelationReply};
-use crate::http::support::not_found;
+use crate::http::support::{fields_and_key, not_found};
 use crate::join::{JoinTable, join_table};
 use crate::link_url::checked_optional_url;
 use crate::panel::Panel;
 use crate::resource::{BoxFuture, Resource};
-use crate::schema::{self, EmptyStateAction, Icon, RelationCan, RelationKind, ResourceMeta};
+use crate::schema::{
+    self, EmptyStateAction, Icon, RelationCan, RelationCompact, RelationKind, ResourceMeta, RowAction,
+};
 use crate::search::qualified;
 use crate::table::{Table, TableSpec};
 
@@ -147,10 +150,16 @@ pub(crate) struct RelationCheckInfo {
     pub(crate) table: TableSpec,
     pub(crate) form: Option<FormSpec>,
     pub(crate) hidden_on_edit: bool,
+    pub(crate) allow_on_view: bool,
+    pub(crate) compact: bool,
+    pub(crate) preview: Option<u8>,
     pub(crate) empty_action_label: Option<String>,
 }
 
 type ParentUrlFn<M> = Arc<dyn Fn(&M) -> Option<String> + Send + Sync>;
+
+/// The fields of a record and one of them as text ([`fields_and_key`]), kept from where the model is known to serialize.
+type ReadFields<M> = fn(&M, &str) -> laravel::Result<(serde_json::Map<String, Value>, String)>;
 
 /// Parent-aware empty-state action configured on a relation manager builder.
 struct RelationEmptyAction<M> {
@@ -207,25 +216,38 @@ pub(crate) trait ErasedRelationManager<M, U>: Send + Sync {
 /// A relation manager returned by [`Resource::relations`](crate::Resource::relations) for parent
 /// model `M` and panel user `U`.
 ///
-/// Build a `has_many` manager with [`RelationManager::has_many`] or a `belongs_to_many` manager
-/// with [`RelationManager::belongs_to_many`], configure `.title(..)`, `.icon(..)`, `.table(..)`,
+/// Build a `has_many` manager with [`RelationManager::has_many`], a `belongs_to_many` manager
+/// with [`RelationManager::belongs_to_many`] or a React component of the app with [`RelationManager::app`], configure `.title(..)`, `.icon(..)`, `.table(..)`,
 /// `.form(..)` or `.allow_on_view()`, then convert with `.into()` (same pattern as
 /// [`ResourceAction`](crate::ResourceAction)).
-pub struct RelationManager<M, U>(pub(crate) Arc<dyn ErasedRelationManager<M, U>>);
+pub struct RelationManager<M, U>(pub(crate) Managed<M, U>);
+
+/// What stands among the relations of a record: related records, or a React component of the app.
+pub(crate) enum Managed<M, U> {
+    Records(Arc<dyn ErasedRelationManager<M, U>>),
+    App(AppRelation<M, U>),
+}
 
 impl<M, U> Clone for RelationManager<M, U> {
     fn clone(&self) -> Self {
-        Self(self.0.clone())
+        Self(match &self.0 {
+            Managed::Records(records) => Managed::Records(Arc::clone(records)),
+            Managed::App(app) => Managed::App(app.clone()),
+        })
     }
 }
 
 impl<M, U> fmt::Debug for RelationManager<M, U> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("RelationManager")
-            .field("name", &self.0.name())
-            .field("kind", &self.0.kind())
-            .field("child", &self.0.child_slug())
-            .finish()
+        match &self.0 {
+            Managed::Records(records) => f
+                .debug_struct("RelationManager")
+                .field("name", &records.name())
+                .field("kind", &records.kind())
+                .field("child", &records.child_slug())
+                .finish(),
+            Managed::App(app) => app.fmt(f),
+        }
     }
 }
 
@@ -250,9 +272,36 @@ impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
             form: None,
             allow_on_view: false,
             hidden_on_edit: false,
+            compact: None,
+            preview: None,
+            parent_column: None,
             empty_action: None,
             markers: PhantomData,
         }
+    }
+
+    /// Records of `ChildResource` in the same group as the open one: those whose `child_column` holds the value the
+    /// open record has in `parent_column`, such as the other orders of its customer:
+    ///
+    /// ```ignore
+    /// RelationManager::siblings::<OrderResource>("same-customer", Order::customer_id, Order::customer_id)
+    ///     .title("Đơn khác của khách")
+    /// ```
+    ///
+    /// The open record is left out, an empty `parent_column` has no siblings, and the list is view only: its edit and
+    /// delete actions are dropped. As with any relation, `ChildResource::can_view_any` and `query(user)` decide what
+    /// the user sees.
+    pub fn siblings<R: Resource<User = U>>(
+        name: impl Into<String>,
+        parent_column: impl ForeignKeyColumn<M>,
+        child_column: impl ForeignKeyColumn<R::Model>,
+    ) -> SiblingRelation<M, R>
+    where
+        M: Serialize,
+    {
+        let mut relation = Self::has_many::<R>(name, child_column);
+        relation.parent_column = Some((parent_column.column_name(), fields_and_key::<M>));
+        SiblingRelation(relation)
     }
 
     /// Declares a `belongs_to_many` relation manager targeting `ChildResource`, backed by a
@@ -279,61 +328,103 @@ impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
             table: None,
             allow_on_view: false,
             hidden_on_edit: false,
+            compact: None,
+            preview: None,
             empty_action: None,
             markers: PhantomData,
         }
     }
+
+    /// A React component of the app as a section of its own on the view page, in its place among the relations: a tab
+    /// with [`Infolist::relation_tabs`](crate::Infolist::relation_tabs), else a card with a heading below the record.
+    /// The edit page leaves it out.
+    ///
+    /// ```ignore
+    /// RelationManager::app("history", "records.history", |order: &Order, user: &User| json!({ "id": order.id }))
+    ///     .title("Lịch sử")
+    ///     .icon(Icon::Clock)
+    ///     .visible(|_order, user| user.can_see_history())
+    ///     .into()
+    /// ```
+    ///
+    /// `component` and `props` follow the rules of [`AppEntry`](crate::AppEntry): the closure runs only for a record
+    /// this user may view, and its props reach the browser. The code of a tab loads when it is first opened.
+    pub fn app<P: Serialize>(
+        name: impl Into<String>,
+        component: impl Into<String>,
+        props: impl Fn(&M, &U) -> P + Send + Sync + 'static,
+    ) -> AppRelation<M, U> {
+        AppRelation::new(name.into(), component.into(), props)
+    }
 }
 
 impl<M, U> RelationManager<M, U> {
+    /// The related records it manages; `None` for a component of the app.
+    pub(crate) fn records(&self) -> Option<&dyn ErasedRelationManager<M, U>> {
+        match &self.0 {
+            Managed::Records(records) => Some(&**records),
+            Managed::App(_) => None,
+        }
+    }
+
+    /// The component of the app; `None` for related records.
+    pub(crate) fn as_app(&self) -> Option<&AppRelation<M, U>> {
+        match &self.0 {
+            Managed::Records(_) => None,
+            Managed::App(app) => Some(app),
+        }
+    }
+
     /// Slug identifying this relation manager under `/_relations/{resource}/{key}/{name}/...`.
     #[must_use]
     pub fn name(&self) -> &str {
-        self.0.name()
+        match &self.0 {
+            Managed::Records(records) => records.name(),
+            Managed::App(app) => &app.name,
+        }
     }
 
-    /// Relationship cardinality (`has_many` or `belongs_to_many`).
+    /// Relationship cardinality (`has_many` or `belongs_to_many`); `None` for a component of the app.
     #[must_use]
-    pub fn kind(&self) -> RelationKind {
-        self.0.kind()
+    pub fn kind(&self) -> Option<RelationKind> {
+        self.records().map(ErasedRelationManager::kind)
     }
 
     /// Display heading of the relation card or tab.
     #[must_use]
     pub fn title(&self) -> &str {
-        self.0.title()
+        match &self.0 {
+            Managed::Records(records) => records.title(),
+            Managed::App(app) => &app.title,
+        }
     }
 
     /// Optional two-tone icon shown next to the relation title.
     #[must_use]
     pub fn icon(&self) -> Option<Icon> {
-        self.0.icon()
+        match &self.0 {
+            Managed::Records(records) => records.icon(),
+            Managed::App(app) => app.icon_value(),
+        }
     }
 
     /// Whether write buttons (`create`, `attach`, `detach`) stay enabled on the read-only view page.
     #[must_use]
     pub fn allow_on_view(&self) -> bool {
-        self.0.allow_on_view()
+        self.records().is_some_and(ErasedRelationManager::allow_on_view)
     }
 
     /// Whether this relation manager is omitted from the parent resource's edit page.
     #[must_use]
     pub fn hidden_on_edit(&self) -> bool {
-        self.0.hidden_on_edit()
+        self.records().is_none_or(ErasedRelationManager::hidden_on_edit)
     }
 
-    /// Builds the schema v1 `RelationManager` object with caller-computed permissions `can`.
+    /// Builds the schema v1 `RelationManager` object with caller-computed permissions `can`; `None` for a component of
+    /// the app.
     #[must_use]
-    pub fn schema(&self, can: RelationCan) -> schema::RelationManager {
-        self.0.schema(can)
-    }
-
-    pub(crate) fn schema_for_parent(&self, parent: &M, can: RelationCan) -> schema::RelationManager {
-        self.0.schema_for_parent(parent, can)
-    }
-
-    pub(crate) fn check_info(&self) -> RelationCheckInfo {
-        self.0.check_info()
+    pub fn schema(&self, can: RelationCan) -> Option<schema::RelationManager> {
+        self.records().map(|records| records.schema(can))
     }
 }
 
@@ -349,6 +440,10 @@ pub struct HasManyRelation<M: Model, R: Resource> {
     form: Option<FormSpec>,
     allow_on_view: bool,
     hidden_on_edit: bool,
+    compact: Option<RelationCompact>,
+    preview: Option<u8>,
+    /// Set by [`RelationManager::siblings`]: the column of the parent whose value the children share.
+    parent_column: Option<(&'static str, ReadFields<M>)>,
     empty_action: Option<RelationEmptyAction<M>>,
     markers: PhantomData<fn() -> (M, R)>,
 }
@@ -412,6 +507,31 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
         self
     }
 
+    /// On the view page, a short list among the blocks of the record instead of a table: tile, name, a second line
+    /// with the other columns, the first badge column at the end, and the count beside the title. The edit page keeps
+    /// the table. View only, so not together with `.allow_on_view()`; needs an `infolist` (enforced by `Panel::check`).
+    #[must_use]
+    pub fn compact(mut self) -> Self {
+        self.compact = Some(RelationCompact::Main);
+        self
+    }
+
+    /// As [`compact`](Self::compact), in the narrow side column of the view page.
+    #[must_use]
+    pub fn compact_aside(mut self) -> Self {
+        self.compact = Some(RelationCompact::Aside);
+        self
+    }
+
+    /// The first `rows` rows (1 to 10) in the overview of the view page too, below its main column, with the count and
+    /// a "View all" button that opens the tab. The relation stays a tab, so it needs
+    /// [`Infolist::relation_tabs`](crate::Infolist::relation_tabs) and does not go with `.compact()`.
+    #[must_use]
+    pub fn preview(mut self, rows: u8) -> Self {
+        self.preview = Some(rows);
+        self
+    }
+
     /// Primary link button shown below the empty-state description of this relation's table,
     /// with its URL computed from the parent record when building `Page.relations`.
     ///
@@ -447,13 +567,15 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
             can,
             table,
             self.form.as_ref().map(|form| form.schema.clone()),
+            self.compact,
+            self.preview,
         )
     }
 
     /// Converts this typed builder into a type-erased [`RelationManager`] for `Resource::relations`.
     #[must_use]
     pub fn into_manager(self) -> RelationManager<M, R::User> {
-        RelationManager(Arc::new(self))
+        RelationManager(Managed::Records(Arc::new(self)))
     }
 
     fn resolved_title(&self) -> &str {
@@ -475,6 +597,16 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
             }
         };
         table.strip_quick_view();
+        if self.parent_column.is_some() {
+            table.strip_editable_columns();
+            table.reorder = None;
+            table.before_reorder = None;
+            table.schema.reorderable = false;
+            table
+                .schema
+                .actions
+                .retain(|action| matches!(action, RowAction::View | RowAction::Custom(_)));
+        }
         table
     }
 }
@@ -569,6 +701,9 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
             table: self.resolved_table(),
             form: self.form.clone(),
             hidden_on_edit: self.hidden_on_edit,
+            allow_on_view: self.allow_on_view,
+            compact: self.compact.is_some(),
+            preview: self.preview,
             empty_action_label: self.empty_action.as_ref().map(|action| action.label.clone()),
         }
     }
@@ -577,10 +712,30 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
         &'a self,
         panel: &'a Panel<R::User>,
         user: Arc<R::User>,
-        _parent: &'a M,
+        parent: &'a M,
         parent_key: &'a str,
         op: RelationOp<'a>,
     ) -> BoxFuture<'a, laravel::Result<RelationReply>> {
+        if let Some((column, read)) = self.parent_column {
+            // The open record is one of the group only when both sides are of the same model.
+            let open = (TypeId::of::<M>() == TypeId::of::<R::Model>()).then_some(parent_key);
+            return Box::pin(async move {
+                let (fields, group) = read(parent, column)?;
+                let Some(value) = fields.get(column) else {
+                    return Err(laravel::abort_with(
+                        500,
+                        format!(
+                            "relation `{}`: the model does not serialize its column `{column}`",
+                            self.name
+                        ),
+                    ));
+                };
+                // An empty column is no group.
+                let group = (!value.is_null()).then_some(group);
+                let table = self.resolved_table();
+                relations::siblings::<R>(panel, user, group.as_deref(), &*self.foreign, table, open, op).await
+            });
+        }
         Box::pin(relations::has_many::<R>(
             panel,
             user,
@@ -590,6 +745,60 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
             parent_key,
             op,
         ))
+    }
+}
+
+/// Typed builder for a view-only list of records in the same group, returned by [`RelationManager::siblings`].
+#[derive(Clone, Debug)]
+pub struct SiblingRelation<M: Model, R: Resource>(HasManyRelation<M, R>);
+
+impl<M: Model, R: Resource> SiblingRelation<M, R> {
+    /// Heading shown on the relation card or tab. Defaults to `R::plural_label()`.
+    #[must_use]
+    pub fn title(self, title: impl Into<String>) -> Self {
+        Self(self.0.title(title))
+    }
+
+    /// Two-tone icon shown beside the heading. Defaults to `R::ICON`.
+    #[must_use]
+    pub fn icon(self, icon: Icon) -> Self {
+        Self(self.0.icon(icon))
+    }
+
+    /// Customizes the columns, filters, sorting, and empty state. Defaults to `R::table(Table::new())`.
+    #[must_use]
+    pub fn table(self, build: impl FnOnce(Table<R::Model>) -> Table<R::Model>) -> Self {
+        Self(self.0.table(build))
+    }
+
+    /// Hides the list on the edit page, as [`HasManyRelation::hidden_on_edit`].
+    #[must_use]
+    pub fn hidden_on_edit(self) -> Self {
+        Self(self.0.hidden_on_edit())
+    }
+
+    /// A short list on the view page, as [`HasManyRelation::compact`].
+    #[must_use]
+    pub fn compact(self) -> Self {
+        Self(self.0.compact())
+    }
+
+    /// A short list in the side column of the view page, as [`HasManyRelation::compact_aside`].
+    #[must_use]
+    pub fn compact_aside(self) -> Self {
+        Self(self.0.compact_aside())
+    }
+
+    /// The first rows in the overview of the view page too, as [`HasManyRelation::preview`].
+    #[must_use]
+    pub fn preview(self, rows: u8) -> Self {
+        Self(self.0.preview(rows))
+    }
+}
+
+impl<M: Model, R: Resource> From<SiblingRelation<M, R>> for RelationManager<M, R::User> {
+    fn from(builder: SiblingRelation<M, R>) -> Self {
+        builder.0.into_manager()
     }
 }
 
@@ -604,6 +813,8 @@ pub struct BelongsToManyRelation<M: Model, R: Resource, J: 'static = ()> {
     table: Option<TableSpec>,
     allow_on_view: bool,
     hidden_on_edit: bool,
+    compact: Option<RelationCompact>,
+    preview: Option<u8>,
     empty_action: Option<RelationEmptyAction<M>>,
     markers: PhantomData<fn() -> (R, J)>,
 }
@@ -620,6 +831,8 @@ impl<M: Model, R: Resource, J: 'static> Clone for BelongsToManyRelation<M, R, J>
             table: self.table.clone(),
             allow_on_view: self.allow_on_view,
             hidden_on_edit: self.hidden_on_edit,
+            compact: self.compact,
+            preview: self.preview,
             empty_action: self.empty_action.clone(),
             markers: PhantomData,
         }
@@ -677,6 +890,31 @@ impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
         self
     }
 
+    /// On the view page, a short list among the blocks of the record instead of a table: tile, name, a second line
+    /// with the other columns, the first badge column at the end, and the count beside the title. The edit page keeps
+    /// the table. View only, so not together with `.allow_on_view()`; needs an `infolist` (enforced by `Panel::check`).
+    #[must_use]
+    pub fn compact(mut self) -> Self {
+        self.compact = Some(RelationCompact::Main);
+        self
+    }
+
+    /// As [`compact`](Self::compact), in the narrow side column of the view page.
+    #[must_use]
+    pub fn compact_aside(mut self) -> Self {
+        self.compact = Some(RelationCompact::Aside);
+        self
+    }
+
+    /// The first `rows` rows (1 to 10) in the overview of the view page too, below its main column, with the count and
+    /// a "View all" button that opens the tab. The relation stays a tab, so it needs
+    /// [`Infolist::relation_tabs`](crate::Infolist::relation_tabs) and does not go with `.compact()`.
+    #[must_use]
+    pub fn preview(mut self, rows: u8) -> Self {
+        self.preview = Some(rows);
+        self
+    }
+
     /// Primary link button shown below the empty-state description of this relation's table,
     /// with its URL computed from the parent record when building `Page.relations`.
     ///
@@ -712,13 +950,15 @@ impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
             can,
             table,
             None,
+            self.compact,
+            self.preview,
         )
     }
 
     /// Converts this typed builder into a type-erased [`RelationManager`] for `Resource::relations`.
     #[must_use]
     pub fn into_manager(self) -> RelationManager<M, R::User> {
-        RelationManager(Arc::new(self))
+        RelationManager(Managed::Records(Arc::new(self)))
     }
 
     fn resolved_title(&self) -> &str {
@@ -838,6 +1078,9 @@ impl<M: Model, R: Resource, J: 'static> ErasedRelationManager<M, R::User> for Be
             table: self.resolved_table(),
             form: None,
             hidden_on_edit: self.hidden_on_edit,
+            allow_on_view: self.allow_on_view,
+            compact: self.compact.is_some(),
+            preview: self.preview,
             empty_action_label: self.empty_action.as_ref().map(|action| action.label.clone()),
         }
     }
@@ -891,6 +1134,7 @@ fn child_meta<R: Resource>() -> ResourceMeta {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_schema<R: Resource>(
     name: &str,
     kind: RelationKind,
@@ -899,6 +1143,8 @@ fn build_schema<R: Resource>(
     can: RelationCan,
     table: schema::Table,
     form: Option<schema::Form>,
+    compact: Option<RelationCompact>,
+    preview: Option<u8>,
 ) -> schema::RelationManager {
     schema::RelationManager {
         name: name.to_owned(),
@@ -909,5 +1155,7 @@ fn build_schema<R: Resource>(
         can,
         table,
         form,
+        compact,
+        preview,
     }
 }

@@ -56,6 +56,22 @@ Trường `date` có thêm bốn toán tử không cần chọn ngày cụ thể
 
 Trình duyệt chỉ gửi tên toán tử và số ngày. Máy chủ tính "hôm nay" theo múi giờ của panel, nên lúc 01:30 sáng 24/12 ở Việt Nam là ngày 24/12 dù giờ UTC vẫn là 23/12. Với cột có giờ, cả ngày hôm nay thuộc `today` và `upcoming`, kể cả giờ đã trôi qua. Dùng các toán tử này trên trường không phải `date` trả `422`.
 
+### Điều kiện "chứa" của riêng bạn (`contains_using`) {#contains-using}
+
+Bỏ dấu cả cột phải đọc mọi dòng nên chậm trên bảng lớn. `.contains_using(..)` thay phép `contains` của một trường `FilterField::text` bằng điều kiện của bạn (chỉ bản Rust), ví dụ trên cột `tsvector` có chỉ mục:
+
+```rust check="FilterField,text,label,contains_using"
+FilterField::text(Payment::content)
+    .label("Nội dung")
+    .contains_using(|text| raw!("payments.search_index @@ websearch_to_tsquery('simple', {text})"))
+```
+
+- `text` đã cắt khoảng trắng, dài 1 đến 200 ký tự, giữ nguyên `%` và `_` như người dùng gõ. Giá trị trong `raw!` luôn được bind.
+- Điều kiện nằm trong ngoặc riêng, sau `R::query(user)`, kể cả khi ghép bằng "hoặc". Áp cho dòng và tệp CSV.
+- Các phép khác (`eq`, `neq`, `is_empty`, `is_not_empty`) giữ nguyên.
+- Khai trên trường `belongs_to` hoặc trường không phải chữ thì ứng dụng không khởi động.
+- Ô tìm của bảng có `Table::search_using` riêng.
+
 ## Bảo mật và gom ngoặc SQL {#bao-mat}
 
 - **Không bao giờ nới lỏng phạm vi `Resource::query(user)`:** toàn bộ các dòng `rules` luôn được gom vào một nhóm ngoặc riêng `AND (rule_1 OR rule_2 ...)` đặt sau `R::query(user)` và điều kiện thùng rác `deleted_at`. Chế độ `match: "any"` (`hoặc`) tuyệt đối không lôi bản ghi ngoài chi nhánh hoặc bản ghi đã xoá mềm ra màn hình.

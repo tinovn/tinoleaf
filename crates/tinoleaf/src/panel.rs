@@ -60,6 +60,7 @@ pub struct Panel<U> {
     pub(crate) compact_topbar: bool,
     pub(crate) hide_staff_badge: bool,
     pub(crate) single_locale: bool,
+    pub(crate) empty_entry_text: Option<String>,
     pub(crate) context_picker: Option<ContextPicker>,
     pub(crate) user_roles: Option<fn(&U) -> Option<String>>,
     pub(crate) profile: Option<Profile>,
@@ -323,6 +324,7 @@ impl<U> Clone for Panel<U> {
             compact_topbar: self.compact_topbar,
             hide_staff_badge: self.hide_staff_badge,
             single_locale: self.single_locale,
+            empty_entry_text: self.empty_entry_text.clone(),
             context_picker: self.context_picker.clone(),
             user_roles: self.user_roles,
             profile: self.profile.clone(),
@@ -373,6 +375,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             compact_topbar: false,
             hide_staff_badge: false,
             single_locale: false,
+            empty_entry_text: None,
             context_picker: None,
             user_roles: None,
             profile: None,
@@ -780,6 +783,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
+    /// What entries without a value show on record pages, 1 to 40 characters, such as "Chưa có" (`schema/v1` 1.23).
+    /// `TextEntry::placeholder` wins for its entry. Default: a dash.
+    #[must_use]
+    pub fn empty_entry_text(mut self, text: impl Into<String>) -> Self {
+        self.empty_entry_text = Some(text.into());
+        self
+    }
+
     /// Connects a working-context picker on the left side of the top bar to an application-owned endpoint.
     #[must_use]
     pub fn context_picker(mut self, picker: ContextPicker) -> Self {
@@ -813,6 +824,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             compact_topbar: self.compact_topbar,
             hide_staff_badge: self.hide_staff_badge,
             single_locale: self.single_locale,
+            empty_entry_text: self.empty_entry_text.clone(),
             context_picker: self.context_picker.as_ref().map(|picker| ContextPickerRef {
                 label: picker.label.clone(),
                 endpoint: picker.endpoint.clone(),

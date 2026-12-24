@@ -223,6 +223,8 @@ type DateEntry struct {
 	Format DateFormat `json:"format"`
 	Span   EntrySpan  `json:"span,omitempty"`
 	Lunar  bool       `json:"lunar,omitzero"`
+	// Part: only this part of a datetime is shown (schema/v1 1.23).
+	Part DatePart `json:"part,omitempty"`
 }
 
 func (DateEntry) isEntry() {}
@@ -307,15 +309,28 @@ func (e *AppEntry) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // InfolistSection groups related read-only entries on a view page, optionally in the narrow side column.
 type InfolistSection struct {
-	Title       string  `json:"title,omitempty"`
-	Description string  `json:"description,omitempty"`
-	Aside       bool    `json:"aside,omitzero"`
-	Columns     int     `json:"columns,omitzero"`
-	Entries     Entries `json:"entries"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	Aside       bool   `json:"aside,omitzero"`
+	Columns     int    `json:"columns,omitzero"`
+	// Name is the key of the section in InfolistRecord.Sections; a section with a name is drawn only when the record
+	// has that key (schema/v1 1.23).
+	Name string `json:"name,omitempty"`
+	// Link is the text of the link at the end of the title row (schema/v1 1.23).
+	Link    string  `json:"link,omitempty"`
+	Entries Entries `json:"entries"`
 }
 
 // Infolist describes the layout and sections of a record view page.
 type Infolist struct {
 	Columns  int               `json:"columns,omitzero"`
 	Sections []InfolistSection `json:"sections"`
+	// Badge is the status beside the page title (schema/v1 1.23).
+	Badge *BadgeEntry `json:"badge,omitempty"`
+	// Facts are three to five values in a strip under the page title (schema/v1 1.23).
+	Facts Entries `json:"facts,omitempty"`
+	// HideEmpty leaves out entries without a value, and sections with nothing left (schema/v1 1.23).
+	HideEmpty bool `json:"hide_empty,omitzero"`
+	// RelationTabs turns two or more relations shown as tables into tabs of the view page (schema/v1 1.23).
+	RelationTabs bool `json:"relation_tabs,omitzero"`
 }

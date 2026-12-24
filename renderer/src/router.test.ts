@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createRouter,
   goToLogin,
+  isSafeExternalUrl,
   isSafeLinkUrl,
   isSafeSameOriginUrl,
   loginHref,
@@ -148,6 +149,35 @@ describe("isSafeLinkUrl", () => {
     ["number", 123],
   ])("rejects %s", (_label, value) => {
     expect(isSafeLinkUrl(value)).toBe(false);
+  });
+});
+
+describe("isSafeExternalUrl", () => {
+  it("accepts complete addresses of other sites", () => {
+    for (const url of ["https://example.com", "https://example.com:8443/a?b=@c#d", "http://example.com/a", "https://tiệm-bánh.vn/bài"]) {
+      expect(isSafeExternalUrl(url), url).toBe(true);
+    }
+  });
+
+  it.each([
+    "",
+    "/admin",
+    "//example.com",
+    "https://",
+    "https:///a",
+    "https://user@example.com",
+    "https://user:pass@example.com",
+    "https://example.com:99999",
+    "https://example.com/a b",
+    "https://example.com\\@evil.example",
+    "https://example.com/a\nb",
+    "javascript:alert(1)",
+    "data:text/html,x",
+    `https://example.com/${"a".repeat(MAX_SAFE_LINK_URL_LENGTH)}`,
+    undefined,
+    7,
+  ])("rejects %s", (url) => {
+    expect(isSafeExternalUrl(url)).toBe(false);
   });
 });
 

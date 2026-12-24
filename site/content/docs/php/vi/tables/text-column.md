@@ -113,6 +113,14 @@ Cắt ngắn hiển thị ô ở tối đa `$chars` ký tự (`1..500`, `Panel::
 
 {{php-snippet:order-note-limit}}
 
+### `lines` {#lines}
+
+Cho cột phải đọc được cả nội dung, như nội dung chuyển khoản: từ bề rộng `md` trở lên chữ xuống dòng theo từ, tối đa `2` tới `4` dòng, quá thì kết thúc bằng "…" và rê chuột, chạm hoặc focus sẽ thấy đủ. Không khai thì cột chữ giữ một dòng. Ở điện thoại, thẻ của dòng luôn hiện đủ. `Panel::check()` dừng khởi động khi `->lines($n)` ngoài khoảng này.
+
+```php check="TextColumn,make,label,lines"
+TextColumn::make('content')->label('Nội dung')->lines(2)
+```
+
 ### `url` và `download` {#url-download}
 
 Gắn liên kết cho từng ô bằng `->url(fn (Model $record): ?string)` (trả `''` hoặc `null` để bỏ liên kết ở dòng đó), áp dụng đồng nhất cho `_rows`, bảng của `RelationManager` và `TableWidget`. Gọi thêm `->download()` để đánh dấu `link: "download"` (bộ hiển thị vẽ thẻ `<a href download>` và biểu tượng tải xuống). Bộ hiển thị luôn vẽ thẻ `<a href>` thường đi thẳng không qua router SPA để đường tải tệp hay đường có tiền tố `_` hoạt động tự nhiên.
@@ -122,6 +130,21 @@ Gắn liên kết cho từng ô bằng `->url(fn (Model $record): ?string)` (tr�
 - **Luật URL:** chuỗi phải bắt đầu bằng `/`, ký tự thứ hai không phải `/` (chặn `//evil`), không chứa `\`, không chứa khoảng trắng hay ký tự điều khiển, và dài tối đa `2048` ký tự. URL sai luật bị máy chủ bỏ khỏi `_urls` (ghi `warn` tối đa một lần cho mỗi cột trong một request) và bộ hiển thị kiểm lại trước khi vẽ.
 - **Kiểm lúc khởi động:** gọi `->download()` mà không có `->url(..)` sẽ dừng khởi động tại `Panel::check()`.
 - **Xuất CSV:** luôn chỉ xuất giá trị văn bản của ô như cũ, không xuất URL.
+
+### `externalUrl` {#external-url}
+
+Đi cùng `->url(..)` để mở trang của nơi khác: giá trị thành liên kết mở thẻ mới (`rel="noopener noreferrer"`), có biểu tượng nhỏ và chữ cho người dùng trình đọc màn hình báo là mở ra ngoài. Địa chỉ dài được rút gọn, rê chuột vào thì thấy đủ.
+
+```php check="TextColumn,label,url,externalUrl"
+TextColumn::make('link')
+    ->label('Bài viết')
+    ->url(fn (Post $post): string => $post->link)
+    ->externalUrl();
+```
+
+- Chỉ nhận địa chỉ `https://` đầy đủ. `->externalUrlWithHttp()` nhận thêm `http://`.
+- `javascript:`, `data:`, đường dẫn trong ứng dụng, địa chỉ hỏng hoặc có tên người dùng, mật khẩu thì hiện chữ thường. Máy chủ ghi nhật ký tên cột và luật, mỗi lượt gọi một lần, không ghi địa chỉ vì có thể chứa mật khẩu. Trình duyệt kiểm lại lần nữa.
+- `->externalUrl()` thay cho `->download()`, và ứng dụng không khởi động nếu thiếu `->url(..)`. Tệp CSV vẫn giữ nguyên chữ đầy đủ của ô.
 
 ### `editable` {#editable}
 

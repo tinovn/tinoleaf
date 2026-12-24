@@ -439,6 +439,12 @@
           "const": true,
           "description": "The panel is in `locale` only: no language switch, and a language stored in the browser is ignored (schema/v1 1.22); omitted when false."
         },
+        "empty_entry_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Text of entries without a value on record pages, such as \"Chưa có\"; the placeholder of an entry wins (schema/v1 1.23). Omitted: a dash."
+        },
         "context_picker": {
           "$ref": "#/$defs/ContextPickerRef"
         }
@@ -798,6 +804,18 @@
           "minItems": 1,
           "description": "Relation managers on an edit or view page that the user may view; omitted when none are visible."
         },
+        "relation_counts": {
+          "const": true,
+          "description": "The server answers GET {path}/_relation-counts/{resource}/{key}, the numbers of the relation tabs of this page; omitted when it does not (schema/v1 1.23)."
+        },
+        "app_sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AppSection"
+          },
+          "minItems": 1,
+          "description": "React components of the host application among the relations of a view page, only those the user may see on this record (schema/v1 1.23)."
+        },
         "global_search": {
           "$ref": "#/$defs/GlobalSearchConfig"
         },
@@ -944,6 +962,14 @@
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
         },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
+        },
+        "tile": {
+          "const": true,
+          "description": "Rows may carry an icon tile before this column in _tile: the first column only (schema/v1 1.23); omitted when false."
+        },
         "description": {
           "$ref": "#/$defs/FieldName",
           "description": "Row field shown as a second line."
@@ -960,15 +986,26 @@
           "maximum": 500,
           "description": "Show at most this many characters, then an ellipsis; the full text appears on hover and keyboard focus. Row data still carries the whole text."
         },
+        "lines": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 4,
+          "description": "From the md breakpoint up, wrap by words up to this many lines, then an ellipsis; the full text appears on hover, tap, and keyboard focus (schema/v1 1.23). Omitted: one line."
+        },
         "link": {
           "enum": [
             "page",
-            "download"
+            "download",
+            "external"
           ],
-          "description": "When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\")."
+          "description": "When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\"). \"external\" (1.23): _urls holds a complete https:// address, or http:// when the server allows it, without user info; the renderer opens it in a new tab and marks it as leaving the panel."
         },
         "editable": {
           "$ref": "#/$defs/EditableCellSpec"
+        },
+        "month": {
+          "const": true,
+          "description": "The value is a month as YYYY-MM, shown as 11/2026 in the panel's language; sorting, filters and CSV keep the stored value (schema/v1 1.23). Omitted when false."
         },
         "masked": {
           "const": true,
@@ -1003,6 +1040,10 @@
         },
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
+        },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
         },
         "decimals": {
           "$ref": "#/$defs/Decimals"
@@ -1053,6 +1094,10 @@
         },
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
+        },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
         },
         "currency": {
           "$ref": "#/$defs/Currency"
@@ -1129,6 +1174,10 @@
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
         },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
+        },
         "options": {
           "type": "array",
           "items": {
@@ -1175,6 +1224,10 @@
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
         },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
+        },
         "editable": {
           "$ref": "#/$defs/EditableCellSpec"
         }
@@ -1208,6 +1261,10 @@
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
         },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
+        },
         "format": {
           "enum": [
             "date",
@@ -1217,6 +1274,13 @@
         "lunar": {
           "const": true,
           "description": "Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false."
+        },
+        "part": {
+          "enum": [
+            "date",
+            "time"
+          ],
+          "description": "Show only this part of a datetime, in the panel time zone (schema/v1 1.23); the value stays whole. Only with format datetime."
         }
       },
       "required": [
@@ -1250,6 +1314,10 @@
         "hide_below": {
           "$ref": "#/$defs/Breakpoint"
         },
+        "note": {
+          "const": true,
+          "description": "Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false."
+        },
         "rounded": {
           "enum": [
             "md",
@@ -1274,6 +1342,9 @@
         },
         {
           "$ref": "#/$defs/DateRangeFilter"
+        },
+        {
+          "$ref": "#/$defs/MonthFilter"
         }
       ]
     },
@@ -1381,6 +1452,28 @@
         },
         "presets": {
           "const": true
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "MonthFilter": {
+      "type": "object",
+      "description": "Sent as filter[name]=YYYY-MM, chosen in a month picker (schema/v1 1.23).",
+      "properties": {
+        "type": {
+          "const": "month"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -1571,12 +1664,16 @@
         "url": {
           "type": "string",
           "maxLength": 2048,
-          "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$",
-          "description": "Safe relative URL computed for the current record; present only in Page.actions for link actions (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars)."
+          "pattern": "^(/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?|https://[^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)$",
+          "description": "Address of a link action, in Page.actions and Table.header_actions: a safe relative URL (starts with '/', second character not '/'), or an absolute https URL without user info, always with new_tab (schema/v1 1.23). No backslash/whitespace/control characters, max 2048 chars."
         },
         "new_tab": {
           "const": true,
           "description": "True when a link action opens in a new browser tab. Omitted when false."
+        },
+        "external": {
+          "const": true,
+          "description": "True when a link action of a record opens another site: its url is then an absolute https URL, always with new_tab. Omitted when false (schema/v1 1.23)."
         }
       },
       "required": [
@@ -1938,6 +2035,14 @@
       ],
       "description": "Relationship cardinality managed by a RelationManager."
     },
+    "RelationCompact": {
+      "type": "string",
+      "enum": [
+        "main",
+        "aside"
+      ],
+      "description": "On the view page, a short view-only list among the blocks of the record: below the main column, or in the side column. The edit page draws the table (schema/v1 1.23)."
+    },
     "RelationCan": {
       "type": "object",
       "description": "Permissions for a relation manager. create applies only to has_many; attach and detach apply only to belongs_to_many.",
@@ -1959,6 +2064,37 @@
         "create",
         "attach",
         "detach"
+      ],
+      "additionalProperties": false
+    },
+    "AppSection": {
+      "type": "object",
+      "description": "A React component of the host application as a section of its own on a view page: a tab with Infolist.relation_tabs, else a card with a heading below the record. Its props are in InfolistRecord._app_sections[name] (schema/v1 1.23).",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/Slug"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "component": {
+          "$ref": "#/$defs/AppComponentName"
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Place, from 0, in the list of Page.relations and Page.app_sections together."
+        }
+      },
+      "required": [
+        "name",
+        "title",
+        "component",
+        "position"
       ],
       "additionalProperties": false
     },
@@ -1990,6 +2126,15 @@
         },
         "form": {
           "$ref": "#/$defs/Form"
+        },
+        "compact": {
+          "$ref": "#/$defs/RelationCompact"
+        },
+        "preview": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "With Infolist.relation_tabs, the first rows of the table in the overview of the view page too, with the count and a button that opens the tab (schema/v1 1.23)."
         }
       },
       "required": [
@@ -3606,9 +3751,10 @@
         "link": {
           "enum": [
             "page",
-            "download"
+            "download",
+            "external"
           ],
-          "description": "When present and InfolistRecord._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\")."
+          "description": "When present and InfolistRecord._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\"). \"external\" (1.23): _urls holds a complete https:// address, or http:// when the server allows it, without user info; the renderer opens it in a new tab and marks it as leaving the panel."
         }
       },
       "required": [
@@ -3786,6 +3932,13 @@
         "lunar": {
           "const": true,
           "description": "Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false."
+        },
+        "part": {
+          "enum": [
+            "date",
+            "time"
+          ],
+          "description": "Show only this part of a datetime, in the panel time zone (schema/v1 1.23); the value stays whole. Only with format datetime."
         }
       },
       "required": [
@@ -3903,6 +4056,15 @@
           ],
           "description": "Default 1."
         },
+        "name": {
+          "$ref": "#/$defs/FieldName",
+          "description": "Key of the section in InfolistRecord._sections. A section with a name is drawn only when the record has that key (schema/v1 1.23)."
+        },
+        "link": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text of the link at the end of the title row, drawn when InfolistRecord._sections has its url (schema/v1 1.23)."
+        },
         "entries": {
           "type": "array",
           "items": {
@@ -3933,6 +4095,27 @@
             "$ref": "#/$defs/InfolistSection"
           },
           "minItems": 1
+        },
+        "badge": {
+          "$ref": "#/$defs/BadgeEntry",
+          "description": "Status beside the page title; its value is in InfolistRecord.data (schema/v1 1.23)."
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Entry"
+          },
+          "minItems": 3,
+          "maxItems": 5,
+          "description": "Values in a strip under the page title: text, number, money, badge, boolean or date entries. Their notes are in InfolistRecord._notes (schema/v1 1.23)."
+        },
+        "hide_empty": {
+          "const": true,
+          "description": "Entries without a value are left out, and sections with nothing left too. Omitted when false (schema/v1 1.23)."
+        },
+        "relation_tabs": {
+          "const": true,
+          "description": "Two or more relations without compact become tabs of the view page, after a first tab with the record itself. Omitted when false (schema/v1 1.23)."
         }
       },
       "required": [
@@ -4359,6 +4542,52 @@
       ],
       "additionalProperties": false
     },
+    "Hue": {
+      "enum": [
+        "green",
+        "blue",
+        "violet",
+        "amber",
+        "red",
+        "teal",
+        "slate"
+      ],
+      "description": "Color of an icon tile: it tells kinds apart and says nothing about status (schema/v1 1.23)."
+    },
+    "CellNote": {
+      "type": "object",
+      "description": "Short text under a cell, computed for the record (schema/v1 1.23).",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "color": {
+          "$ref": "#/$defs/Color"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "RowTile": {
+      "type": "object",
+      "description": "Icon tile before the first cell of a row (schema/v1 1.23).",
+      "properties": {
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "hue": {
+          "$ref": "#/$defs/Hue"
+        }
+      },
+      "required": [
+        "icon",
+        "hue"
+      ],
+      "additionalProperties": false
+    },
     "Row": {
       "type": "object",
       "description": "One record of a list: _key, _can, optional media URLs for image columns, optional _urls links for text columns, optional _action_urls for row link actions, and the declared columns only.",
@@ -4385,9 +4614,9 @@
           "additionalProperties": {
             "type": "string",
             "maxLength": 2048,
-            "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
+            "pattern": "^(/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?|https?://[^/?#@\\\\\\s\\x00-\\x1f\\x7f]+([/?#][^\\\\\\s\\x00-\\x1f\\x7f]*)?)$"
           },
-          "description": "Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars)."
+          "description": "Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), or, for link \"external\" (1.23), complete https:// or http:// addresses without user info."
         },
         "_action_urls": {
           "type": "object",
@@ -4397,9 +4626,27 @@
           "additionalProperties": {
             "type": "string",
             "maxLength": 2048,
-            "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
+            "pattern": "^(/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?|https://[^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)$"
           },
-          "description": "Same-origin relative URLs for row link actions the current user may follow (action slug -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars); a link action absent here is hidden on that row."
+          "description": "URLs of row link actions the current user may follow (action slug -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars; or, for an action that opens another site, an absolute https URL without user info (1.23)); a link action absent here is hidden on that row."
+        },
+        "_notes": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/CellNote"
+          },
+          "description": "Second lines computed for the record, for the columns with note (column name -> note) (schema/v1 1.23)."
+        },
+        "_tile": {
+          "$ref": "#/$defs/RowTile"
+        },
+        "_title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The record's name, when its first cell does not say it: a date, a related record, or a title the resource declares (schema/v1 1.23)."
         },
         "_version": {
           "$ref": "#/$defs/RecordVersion",
@@ -4624,6 +4871,40 @@
       ],
       "additionalProperties": false
     },
+    "SectionHead": {
+      "type": "object",
+      "description": "What a section of an infolist shows besides its entries, computed for the record (schema/v1 1.23).",
+      "properties": {
+        "lead": {
+          "$ref": "#/$defs/SectionLead"
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$",
+          "description": "Address of InfolistSection.link: a safe relative URL."
+        }
+      },
+      "additionalProperties": false
+    },
+    "SectionLead": {
+      "type": "object",
+      "description": "The record a section is about, drawn with its initials (schema/v1 1.23).",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sub": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
     "InfolistRecord": {
       "type": "object",
       "description": "Response of GET {path}/_infolist/{resource}/{key}.",
@@ -4636,7 +4917,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Scalar"
           },
-          "description": "Values of the declared infolist entries."
+          "description": "Values of the declared infolist entries. An entry read from another record has no key when that record does not exist or the user may not view it; a fact without a key is not drawn (schema/v1 1.23)."
         },
         "_urls": {
           "type": "object",
@@ -4646,9 +4927,9 @@
           "additionalProperties": {
             "type": "string",
             "maxLength": 2048,
-            "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
+            "pattern": "^(/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?|https?://[^/?#@\\\\\\s\\x00-\\x1f\\x7f]+([/?#][^\\\\\\s\\x00-\\x1f\\x7f]*)?)$"
           },
-          "description": "Same-origin relative URLs for TextEntry entries with link (entry name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars)."
+          "description": "Same-origin relative URLs for TextEntry entries with link (entry name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), or, for link \"external\" (1.23), complete https:// or http:// addresses without user info."
         },
         "can": {
           "$ref": "#/$defs/RowCan"
@@ -4678,6 +4959,54 @@
             "$ref": "#/$defs/AppProps"
           },
           "description": "Props of AppEntry entries (entry name -> JSON built by the server for this record and user); omitted when the infolist has no app entry (schema/v1 1.21)."
+        },
+        "_app_sections": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/Slug"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/AppProps"
+          },
+          "description": "Props of Page.app_sections (section name -> JSON built by the server for this record and user). A section without props here is not drawn; omitted when there is none (schema/v1 1.23)."
+        },
+        "_tile": {
+          "$ref": "#/$defs/RowTile"
+        },
+        "_subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Line under the page title, computed for the record (schema/v1 1.23)."
+        },
+        "_notes": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/CellNote"
+          },
+          "description": "Colored notes computed for the record, for entries in Infolist.facts (entry name -> note) (schema/v1 1.23)."
+        },
+        "_colors": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/Color"
+          },
+          "description": "Colors of entry values, computed for the record (entry name -> color) (schema/v1 1.23)."
+        },
+        "_sections": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/SectionHead"
+          },
+          "description": "What sections with a name show besides their entries (section name -> head). A section about another record is absent when that record does not exist or the user may not view it, and so are its entries in data (schema/v1 1.23)."
         }
       },
       "required": [
@@ -5967,7 +6296,7 @@
     },
     "TabCountsResponse": {
       "type": "object",
-      "description": "Response of GET {path}/_tab-counts/{resource}: live scoped record counts keyed by tab slug for tabs with badge: true.",
+      "description": "Response of GET {path}/_tab-counts/{resource}: live scoped record counts keyed by tab slug for tabs with badge: true; and of GET {path}/_relation-counts/{resource}/{key}: rows of each relation keyed by its name (schema/v1 1.23).",
       "properties": {
         "counts": {
           "type": "object",

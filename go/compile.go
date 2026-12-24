@@ -28,8 +28,11 @@ type compiledColumn struct {
 	searchable         bool
 	limit              int
 	hasLimit           bool
+	lines              int
+	hasLines           bool
 	url                *recordURLFunc
 	download           bool
+	external           linkScope
 	editable           bool
 	editableOptionsSet bool
 	editableOptions    []schema.Choice
@@ -184,6 +187,7 @@ type compiledEntry struct {
 	jsonEntry bool
 	url       *recordURLFunc
 	download  bool
+	external  linkScope
 }
 
 type compiledInfolist struct {
@@ -329,8 +333,11 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			searchable:         def.searchable,
 			limit:              def.limit,
 			hasLimit:           def.hasLimit,
+			lines:              def.lines,
+			hasLines:           def.hasLines,
 			url:                def.url,
 			download:           def.download,
+			external:           def.external,
 			editable:           def.editable,
 			editableOptionsSet: def.editableOptionsSet,
 			editableOptions:    slices.Clone(def.editableOptions),
@@ -709,7 +716,7 @@ func compileInfolist(il *Infolist, r resolver) (*compiledInfolist, error) {
 			if rel != nil {
 				n.Name = relationKey(source.Name, rel.title.Name)
 			}
-			ce := compiledEntry{name: n.Name, source: source, relation: rel, jsonEntry: def.jsonEntry, url: def.url, download: def.download, node: def.build(n)}
+			ce := compiledEntry{name: n.Name, source: source, relation: rel, jsonEntry: def.jsonEntry, url: def.url, download: def.download, external: def.external, node: def.build(n)}
 			out.entries = append(out.entries, ce)
 			section.Entries = append(section.Entries, ce.node)
 		}

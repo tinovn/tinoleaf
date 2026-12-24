@@ -406,6 +406,9 @@ pub(crate) async fn run_action<U: Authenticatable>(
     let user = Arc::new(current_user(&auth).await?);
     let page = panel.find_custom_page(&page_slug).ok_or_else(not_found)?;
     let action = page.find_header_action(&action_name).ok_or_else(not_found)?;
+    if action.schema().link {
+        return Err(not_found());
+    }
     // Authorization BEFORE reading or validating body/reason/fields (`403` beats `422`).
     if !page.allows(&user) || !action.can_run(&user) {
         return Err(forbidden());

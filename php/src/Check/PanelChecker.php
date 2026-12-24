@@ -653,6 +653,14 @@ final class PanelChecker
             );
         }
 
+        $emptyEntryText = $panel->getEmptyEntryText();
+        if ($emptyEntryText !== null && (trim($emptyEntryText) === '' || mb_strlen($emptyEntryText, 'UTF-8') > 40)) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                'EmptyEntryText must be 1 to 40 characters.',
+            );
+        }
+
         $profile = $panel->getProfile();
         if ($profile !== null) {
             $minLen = $profile->getPasswordMinLength();

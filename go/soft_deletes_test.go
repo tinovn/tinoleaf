@@ -335,13 +335,13 @@ func TestForceDeleteNeedsItsOwnPermissionAndAForeignKeyIs409(t *testing.T) {
 
 	b.staff.PostJSON("/admin/_action/cakes/force_delete", map[string]any{"key": own}).AssertForbidden()
 	res := b.staff.PostJSON("/admin/_action/cakes/bulk_force_delete", map[string]any{"ids": []string{own}}).AssertOK()
-	if n := notification(t, res.Body); n.Status != tinoschema.NotificationWarning || n.Title != "Đã xoá vĩnh viễn 0 trong 1 bản ghi" ||
-		n.Body != "1 bản ghi không có quyền xoá vĩnh viễn." {
+	if n := notification(t, res.Body); n.Status != tinoschema.NotificationWarning || n.Title != "Đã xóa vĩnh viễn 0 trong 1 bản ghi" ||
+		n.Body != "1 bản ghi không có quyền xóa vĩnh viễn." {
 		t.Errorf("staff bulk force delete: %+v", n)
 	}
 	b.admin.PostJSON("/admin/_action/cakes/force_delete", map[string]any{"key": live}).AssertNotFound()
 	res = b.admin.PostJSON("/admin/_action/cakes/force_delete", map[string]any{"key": own}).AssertOK()
-	if n := notification(t, res.Body); n.Title != "Đã xoá vĩnh viễn 1 bản ghi" {
+	if n := notification(t, res.Body); n.Title != "Đã xóa vĩnh viễn 1 bản ghi" {
 		t.Errorf("force delete: %+v", n)
 	}
 	if got := b.state(t, own); got != "gone" {
@@ -354,7 +354,7 @@ func TestForceDeleteNeedsItsOwnPermissionAndAForeignKeyIs409(t *testing.T) {
 		t.Fatal(err)
 	}
 	res = b.admin.PostJSON("/admin/_action/cakes/bulk_force_delete", map[string]any{"ids": []string{free, used}}).AssertStatus(409)
-	sameJSON(t, []byte(res.Body), []byte(`{"message":"Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này."}`))
+	sameJSON(t, []byte(res.Body), []byte(`{"message":"Không xóa vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này."}`))
 	if b.state(t, free) != "trash" || b.state(t, used) != "trash" {
 		t.Errorf("a refused batch changed records")
 	}

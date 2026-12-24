@@ -113,6 +113,14 @@ Truncates the rendered cell text to `n` characters (`1..=500`, enforced at boot 
 
 {{go-snippet:order-note-limit}}
 
+### `Lines` {#lines}
+
+For a column that must be read in full, such as the content of a bank transfer: from the `md` breakpoint up, the text wraps by words onto at most that many lines (`2` to `4`), then ends in "…" with the full text on hover, tap, or focus. Without it a text column keeps to one line. On phones, row cards always show the whole text. `tinoleaf.New` refuses `.Lines(n)` outside this range.
+
+```go check="NewTextColumn,Label,Lines"
+tinoleaf.NewTextColumn(&p.Content).Label("Content").Lines(2)
+```
+
 ### `URL` and `Download` {#url-download}
 
 Links each cell to a per-record relative path via `.URL(func(*M) string)` (return `""` to omit the link for that row), applied across `_rows`, `RelationManager` tables, and `TableWidget`. Chain `.Download()` to emit `link: "download"` (rendered as `<a href download>` with a download icon). The renderer draws a native `<a href>` that bypasses the SPA router so `_files/...` and download endpoints work directly.
@@ -122,6 +130,21 @@ Links each cell to a per-record relative path via `.URL(func(*M) string)` (retur
 - **URL rule:** must start with `/`, second character must not be `/` (blocks `//evil`), no `\`, no whitespace or control characters, and at most `2048` characters. Unsafe URLs are stripped from `_urls` by the server (logging at most one `warn` per column per request) and re-checked by the renderer.
 - **Boot checks:** calling `.Download()` without `.URL(..)` or passing a callback with the wrong model type `*M` stops startup.
 - **CSV export:** continues to export plain cell text only, never URLs.
+
+### `ExternalURL` {#external-url}
+
+With `.URL(..)`, opens a page of another site: the value becomes a link in a new tab (`rel="noopener noreferrer"`), with a small icon and words for screen readers that say it leaves the panel. A long address is cut with an ellipsis and shown in full on hover.
+
+```go check="TextColumn,Label,URL,ExternalURL"
+tinoleaf.NewTextColumn(&p.Link).
+	Label("Article").
+	URL(func(p *Post) string { return p.Link }).
+	ExternalURL()
+```
+
+- Only complete `https://` addresses pass. `.ExternalURLWithHTTP()` also accepts `http://`.
+- `javascript:`, `data:`, a path of the app, a broken address, or one with a user name or password stays plain text. The server logs the column and the rule once per request, without the address, which may hold a password. The browser checks again.
+- `.ExternalURL()` replaces `.Download()`, and stops startup when there is no `.URL(..)`. CSV exports keep the text of the cell in full.
 
 ### `Editable` {#editable}
 

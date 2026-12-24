@@ -244,7 +244,7 @@ describe("FileUploadField", () => {
     });
 
     expect(screen.getByRole("img", { name: "banh-kem-dau.webp" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Xoá banh-kem-dau.webp" }));
+    await user.click(screen.getByRole("button", { name: "Xóa banh-kem-dau.webp" }));
     expect(single.onChange).toHaveBeenLastCalledWith(null);
     expect(screen.queryByRole("img", { name: "banh-kem-dau.webp" })).toBeNull();
     single.unmount();
@@ -270,7 +270,7 @@ describe("FileUploadField", () => {
     await user.keyboard("{Enter}");
     expect(multi.onChange).toHaveBeenLastCalledWith(["orders/2.pdf", "orders/1.pdf", "orders/3.pdf"]);
 
-    await user.click(screen.getByRole("button", { name: "Xoá mot.pdf" }));
+    await user.click(screen.getByRole("button", { name: "Xóa mot.pdf" }));
     expect(multi.onChange).toHaveBeenLastCalledWith(["orders/2.pdf", "orders/3.pdf"]);
   });
 
@@ -284,7 +284,7 @@ describe("FileUploadField", () => {
 
     expect(screen.getByRole("img", { name: "banh-kem-dau.webp" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Chọn ảnh" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Xoá/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Xóa/ })).toBeNull();
   });
 
   it("locks FormPage Save button while an upload is in flight, sends ?record= on edit, and submits staged value", async () => {

@@ -47,3 +47,11 @@ it("renders nothing for an empty value", () => {
   expect(draw(undefined).firstChild).toBeNull();
   expect(draw("").firstChild).toBeNull();
 });
+
+it("shows one part of a date-time, and the whole of it on hover when only the time is left", () => {
+  const at = "2026-12-23T18:00:00Z";
+  const day = draw(at, { ...datetime, part: "date" }).querySelector("time")!;
+  expect([day.textContent, day.title, day.dateTime]).toEqual(["24/12/2026", "", at]);
+  const clock = draw(at, { ...datetime, part: "time" }).querySelector("time")!;
+  expect([clock.textContent, clock.title, clock.dateTime]).toEqual(["01:00", "24/12/2026 01:00", at]);
+});

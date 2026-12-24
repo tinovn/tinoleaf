@@ -228,8 +228,8 @@ final class ValidationTextTest extends TestCase
             [Locale::Vi, 'Đường dẫn', 'The slug field is required.', 'Nhập đường dẫn.'],
             [Locale::Vi, 'Đường dẫn', 'The slug has already been taken.', 'Đường dẫn đã có, hãy dùng giá trị khác.'],
             [Locale::Vi, '', 'The sku has already been taken.', 'Sku đã có, hãy dùng giá trị khác.'],
-            [Locale::Vi, 'Lý do huỷ', 'The reason field must be at least 10 characters.', 'Lý do huỷ cần ít nhất 10 ký tự.'],
-            [Locale::Vi, 'Lý do huỷ', 'The reason field must not be greater than 500 characters.', 'Lý do huỷ dài tối đa 500 ký tự.'],
+            [Locale::Vi, 'Lý do hủy', 'The reason field must be at least 10 characters.', 'Lý do hủy cần ít nhất 10 ký tự.'],
+            [Locale::Vi, 'Lý do hủy', 'The reason field must not be greater than 500 characters.', 'Lý do hủy dài tối đa 500 ký tự.'],
             [Locale::Vi, 'Email', 'The email field must be a valid email address.', 'Email chưa đúng dạng email.'],
             [Locale::Vi, 'Giá bán', 'The price field must be a number.', 'Giá bán phải là số.'],
             [Locale::Vi, 'Tuỳ chọn', 'The options field must not have more than limit items.', 'Tuỳ chọn có tối đa limit mục.'],
@@ -317,7 +317,7 @@ final class ValidationTextTest extends TestCase
 
         // Action dialog & nested error paths with stripDataPrefix = true.
         $dialogLabels = ValidationText::fieldLabels([
-            Textarea::make('reason')->label('Lý do huỷ')->required(),
+            Textarea::make('reason')->label('Lý do hủy')->required(),
             TextInput::make('items')->label('Danh sách món'),
         ]);
         $translatedDialog = ValidationText::translateErrors(
@@ -334,8 +334,8 @@ final class ValidationTextTest extends TestCase
             stripDataPrefix: true,
         );
         $this->assertSame([
-            'Nhập lý do huỷ.',
-            'Lý do huỷ cần ít nhất 10 ký tự.',
+            'Nhập lý do hủy.',
+            'Lý do hủy cần ít nhất 10 ký tự.',
         ], $translatedDialog['data.reason']);
         $this->assertSame(['Nhập danh sách món.'], $translatedDialog['items.0.name']);
         $this->assertSame(['Danh sách món phải lớn hơn hoặc bằng 5.'], $translatedDialog['data.items.1.price']);

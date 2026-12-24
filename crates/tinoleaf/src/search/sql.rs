@@ -56,6 +56,17 @@ pub(super) fn folded_column(driver: Driver, table: &str, column: &str) -> larave
     Ok(Expr::from(laravel::db::raw!(AssertSqlSafe(sql))))
 }
 
+/// On PostgreSQL, `"table"."column" desc nulls last, "table"."key"`, to be ordered descending: the query builder has
+/// no `nulls last` of its own. `None` where NULL already comes last in descending order.
+pub(crate) fn desc_nulls_last(driver: Driver, table: &str, column: &str, key: &str) -> Option<Expr> {
+    if driver != Driver::Postgres || ![table, column, key].into_iter().all(plain_identifier) {
+        return None;
+    }
+    let (column, key) = (quote_column(driver, table, column), quote_column(driver, table, key));
+    let sql = format!("{column} desc nulls last, {key}");
+    Some(Expr::from(laravel::db::raw!(AssertSqlSafe(sql))))
+}
+
 /// ASCII letters, digits and `_`: safe to quote into SQL as is.
 pub(crate) fn plain_identifier(name: &str) -> bool {
     !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
@@ -65,7 +76,7 @@ pub(crate) fn plain_identifier(name: &str) -> bool {
 mod tests {
     use laravel::db::Driver;
 
-    use super::{folded_column_sql, plain_identifier};
+    use super::{desc_nulls_last, folded_column_sql, plain_identifier};
     use crate::search::normalize::{FOLD, MARKS, fold, translate_tables};
 
     #[test]
@@ -94,6 +105,17 @@ mod tests {
             assert!(!sql.contains("\"products\""), "{sql}");
             assert!(sql.starts_with("replace("), "{sql}");
         }
+    }
+
+    #[test]
+    fn only_postgres_is_told_where_null_goes() {
+        let order = |driver| desc_nulls_last(driver, "orders", "due_on", "id");
+        let sql = format!("{:?}", order(Driver::Postgres).unwrap());
+        assert!(sql.contains("desc nulls last"), "{sql}");
+        for driver in [Driver::Sqlite, Driver::MySql, Driver::MariaDb] {
+            assert!(order(driver).is_none());
+        }
+        assert!(desc_nulls_last(Driver::Postgres, "orders", "due_on\" desc --", "id").is_none());
     }
 
     #[test]

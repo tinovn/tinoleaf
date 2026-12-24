@@ -439,10 +439,25 @@ final class ResourceInspector
                     );
                 }
 
+                $lines = $column->getLines();
+                if ($lines !== null && ($lines < 2 || $lines > 4)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where} table: column `{$column->name()}` lines({$lines}) must be between 2 and 4.",
+                    );
+                }
+
                 if ($column->isDownload() && $column->getUrlResolver() === null) {
                     throw PanelConfigurationException::forPanel(
                         $panelId,
                         "{$where} table: column `{$column->name()}` sets download() without url(..); add ->url(..) or remove ->download().",
+                    );
+                }
+
+                if ($column->isExternal() && $column->getUrlResolver() === null) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where} table: column `{$column->name()}` sets externalUrl() without url(..); add ->url(..) or remove ->externalUrl().",
                     );
                 }
 
@@ -501,6 +516,12 @@ final class ResourceInspector
                     throw PanelConfigurationException::forPanel(
                         $panelId,
                         "{$where} table: column `{$schemaCol->name}` limit({$schemaCol->limit}) must be between 1 and 500.",
+                    );
+                }
+                if ($schemaCol->lines !== null && ($schemaCol->lines < 2 || $schemaCol->lines > 4)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where} table: column `{$schemaCol->name}` lines({$schemaCol->lines}) must be between 2 and 4.",
                     );
                 }
                 if ($schemaCol->searchable && ! PanelChecker::isPlainIdentifier($schemaCol->name)) {
@@ -1222,6 +1243,13 @@ final class ResourceInspector
                     throw PanelConfigurationException::forPanel(
                         $panelId,
                         "`{$slug}` infolist: entry `{$entry->name()}` sets download() without url(..); add ->url(..) or remove ->download().",
+                    );
+                }
+
+                if ($entry->isExternal() && $entry->getUrlResolver() === null) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "`{$slug}` infolist: entry `{$entry->name()}` sets externalUrl() without url(..); add ->url(..) or remove ->externalUrl().",
                     );
                 }
 

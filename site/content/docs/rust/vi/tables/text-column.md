@@ -107,11 +107,31 @@ TextColumn::make(Product::sku).copyable()
 TextColumn::make(Product::sku).hide_below(Breakpoint::Md)
 ```
 
+### `month` {#month}
+
+Dùng cho cột chữ lưu tháng dạng `2026-11`. Ô hiện `11/2026` ở tiếng Việt và `Nov 2026` ở tiếng Anh, còn sắp xếp và xuất CSV giữ giá trị gốc. `MonthFilter` thêm bộ chọn tháng cho cùng cột đó, gửi lên dạng `?filter[<cột>]=2026-11`:
+
+```rust check="Table,TextColumn,month,sortable,MonthFilter,make,label"
+Table::new()
+    .column(TextColumn::make(Payslip::month).label("Tháng").month().sortable())
+    .filter(MonthFilter::make(Payslip::month).label("Tháng"))
+```
+
+`.month()` không dùng chung với `.relationship(..)`, `.editable()` hay `.mask*(..)`; `Panel::check()` sẽ từ chối.
+
 ### `limit` {#limit}
 
 Cắt ngắn hiển thị ô ở tối đa `n` ký tự (`1..=500`, `Panel::check` dừng khởi động nếu ngoài khoảng này) kèm tooltip xem đủ nội dung khi rê chuột hoặc focus. Máy chủ luôn giữ nguyên toàn bộ văn bản trong `_rows`, `TableWidget` và xuất CSV.
 
 {{snippet:order-note-limit}}
+
+### `lines` {#lines}
+
+Cho cột phải đọc được cả nội dung, như nội dung chuyển khoản: từ bề rộng `md` trở lên chữ xuống dòng theo từ, tối đa `2` tới `4` dòng, quá thì kết thúc bằng "…" và rê chuột, chạm hoặc focus sẽ thấy đủ. Không khai thì cột chữ giữ một dòng. Ở điện thoại, thẻ của dòng luôn hiện đủ. `Panel::check` dừng khởi động khi `.lines(n)` ngoài khoảng này.
+
+```rust check="TextColumn,make,label,lines"
+TextColumn::make(Payment::content).label("Nội dung").lines(2)
+```
 
 ### `url` và `download` {#url}
 
@@ -127,12 +147,55 @@ Biến giá trị ô thành thẻ `<a href>` thường đi thẳng qua trình du
 
 URL sai luật hoặc closure trả `None` sẽ bị bỏ khỏi `_urls` (ô vẽ chữ thường như cũ) và máy chủ ghi `warn` tối đa một lần cho mỗi cột trong một request.
 
+### `external_url` {#external-url}
+
+Đi cùng `.url(..)` để mở trang của nơi khác: giá trị thành liên kết mở thẻ mới (`rel="noopener noreferrer"`), có biểu tượng nhỏ và chữ cho người dùng trình đọc màn hình báo là mở ra ngoài. Địa chỉ dài được rút gọn, rê chuột vào thì thấy đủ.
+
+```rust check="TextColumn,make,label,url,external_url"
+TextColumn::make(Post::link)
+    .label("Bài viết")
+    .url(|post: &Post| Some(post.link.clone()))
+    .external_url()
+```
+
+- Chỉ nhận địa chỉ `https://` đầy đủ. `.external_url_with_http()` nhận thêm `http://`.
+- `javascript:`, `data:`, đường dẫn trong ứng dụng, địa chỉ hỏng hoặc có tên người dùng, mật khẩu thì hiện chữ thường. Máy chủ ghi nhật ký tên cột và luật, mỗi lượt gọi một lần, không ghi địa chỉ vì có thể chứa mật khẩu. Trình duyệt kiểm lại lần nữa.
+- `.external_url()` thay cho `.download()`, và ứng dụng không khởi động nếu thiếu `.url(..)`. Tệp CSV vẫn giữ nguyên chữ đầy đủ của ô.
+
 ### `editable` {#editable}
 
 Bật sửa trực tiếp trong ô bằng `Popover` điều khiển (gửi `PATCH {path}/_records/{resource}/{key}/_cell`). Cột không được gắn `.belongs_to(..)` hay `.url(..)`, và phải có một `TextInput` cùng tên không khoá tĩnh trong `Resource::form()` để kế thừa `required`, `max_length`, `disabled_when` / `visible_when` và luật `UpdateInput`.
 
 ```rust check="TextColumn,make,label,editable"
 TextColumn::make(Product::name).label("Sản phẩm").editable()
+```
+
+### `note` {#note}
+
+Hiện một chữ phụ ngắn dưới mỗi ô, tính theo từng bản ghi. `today` là ngày hôm nay theo múi giờ của panel, nên "còn 3 ngày" đúng với người dùng. Trả `None` thì không hiện gì. Mọi loại cột đều có `note`; tệp CSV không xuất chữ này.
+
+```rust check="DateColumn,make,note,CellNote,Color,Danger"
+DateColumn::make(Order::due_on).note(|order: &Order, today| {
+    (order.due_on < today).then(|| CellNote::new("Quá hạn").color(Color::Danger))
+})
+```
+
+### `description_related` {#description-related}
+
+Lấy tên của một bản ghi `belongs_to` khác làm dòng hai. Tên nạp bằng một truy vấn cho cả trang. Người không được xem resource đó thì dòng hai để trống.
+
+```rust check="TextColumn,make,relationship,description_related"
+TextColumn::make(Order::customer_id)
+    .relationship(Customer::name)
+    .description_related(Order::company_id, Company::name)
+```
+
+### `tile` {#tile}
+
+Đặt một ô icon trước mỗi ô, chỉ ở cột đầu của bảng. `Hue` để phân biệt loại; trạng thái thì dùng nhãn.
+
+```rust check="TextColumn,make,tile,Icon,Hue,Cube,Blue"
+TextColumn::make(Product::name).tile(|_: &Product, _| Some((Icon::Cube, Hue::Blue)))
 ```
 
 ## Kiểm thử {#kiem-thu}

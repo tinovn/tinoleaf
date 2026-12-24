@@ -79,6 +79,9 @@ impl<M> From<AppEntry<M>> for InfolistEntry<M> {
             json_storage: None,
             url: None,
             props: Some(entry.props),
+            display: None,
+            color: None,
+            related: None,
         })
     }
 }

@@ -74,5 +74,5 @@ TableTab::make("low-stock", "Sắp hết hàng")
 
 :::cards
 - tables/advanced-filters | Câu điều kiện nâng cao | Ghép điều kiện `và`/`hoặc` rồi lưu thẳng thành lối tắt một chạm trên dải PageTabs.
-- tables/customizing-tables | Tuỳ chỉnh bảng | Lưu kèm thứ tự cột và cột ẩn trong lối tắt mà không ghi đè tuỳ chỉnh cá nhân.
+- tables/customizing-tables | Tùy chỉnh bảng | Lưu kèm thứ tự cột và cột ẩn trong lối tắt mà không ghi đè tuỳ chỉnh cá nhân.
 :::

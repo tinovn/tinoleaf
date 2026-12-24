@@ -23,7 +23,7 @@ impl<M: Model> NumberColumn<M> {
     /// Takes a number column of the model: an integer, `f32` or `f64`.
     pub fn make<T: NumberValue>(column: Column<M, T>) -> Self {
         Self {
-            base: ColumnBase::new(column.name()),
+            base: ColumnBase::new(&column),
             decimals: None,
             suffix: None,
             editable: false,

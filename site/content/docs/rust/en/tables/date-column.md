@@ -45,6 +45,22 @@ Enables chronological sorting (`Table::default_sort(Order::placed_at, SortDirect
 DateColumn::make(Order::placed_at).sortable()
 ```
 
+### `date_only` {#date-only}
+
+Shows only the date of a `Timestamp`, in the panel's time zone: `2026-12-23T18:00Z` is 24/12/2026 in Vietnam. Sorting, filters, and CSV files keep the whole value. On a `civil::Date` column the panel does not boot.
+
+```rust check="DateColumn,make,date_only"
+DateColumn::make(Order::placed_at).date_only()
+```
+
+### `time_only` {#time-only}
+
+Shows only the time (`01:00`), for a column that stands beside its date. The date and time appear on hover. It cannot be combined with `.lunar()`.
+
+```rust check="DateColumn,make,time_only"
+DateColumn::make(Order::placed_at).time_only()
+```
+
 ### `hide_below` {#hide-below}
 
 Hides the column below `Breakpoint::Md` (`768 px`) or `Breakpoint::Lg` (`1024 px`).

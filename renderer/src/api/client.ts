@@ -570,6 +570,12 @@ export function createApiClient(options: ApiClientOptions) {
     tabCounts: (resource: string, signal?: AbortSignal) =>
       request<TabCountsResponse>("GET", `_tab-counts/${segment(resource)}`, { signal }),
 
+    relationCounts: (resource: string, key: string, relations: readonly string[], signal?: AbortSignal) =>
+      request<TabCountsResponse>("GET", `_relation-counts/${segment(resource)}/${segment(key)}`, {
+        query: new URLSearchParams({ relations: relations.join(",") }),
+        signal,
+      }),
+
     listKpis: (resource: string, signal?: AbortSignal) =>
       request<ListKpisData>("GET", `_list-kpis/${segment(resource)}`, { signal }),
 

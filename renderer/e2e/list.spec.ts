@@ -110,7 +110,7 @@ test.describe.serial("product list", () => {
         const url = new URL(res.url());
         return url.pathname === "/admin/_rows/products" && !url.searchParams.get("q");
       });
-      await page.getByRole("button", { name: "Xoá chữ tìm" }).click();
+      await page.getByRole("button", { name: "Xóa chữ tìm" }).click();
       expect((await restored).status()).toBe(200);
 
       await expect(search).toHaveValue("");
@@ -247,7 +247,7 @@ test.describe.serial("product list", () => {
         const url = new URL(res.url());
         return url.pathname === "/admin/_rows/products" && !url.searchParams.has("filter[is_visible]");
       });
-      await filterDialog.getByRole("button", { name: "Xoá lọc" }).click();
+      await filterDialog.getByRole("button", { name: "Xóa lọc" }).click();
       const resetPayload = (await (await resetRes).json()) as RowsPayload;
       await expect(table.locator("tbody tr")).toHaveCount(resetPayload.data.length);
       await expect(page.getByRole("button", { name: "Bộ lọc", exact: true })).toBeVisible();
@@ -407,7 +407,7 @@ test.describe.serial("product list", () => {
         const url = new URL(res.url());
         return url.pathname === "/admin/_rows/orders" && !url.searchParams.get("q");
       });
-      await page.getByRole("button", { name: "Xoá chữ tìm" }).click();
+      await page.getByRole("button", { name: "Xóa chữ tìm" }).click();
       expect((await clearRes).status()).toBe(200);
 
       const ascRes = page.waitForResponse((res) => {

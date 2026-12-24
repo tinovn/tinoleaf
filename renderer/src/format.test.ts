@@ -60,6 +60,14 @@ describe("formatDateTime", () => {
     expect(formatDateTime("2026-12-14T20:00:00Z", "vi", "Asia/Ho_Chi_Minh")).toBe("15/12/2026 03:00");
   });
 
+  it("shows only the date or the time, by the panel's clock", () => {
+    const at = "2026-12-23T18:00:00Z";
+    expect(formatDateTime(at, "vi", "Asia/Ho_Chi_Minh", "date")).toBe("24/12/2026");
+    expect(formatDateTime(at, "en", "Asia/Ho_Chi_Minh", "date")).toBe("24 Dec 2026");
+    expect(formatDateTime(at, "vi", "Asia/Ho_Chi_Minh", "time")).toBe("01:00");
+    expect(formatDateTime(at, "vi", "UTC", "date")).toBe("23/12/2026");
+  });
+
   it("shows midnight as 00", () => {
     expect(formatDateTime("2026-12-14T17:00:00Z", "vi", "Asia/Ho_Chi_Minh")).toBe("15/12/2026 00:00");
   });

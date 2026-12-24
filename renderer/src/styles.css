@@ -5,3 +5,14 @@
 
 /* Installed into an application, this folder sits in node_modules, which Tailwind skips unless it is named. */
 @source ".";
+
+/* Rows drawn as cards on a phone: an empty cell takes its label away with it. */
+@media (width < 48rem) {
+  td:has([data-empty-cell]) {
+    display: none;
+  }
+  /* The name keeps room for one button, not three. */
+  .tl-one-row-button td[class*="max-md:pr-28"] {
+    padding-right: 3rem;
+  }
+}

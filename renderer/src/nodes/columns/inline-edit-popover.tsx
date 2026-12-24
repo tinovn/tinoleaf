@@ -37,7 +37,7 @@ import type {
   Scalar,
   TextColumn,
 } from "../../schema";
-import { isEmpty, type CellContext } from "./cell-props";
+import { CELL_TEXT, isEmpty, linesClass, type CellContext } from "./cell-props";
 import { cellErrorText, useCellSave } from "./cell-save";
 import { truncateGraphemes } from "./text-cell";
 
@@ -114,9 +114,8 @@ function visibleSummary(column: EditableColumn, value: Scalar | undefined, local
 function renderTriggerDisplay(column: EditableColumn, value: Scalar | undefined, locale: Locale) {
   if (isEmpty(value)) {
     return (
-      <span aria-hidden="true" className="text-ink-3">
-        {"\u2014"}
-      </span>
+      // Nothing to read, as in every other empty cell, but room to click.
+      <span aria-hidden="true" data-empty-value="" className="inline-block w-6" />
     );
   }
   switch (column.type) {
@@ -124,7 +123,7 @@ function renderTriggerDisplay(column: EditableColumn, value: Scalar | undefined,
       const full = String(value);
       const { display, truncated } = truncateGraphemes(full, column.limit);
       return (
-        <span className="min-w-0 truncate" title={truncated ? full : undefined}>
+        <span className={linesClass(column) ?? CELL_TEXT} title={truncated || column.lines ? full : undefined}>
           {display}
         </span>
       );
@@ -136,7 +135,7 @@ function renderTriggerDisplay(column: EditableColumn, value: Scalar | undefined,
     case "badge": {
       const raw = String(value);
       const opt = column.options.find((o) => o.value === raw);
-      if (column.plain) return <span className="min-w-0 truncate">{opt?.label ?? raw}</span>;
+      if (column.plain) return <span className={CELL_TEXT}>{opt?.label ?? raw}</span>;
       if (!opt) return <StatusBadge tone="off">{raw}</StatusBadge>;
       return <StatusBadge tone={BADGE_TONE[opt.color]}>{opt.label}</StatusBadge>;
     }
@@ -401,7 +400,10 @@ function InlineEditPopoverControl({
               "size-3.5 shrink-0 transition-opacity",
               open
                 ? "text-brand-ink opacity-100"
-                : "text-ink-3 opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100",
+                : isEmpty(value)
+                  ? // A phone has no hover to tell that the empty cell can be filled in.
+                    "text-ink-3 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 md:opacity-0"
+                  : "text-ink-3 opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100",
             )}
             strokeWidth={2}
           />

@@ -65,7 +65,7 @@ tinoleaf.NewTextEntry(&o.Code).Copyable()
 
 ### `Placeholder` {#placeholder}
 
-Đặt chuỗi văn bản màu mờ hiển thị khi giá trị là `null` hoặc chuỗi rỗng (mặc định hiển thị `—`).
+Đặt chuỗi văn bản màu mờ hiển thị khi giá trị là `null` hoặc chuỗi rỗng (mặc định: chữ của `.EmptyEntryText("Chưa có")` ở [panel](/vi/docs/go/0.x/panels), hoặc `—`).
 
 ```go check="NewTextEntry,Placeholder"
 tinoleaf.NewTextEntry(&c.Phone).Placeholder("Chưa cập nhật")
@@ -87,6 +87,21 @@ Gắn liên kết cho mục xem bằng `.URL(func(*M) string)` (trả `""` khi b
 
 - **Luật URL:** bắt đầu bằng `/`, ký tự thứ hai không phải `/`, không chứa `\`, không chứa khoảng trắng hay ký tự điều khiển, dài tối đa `2048` ký tự. URL sai luật bị máy chủ bỏ khỏi `_urls` kèm một dòng `warn` và bộ hiển thị kiểm lại trước khi vẽ.
 - **Kiểm lúc khởi động:** gọi `.Download()` khi chưa đặt `.URL(..)` hoặc dùng hàm sai kiểu model `*M` sẽ dừng khởi động.
+
+### `ExternalURL` {#external-url}
+
+Đi cùng `.URL(..)` để mở trang của nơi khác: giá trị thành liên kết mở thẻ mới (`rel="noopener noreferrer"`), có biểu tượng nhỏ và chữ cho người dùng trình đọc màn hình báo là mở ra ngoài.
+
+```go check="TextEntry,Label,URL,ExternalURL"
+tinoleaf.NewTextEntry(&p.Link).
+	Label("Bài viết").
+	URL(func(p *Post) string { return p.Link }).
+	ExternalURL()
+```
+
+- Chỉ nhận địa chỉ `https://` đầy đủ. `.ExternalURLWithHTTP()` nhận thêm `http://`.
+- `javascript:`, `data:`, đường dẫn trong ứng dụng, địa chỉ hỏng hoặc có tên người dùng, mật khẩu thì hiện chữ thường. Máy chủ ghi nhật ký tên trường và luật, mỗi lượt gọi một lần, không ghi địa chỉ vì có thể chứa mật khẩu. Trình duyệt kiểm lại lần nữa.
+- `.ExternalURL()` thay cho `.Download()`, và ứng dụng không khởi động nếu thiếu `.URL(..)`.
 
 ### `ColumnSpanFull` {#column-span-full}
 

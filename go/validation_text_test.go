@@ -267,8 +267,8 @@ func TestValidationMessageEdgeCases(t *testing.T) {
 		{Vi, "Đường dẫn", "The slug field is required.", "Nhập đường dẫn."},
 		{Vi, "Đường dẫn", "The slug has already been taken.", "Đường dẫn đã có, hãy dùng giá trị khác."},
 		{Vi, "", "The sku has already been taken.", "Sku đã có, hãy dùng giá trị khác."},
-		{Vi, "Lý do huỷ", "The reason field must be at least 10 characters.", "Lý do huỷ cần ít nhất 10 ký tự."},
-		{Vi, "Lý do huỷ", "The reason field must not be greater than 500 characters.", "Lý do huỷ dài tối đa 500 ký tự."},
+		{Vi, "Lý do hủy", "The reason field must be at least 10 characters.", "Lý do hủy cần ít nhất 10 ký tự."},
+		{Vi, "Lý do hủy", "The reason field must not be greater than 500 characters.", "Lý do hủy dài tối đa 500 ký tự."},
 		{Vi, "Email", "The email field must be a valid email address.", "Email chưa đúng dạng email."},
 		{Vi, "Giá bán", "The price field must be a number.", "Giá bán phải là số."},
 		{Vi, "Tuỳ chọn", "The options field must not have more than limit items.", "Tuỳ chọn có tối đa limit mục."},
@@ -372,7 +372,7 @@ func vtApp(t *testing.T, locale Locale) (*laraveltest.Client, *laraveltest.Clien
 	allowAdmin := func(_ context.Context, u *vtUser) error { return auth.Allow(u.Role == "admin") }
 
 	cancelAction := NewActionWithInput[vtCancelInput, vtProduct, vtUser]("cancel-item", "Huỷ sản phẩm").
-		Field(NewInputTextarea("reason", "Lý do huỷ").Required()).
+		Field(NewInputTextarea("reason", "Lý do hủy").Required()).
 		CanRun(func(*vtProduct) auth.Ability[vtUser] { return allowAdmin }).
 		Handle(func(_ ActionContext[vtUser], p *vtProduct, _ vtCancelInput) (ActionOutcome, error) {
 			return ActionSuccess("Đã huỷ " + p.Name), nil
@@ -599,12 +599,12 @@ func TestPanelValidationLocaleVi(t *testing.T) {
 	actionMissing := admin.PostJSON("/admin/_action/products/cancel-item", map[string]any{
 		"key": "1", "data": map[string]any{},
 	}).AssertStatus(422)
-	assertFieldError(t, decodeValidationErrors(t, actionMissing.Body), "data.reason", "Nhập lý do huỷ.")
+	assertFieldError(t, decodeValidationErrors(t, actionMissing.Body), "data.reason", "Nhập lý do hủy.")
 
 	actionShort := admin.PostJSON("/admin/_action/products/cancel-item", map[string]any{
 		"key": "1", "data": map[string]any{"reason": "ngắn"},
 	}).AssertStatus(422)
-	assertFieldError(t, decodeValidationErrors(t, actionShort.Body), "data.reason", "Lý do huỷ cần ít nhất 10 ký tự.")
+	assertFieldError(t, decodeValidationErrors(t, actionShort.Body), "data.reason", "Lý do hủy cần ít nhất 10 ký tự.")
 
 	// Nested keys (items.0.name, data.items.1.price) resolve root field label.
 	nested := admin.PostJSON("/admin/_action/products/check-nested", map[string]any{}).AssertStatus(422)

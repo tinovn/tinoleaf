@@ -103,6 +103,8 @@ type PanelInfo struct {
 	// SingleLocale: the panel is in Locale only, without a language switch (schema/v1 1.22). Only the Rust version
 	// sends it.
 	SingleLocale bool `json:"single_locale,omitzero"`
+	// EmptyEntryText is shown by entries without a value on record pages (schema/v1 1.23); empty draws a dash.
+	EmptyEntryText string `json:"empty_entry_text,omitempty"`
 	// ContextPicker configures the working-context picker in the top bar's left slot.
 	ContextPicker *ContextPickerRef `json:"context_picker,omitempty"`
 }
@@ -227,27 +229,41 @@ type PanelLink struct {
 
 // Page is the response of GET {path}/_schema?page=<page id>.
 type Page struct {
-	Schema        int                  `json:"schema"`
-	Panel         PanelInfo            `json:"panel"`
-	Navigation    []NavGroup           `json:"navigation"`
-	Page          PageMeta             `json:"page"`
-	Table         *Table               `json:"table,omitempty"`
-	Form          *Form                `json:"form,omitempty"`
-	Infolist      *Infolist            `json:"infolist,omitempty"`
-	Actions       []CustomAction       `json:"actions,omitempty"`
-	Widgets       Widgets              `json:"widgets,omitempty"`
-	Relations     []RelationManager    `json:"relations,omitempty"`
-	GlobalSearch  *GlobalSearchConfig  `json:"global_search,omitzero"` // omitzero: a bar without a placeholder is {}
-	Panels        []PanelLink          `json:"panels,omitempty"`
-	Notifications *NotificationsConfig `json:"notifications,omitzero"` // omitzero: a config without options is {}
-	Profile       *ProfileCapabilities `json:"profile,omitempty"`
-	Cluster       *ClusterNav          `json:"cluster,omitempty"`
-	Description   string               `json:"description,omitempty"`
-	Blocks        CustomPageBlocks     `json:"blocks,omitempty"`
-	Period        *DashboardPeriodSpec `json:"period,omitempty"`
-	ListKPIs      *ListKPIsSpec        `json:"list_kpis,omitempty"`
+	Schema      int               `json:"schema"`
+	Panel       PanelInfo         `json:"panel"`
+	Navigation  []NavGroup        `json:"navigation"`
+	Page        PageMeta          `json:"page"`
+	Table       *Table            `json:"table,omitempty"`
+	Form        *Form             `json:"form,omitempty"`
+	Infolist    *Infolist         `json:"infolist,omitempty"`
+	Actions     []CustomAction    `json:"actions,omitempty"`
+	Widgets     Widgets           `json:"widgets,omitempty"`
+	Relations   []RelationManager `json:"relations,omitempty"`
+	AppSections []AppSection      `json:"app_sections,omitempty"`
+	// RelationCounts: the server answers _relation-counts/{resource}/{key} (schema/v1 1.23). Only the Rust version does.
+	RelationCounts bool                 `json:"relation_counts,omitzero"`
+	GlobalSearch   *GlobalSearchConfig  `json:"global_search,omitzero"` // omitzero: a bar without a placeholder is {}
+	Panels         []PanelLink          `json:"panels,omitempty"`
+	Notifications  *NotificationsConfig `json:"notifications,omitzero"` // omitzero: a config without options is {}
+	Profile        *ProfileCapabilities `json:"profile,omitempty"`
+	Cluster        *ClusterNav          `json:"cluster,omitempty"`
+	Description    string               `json:"description,omitempty"`
+	Blocks         CustomPageBlocks     `json:"blocks,omitempty"`
+	Period         *DashboardPeriodSpec `json:"period,omitempty"`
+	ListKPIs       *ListKPIsSpec        `json:"list_kpis,omitempty"`
 	// Redirect is the page id to open instead, on the root page of a panel with a home page chosen per user.
 	Redirect string `json:"redirect,omitempty"`
+}
+
+// AppSection is a React component of the host application as a section of its own on a view page; its props are in
+// InfolistRecord.AppSections[Name] (schema/v1 1.23). Only the Rust version sends it.
+type AppSection struct {
+	Name      string `json:"name"`
+	Title     string `json:"title"`
+	Component string `json:"component"`
+	Icon      Icon   `json:"icon,omitempty"`
+	// Position is its place, from 0, in the list of Page.Relations and Page.AppSections together.
+	Position int `json:"position"`
 }
 
 // CustomPageBlock is one block inside Page.Blocks on a kind="custom" page, discriminated by its JSON "type" field.

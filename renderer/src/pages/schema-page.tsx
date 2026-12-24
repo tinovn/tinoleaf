@@ -1,12 +1,13 @@
 // A page drawn from `_schema?page=<id>`: loading, error, redirect (`page.redirect`, or a
 // cluster root to its first page), or the page of its kind (wrapped in
 // ClusterLayout when `page.cluster` is a side column).
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
 import { useSchema } from "../api/queries";
 import { FormPage } from "../form/form-page";
 import { pageHref, useRouter } from "../router";
 import type { Page } from "../schema";
 import { ClusterLayout } from "../shell/cluster-nav";
+import { PanelContext } from "../shell/panel-context";
 import { ApiErrorView, NotFoundState } from "../states/api-error-view";
 import { LoadingState } from "../states/loading-state";
 import { CustomPageView } from "./custom/custom-page";
@@ -48,10 +49,15 @@ function renderPage(page: Page, pageId: string) {
 }
 
 export function SchemaPage({ pageId }: { pageId: string }) {
+  const panel = useContext(PanelContext);
   const schema = useSchema(pageId);
   if (schema.isPending) return <LoadingState />;
   // A failed background refetch keeps the page on screen (an open form keeps what was typed).
-  if (schema.data === undefined) return <ApiErrorView error={schema.error} onRetry={() => void schema.refetch()} />;
+  if (schema.data === undefined) {
+    // Refused as a whole: a way back, except from the home page itself.
+    const home = panel && pageId !== "" ? pageHref(panel.path, "") : undefined;
+    return <ApiErrorView error={schema.error} onRetry={() => void schema.refetch()} home={home} />;
+  }
   const page = schema.data;
   if (page.redirect !== undefined) return <Redirect page={page} to={page.redirect} />;
   if (page.page.kind === "cluster") {

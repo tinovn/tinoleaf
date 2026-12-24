@@ -73,7 +73,7 @@ Relations: []tinoleaf.RelationOf[models.Product, models.User]{
 | Phương thức | Mặc định | Công dụng |
 | --- | --- | --- |
 | `.Title(s)` | `child.PluralLabel` | Tiêu đề thẻ `Card` hoặc nhãn tab |
-| `.Icon(icon)` | `child.Icon` | Biểu tượng hai lớp đặt cạnh tiêu đề |
+| `.Icon(icon)` | `child.Icon` | Biểu tượng hai lớp ở khối khi chưa có dòng nào |
 | `.Table(fn)` | `child.Table` | Tuỳ biến cột, bộ lọc, thao tác dòng, `.Reorderable(..)` và `.BeforeReorder(..)` (cho `has_many`) |
 | `.Form(fn)` | `nil` | Biểu mẫu hộp thoại tạo/sửa nhanh cho `has_many` (hỗ trợ đầy đủ `VisibleWhen`, `DisabledWhen` và `NewRepeater`) |
 | `.AllowOnView()` | `false` (chỉ đọc) | Cho phép giữ các nút ghi (`create`, `attach`, `detach`, `reorder`) trên trang Xem chi tiết |

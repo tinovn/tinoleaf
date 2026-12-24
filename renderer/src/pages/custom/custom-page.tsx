@@ -5,13 +5,13 @@
 import type { ReactNode } from "react";
 import { Breadcrumbs, Button, EmptyState, PageGrid, PageHeader, cx } from "../../tino-ui";
 import { ActionDialog, actionIcon } from "../../actions/action-dialog";
-import { LinkActionButton } from "../../actions/link-action";
+import { HeaderLinkButton } from "../../actions/link-action";
 import { actionButtonKind, actionRunKey, useCustomActionRunner } from "../../actions/run-custom-action";
 import { useLocale, useText } from "../../i18n";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
 import { WidgetNode } from "../../nodes/widgets";
 import type { WidgetContext } from "../../nodes/widgets/widget-props";
-import { isSafeLinkUrl } from "../../router";
+import { isSafeHeaderUrl } from "../../router";
 import type {
   CustomPageAppBlock,
   CustomPageBlock,
@@ -91,17 +91,17 @@ export function CustomPageView({ page, pageId }: CustomPageViewProps) {
     customPage: pageId,
   });
 
-  const visibleActions = (page.actions ?? []).filter((a) => !a.link || isSafeLinkUrl(a.url));
+  const visibleActions = (page.actions ?? []).filter((a) => !a.link || isSafeHeaderUrl(a.url));
   const primaryAction = visibleActions.find((a) => a.color === "success");
   const secondaryActions = visibleActions.filter((a) => a !== primaryAction);
 
   const renderHeaderAction = (action: (typeof visibleActions)[number], allowPrimary: boolean) => {
     if (action.link) {
       return (
-        <LinkActionButton
+        <HeaderLinkButton
           key={action.name}
           action={action}
-          url={action.url}
+          base={page.panel.path}
           kind={actionButtonKind(action.color, "secondary", allowPrimary)}
         />
       );

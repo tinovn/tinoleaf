@@ -26,6 +26,7 @@ final class ProfileHttpTest extends AuthHttpTestCase
         return $this->adminPanel()
             ->staffArea()
             ->environmentLabel('Thử nghiệm')
+            ->emptyEntryText('Chưa có')
             ->profile(Profile::make()->twoFactor('Tiệm bánh Lá')->sessions());
     }
 
@@ -74,6 +75,7 @@ final class ProfileHttpTest extends AuthHttpTestCase
         $this->assertSame('Hồ sơ và bảo mật', $res->json('page.title'));
         $this->assertSame('staff', $res->json('panel.area'));
         $this->assertSame('Thử nghiệm', $res->json('panel.environment_label'));
+        $this->assertSame('Chưa có', $res->json('panel.empty_entry_text'));
         $this->assertTrue((bool) $res->json('panel.has_profile'));
         $this->assertSame([
             'change_password' => true,

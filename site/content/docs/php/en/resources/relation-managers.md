@@ -71,7 +71,7 @@ public static function relations(): array
 | Method | Default | Purpose |
 | --- | --- | --- |
 | `->title(string $s)` | `$childResource::$pluralLabel` | Card heading or tab label |
-| `->icon(Icon $icon)` | `$childResource::$icon` | Two-tone icon beside the title |
+| `->icon(Icon $icon)` | `$childResource::$icon` | Two-tone icon of the block while it has no rows |
 | `->table(Closure $fn)` | `$childResource::table()` | Customize columns, filters, actions, `reorderable()`, and `beforeReorder()` (`belongs_to_many` strips `reorderable()`) |
 | `->form(Closure $fn)` | `null` | Modal create/edit form for `has_many` (supports `visibleWhen`, `disabledWhen`, and `Repeater`) |
 | `->allowOnView()` | `false` (read-only) | Keeps write buttons (`create`, `attach`, `detach`, `reorder`) enabled on the view page |

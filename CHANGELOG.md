@@ -4,6 +4,109 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+## [0.4.2] - 2026-12-24
+
+Record pages with a header, key facts, and tabs, calmer tables on every screen, and more room for React components of the application (`schema/v1` `1.23`, additive).
+
+### Added
+
+- **`.note(|record, today| ..)` on every column** (Rust): a short text under the cell, with an optional color, such as "3 days left". `today` is the date in the panel's time zone. CSV exports leave it out.
+- **`TextColumn::description_related(key, title)`** (Rust): the title of another `belongs_to` record as the second line, such as the company under the customer. Titles load in one query for the page, within what the user may see.
+- **`TextColumn::tile(|record, today| ..)`** (Rust): an icon tile before the first column.
+- **`Resource::record_title()`** (Rust): what names a record on its pages, in breadcrumbs, delete dialogs, row labels, and global search: `RecordTitle::new().related(Report::person_id, Person::name).column(Report::day)` gives "Trần Thu Hà, 21/12/2026".
+- **`HeaderAction::url(..)`** (Rust): a page-header button that opens a path of the app, with its query, or an `https://` address in a new tab. `can_run` still decides who sees it.
+- **`TextColumn::month()` and `MonthFilter`** (Rust): a text column holding `2026-11` shows `11/2026`, and its filter is a month picker. Sorting, filtering, and CSV keep the stored value.
+- **`TextColumn::lines(n)`** (Rust, Go `Lines`, PHP `lines`): a column that must be read, such as the content of a bank transfer, wraps by words up to 2 to 4 lines, with the whole text on hover, tap, or focus. Other text columns keep to one line.
+- **`.date_only()` and `.time_only()` on `DateColumn` and `DateEntry`** (Rust): show one part of a timestamp in the panel's time zone. Sorting, filters, and CSV files keep the whole value, and a time shows its date on hover.
+- **Links to other sites from table cells and view pages** (Rust `.external_url()`, Go `.ExternalURL()`, PHP `->externalUrl()`): with `.url(..)`, a complete `https://` address opens in a new tab with a mark that it leaves the panel. `.external_url_with_http()` also lets `http://` through. `javascript:`, `data:`, broken addresses, and those with a user name or password stay plain text, and the log says which column dropped one.
+- **The header of a record page** (Rust): `Infolist::tile(..)`, `.badge(BadgeEntry)`, and `.subtitle(..)` put an icon tile, the status, and a second line around the name. `.facts([..])` shows three to five values in a strip under it, each with an optional colored note.
+- **`Infolist::hide_empty()`** (Rust): entries without a value are left out, and cards with nothing left.
+- **Relations among the cards of a record** (Rust): `.compact()` and `.compact_aside()` draw a short list with its count, in the main or the side column of the view page. `Infolist::relation_tabs()` turns the other relations into tabs of the page, after an "Overview" tab that holds the facts and the cards of the record.
+- **Numbers on relation tabs from the start** (Rust): once a record page stands, one request (`_relation-counts/{resource}/{key}`) counts the rows of every tab. A relation the user may not list has no tab and no number.
+- **The first rows of a tab in the overview** (Rust): `.preview(3)` on a relation keeps its tab and also shows its first rows, 1 to 10, in the main column of the overview, with the count and a "View all" button. Opening the tab reuses those rows.
+- **`RelationManager::app(name, component, props)`** (Rust): a React component of the application as a tab of the record page, or as a card below the record without tabs. `.visible(|record, user| ..)` decides who gets the tab and its props. The code loads when the tab is opened, and `setCount` in `AppBlockProps` puts a number on it.
+- **`Panel::empty_entry_text(..)`** (Rust, Go `EmptyEntryText`, PHP `emptyEntryText`): the text of entries without a value on record pages, for the whole panel. `TextEntry::placeholder` still wins; the default stays a dash.
+- **`useRouter().refresh()`** for React components of the application: the record, lists, counts, and props of the open page are loaded again in place. Nothing is taken down, so tabs, scrolling, and typed text are kept.
+- **`TabRowActions`** for React components of the application: puts their buttons at the end of the row of page tabs above the page, after the last tab. On a page without such a row they appear in place.
+- **Blocks about another record** (Rust): `InfolistSection::related(Service::person_id, Person::name)` shows the customer of a service on its view page, with every kind of entry. `.lead(..)` opens the block with initials, name, and a second line, and `.lead_related(Person::company_id, Company::name)` takes that line from a linked record the user may view; `.link(text, |record| ..)` puts a link at the end of the title row of any section. The record is read through its resource: `can_view_any`, `query(user)`, and `can_view`. When it does not exist or the user may not view it, the block is left out and the answer is the same in both cases. Blocks and facts about one record load it once.
+- **`Fact::related(key, entry)`** (Rust): a fact read from another record, such as a total kept in a database view, with its own `.note(|record, today| ..)`.
+- **`TextEntry::display(|record| ..)`** (Rust): text built on the server in place of the value, such as a masked phone number. The value is never sent.
+- **`.color(|record, today| ..)`** on `TextEntry`, `NumberEntry`, `MoneyEntry`, and `DateEntry` (Rust): colors the value for this record, such as red while there is a debt.
+- **`Action::external_url()`** (Rust): with `.url(..)`, a button or row action of a record opens an `https://` address in a new tab, by the rule of `TextEntry::external_url`.
+- **`RelationManager::siblings(name, parent_column, child_column)`** (Rust): a view-only list of the records that share a value with the open one, such as the other orders of its customer.
+- **`FilterField::text(..).contains_using(|text| ..)`** (Rust): answers "contains" in the advanced filters of a table with your own condition, such as one on an indexed search column, the way `Table::search_using` does for the search box.
+- **Go and PHP:** types for the other new `schema/v1` `1.23` fields. `docs/parity.md` lists what has no builder there yet.
+
+### Upgrading an application with its own React components
+
+The panel's own pages need nothing. In components that use `PageTabs` of `@tinoleaf/renderer/tino-ui`:
+
+- **Give `surface="panel"`** to every row of tabs that stands on a white background: inside a card, a drawer, a dialog, or the head of a chat. Without it the row draws a white bar of its own inside the white one.
+- **Remove classes that reshape the old tabs**, such as `[&_[role=tab]]:h-…`, `[&_[role=tab]:first-child]:pl-0!`, `[&_[role=tablist]]:-ml-3`, and `[&_[role=tablist]]:border-b-0`. `className="mb-0"` now works without `!`.
+- **Give every tab of a row an `icon`, or none.** Icons are hidden below 640 px.
+- **Tests and screenshots** that name the old classes (`h-11`, `rounded-t-lg`, `bg-brand-fill`) or show tabs change. Props, ARIA roles, and keys do not.
+- **After a component changes the data of its page**, call `useRouter().refresh()` instead of reloading the page.
+
+### Security
+
+- **Strangers can no longer lock someone out of their own browser** (Rust). The limits by account (5 wrong passwords from one address in 15 minutes, 50 from anywhere in an hour, 5 codes in 5 minutes) also stopped the owner when a colleague behind the same address, or someone who only knew the email, used them up. A finished sign-in now sends an encrypted cookie, `tinoleaf_{panel}_known`, that lasts 180 days and holds the last five accounts. A browser with it has its own 10 wrong passwords in 15 minutes, and as many codes, for those accounts. The limit by address still applies, and other browsers are counted as before. The cookie signs no one in. Go and PHP are unchanged.
+- **A record in the trash can no longer be edited** (Rust, Go, PHP). On a resource with soft deletes and without the conflict check, `PATCH` of the record, or of a child among its parent's relations, still saved it; the answer is now `403`, as with the conflict check. Editing one cell and custom actions already skipped the trash. The view page hides "Edit" until the record is restored.
+
+### Changed
+
+- **Rust: `RelationManager::kind()` and `RelationManager::schema(..)` return an `Option`**, `None` for a component of the application. Only code that inspects a relation manager is affected.
+- **Page tabs have a new look** (tino-ui `2.24.2`): a white bar with rounded corners around the tabs, and a pale pill that slides to the open one, instead of an underline across the page. Tabs of a group of pages show the icons of their pages.
+- **The view page has a main button without Edit:** when the user may not edit the record, the first header action with `Color::Success` is drawn as the main button.
+- **Above a page that fills the frame, the row of page tabs is a toolbar:** 56 px high, from edge to edge, with a line under it, instead of a white bar floating over the gray. Other pages keep the bar.
+- **The pages of one record no longer show the tabs of their menu group.** The record has its own tabs, and the trail above its name leads back to the list. Lists and custom pages of the group keep the row.
+- **Facts of a record show their note under the value**, and every cell of the strip has the same height.
+- **Cards of a relation have no icon beside the title,** like the other cards of a record. The icon stays on a card without rows.
+- **Tables in a group of page tabs have no second title.** The number of records stands beside the open tab, and the page's buttons join the row of the search box. The heading stays for screen readers. A tab with nothing to count shows no pill.
+- **On phones the table toolbar is one row:** search, then round buttons for filters (date ranges included), table settings, and a "More" menu with the secondary buttons. An empty cell of a row card drops its label, and record pages show one way back instead of the breadcrumb.
+- **One toolbar row inside a group of page tabs:** the search box, the table's own tabs as pills with their counts, one "Filters" button holding every filter, date ranges too, and round buttons for the rest. Active filters stay below as removable chips. A table on its own page keeps its underlined tabs. When one row is too short, the pills take a row of their own below, which scrolls sideways.
+- **Text columns give way in a tight table:** a long company name ends in an ellipsis, with the whole text on hover, before the table gets a scroll bar. Seven columns fit a 1440 px screen. Codes, months, and text with a copy button are never cut.
+- **A cut text column stays on one line:** with `.limit(n)` in a narrow column the text no longer breaks in the middle of a word onto a second line.
+- **Row cards on phones show more text:** links, cells edited in place, and choices wrap by words up to three lines instead of ending after one.
+- **Rows with a second line are about 60 px high**, and a row whose only action is to open ends in an arrow instead of a menu of one item.
+- **The first column of every table is bold**, with or without a second line: text, links, choices in plain words, dates, numbers, and months. When a user moves another column to the front, that one becomes bold. Labels and switches keep their look.
+- **Names in the first text column stay on one line**, cut with an ellipsis and shown in full on hover.
+- **Rust: records are named by the first column a person can read**, including dates, badge labels, and titles of related records. A UUID or ULID key is never shown; a record with nothing readable is named by its resource alone.
+- **Vietnamese on screen has one spelling:** the panel, its messages, and validation errors in Rust, Go, and PHP write "Xóa", "Hủy", "khóa", and "tùy", no longer "Xoá", "Huỷ", "khoá", and "tuỳ". Tests of an application that look for the old words need the new ones.
+- **Sorting by a related column is several times faster on large tables.** Rust joins the related titles once instead of looking each one up twice: 200,000 rows on PostgreSQL went from 1.2 s to 0.2 s. PHP looks each title up once; Go does so except for descending order on PostgreSQL.
+- **Rust: the totals under a table are computed while its rows load**, not after them.
+
+### Fixed
+
+- **Empty cells come last when a column is sorted from largest to smallest** (Rust, Go, PHP), on PostgreSQL too, in lists, CSV exports, saved views, and related tables. PostgreSQL gets `DESC NULLS LAST`, only for columns that may be NULL. On a large table, declare the index the same way: `(due_on DESC NULLS LAST, id DESC)`.
+- **Renderer:** a page the user may not open, or that does not exist, keeps the menu and the top bar, and links to the home page. Before, both were empty when such an address was opened directly.
+- **Rust: `.month()` with `.editable()` or `.relationship(..)` is refused when the panel boots**, as documented. Before, only a masked month was.
+- **Renderer:** an empty cell that can be edited in the table is blank like the others, without a dash. On phones it keeps a pencil.
+- **Renderer:** in Vietnamese the table settings are spelled "Tùy chỉnh bảng".
+- **Renderer:** in Vietnamese, the count under the page title uses the name of one record ("3 ảnh"), as the table footer does.
+
+## [go/v0.4.2] - 2026-12-24
+
+The Laravel Go version (`schema/v1` `1.23`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `TextColumn.Lines(n)`, `.ExternalURL()` and `.ExternalURLWithHTTP()` on text columns and entries, and `Panel.EmptyEntryText(..)`, as in `0.4.2`.
+- Types for the other new schema fields. The builders for them exist only in the Rust version (`docs/parity.md`).
+
+### Security
+
+- A record in the trash can no longer be edited, as in `0.4.2`.
+
+### Changed
+
+- The renderer of `0.4.2`, one spelling of Vietnamese in messages, and faster sorting by a related column.
+
+### Fixed
+
+- Empty cells come last when a column is sorted from largest to smallest, on PostgreSQL too.
+
 ## [0.4.1] - 2026-12-24
 
 Large tables that search with their own index, switches in the table, calmer tables and menus, and writes through another service (`schema/v1` `1.22`, additive).

@@ -70,9 +70,26 @@ Không một endpoint nào tin vào nút bấm trên trình duyệt:
 | `infolist(..)` | Hàm tuỳ chọn | Khai báo `Infolist<Self::Model>` cho trang xem chi tiết chỉ đọc (mặc định rỗng) |
 | `globally_searchable_columns()` | Hàm tuỳ chọn | Các cột chuỗi `&'static [Column<Self::Model, String>]` tham gia tìm kiếm toàn panel `⌘K` (mặc định `&[]`) |
 | `global_search_subtitle(record)` | Hàm tuỳ chọn | Dòng phụ `Option<String>` hiển thị dưới tiêu đề bản ghi trong kết quả `⌘K` (mặc định `None`) |
+| `record_title()` | Hàm tuỳ chọn | Tên của một bản ghi; mặc định là cột đầu tiên người đọc hiểu được |
 | `query(user)` | Hàm | Truy vấn gốc `Builder<Self::Model>` giới hạn bản ghi mà `user` được chạm tới |
 | `can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete` | Hàm | Năm bước kiểm quyền bắt buộc trên máy chủ |
 | `create`, `update`, `delete` | Hàm async | Ghi và xoá qua model ORM để giữ nguyên sự kiện, hook và mốc thời gian |
 | `navigation_badge(user)` | Hàm async tuỳ chọn | Số đếm hiển thị cạnh mục menu (mặc định `Ok(None)`) |
 | `navigation_badge_color(user)` | Hàm tuỳ chọn | Màu của số đếm đó (mặc định `None`; từ `0.4`) |
 | `relations()` | Hàm tuỳ chọn | Danh sách `RelationManager<Self::Model, Self::User>` hiển thị dưới trang Sửa và Xem (mặc định rỗng) |
+
+## Tên của một bản ghi {#ten-ban-ghi}
+
+Trang xem và sửa, đường dẫn trên đầu trang, thẻ trình duyệt, hộp thoại xoá, nhãn của dòng và ô tìm toàn panel đều gọi một bản ghi bằng cùng một tên. Mặc định là cột đầu tiên của bảng mà người đọc hiểu được: chữ, ngày viết theo ngôn ngữ của panel, nhãn của huy hiệu, hoặc tiêu đề bản ghi liên quan. Khoá dạng UUID hay ULID không bao giờ hiện ra; bản ghi không có gì đọc được thì chỉ mang tên loại.
+
+Khi một cột chưa đủ, khai các phần của tên:
+
+```rust check="Resource,RecordTitle,record_title"
+fn record_title() -> RecordTitle<DailyReport> {
+    RecordTitle::new()
+        .related(DailyReport::person_id, Person::name)
+        .column(DailyReport::day)
+}
+```
+
+Kết quả là "Trần Thu Hà, 21/12/2026". Phần trống được bỏ qua. Tiêu đề bản ghi liên quan chỉ hiện với người được xem bản ghi đó ở resource của nó, và cột bị che vẫn bị che.

@@ -22,6 +22,7 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.login_scene()` | Tắt | Giữ hình lá 3D (theo `chrome_color` nếu có) cùng chữ mặc định ở khối minh hoạ trang đăng nhập kể cả khi đã đặt `.logo_url(..)`; logo vẫn hiện ở đầu trang |
 | `.login_hero(LoginHero::new(..))` | Không | Thay hình lá 3D và logo ở khối minh hoạ trang đăng nhập bằng ảnh cùng nguồn kèm nhãn, tiêu đề và mô tả tuỳ chọn (loại trừ với `.login_scene()`) |
 | `.login_footer(None)` | Câu của Tinoleaf | Dòng chữ ở chân các trang đăng nhập, tối đa 200 ký tự; `None` thì không có dòng nào |
+| `.empty_entry_text("Chưa có")` | `—` | Chữ hiện ở mục không có giá trị trên trang chi tiết, dài 1–40 ký tự (từ `0.4.2`). Chữ giữ chỗ của riêng `TextEntry` vẫn thắng. Ô trống trong bảng vẫn để trống |
 | `.compact_topbar()` | Tắt | Chế độ thanh trên gọn: đưa nút đổi sáng/tối, chọn ngôn ngữ và `environment_label` (nếu có) từ thanh trên vào menu tài khoản ở mọi độ rộng |
 | `.context_picker(ContextPicker::new(..))` | Không | Gắn bộ chọn ngữ cảnh làm việc (`TopbarPicker`) ở bên trái thanh trên, nối với điểm cuối `GET`/`PUT` cùng nguồn của ứng dụng |
 | `.brand_color("#1a40a0")` | Không (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên nền sáng và tối |
@@ -120,6 +121,7 @@ Panel::make("admin")
 - **Trang nào thành thẻ:** mọi resource và trang tuỳ biến thêm vào cho tới `.end_tabs()`, hoặc tới `.tabs(..)`, `.navigation_group(..)`, `.cluster(..)` kế tiếp.
 - **Quyền:** mục mở thẻ đầu tiên người dùng được xem, và ẩn khi không còn thẻ nào.
 - **Số đếm:** mỗi thẻ hiện số của nó, mục menu hiện tổng.
+- **Trang chiếm hết màn (`.full()`):** hàng thẻ thành thanh công cụ liền khối của trang, và component của bạn đặt được nút vào cuối hàng bằng [`TabRowActions`](/vi/docs/rust/0.x/panels/custom-pages#app-blocks).
 - **Địa chỉ:** mỗi trang giữ URL riêng. `slug` của mục theo cùng các kiểm tra lúc khởi động như `cluster`.
 
 ## Trang chủ theo người dùng (`home`) {#home}

@@ -92,4 +92,4 @@ jobs:
       - name: types.gen.ts matches the JSON Schema
         run: |
           pnpm run -s schema:types
-          git diff --exit-code -- schema/v1/types.gen.ts
+          git diff --exit-code -- schema/v1/types.gen.ts renderer/src/schema/types.gen.ts

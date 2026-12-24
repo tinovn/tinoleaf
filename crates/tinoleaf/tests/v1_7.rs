@@ -1262,6 +1262,40 @@ fn boot_rejects_invalid_text_column_limit() {
 }
 
 #[test]
+fn text_columns_take_two_to_four_lines() {
+    let check = |lines| {
+        Panel::<BootUser>::make("check")
+            .access(|_| true)
+            .resource::<LinesParent>()
+            .widget(
+                TableWidget::<LinesParent>::latest("w", 5).column(TextColumn::make(CheckParent::title).lines(lines)),
+            )
+            .check()
+    };
+    boot_resource!(
+        LinesParent,
+        CheckParent,
+        "p",
+        |t: Table<CheckParent>| t.column(TextColumn::make(CheckParent::title).lines(2)),
+        |f: Form<CheckParent>| f.field(TextInput::make(CheckParent::title)),
+        Vec::new
+    );
+    boot_resource!(
+        LinesOver,
+        CheckParent,
+        "p",
+        |t: Table<CheckParent>| t.column(TextColumn::make(CheckParent::title).lines(5)),
+        |f: Form<CheckParent>| f.field(TextInput::make(CheckParent::title)),
+        Vec::new
+    );
+    for lines in 2..=4 {
+        assert!(check(lines).is_ok());
+    }
+    assert_boot_err(check(1), "lines(1) must be between 2 and 4");
+    assert_boot_err(check_panel::<LinesOver>(), "lines(5) must be between 2 and 4");
+}
+
+#[test]
 fn boot_rejects_invalid_select_filter_default() {
     boot_resource!(
         BadFilterDefault,

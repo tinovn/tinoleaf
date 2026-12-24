@@ -85,4 +85,9 @@ abstract class Entry
     {
         return false;
     }
+
+    public function isExternal(): bool
+    {
+        return false;
+    }
 }

@@ -14,15 +14,15 @@ Tinoleaf is an admin panel for [Laravel](https://laravel.com) (PHP), [Laravel fo
 
 ## Status
 
-Version `0.4.1` (schema v1 `1.22`). The source repository is public under the MIT license.
+Version `0.4.2` (schema v1 `1.23`). The source repository is public under the MIT license.
 
-- **Laravel PHP** (`php/`, Composer package `tinovn/tinoleaf`, tag `v0.4.1`): requires Laravel `^13.0` and PHP `^8.4`. Same features as Go; most of the server side added since `0.4.0` is in the Rust version only. Same schema v1 (`1.22`), same HTTP contract, byte-identical renderer bundle (`php/dist`), and the renderer's end-to-end suite passes unchanged against [`php/examples/shop`](php/examples/shop) (`E2E_SHOP=php`). No public PHP demo is hosted on `tinoleaf.tino.page`; run `php/examples/shop` locally instead.
-- **Laravel for Rust** (`crates/tinoleaf` and `crates/tinoleaf-react`, tag `v0.4.1`): installed via git and not published on crates.io yet.
-- **Laravel Go** (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v0.4.1`): same scope as PHP, same schema v1 (`1.22`), same HTTP contract, and byte-identical `go/dist`. See [`go/README.md`](go/README.md).
+- **Laravel PHP** (`php/`, Composer package `tinovn/tinoleaf`, tag `v0.4.2`): requires Laravel `^13.0` and PHP `^8.4`. Same features as Go; most of the server side added since `0.4.0` is in the Rust version only. Same schema v1 (`1.23`), same HTTP contract, byte-identical renderer bundle (`php/dist`), and the renderer's end-to-end suite passes unchanged against [`php/examples/shop`](php/examples/shop) (`E2E_SHOP=php`). No public PHP demo is hosted on `tinoleaf.tino.page`; run `php/examples/shop` locally instead.
+- **Laravel for Rust** (`crates/tinoleaf` and `crates/tinoleaf-react`, tag `v0.4.2`): installed via git and not published on crates.io yet.
+- **Laravel Go** (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v0.4.2`): same scope as PHP, same schema v1 (`1.23`), same HTTP contract, and byte-identical `go/dist`. See [`go/README.md`](go/README.md).
 
 Try it in the browser: [`tinoleaf.tino.page/demo`](https://tinoleaf.tino.page/demo) has 12 sample industries with the real renderer and no server ([`demo/`](demo/README.md)).
 
-New in `0.4.1`: switches you press in the table, badge labels as plain text, and date filters relative to today, in all three versions. In the Rust version, a table can search with its own indexed condition and have its own order per tab, a resource can write without a transaction, an export can be logged before it is sent, and the sign-in page can drop its footer, staff badge, and language switch. Names in wide tables keep a readable width.
+New in `0.4.2`: every table and record page has a calmer look, with one toolbar row on phones and inside a group of page tabs, text columns that shrink before the table scrolls, and links to other sites, in all three versions. In the Rust version, a record page can have a header with an icon, a status and key facts, tabs for its relations, blocks about another record, and React components of your own as tabs; columns can carry a note, a second line from a linked record, and months; and a component can put its buttons at the end of the row of page tabs.
 
 New in `0.4.0`, in the Rust version: your own React components on custom pages and record pages, pages shown as tabs under one menu item, a home page per user, colors for menu counts, sign-in checked by another service, and extra content sources in the security policy. It runs on `laravel-rust` `0.5`. The renderer can also be built into your own bundle. PHP and Go get the new schema types and the same renderer.
 
@@ -36,7 +36,7 @@ New in `0.3.0` across PHP, Rust, and Go: custom pages (`CustomPage` with widget,
 
 ## Support matrix
 
-| | Supported in 0.4.1 | Tested |
+| | Supported in 0.4.2 | Tested |
 |---|---|---|
 | `laravel/framework` (PHP) | `^13.0` | `13.48.0` (`ci-php`: package tests and `php/examples/shop`) |
 | PHP | `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`) | PHP `>= 8.4` (`ci-php`) |
@@ -94,8 +94,8 @@ Requirements: Laravel `^13.0`, PHP `^8.4` with `ext-fileinfo`, `ext-intl`, `ext-
 
    ```toml
    [dependencies]
-   tinoleaf = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.4.1" }
-   tinoleaf-react = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.4.1" }
+   tinoleaf = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.4.2" }
+   tinoleaf-react = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.4.2" }
    ```
 
 2. Register `TinoleafServiceProvider` in `src/app.rs` (omit `.panel(crate::admin::panel)` on the first run before step 3 creates `src/admin/mod.rs`, then add it as printed by `tinoleaf:install`):
@@ -132,10 +132,10 @@ Requirements: Laravel `^13.0`, PHP `^8.4` with `ext-fileinfo`, `ext-intl`, `ext-
 
 ### Laravel Go
 
-Install the Go module from tag `go/v0.4.1`, register `tinoleaf.New(admin.Panel())` in `bootstrap/app.go`, and scaffold the panel and resources (see [`go/README.md`](go/README.md) for the complete guide):
+Install the Go module from tag `go/v0.4.2`, register `tinoleaf.New(admin.Panel())` in `bootstrap/app.go`, and scaffold the panel and resources (see [`go/README.md`](go/README.md) for the complete guide):
 
 ```sh
-go get github.com/tinovn/tinoleaf/go@v0.4.1
+go get github.com/tinovn/tinoleaf/go@v0.4.2
 go run . tinoleaf:install
 go run . make:tinoleaf-resource Product --generate
 ```
@@ -325,7 +325,7 @@ Tinoleaf denies by default and keeps every decision on the server; the renderer 
 - **Permissions.** Every resource implements five checks (`viewAny`, `view`, `create`, `update`, `delete` in Laravel PHP Policies; `can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete` in Rust; `CanViewAny`..`CanDelete` in Go) with no permissive default; restore and force-delete default to `false`; every custom action declares `canRun` / `can_run` and CSV export/import declares its own check. Generated policies return `false` until edited. The panel itself is gated by `access` and `loginGuard` / `login_guard` on every request, so locking an account immediately stops its open sessions.
 - **Row scoping.** `query(user)` is applied to every read and write, including lookups by key (`404` outside the scope), soft-delete trash operations, custom and bulk actions, relation managers, CSV export, global search, table widgets, relationship titles, and option lists (through the target resource's `query(user)` and `viewAny` / `can_view_any`). Permission is checked before data is read or input is validated (`403` before `422`). A write may only point a relationship at a record the user may list in the related resource, and must leave the record inside `query(user)`; otherwise nothing is written.
 - **What leaves the server.** Rows and infolists contain only declared columns/entries plus `_can` flags; writes accept only declared form fields validated through Laravel `Validator` rules (PHP) or typed `CreateInput` / `UpdateInput` structs (Rust/Go), so undeclared fields cannot be mass-assigned. File uploads verify magic bytes, refuse SVG/HTML/scripts, store staged and final files under random names, and serve `_files` with `nosniff` and a `sandbox` policy only to users who may view the record. Errors never carry SQL: a failing widget returns a generic `500` and is reported through `report()` / `laravel::report`.
-- **Sign-in and profile.** `POST _login` takes an attempt from an IP limit (20 per 15 minutes, IPv6 by `/64`), an account-and-IP limit (5 per 15 minutes, NFKD accent- and width-normalized), and a wide account limit (50 per hour from any IP) before checking the password, checks `access` and `loginGuard` / `login_guard` before keeping a session, answers every failure with the same `422`, and rotates the session id on success. Optional TOTP two-step sign-in (`_login/2fa`) encrypts secrets with `APP_KEY` (or a custom `TotpSecretCipher`), hashes recovery codes, and limits code guesses to 5 per 5 minutes. Counters live in the app's default cache: use a shared store (`database`, `redis`) when the app runs several processes.
+- **Sign-in and profile.** `POST _login` takes an attempt from an IP limit (20 per 15 minutes, IPv6 by `/64`), an account-and-IP limit (5 per 15 minutes, NFKD accent- and width-normalized), and a wide account limit (50 per hour from any IP) before checking the password, checks `access` and `loginGuard` / `login_guard` before keeping a session, answers every failure with the same `422`, and rotates the session id on success. In Rust, a browser the account has signed in from before carries an encrypted cookie and is counted by itself (10 wrong passwords per 15 minutes) instead of by account, so no one else can use its attempts up. Optional TOTP two-step sign-in (`_login/2fa`) encrypts secrets with `APP_KEY` (or a custom `TotpSecretCipher`), hashes recovery codes, and limits code guesses to 5 per 5 minutes. Counters live in the app's default cache: use a shared store (`database`, `redis`) when the app runs several processes.
 - **Requests.** Sort, filter, and search names must be declared on the table; values are always bound; `LIKE` wildcards are escaped; `q` is capped at 100 characters, bulk actions at 100 ids, `per_page` at 10/25/50/100, global search at 60/min, and CSV export/import at 10/min with formula-cell neutralization. CSRF uses the framework's middleware (in PHP, `PanelMiddleware` maps `TokenMismatchException` under the panel path to `403` with `X-CSRF-Error: token-mismatch`).
 - **Headers.** Every response under the panel path, including framework errors, carries a `self`-only Content-Security-Policy with `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and `Cache-Control: no-store`.
 
@@ -412,7 +412,7 @@ pnpm build:embed
 
 ## Roadmap
 
-The following items are outside `0.4.1`:
+The following items are outside `0.4.2`:
 
 - **Databases and search:** `simple_paginate`; accent folding beyond Vietnamese letters.
 - **Tables, forms, and widgets:** widget query caching; per-row relationship aggregate columns (`withCount`, `withSum`) and computed columns.
@@ -423,8 +423,8 @@ The following items are outside `0.4.1`:
 
 Tinoleaf là khu quản trị cho [Laravel](https://laravel.com) (PHP), [Laravel for Rust](https://laravel.com/rust) và [Laravel Go](https://go.laravel.com), nơi lập trình viên khai báo tài nguyên, bảng dữ liệu, biểu mẫu, trang Xem (Infolist), thao tác tuỳ chỉnh, trang tuỳ biến, quan hệ và ô thống kê bằng mã PHP, Rust hoặc Go.
 Máy chủ trả về lược đồ JSON v1 (`1.21`) kèm đúng phần dữ liệu mà chính sách phân quyền cho phép; bộ hiển thị React dùng chung vẽ giao diện theo Tino Design System v2.
-Điểm cốt lõi: ưu tiên tiếng Việt (có sẵn tiếng Anh), tiền VND, tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL / MariaDB (kể cả cột quan hệ `belongs_to`), kiểm tra cấu hình ngay khi khởi động (`Panel::check`), lệnh sinh mã mặc định từ chối mọi quyền, và lược đồ v1 trung lập ngôn ngữ: cả ba bản Laravel PHP (`php/`, gói Composer `tinovn/tinoleaf`, thẻ `v0.4.1`), Rust (`crates/tinoleaf`, thẻ `v0.4.1`) và Laravel Go (`go/`, thẻ `go/v0.4.1`) phát cùng JSON và dùng chung bộ hiển thị từng byte một.
-Trạng thái hiện tại: phiên bản `0.4.1` (bản Rust thêm component React của riêng ứng dụng, trang dạng thẻ, trang chủ theo người dùng, màu cho số đếm ở menu, đăng nhập qua dịch vụ khác và chạy trên `laravel-rust` `0.5`; cả ba bản có số liệu phía trên danh sách, ngăn xem nhanh, cảnh báo khi rời trang chưa lưu, lưu và tạo tiếp, cảnh báo khi hai người cùng sửa một bản ghi, tiền bằng chữ, kiểm mã số thuế / căn cước / số điện thoại, che dữ liệu cá nhân, ngày âm lịch, biểu đồ tròn, bộ màu giao diện, phông chữ, kiểu góc và ngăn Giao diện cho người dùng tự chọn, trang tuỳ biến, bộ chọn kỳ Tổng quan, sắp xếp/tìm theo cột quan hệ, lọc khoảng ngày và câu điều kiện nâng cao, tuỳ chỉnh bảng, sửa trực tiếp trong ô, dải lối tắt có số đếm và góc nhìn đã lưu, quên mật khẩu, thanh tổng theo lựa chọn), mã nguồn mở theo giấy phép MIT trên GitHub; bản PHP không dựng trang demo công khai trên `tinoleaf.tino.page` (chạy thử cục bộ với `php/examples/shop`); hai crate Rust cài qua git và chưa phát hành trên crates.io.
+Điểm cốt lõi: ưu tiên tiếng Việt (có sẵn tiếng Anh), tiền VND, tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL / MariaDB (kể cả cột quan hệ `belongs_to`), kiểm tra cấu hình ngay khi khởi động (`Panel::check`), lệnh sinh mã mặc định từ chối mọi quyền, và lược đồ v1 trung lập ngôn ngữ: cả ba bản Laravel PHP (`php/`, gói Composer `tinovn/tinoleaf`, thẻ `v0.4.2`), Rust (`crates/tinoleaf`, thẻ `v0.4.2`) và Laravel Go (`go/`, thẻ `go/v0.4.2`) phát cùng JSON và dùng chung bộ hiển thị từng byte một.
+Trạng thái hiện tại: phiên bản `0.4.2` (bản Rust thêm component React của riêng ứng dụng, trang dạng thẻ, trang chủ theo người dùng, màu cho số đếm ở menu, đăng nhập qua dịch vụ khác và chạy trên `laravel-rust` `0.5`; cả ba bản có số liệu phía trên danh sách, ngăn xem nhanh, cảnh báo khi rời trang chưa lưu, lưu và tạo tiếp, cảnh báo khi hai người cùng sửa một bản ghi, tiền bằng chữ, kiểm mã số thuế / căn cước / số điện thoại, che dữ liệu cá nhân, ngày âm lịch, biểu đồ tròn, bộ màu giao diện, phông chữ, kiểu góc và ngăn Giao diện cho người dùng tự chọn, trang tuỳ biến, bộ chọn kỳ Tổng quan, sắp xếp/tìm theo cột quan hệ, lọc khoảng ngày và câu điều kiện nâng cao, tuỳ chỉnh bảng, sửa trực tiếp trong ô, dải lối tắt có số đếm và góc nhìn đã lưu, quên mật khẩu, thanh tổng theo lựa chọn), mã nguồn mở theo giấy phép MIT trên GitHub; bản PHP không dựng trang demo công khai trên `tinoleaf.tino.page` (chạy thử cục bộ với `php/examples/shop`); hai crate Rust cài qua git và chưa phát hành trên crates.io.
 
 Bốn bước bắt đầu với Laravel PHP (Laravel `^13.0`, PHP `^8.4`):
 1. Nếu Composer báo không tìm thấy gói (gói đang chờ lên Packagist), chạy trước:
@@ -437,13 +437,13 @@ Bốn bước bắt đầu với Laravel PHP (Laravel `^13.0`, PHP `^8.4`):
 4. Chạy `php artisan tinoleaf:check`, tạo tài khoản bằng `php artisan make:tinoleaf-user`, khởi động `php artisan serve` và mở `/admin`.
 
 Năm bước bắt đầu với Laravel for Rust:
-1. Thêm `tinoleaf` và `tinoleaf-react` làm phụ thuộc git (thẻ `v0.4.1`) trong `Cargo.toml`; ứng dụng tự chọn tính năng trình điều khiển cơ sở dữ liệu (`database-sqlite`, `database-postgres` hoặc `database-mysql`) trên `laravel-rust`.
+1. Thêm `tinoleaf` và `tinoleaf-react` làm phụ thuộc git (thẻ `v0.4.2`) trong `Cargo.toml`; ứng dụng tự chọn tính năng trình điều khiển cơ sở dữ liệu (`database-sqlite`, `database-postgres` hoặc `database-mysql`) trên `laravel-rust`.
 2. Đăng ký `TinoleafServiceProvider::<React>` trong `src/app.rs`.
 3. Chạy `cargo run -- tinoleaf:install` để tạo khung khu quản trị và dán các dòng khai báo mô-đun mà lệnh in ra.
 4. Chạy `cargo run -- make:tinoleaf-resource Product --generate`, đăng ký tài nguyên vào khu quản trị và mở quyền trong `src/policies/product.rs` (mặc định từ chối tất cả).
 5. Chạy `cargo run -- make:tinoleaf-user` để tạo tài khoản quản trị, khởi động ứng dụng và mở `/admin`.
 
-Với Laravel Go, cài `go get github.com/tinovn/tinoleaf/go@v0.4.1` và xem hướng dẫn chi tiết tại [`go/README.md`](go/README.md).
+Với Laravel Go, cài `go get github.com/tinovn/tinoleaf/go@v0.4.2` và xem hướng dẫn chi tiết tại [`go/README.md`](go/README.md).
 
 ## License
 

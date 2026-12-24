@@ -8,6 +8,7 @@ export const en: Text = {
   notFoundText: "The link is wrong, or the record was deleted.",
   forbiddenTitle: "Access denied",
   forbiddenText: "Your account is not allowed to open this page.",
+  goHome: "Go to the home page",
   serverErrorTitle: "Could not load the data",
   serverErrorText: "The server is having a problem. Try again in a few minutes.",
   networkErrorTitle: "Connection lost",
@@ -124,8 +125,12 @@ export const en: Text = {
   listTotal: (count, label) => `${count} ${label}`,
   listEmptyTitle: (label) => `No ${label} yet`,
   filterAll: "All",
+  previousYear: "Previous year",
+  nextYear: "Next year",
   filterAllOf: (label) => `${label}: all`,
   filterKeyword: "Keyword",
+  moreActions: "More",
+  openRow: (name) => `Open ${name}`,
   rowActions: (name) => `Actions for ${name}`,
   edit: "Edit",
   delete: "Delete",
@@ -178,6 +183,8 @@ export const en: Text = {
   langEn: "English",
   // Record view page (Infolist)
   view: "View",
+  viewFacts: "Key facts",
+  viewOverview: "Overview",
   viewEmptyTitle: "Nothing to display",
   viewEmptyText: "This resource has not declared any entries for the detail view.",
   // Custom actions
@@ -235,6 +242,8 @@ export const en: Text = {
   globalSearchFailed: "Could not search right now. Try again later.",
   // Relation managers
   relationsTabsLabel: "Related records",
+  relationMore: (rest) => `Show more (${rest} left)`,
+  relationRest: (rest) => `${rest} more`,
   relationAttach: (singular) => `Attach ${singular}`,
   relationEditTitle: (singular) => `Edit ${singular}`,
   relationAttachLabel: (singular) => `Select ${singular}`,

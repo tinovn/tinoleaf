@@ -27,8 +27,9 @@ use laravel::model::{Column, Model};
 use crate::app_component::ErasedRecordProps;
 use crate::column::Relation;
 use crate::label::{default_label, relation_key};
-use crate::link_url::ErasedUrlResolver;
-use crate::schema::{self, EntryKind, EntrySpan, TextLink};
+use crate::link_url::{ErasedUrlResolver, LinkScope};
+use crate::row_extra::ErasedRecordFn;
+use crate::schema::{self, Color, EntryKind, EntrySpan, TextLink};
 use crate::value::JsonStorage;
 
 /// An infolist entry with what the server needs besides its schema.
@@ -44,6 +45,21 @@ pub(crate) struct EntrySpec {
     pub(crate) url: Option<ErasedUrlResolver>,
     /// Props of an `AppEntry`, which has no value of its own.
     pub(crate) props: Option<ErasedRecordProps>,
+    /// Text sent in place of the value (`TextEntry::display`).
+    pub(crate) display: Option<ErasedRecordFn<String>>,
+    pub(crate) color: Option<ErasedRecordFn<Color>>,
+    /// The record this entry reads when it is not the open one.
+    pub(crate) related: Option<Relation>,
+}
+
+impl EntrySpec {
+    /// The same entry, read from the record that `related` points to. Its name holds the key column and the model, so
+    /// it is never that of another entry of the page.
+    pub(crate) fn of_related(mut self, related: &Relation) -> Self {
+        self.schema.name = format!("{}.{}.{}", related.foreign_key, related.model_name, self.schema.name);
+        self.related = Some(related.clone());
+        self
+    }
 }
 
 /// An entry of an infolist of model `M`, as [`InfolistSection::entry`](crate::InfolistSection::entry) and
@@ -69,6 +85,7 @@ pub(crate) struct EntryBase {
     pub(crate) column: &'static str,
     pub(crate) label: Option<String>,
     pub(crate) span: Option<EntrySpan>,
+    pub(crate) color: Option<ErasedRecordFn<Color>>,
 }
 
 impl EntryBase {
@@ -77,6 +94,7 @@ impl EntryBase {
             column,
             label: None,
             span: None,
+            color: None,
         }
     }
 
@@ -94,6 +112,9 @@ impl EntryBase {
             json_storage: None,
             url: None,
             props: None,
+            display: None,
+            color: self.color,
+            related: None,
         }
     }
 }
@@ -120,6 +141,29 @@ macro_rules! entry_options {
 }
 pub(crate) use entry_options;
 
+/// `color` for an entry builder with a `base: EntryBase` field whose value is drawn as text.
+macro_rules! entry_color {
+    ($builder:ident) => {
+        impl<M: laravel::model::Model> $builder<M> {
+            /// Colors the value, computed for the record and today's date in the panel's time zone (`schema/v1` 1.23).
+            /// `None` keeps the usual color. The color only draws attention: the value has to say it too.
+            ///
+            /// ```ignore
+            /// MoneyEntry::make(Customer::debt).color(|customer: &Customer, _| (customer.debt > 0).then_some(Color::Danger))
+            /// ```
+            #[must_use]
+            pub fn color<F>(mut self, color: F) -> Self
+            where
+                F: Fn(&M, laravel::time::civil::Date) -> Option<$crate::schema::Color> + Send + Sync + 'static,
+            {
+                self.base.color = Some($crate::row_extra::ErasedRecordFn::new(color));
+                self
+            }
+        }
+    };
+}
+pub(crate) use entry_color;
+
 /// A read-only text entry: `TextEntry::make(Order::code).label("Mã đơn").mono().copyable()`.
 #[derive(Clone, Debug)]
 pub struct TextEntry<M> {
@@ -130,10 +174,13 @@ pub struct TextEntry<M> {
     relation: Option<Relation>,
     url: Option<ErasedUrlResolver>,
     download: bool,
+    external: Option<LinkScope>,
+    display: Option<ErasedRecordFn<String>>,
     model: PhantomData<fn() -> M>,
 }
 
 entry_options!(TextEntry);
+entry_color!(TextEntry);
 
 impl<M: Model> TextEntry<M> {
     pub fn make<T>(column: Column<M, T>) -> Self {
@@ -145,6 +192,8 @@ impl<M: Model> TextEntry<M> {
             relation: None,
             url: None,
             download: false,
+            external: None,
+            display: None,
             model: PhantomData,
         }
     }
@@ -179,6 +228,21 @@ impl<M: Model> TextEntry<M> {
         self
     }
 
+    /// Text built on the server in place of the value: a masked phone number, or several columns in one line. Only this
+    /// text is sent, never the value of the column. `None` shows the placeholder. Not together with `.relationship(..)`.
+    ///
+    /// ```ignore
+    /// TextEntry::make(Customer::phone).display(|customer: &Customer| Some(mask_vn_phone(&customer.phone)))
+    /// ```
+    #[must_use]
+    pub fn display<F>(mut self, display: F) -> Self
+    where
+        F: Fn(&M) -> Option<String> + Send + Sync + 'static,
+    {
+        self.display = Some(ErasedRecordFn::new(move |record: &M, _| display(record)));
+        self
+    }
+
     /// Turns this entry into a plain `<a href>` link (bypassing the SPA router) when the closure returns
     /// a safe relative URL. URLs must start with `/` (not `//`), contain no `\`, whitespace, or control
     /// characters, and be at most 2048 characters; invalid URLs are dropped and logged once per entry.
@@ -195,6 +259,25 @@ impl<M: Model> TextEntry<M> {
     #[must_use]
     pub fn download(mut self) -> Self {
         self.download = true;
+        self.external = None;
+        self
+    }
+
+    /// Lets `.url(..)` open another site: the value becomes a link in a new tab, marked as leaving the panel. Only
+    /// complete `https://` addresses pass; anything else (`http://`, `javascript:`, an address with a user name or
+    /// password, a broken one) stays plain text and is logged once per entry in a request. Replaces `.download()`.
+    #[must_use]
+    pub fn external_url(mut self) -> Self {
+        self.external = Some(LinkScope::External { http: false });
+        self.download = false;
+        self
+    }
+
+    /// The same as [`external_url`](Self::external_url), and plain `http://` addresses pass too.
+    #[must_use]
+    pub fn external_url_with_http(mut self) -> Self {
+        self.external = Some(LinkScope::External { http: true });
+        self.download = false;
         self
     }
 }
@@ -205,11 +288,13 @@ impl<M> From<TextEntry<M>> for InfolistEntry<M> {
             Some(relation) => relation_key(relation.foreign_key, relation.title),
             None => entry.base.column.to_owned(),
         };
-        let link = match (entry.url.is_some(), entry.download) {
-            (_, true) => Some(TextLink::Download),
-            (true, false) => Some(TextLink::Page),
-            (false, false) => None,
+        let link = match (entry.external, entry.download, entry.url.is_some()) {
+            (Some(_), _, _) => Some(TextLink::External),
+            (None, true, _) => Some(TextLink::Download),
+            (None, false, true) => Some(TextLink::Page),
+            (None, false, false) => None,
         };
+        let scope = entry.external.unwrap_or_default();
         let kind = EntryKind::Text {
             mono: entry.mono,
             copyable: entry.copyable,
@@ -217,7 +302,8 @@ impl<M> From<TextEntry<M>> for InfolistEntry<M> {
             link,
         };
         let mut spec = entry.base.spec(name, kind, entry.relation);
-        spec.url = entry.url;
+        spec.url = entry.url.map(|url| url.with_scope(scope));
+        spec.display = entry.display;
         InfolistEntry::new(spec)
     }
 }

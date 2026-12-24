@@ -84,6 +84,8 @@ final class Panel
 
     private bool $environmentLabelSet = false;
 
+    private ?string $emptyEntryText = null;
+
     private bool $compactTopbar = false;
 
     private ?ContextPicker $contextPicker = null;
@@ -318,6 +320,17 @@ final class Panel
     {
         $this->environmentLabel = $label;
         $this->environmentLabelSet = true;
+
+        return $this;
+    }
+
+    /**
+     * What entries without a value show on record pages, 1 to 40 characters, such as "Chưa có"; the placeholder of a
+     * TextEntry wins for its entry. Default: a dash.
+     */
+    public function emptyEntryText(string $text): self
+    {
+        $this->emptyEntryText = $text;
 
         return $this;
     }
@@ -612,6 +625,11 @@ final class Panel
         return $this->area;
     }
 
+    public function getEmptyEntryText(): ?string
+    {
+        return $this->emptyEntryText;
+    }
+
     public function isEnvironmentLabelSet(): bool
     {
         return $this->environmentLabelSet;
@@ -848,6 +866,7 @@ final class Panel
             compact_topbar: $this->compactTopbar,
             context_picker: $this->contextPicker?->toSchema(),
             appearance: $this->appearance?->toSchema(),
+            empty_entry_text: $this->emptyEntryText,
         );
     }
 

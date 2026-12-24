@@ -85,6 +85,8 @@ const (
 	TextLinkPage TextLink = "page"
 	// TextLinkDownload renders a plain <a href download> link bypassing the SPA router.
 	TextLinkDownload TextLink = "download"
+	// TextLinkExternal renders a link to another site, in a new tab (schema 1.23).
+	TextLinkExternal TextLink = "external"
 )
 
 // SummaryKind identifies an aggregate function declared on a NumberColumn or MoneyColumn (schema/v1 1.17).
@@ -192,6 +194,14 @@ type TextColumn struct {
 	Link        TextLink          `json:"link,omitempty"`
 	Editable    *EditableCellSpec `json:"editable,omitempty"`
 	Masked      bool              `json:"masked,omitzero"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
+	// Tile: rows may carry an icon tile before this column (schema/v1 1.23).
+	Tile bool `json:"tile,omitzero"`
+	// Month: the value is a month as YYYY-MM (schema/v1 1.23).
+	Month bool `json:"month,omitzero"`
+	// Lines: wrap by words up to this many lines, 2 to 4; one line without it (schema/v1 1.23).
+	Lines int `json:"lines,omitzero"`
 }
 
 func (TextColumn) isColumn() {}
@@ -219,6 +229,8 @@ type NumberColumn struct {
 	Suffix     string            `json:"suffix,omitempty"`
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
 	Summaries  []SummaryKind     `json:"summaries,omitempty"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (NumberColumn) isColumn() {}
@@ -247,6 +259,8 @@ type MoneyColumn struct {
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
 	Summaries  []SummaryKind     `json:"summaries,omitempty"`
 	InWords    bool              `json:"in_words,omitzero"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (MoneyColumn) isColumn() {}
@@ -281,6 +295,8 @@ type BadgeColumn struct {
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
 	// Plain shows the label as plain text instead of a colored badge (schema/v1 1.22).
 	Plain bool `json:"plain,omitzero"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (BadgeColumn) isColumn() {}
@@ -305,6 +321,8 @@ type ToggleColumn struct {
 	Searchable bool              `json:"searchable,omitzero"`
 	HideBelow  Breakpoint        `json:"hide_below,omitempty"`
 	Editable   *EditableCellSpec `json:"editable,omitempty"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (ToggleColumn) isColumn() {}
@@ -331,6 +349,16 @@ const (
 	DateFormatDatetime DateFormat = "datetime"
 )
 
+// DatePart is the part of a timestamp that a date column or entry shows (schema/v1 1.23).
+type DatePart string
+
+const (
+	// DatePartDate shows the date alone.
+	DatePartDate DatePart = "date"
+	// DatePartTime shows the time alone.
+	DatePartTime DatePart = "time"
+)
+
 // DateColumn displays a date or datetime value.
 type DateColumn struct {
 	Name       string     `json:"name"`
@@ -340,6 +368,10 @@ type DateColumn struct {
 	HideBelow  Breakpoint `json:"hide_below,omitempty"`
 	Format     DateFormat `json:"format"`
 	Lunar      bool       `json:"lunar,omitzero"`
+	// Part: only this part of a datetime is shown (schema/v1 1.23).
+	Part DatePart `json:"part,omitempty"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (DateColumn) isColumn() {}
@@ -374,6 +406,8 @@ type ImageColumn struct {
 	Searchable bool         `json:"searchable,omitzero"`
 	HideBelow  Breakpoint   `json:"hide_below,omitempty"`
 	Rounded    ImageRounded `json:"rounded,omitempty"`
+	// Note: rows may carry a colored second line for this column (schema/v1 1.23).
+	Note bool `json:"note,omitzero"`
 }
 
 func (ImageColumn) isColumn() {}
@@ -428,6 +462,12 @@ func unmarshalFilter(raw jsontext.Value, opts json.Options) (Filter, error) {
 		return v, nil
 	case "date_range":
 		var v DateRangeFilter
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "month":
+		var v MonthFilter
 		if err := json.Unmarshal(raw, &v, opts); err != nil {
 			return nil, err
 		}
@@ -517,6 +557,26 @@ func (f DateRangeFilter) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (f *DateRangeFilter) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias DateRangeFilter
 	return unmarshalTagged(dec, "date_range", (*alias)(f))
+}
+
+// MonthFilter filters rows by one month sent as filter[name]=YYYY-MM (schema/v1 1.23).
+type MonthFilter struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+}
+
+func (MonthFilter) isFilter() {}
+
+// MarshalJSONTo encodes MonthFilter with "type": "month".
+func (f MonthFilter) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias MonthFilter
+	return marshalTagged(enc, "month", alias(f))
+}
+
+// UnmarshalJSONFrom decodes MonthFilter and checks that "type" is "month".
+func (f *MonthFilter) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias MonthFilter
+	return unmarshalTagged(dec, "month", (*alias)(f))
 }
 
 // FilterFieldKind classifies a field declared in Table.AdvancedFilters.

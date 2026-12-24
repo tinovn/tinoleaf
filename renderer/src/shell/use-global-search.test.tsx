@@ -312,7 +312,7 @@ describe("global search on Topbar", () => {
     const { panel, input } = await openSearchPanel("ctrl");
     fireEvent.change(input, { target: { value: "a".repeat(101) } });
 
-    expect(await within(panel).findByText("Từ khoá tìm kiếm tối đa 100 ký tự.")).toBeTruthy();
+    expect(await within(panel).findByText("Từ khóa tìm kiếm tối đa 100 ký tự.")).toBeTruthy();
     expect(sent("GET", "_search")).toHaveLength(0);
   });
 

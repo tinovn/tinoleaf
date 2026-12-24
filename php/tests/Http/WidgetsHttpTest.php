@@ -411,7 +411,7 @@ final class WidgetsHttpTest extends TestCase
         $p2 = WhProductModel::query()->create(['name' => 'BÁNH KEM ĐẶC BIỆT', 'category_id' => $catVisible->getKey(), 'photo' => 'tinoleaf/products/photo/abc123.jpg', 'featured' => true]);
         $p3 = WhProductModel::query()->create(['name' => 'Giảm 50%_off', 'category_id' => $catHidden->getKey(), 'featured' => false]);
         WhProductModel::query()->create(['name' => 'Ẩn đi', 'category_id' => $catVisible->getKey(), 'featured' => true]);
-        $trashed = WhProductModel::query()->create(['name' => 'Đã xoá', 'category_id' => $catVisible->getKey(), 'featured' => true]);
+        $trashed = WhProductModel::query()->create(['name' => 'Đã xóa', 'category_id' => $catVisible->getKey(), 'featured' => true]);
         $trashed->delete();
 
         return [$admin, $staff, [(int) $p1->getKey(), (int) $p2->getKey(), (int) $p3->getKey()]];

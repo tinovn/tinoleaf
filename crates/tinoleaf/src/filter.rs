@@ -1,12 +1,14 @@
 //! Table filters (`filter[name]=<value>`) and sentence-based advanced filter builders (`?rules=`).
-//! Builders: [`SelectFilter`], [`TernaryFilter`], [`DateRangeFilter`], and [`FilterField`].
+//! Builders: [`SelectFilter`], [`TernaryFilter`], [`DateRangeFilter`], [`MonthFilter`], and [`FilterField`].
 
 pub(crate) mod advanced;
 pub(crate) mod date_range;
+pub(crate) mod month;
 pub(crate) mod query;
 
 pub use advanced::FilterField;
 pub use date_range::DateRangeFilter;
+pub use month::MonthFilter;
 
 use std::marker::PhantomData;
 

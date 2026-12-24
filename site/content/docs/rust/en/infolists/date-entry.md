@@ -35,6 +35,22 @@ Set the display label for the date entry.
 DateEntry::make(Order::placed_at).label("Placed at")
 ```
 
+### `date_only` {#date-only}
+
+Shows only the date of a `Timestamp`, in the panel's time zone: `2026-12-23T18:00Z` is 24/12/2026 in Vietnam. On a `civil::Date` column the panel does not boot.
+
+```rust check="DateEntry,make,date_only"
+DateEntry::make(Order::placed_at).date_only()
+```
+
+### `time_only` {#time-only}
+
+Shows only the time (`01:00`), for a column that stands beside its date. The date and time appear on hover. It cannot be combined with `.lunar()`.
+
+```rust check="DateEntry,make,time_only"
+DateEntry::make(Order::placed_at).time_only()
+```
+
 ### `column_span_full` {#column-span-full}
 
 Span the full width of a multi-column infolist section.

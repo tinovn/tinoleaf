@@ -451,6 +451,13 @@ final class InlineCellEditHttpTest extends TestCase
             'value' => 120000,
         ])->assertNotFound();
 
+        // 403 for the whole form too: restore the record first.
+        $trashedName = CellItem::withTrashed()->findOrFail($trashedId)->name;
+        $this->actingAs($admin)->patchJson("/admin/_records/cell-items/{$trashedId}", [
+            'name' => 'Sửa trong thùng rác',
+        ])->assertForbidden();
+        $this->assertSame($trashedName, CellItem::withTrashed()->findOrFail($trashedId)->name);
+
         // 5. 403 BEFORE 400 and 422 when `canUpdate` is false!
         $this->actingAs($viewer)->patchJson("/admin/_records/cell-items/{$activeId}/_cell", [
             'column' => 'price',
@@ -522,13 +529,13 @@ final class InlineCellEditHttpTest extends TestCase
             'column' => 'price',
             'value' => 180000,
         ])->assertStatus(422);
-        $this->assertSame(['Trường này đang bị khoá trên bản ghi hiện tại.'], $lockedRes->json('errors.price'));
+        $this->assertSame(['Trường này đang bị khóa trên bản ghi hiện tại.'], $lockedRes->json('errors.price'));
 
         $hiddenRes = $this->actingAs($admin)->patchJson("/admin/_records/cell-items/{$cancelledId}/_cell", [
             'column' => 'promo_note',
             'value' => 'Lách ẩn',
         ])->assertStatus(422);
-        $this->assertSame(['Trường này đang bị khoá trên bản ghi hiện tại.'], $hiddenRes->json('errors.promo_note'));
+        $this->assertSame(['Trường này đang bị khóa trên bản ghi hiện tại.'], $hiddenRes->json('errors.promo_note'));
 
         // 9. 422 form builder bounds, `BadgeColumn::editableOptions` subset, AND `Resource::rules($record)`!
         $negPrice = $this->actingAs($admin)->patchJson("/admin/_records/cell-items/{$activeId}/_cell", [
@@ -673,7 +680,7 @@ final class InlineCellEditHttpTest extends TestCase
         // Not allowed by the policy (403), and locked by the form on this record (422).
         $press($viewer, $activeId, false)->assertStatus(403);
         $locked = $press($admin, $cancelledId, true)->assertStatus(422);
-        $this->assertSame(['Trường này đang bị khoá trên bản ghi hiện tại.'], $locked->json('errors.on_sale'));
+        $this->assertSame(['Trường này đang bị khóa trên bản ghi hiện tại.'], $locked->json('errors.on_sale'));
         $this->assertTrue($onSale($activeId));
         $this->assertFalse($onSale($cancelledId));
     }
