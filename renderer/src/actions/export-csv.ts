@@ -119,6 +119,8 @@ export function useCsvExport(resource: string, spec: CsvExportSpec | undefined, 
           text = first ?? t.csvExportInvalid;
         } else if (isApiError(err, "network")) {
           text = t.networkErrorText;
+        } else if (isApiError(err, "server") && err.detail) {
+          text = err.detail;
         }
         toast({ tone: "bad", title: t.csvExportFailed, text, duration: 0 });
       } finally {

@@ -34,6 +34,18 @@ table.search_using(|query, text| {
 - Accents are up to you: fold the stored text and `text` the same way.
 - The panel-wide search (`globally_searchable_columns`) keeps its own search.
 
+A search that may fail, such as one on an index that is still loading, uses `Table::try_search_using`, whose closure returns a `laravel::Result` (since `0.4.4`):
+
+```rust check="try_search_using,UserMessage"
+table.try_search_using(|query, text| {
+    let ids = index::find(text)
+        .ok_or_else(|| UserMessage::new("The search is getting ready. Try again in a few minutes."))?;
+    Ok(query.filter(Product::id.is_in(ids)))
+})
+```
+
+An error is never shown as "No results": the list shows the text of the `UserMessage` with a button to try again, without rows, a total, or pages, and a CSV export stops with the same text. Any other error shows a general text, and its details go to the log only.
+
 ## `SelectFilter` and `.chips()` {#select-filter}
 
 `SelectFilter::make(Column)` filters rows where a column equals the chosen value:

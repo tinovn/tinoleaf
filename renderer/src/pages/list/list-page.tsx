@@ -155,9 +155,12 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     placeholderData: keepPreviousData,
   });
 
+  // A request that failed found nothing out: no rows of an earlier answer to tick, count, or page through.
+  const found = rows.isError ? undefined : rows.data;
+
   // After deleting the last rows of the last page the server answers an empty page: go to the new last page.
   // Not from placeholder data: that belongs to the previous query (another filter, another page count).
-  const lastPage = rows.isPlaceholderData ? undefined : rows.data?.last_page;
+  const lastPage = rows.isPlaceholderData ? undefined : found?.last_page;
   useEffect(() => {
     if (lastPage && state.page > lastPage) {
       setState(setPage(state, lastPage));
@@ -181,7 +184,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   // Selected keys belong to the rows on screen: another page, sort or filter starts with nothing selected.
   const rowsKey = JSON.stringify(params);
   const [selection, setSelection] = useState(() => ({ rowsKey, keys: new Set<string>() }));
-  const selected = selection.rowsKey === rowsKey ? selection.keys : NOTHING;
+  const selected = selection.rowsKey === rowsKey && !rows.isError ? selection.keys : NOTHING;
 
   const custom = useCustomActionRunner({
     resource: resource.slug,
@@ -266,11 +269,11 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         trashed: state.trashed,
         hasRules: Boolean(state.rules?.rules.length) || narrowedByTab,
         sort: state.sort,
-        total: rows.isPlaceholderData ? undefined : rows.data?.total,
-        visibleCount: rows.isPlaceholderData ? 0 : (rows.data?.data.length ?? 0),
+        total: rows.isPlaceholderData ? undefined : found?.total,
+        visibleCount: rows.isPlaceholderData ? 0 : (found?.data.length ?? 0),
         page: state.page,
       }),
-    [table.reorderable, state.q, state.filters, state.trashed, state.rules, narrowedByTab, state.sort, state.page, rows.isPlaceholderData, rows.data],
+    [table.reorderable, state.q, state.filters, state.trashed, state.rules, narrowedByTab, state.sort, state.page, rows.isPlaceholderData, found],
   );
   const persistReorder = useCallback(
     (keys: string[]) => api.reorder(resource.slug, keys),
@@ -282,7 +285,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   );
   const tableReorder = useTableReorder({
     status: reorderStatus,
-    rows: rows.data?.data ?? [],
+    rows: found?.data ?? [],
     rowLabel: nameOf,
     text: t,
     onPersist: persistReorder,
@@ -379,7 +382,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     }
     return items;
   };
-  const visibleRows = rows.data?.data ?? [];
+  const visibleRows = found?.data ?? [];
   const selectedRows = visibleRows.filter((row) => selected.has(row._key));
   const activeSelectedKeys = selectedRows.filter((row) => !row._can.trashed).map((row) => row._key);
   const trashedSelectedKeys = selectedRows.filter((row) => row._can.trashed).map((row) => row._key);
@@ -487,17 +490,17 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     narrowedByTab ||
     Boolean(state.view);
   const sub = page.list_kpis
-    ? rows.data
-      ? t.listTotal(formatNumber(rows.data.total, locale), countNoun)
+    ? found
+      ? t.listTotal(formatNumber(found.total, locale), countNoun)
       : <span aria-hidden="true">{"\u00a0"}</span>
-    : rows.data && !filtering
-      ? t.listTotal(formatNumber(rows.data.total, locale), countNoun)
+    : found && !filtering
+      ? t.listTotal(formatNumber(found.total, locale), countNoun)
       : undefined;
   // The count beside the open tab: every record of the table, so searching or filtering leaves it alone.
   const wide = useWideScreen();
   const setTabCount = useContext(TabGroupContext);
   const inTabGroup = setTabCount !== null;
-  const allRecords = filtering || rows.isPlaceholderData ? undefined : rows.data?.total;
+  const allRecords = filtering || rows.isPlaceholderData ? undefined : found?.total;
   useEffect(() => {
     if (allRecords !== undefined) setTabCount?.(resource.slug, allRecords);
   }, [setTabCount, resource.slug, allRecords]);
@@ -818,7 +821,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
             onStateChange={setState}
             filtered={Boolean(state.trashed) || hasRules}
             onClearFilters={() => setState(resetListFilters(state, table), { replace: true })}
-            total={rows.data?.total ?? 0}
+            total={found?.total ?? 0}
             pageSizes={PER_PAGE}
             sortRequired={Boolean(defaultSort(table, state.tab)) && !table.reorderable}
             loading={rows.isPending}
@@ -848,8 +851,8 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
             }
             footer={buildSummaryTableFooter({
               columns: prefs.visibleSchemaColumns,
-              summaries: rows.data?.summaries,
-              total: rows.data?.total ?? 0,
+              summaries: found?.summaries,
+              total: found?.total ?? 0,
               rows: visibleRows,
               selected,
               noun: label,

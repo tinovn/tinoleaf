@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`Table::try_search_using(|query, text| ..)`** (Rust): `search_using` for a search that may fail, such as one on an index that is still loading. An error is shown as an error with a button to try again, never as "No results", and stops a CSV export. The user reads the text of a `UserMessage`; the details of any other error go to the log only. `search_using` is unchanged.
+
+### Fixed
+
+- **A list that could not be loaded again** no longer keeps the total and the ticked rows of the answer before it.
+
 ## [0.4.3] - 2026-12-24
 
 One look for the tabs of a whole group, room for the second line of a table cell, and records in the trash that can only be read (`schema/v1` `1.24`, additive).
