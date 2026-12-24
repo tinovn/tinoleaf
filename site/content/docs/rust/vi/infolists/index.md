@@ -56,6 +56,36 @@ Infolist::new()
 | `.columns(u8)` | Ghi đè số cột (`1`, `2` hoặc `3`) riêng cho section này |
 | `.entry(..)` | Thêm một trong tám loại `Entry` (`TextEntry`, `NumberEntry`, `MoneyEntry`, `BadgeEntry`, `BooleanEntry`, `DateEntry`, `ImageEntry`, `JsonEntry`) theo thứ tự khai báo |
 
+## Đầu trang và dải dữ kiện {#dau-trang}
+
+Thứ người dùng tìm trước tiên nằm phía trên các thẻ (chỉ bản Rust, từ `0.4.2`):
+
+```rust check="Infolist,BadgeEntry,Fact,MoneyEntry,NumberEntry,DateEntry,CellNote,Icon,Hue,Color,make,tile,badge,option,subtitle,facts,note,new,color,hide_empty,label,Success,Danger,Clipboard,Blue"
+infolist
+    .tile(|_: &Order, _| Some((Icon::Clipboard, Hue::Blue)))
+    .badge(BadgeEntry::make(Order::status).option("done", "Hoàn tất", Color::Success))
+    .subtitle(|order: &Order| Some(format!("Đơn {}", order.code)))
+    .facts([
+        Fact::make(MoneyEntry::make(Order::total).label("Giá trị")),
+        Fact::make(NumberEntry::make(Order::items_count).label("Số món")),
+        Fact::make(DateEntry::make(Order::due_on).label("Hẹn giao")).note(|order: &Order, today| {
+            (order.due_on < today).then(|| CellNote::new("quá hạn").color(Color::Danger))
+        }),
+    ])
+    .hide_empty()
+```
+
+| Phương thức | Công dụng |
+| --- | --- |
+| `.tile(fn)` | Ô icon trước tiêu đề. Mặc định: icon của resource |
+| `.badge(BadgeEntry)` | Trạng thái ngay cạnh tiêu đề |
+| `.subtitle(fn)` | Dòng phụ dưới tiêu đề; trả `None` thì không hiện |
+| `.facts([..])` | Ba tới năm giá trị thành một dải dưới tiêu đề, mỗi giá trị có thể kèm `.note(..)` có màu. `today` là ngày hôm nay theo múi giờ của panel |
+| `.hide_empty()` | Ẩn mục không có giá trị, và ẩn cả thẻ khi không còn mục nào. `false` và `0` vẫn là giá trị. Mặc định: hiện dấu gạch |
+| `.relation_tabs()` | [Bảng con thành thẻ](/vi/docs/rust/0.x/resources/relation-managers#o-trang-xem) của trang |
+
+Dữ kiện nhận mọi loại mục trừ ảnh, JSON và component React. Dữ kiện và trạng thái theo cùng luật với các mục khác về tên bản ghi liên quan và giá trị bị ẩn. Ngăn xem nhanh chỉ vẽ các thẻ.
+
 ## Component React của bạn (`AppEntry`) {#app-entry}
 
 `AppEntry` vẽ một component React của ứng dụng trên trang xem chi tiết và trong ngăn xem nhanh (chỉ bản Rust, từ `0.4`). Mục này luôn chiếm cả hàng.

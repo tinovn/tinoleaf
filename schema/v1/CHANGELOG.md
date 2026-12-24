@@ -15,8 +15,13 @@ Chỉ thêm, tương thích ngược 100% với `1.0` → `1.22`:
 - **Tháng (`TextColumn.month`, bộ lọc `month`):** giá trị là chữ dạng `YYYY-MM`. Renderer hiện `11/2026` hoặc `Nov 2026`; `filter[tên]=2026-11`, giá trị sai trả `422`. CSV và sắp xếp giữ giá trị gốc.
 - **Nút đầu trang là liên kết (`CustomAction.url` trong `Table.header_actions` và `Page.actions` của trang tuỳ biến):** nhận thêm địa chỉ `https://` tuyệt đối, luôn kèm `new_tab`. Action của dòng và của bản ghi vẫn chỉ nhận đường dẫn tương đối. `redirect` sau khi chạy action không đổi luật.
 - **Liên kết ra ngoài (`TextColumn.link` và `TextEntry.link` nhận thêm `"external"`):** `_urls` của mục đó là địa chỉ `https://` đầy đủ, hoặc `http://` khi máy chủ khai cho phép, không kèm tên người dùng hay mật khẩu. Renderer mở thẻ mới với `rel="noopener noreferrer"`. Có ở cả ba bản. Renderer cũ hiện chữ thường.
-- Các phần khai báo khác hiện chỉ có ở bản Rust; Go và PHP có kiểu.
-- **Fixture:** thêm `page.row-extras.json` và `rows.row-extras.json`.
+- **Đầu trang chi tiết (`Infolist.badge`, `InfolistRecord._tile`, `InfolistRecord._subtitle`):** nhãn trạng thái cạnh tên (giá trị ở `InfolistRecord.data`), ô icon và dòng phụ tính cho bản ghi. Vắng thì vẽ như cũ.
+- **Dải dữ kiện (`Infolist.facts`, `InfolistRecord._notes`):** 3 tới 5 mục, mọi loại trừ `image`, `json`, `app`; giá trị ở `data` như các mục khác, chữ phụ có màu ở `_notes`.
+- **Ẩn mục trống (`Infolist.hide_empty`):** renderer bỏ mục không có giá trị và khối không còn mục nào. Máy chủ vẫn gửi đủ `data`.
+- **Bảng con ở trang chi tiết (`RelationManager.compact`, `RelationCompact`, `Infolist.relation_tabs`):** `compact` là `"main"` hoặc `"aside"`, vẽ danh sách gọn chỉ xem; `relation_tabs` biến các bảng con còn lại thành thẻ khi có từ hai bảng. Renderer cũ vẽ bảng như trước.
+- **Bản ghi cùng nhóm** không thêm trường: là một `RelationManager` `has_many` với `can` toàn `false`, không có `form` và action sửa, xoá.
+- Các phần khai báo khác hiện chỉ có ở bản Rust; Go và PHP có kiểu (xem `docs/parity.md`).
+- **Fixture:** thêm `page.row-extras.json`, `rows.row-extras.json`, `page.record-view.json` và `infolist-record.record-view.json`.
 
 ## 1.22 · 23/12/2026 · thứ tự riêng của tab, lọc ngày so với hôm nay, bảng tự tìm, công tắc trên bảng, nhãn chữ thường
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.21`:

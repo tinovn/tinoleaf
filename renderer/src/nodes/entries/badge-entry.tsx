@@ -3,7 +3,7 @@ import { StatusBadge, type Tone } from "../../tino-ui";
 import type { BadgeEntry, Color } from "../../schema";
 import { EmptyValue, isEmpty, type EntryProps } from "./entry-props";
 
-const TONE: Record<Color, Tone> = { success: "ok", warning: "warn", danger: "bad", info: "info", neutral: "off" };
+export const TONE: Record<Color, Tone> = { success: "ok", warning: "warn", danger: "bad", info: "info", neutral: "off" };
 
 export function BadgeEntryView({ entry, value }: EntryProps<BadgeEntry>) {
   if (isEmpty(value)) return <EmptyValue />;

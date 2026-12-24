@@ -235,6 +235,33 @@ pub(crate) async fn has_many<R: Resource>(
     }
 }
 
+/// Records whose `foreign` column holds `group`, without the record `open`: rows only, and none without a group.
+pub(crate) async fn siblings<R: Resource>(
+    panel: &Panel<R::User>,
+    user: Arc<R::User>,
+    group: Option<&str>,
+    foreign: &dyn ForeignKey<R::Model>,
+    table: TableSpec,
+    open: Option<&str>,
+    op: RelationOp<'_>,
+) -> laravel::Result<RelationReply> {
+    let RelationOp::Rows(query) = op else {
+        return Err(not_found());
+    };
+    let of_group = match group {
+        Some(group) => foreign.condition(group).ok_or_else(not_found)?,
+        None => among::<R>(&[])?,
+    };
+    let mut builder = R::query(&user).filter(of_group);
+    if let Some(key) = open.and_then(parse_key::<<R::Model as Model>::Key>) {
+        let meta = <R::Model as Model>::META;
+        builder = builder.filter(col(qualified(meta.table, meta.key.name())).ne(key));
+    }
+    Ok(RelationReply::Rows(
+        rows::rows_of::<R>(panel, &user, *query, table, builder).await?,
+    ))
+}
+
 /// The child `raw` among `children`; `404` when it is not one of them.
 async fn child_of<R: Resource>(children: Builder<R::Model>, raw: &str) -> laravel::Result<R::Model> {
     let key = parse_key::<<R::Model as Model>::Key>(raw).ok_or_else(not_found)?;

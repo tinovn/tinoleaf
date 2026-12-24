@@ -204,7 +204,7 @@ export type SummaryKind = "sum" | "avg" | "min" | "max";
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Filter".
  */
-export type Filter = SelectFilter | TernaryFilter | DateRangeFilter;
+export type Filter = SelectFilter | TernaryFilter | DateRangeFilter | MonthFilter;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "RowAction".
@@ -236,7 +236,7 @@ export type CustomAction = {
    */
   link?: true;
   /**
-   * Safe relative URL computed for the current record; present only in Page.actions for link actions (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
+   * Address of a link action, in Page.actions and Table.header_actions: a safe relative URL (starts with '/', second character not '/'), or, only for an action declared on the page header, an absolute https URL, always with new_tab (schema/v1 1.23). No backslash/whitespace/control characters, max 2048 chars.
    */
   url?: string;
   /**
@@ -431,6 +431,13 @@ export type ChartValueFormat = "number" | "money" | "percent";
  */
 export type RelationKind = "has_many" | "belongs_to_many";
 /**
+ * On the view page, a short view-only list among the blocks of the record: below the main column, or in the side column. The edit page draws the table (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RelationCompact".
+ */
+export type RelationCompact = "main" | "aside";
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "CustomPageBlock".
  */
@@ -463,6 +470,13 @@ export type FilterRuleOp =
   | "past"
   | "upcoming"
   | "next_days";
+/**
+ * Color of an icon tile: it tells kinds apart and says nothing about status (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Hue".
+ */
+export type Hue = "green" | "blue" | "violet" | "amber" | "red" | "teal" | "slate";
 /**
  * Computed value or isolated failure state for one tile in ListKpisData (schema/v1 1.20).
  *
@@ -1006,6 +1020,14 @@ export interface TextColumn {
   searchable?: boolean;
   hide_below?: Breakpoint;
   /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
+  /**
+   * Rows may carry an icon tile before this column in _tile: the first column only (schema/v1 1.23); omitted when false.
+   */
+  tile?: true;
+  /**
    * Name of a column or field of the record, as sent in rows and request bodies.
    */
   description?: string;
@@ -1016,10 +1038,14 @@ export interface TextColumn {
    */
   limit?: number;
   /**
-   * When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download").
+   * When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download"). "external" (1.23): _urls holds a complete https:// address, or http:// when the server allows it, without user info; the renderer opens it in a new tab and marks it as leaving the panel.
    */
-  link?: "page" | "download";
+  link?: "page" | "download" | "external";
   editable?: EditableCellSpec;
+  /**
+   * The value is a month as YYYY-MM, shown as 11/2026 in the panel's language; sorting, filters and CSV keep the stored value (schema/v1 1.23). Omitted when false.
+   */
+  month?: true;
   /**
    * Server masks sensitive characters before emitting Row values (schema/v1 1.19); omitted when false.
    */
@@ -1057,6 +1083,10 @@ export interface NumberColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
   decimals?: Decimals;
   /**
    * Unit after the number, such as cái.
@@ -1089,6 +1119,10 @@ export interface MoneyColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
   currency: Currency;
   /**
    * Digits after the decimal point.
@@ -1126,6 +1160,10 @@ export interface BadgeColumn {
   searchable?: boolean;
   hide_below?: Breakpoint;
   /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
+  /**
    * @minItems 1
    */
   options: [BadgeOption, ...BadgeOption[]];
@@ -1160,6 +1198,10 @@ export interface ToggleColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
   editable?: EditableCellSpec;
 }
 /**
@@ -1176,6 +1218,10 @@ export interface DateColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
   format: "date" | "datetime";
   /**
    * Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false.
@@ -1198,6 +1244,10 @@ export interface ImageColumn {
    */
   searchable?: boolean;
   hide_below?: Breakpoint;
+  /**
+   * Rows may carry a colored second line for this column in _notes (schema/v1 1.23); omitted when false.
+   */
+  note?: true;
   rounded?: "md" | "full";
 }
 /**
@@ -1253,6 +1303,17 @@ export interface DateRangeFilter {
   min_date?: string;
   max_date?: string;
   presets?: true;
+}
+/**
+ * Sent as filter[name]=YYYY-MM, chosen in a month picker (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "MonthFilter".
+ */
+export interface MonthFilter {
+  type: "month";
+  name: FieldName;
+  label: string;
 }
 /**
  * Confirmation dialog shown before running a custom action.
@@ -2010,6 +2071,22 @@ export interface Infolist {
    * @minItems 1
    */
   sections: [InfolistSection, ...InfolistSection[]];
+  badge?: BadgeEntry1;
+  /**
+   * Values in a strip under the page title: text, number, money, badge, boolean or date entries. Their notes are in InfolistRecord._notes (schema/v1 1.23).
+   *
+   * @minItems 3
+   * @maxItems 5
+   */
+  facts?: [Entry, Entry, Entry] | [Entry, Entry, Entry, Entry] | [Entry, Entry, Entry, Entry, Entry];
+  /**
+   * Entries without a value are left out, and sections with nothing left too. Omitted when false (schema/v1 1.23).
+   */
+  hide_empty?: true;
+  /**
+   * Two or more relations without compact become tabs of the view page, after a first tab with the record itself. Omitted when false (schema/v1 1.23).
+   */
+  relation_tabs?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2047,9 +2124,9 @@ export interface TextEntry {
   span?: "full";
   placeholder?: string;
   /**
-   * When present and InfolistRecord._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download").
+   * When present and InfolistRecord._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download"). "external" (1.23): _urls holds a complete https:// address, or http:// when the server allows it, without user info; the renderer opens it in a new tab and marks it as leaving the panel.
    */
-  link?: "page" | "download";
+  link?: "page" | "download" | "external";
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2193,6 +2270,26 @@ export interface AppEntry {
   component: AppComponentName;
 }
 /**
+ * Status beside the page title; its value is in InfolistRecord.data (schema/v1 1.23).
+ */
+export interface BadgeEntry1 {
+  type: "badge";
+  name: FieldName;
+  label: string;
+  /**
+   * @minItems 1
+   */
+  options: [BadgeOption, ...BadgeOption[]];
+  /**
+   * Take the whole row of a multi-column infolist section.
+   */
+  span?: "full";
+  /**
+   * Show the label as plain text instead of a colored badge (schema/v1 1.22); omitted when false.
+   */
+  plain?: true;
+}
+/**
  * Data: GET {path}/_widgets/{id} returns StatsData.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2294,6 +2391,7 @@ export interface RelationManager {
   can: RelationCan;
   table: Table;
   form?: Form;
+  compact?: RelationCompact;
 }
 /**
  * Permissions for a relation manager. create applies only to has_many; attach and detach apply only to belongs_to_many.
@@ -2624,7 +2722,7 @@ export interface Row {
     [k: string]: string;
   };
   /**
-   * Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
+   * Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), or, for link "external" (1.23), complete https:// or http:// addresses without user info.
    */
   _urls?: {
     [k: string]: string;
@@ -2636,6 +2734,17 @@ export interface Row {
     [k: string]: string;
   };
   /**
+   * Second lines computed for the record, for the columns with note (column name -> note) (schema/v1 1.23).
+   */
+  _notes?: {
+    [k: string]: CellNote;
+  };
+  _tile?: RowTile;
+  /**
+   * The record's name, when its first cell does not say it: a date, a related record, or a title the resource declares (schema/v1 1.23).
+   */
+  _title?: string;
+  /**
    * Opaque record version token emitted when optimistic concurrency checking is enabled and the row can be modified (schema/v1 1.19).
    */
   _version?: string;
@@ -2646,7 +2755,31 @@ export interface Row {
     | {
         [k: string]: string;
       }
+    | {
+        [k: string]: CellNote;
+      }
+    | RowTile
     | undefined;
+}
+/**
+ * Short text under a cell, computed for the record (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CellNote".
+ */
+export interface CellNote {
+  text: string;
+  color?: Color;
+}
+/**
+ * Icon tile before the first cell of a row (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RowTile".
+ */
+export interface RowTile {
+  icon: Icon;
+  hue: Hue;
 }
 /**
  * One named numeric series of a ChartWidget.
@@ -2824,7 +2957,7 @@ export interface InfolistRecord {
     [k: string]: Scalar;
   };
   /**
-   * Same-origin relative URLs for TextEntry entries with link (entry name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
+   * Same-origin relative URLs for TextEntry entries with link (entry name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), or, for link "external" (1.23), complete https:// or http:// addresses without user info.
    */
   _urls?: {
     [k: string]: string;
@@ -2847,6 +2980,17 @@ export interface InfolistRecord {
    */
   _props?: {
     [k: string]: AppProps;
+  };
+  _tile?: RowTile;
+  /**
+   * Line under the page title, computed for the record (schema/v1 1.23).
+   */
+  _subtitle?: string;
+  /**
+   * Colored notes computed for the record, for entries in Infolist.facts (entry name -> note) (schema/v1 1.23).
+   */
+  _notes?: {
+    [k: string]: CellNote;
   };
 }
 /**

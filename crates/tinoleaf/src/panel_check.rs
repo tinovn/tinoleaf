@@ -408,6 +408,24 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     ));
                 }
             }
+            let facts = &infolist.schema.facts;
+            if !facts.is_empty() && !(3..=5).contains(&facts.len()) {
+                return fail(format!(
+                    "`{slug}` infolist: facts([..]) takes 3 to 5 values, not {}.",
+                    facts.len()
+                ));
+            }
+            if let Some(fact) = facts.iter().find(|fact| {
+                matches!(
+                    fact.kind,
+                    EntryKind::Image { .. } | EntryKind::Json { .. } | EntryKind::App { .. }
+                )
+            }) {
+                return fail(format!(
+                    "`{slug}` infolist: fact `{}` must be a text, number, money, badge, boolean or date entry.",
+                    fact.name
+                ));
+            }
             if let Some(columns) = infolist.schema.columns
                 && !(1..=3).contains(&columns)
             {
@@ -2415,6 +2433,17 @@ fn check_relation_managers(
             return Err(format!(
                 "`{slug}` relation `{name}` uses `.hidden_on_edit()`, but `{slug}` has no view page (`infolist`). \
                  Implement `fn infolist` with at least one entry or remove `.hidden_on_edit()`."
+            ));
+        }
+        if rel.compact && !has_infolist {
+            return Err(format!(
+                "`{slug}` relation `{name}` uses `.compact()`, but `{slug}` has no view page (`infolist`). Implement \
+                 `fn infolist` with at least one entry or remove `.compact()`."
+            ));
+        }
+        if rel.compact && rel.allow_on_view {
+            return Err(format!(
+                "`{slug}` relation `{name}`: a `.compact()` list is view only; remove `.compact()` or `.allow_on_view()`."
             ));
         }
         if registered.get(rel.child_slug) != Some(&rel.child_model.0) {

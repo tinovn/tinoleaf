@@ -84,6 +84,28 @@ Gọi `.hidden_on_edit()` trên builder `has_many` hoặc `belongs_to_many` khi 
 - Trên trang xem (`GET {path}/_schema?page={resource}/{key}`), quan hệ hiển thị bình thường; mọi endpoint `_relations/**` giữ nguyên.
 - `Panel::check` dừng ứng dụng lúc khởi động nếu resource cha không khai báo `infolist` (vì khi đó quan hệ sẽ không xuất hiện ở đâu).
 
+## Danh sách gọn, thẻ và bản ghi cùng nhóm {#o-trang-xem}
+
+Ở trang xem, bảng con có thể nằm cùng các thẻ của bản ghi (chỉ bản Rust, từ `0.4.2`):
+
+```rust check="RelationManager,siblings,has_many,title,compact_aside,compact"
+fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
+    vec![
+        RelationManager::siblings::<OrderResource>("same-customer", Order::customer_id, Order::customer_id)
+            .title("Đơn khác của khách")
+            .compact_aside()
+            .into(),
+        RelationManager::has_many::<PaymentResource>("payments", Payment::order_id).compact().into(),
+        RelationManager::has_many::<ItemResource>("items", Item::order_id).into(),
+        RelationManager::has_many::<EventResource>("events", Event::order_id).into(),
+    ]
+}
+```
+
+- **`.compact()`** vẽ danh sách gọn dưới cột chính, **`.compact_aside()`** vẽ ở cột phụ hẹp: ô icon, tên, dòng hai gồm các cột còn lại, cột nhãn ở cuối, và số đếm cạnh tiêu đề. Hiện 10 bản ghi đầu, bấm để xem thêm. Danh sách chỉ xem nên không dùng chung với `.allow_on_view()`; trang sửa vẫn vẽ bảng.
+- **`Infolist::relation_tabs()`** biến từ hai bảng con trở lên thành thẻ của trang. Thẻ đầu, "Tổng quan", giữ bản ghi và các danh sách gọn. Không khai thì các bảng nằm dưới bản ghi như cũ.
+- **`RelationManager::siblings::<ChildResource>(name, parent_column, child_column)`** liệt kê các bản ghi có `child_column` bằng giá trị `parent_column` của bản ghi đang mở; đó là cột bất kỳ của bản ghi cha, không chỉ khoá chính. Bản ghi đang mở bị bỏ ra, cột trống thì không có bản ghi cùng nhóm, và danh sách chỉ xem: thao tác sửa, xoá bị bỏ, gọi ghi thì nhận `404`. `ChildResource::can_view_any` và `query(user)` vẫn áp như thường.
+
 ## Kéo thả sắp xếp bản ghi con `has_many` {#sap-xep}
 
 Bật kéo thả sắp xếp ngay trong bảng quan hệ `has_many` bằng `.reorderable(Child::position)` (và tuỳ chọn `.before_reorder(..)`) bên trong `.table(|t| ...)`. Ứng dụng mẫu Shop cho phép đổi thứ tự sản phẩm theo từng danh mục và chặn kéo sản phẩm đang ẩn lên trước sản phẩm đang hiện:

@@ -5,14 +5,16 @@ use laravel::model::Model;
 use serde_json::{Map, Value};
 
 use crate::column::Relation;
-use crate::entry::{EntrySpec, InfolistEntry};
+use crate::entry::{BadgeEntry, EntrySpec, InfolistEntry};
 use crate::field::format_json_for_read;
 use crate::http::record_title::record_titles;
 use crate::link_url::{checked_link_url, checked_optional_url};
 use crate::panel::Panel;
 use crate::resource::{Resource, resolve_header_actions};
+use crate::row_extra::ErasedRecordFn;
 use crate::schema::{
-    self, Can, CustomAction, InfolistRecord, NavGroup, Page, PageKind, PageMeta, PanelInfo, ResourceMeta, RowCan,
+    self, Can, CellNote, CustomAction, Hue, Icon, InfolistRecord, NavGroup, Page, PageKind, PageMeta, PanelInfo,
+    ResourceMeta, RowCan, RowTile,
 };
 use crate::table::Table;
 
@@ -33,7 +35,48 @@ use crate::table::Table;
 pub struct Infolist<M> {
     columns: Option<u8>,
     sections: Vec<InfolistSectionSpec>,
+    head: HeadSpec,
+    hide_empty: bool,
+    relation_tabs: bool,
     model: PhantomData<fn() -> M>,
+}
+
+/// What stands above the sections: the icon tile, status and second line of the title, and the strip of facts.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct HeadSpec {
+    tile: Option<ErasedRecordFn<RowTile>>,
+    badge: Option<EntrySpec>,
+    subtitle: Option<ErasedRecordFn<String>>,
+    facts: Vec<(EntrySpec, Option<ErasedRecordFn<CellNote>>)>,
+}
+
+/// One value of [`Infolist::facts`]: an entry, with an optional colored note after it.
+#[derive(Clone, Debug)]
+pub struct Fact<M> {
+    entry: EntrySpec,
+    note: Option<ErasedRecordFn<CellNote>>,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Fact<M> {
+    /// Any entry but an image, JSON, or a React component.
+    pub fn make(entry: impl Into<InfolistEntry<M>>) -> Self {
+        Self {
+            entry: entry.into().spec,
+            note: None,
+            model: PhantomData,
+        }
+    }
+
+    /// A short note after the value, computed for the record and today's date in the panel's time zone.
+    #[must_use]
+    pub fn note<F>(mut self, note: F) -> Self
+    where
+        F: Fn(&M, laravel::time::civil::Date) -> Option<CellNote> + Send + Sync + 'static,
+    {
+        self.note = Some(ErasedRecordFn::new(note));
+        self
+    }
 }
 
 impl<M> Default for Infolist<M> {
@@ -41,6 +84,9 @@ impl<M> Default for Infolist<M> {
         Self {
             columns: None,
             sections: Vec::new(),
+            head: HeadSpec::default(),
+            hide_empty: false,
+            relation_tabs: false,
             model: PhantomData,
         }
     }
@@ -80,6 +126,69 @@ impl<M: Model> Infolist<M> {
         self
     }
 
+    /// An icon tile before the page title, computed for the record and today's date in the panel's time zone, as
+    /// [`TextColumn::tile`](crate::TextColumn::tile) does in the table. Default: the icon of the resource.
+    #[must_use]
+    pub fn tile<F>(mut self, tile: F) -> Self
+    where
+        F: Fn(&M, laravel::time::civil::Date) -> Option<(Icon, Hue)> + Send + Sync + 'static,
+    {
+        self.head.tile = Some(ErasedRecordFn::new(move |record: &M, today| {
+            tile(record, today).map(|(icon, hue)| RowTile { icon, hue })
+        }));
+        self
+    }
+
+    /// The status of the record, beside the page title:
+    /// `.badge(BadgeEntry::make(Order::status).option("new", "Mới", Color::Info))`.
+    #[must_use]
+    pub fn badge(mut self, badge: BadgeEntry<M>) -> Self {
+        self.head.badge = Some(InfolistEntry::from(badge).spec);
+        self
+    }
+
+    /// A line under the page title, such as the customer and the date of an order. `None` leaves it out.
+    #[must_use]
+    pub fn subtitle<F>(mut self, subtitle: F) -> Self
+    where
+        F: Fn(&M) -> Option<String> + Send + Sync + 'static,
+    {
+        self.head.subtitle = Some(ErasedRecordFn::new(move |record: &M, _| subtitle(record)));
+        self
+    }
+
+    /// Three to five values people look for first, in a strip under the page title:
+    ///
+    /// ```ignore
+    /// infolist.facts([
+    ///     Fact::make(MoneyEntry::make(Order::total).label("Giá trị")),
+    ///     Fact::make(DateEntry::make(Order::due_on).label("Hạn")).note(|order: &Order, today| {
+    ///         (order.due_on < today).then(|| CellNote::new("Quá hạn").color(Color::Danger))
+    ///     }),
+    ///     Fact::make(NumberEntry::make(Order::items_count).label("Số món")),
+    /// ])
+    /// ```
+    #[must_use]
+    pub fn facts(mut self, facts: impl IntoIterator<Item = Fact<M>>) -> Self {
+        self.head.facts = facts.into_iter().map(|fact| (fact.entry, fact.note)).collect();
+        self
+    }
+
+    /// Leaves out every entry without a value, and every section with nothing left to show. Default: a dash.
+    #[must_use]
+    pub fn hide_empty(mut self) -> Self {
+        self.hide_empty = true;
+        self
+    }
+
+    /// With two or more relations shown as tables, makes them tabs of the page: the first tab ("Tổng quan") holds the
+    /// blocks and the `.compact()` relations. Default: the relations stand below the blocks.
+    #[must_use]
+    pub fn relation_tabs(mut self) -> Self {
+        self.relation_tabs = true;
+        self
+    }
+
     /// True when the infolist has no declared entries.
     pub fn is_empty(&self) -> bool {
         self.sections.iter().all(|section| section.entries.is_empty())
@@ -104,9 +213,20 @@ impl<M: Model> Infolist<M> {
                     entries: section.entries.iter().map(|entry| entry.schema.clone()).collect(),
                 })
                 .collect(),
+            badge: self.head.badge.as_ref().map(|badge| badge.schema.clone()),
+            facts: self.head.facts.iter().map(|(entry, _)| entry.schema.clone()).collect(),
+            hide_empty: self.hide_empty,
+            relation_tabs: self.relation_tabs,
         };
-        let entries = self.sections.into_iter().flat_map(|section| section.entries).collect();
-        InfolistSpec { schema, entries }
+        let head = self.head;
+        let entries = self
+            .sections
+            .into_iter()
+            .flat_map(|section| section.entries)
+            .chain(head.badge.clone())
+            .chain(head.facts.iter().map(|(entry, _)| entry.clone()))
+            .collect();
+        InfolistSpec { schema, entries, head }
     }
 }
 
@@ -171,11 +291,13 @@ impl<M: Model> InfolistSection<M> {
     }
 }
 
-/// An infolist without its model type, as a panel keeps it: the schema plus every entry in order.
+/// An infolist without its model type, as a panel keeps it: the schema plus every entry in order, with those of the
+/// title and the strip of facts last.
 #[derive(Clone, Debug)]
 pub(crate) struct InfolistSpec {
     pub(crate) schema: schema::Infolist,
     pub(crate) entries: Vec<EntrySpec>,
+    head: HeadSpec,
 }
 
 impl InfolistSpec {
@@ -341,6 +463,15 @@ pub(crate) async fn project_record<R: Resource>(
             urls.insert(entry.schema.name.clone(), url);
         }
     }
+    let head = &spec.head;
+    let today = laravel::now().in_tz(&panel.timezone)?.date();
+    let subtitle = head.subtitle.as_ref().and_then(|subtitle| subtitle.call(model, today));
+    let notes = head
+        .facts
+        .iter()
+        .filter_map(|(entry, note)| Some((entry.schema.name.clone(), note.as_ref()?.call(model, today)?)))
+        .filter(|(_, note)| !note.text.trim().is_empty())
+        .collect();
     let version = if R::CONFLICT_CHECK {
         Some(crate::http::conflict::compute_record_version::<R>(&panel.id, model).await?)
     } else {
@@ -392,6 +523,9 @@ pub(crate) async fn project_record<R: Resource>(
         title,
         actions,
         props,
+        tile: head.tile.as_ref().and_then(|tile| tile.call(model, today)),
+        subtitle: subtitle.filter(|text| !text.trim().is_empty()),
+        notes,
     })
 }
 

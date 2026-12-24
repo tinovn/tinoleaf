@@ -1,0 +1,32 @@
+{
+  "key": "1",
+  "data": {
+    "customer.name": "Lan Nguyễn",
+    "phone": "0900000001",
+    "address": "12 Lê Lợi, Quận 1",
+    "note": null,
+    "paid": false,
+    "invoice": null,
+    "complaint": "",
+    "status": "ship",
+    "total": 450000,
+    "items_count": 3,
+    "due_on": "2026-12-20"
+  },
+  "can": {
+    "view": true,
+    "update": true,
+    "delete": true
+  },
+  "_tile": {
+    "icon": "clipboard",
+    "hue": "amber"
+  },
+  "_subtitle": "Lan Nguyễn · đặt ngày 14/12/2026",
+  "_notes": {
+    "due_on": {
+      "text": "quá hạn 4 ngày",
+      "color": "danger"
+    }
+  }
+}

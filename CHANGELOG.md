@@ -15,12 +15,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`HeaderAction::url(..)`** (Rust): a page-header button that opens a path of the app, with its query, or an `https://` address in a new tab. `can_run` still decides who sees it.
 - **`TextColumn::month()` and `MonthFilter`** (Rust): a text column holding `2026-11` shows `11/2026`, and its filter is a month picker. Sorting, filtering, and CSV keep the stored value.
 - **Links to other sites from table cells and view pages** (Rust `.external_url()`, Go `.ExternalURL()`, PHP `->externalUrl()`): with `.url(..)`, a complete `https://` address opens in a new tab with a mark that it leaves the panel. `.external_url_with_http()` also lets `http://` through. `javascript:`, `data:`, broken addresses, and those with a user name or password stay plain text, and the log says which column dropped one.
-- **Go and PHP:** types for the other new `schema/v1` `1.23` fields.
+- **The header of a record page** (Rust): `Infolist::tile(..)`, `.badge(BadgeEntry)`, and `.subtitle(..)` put an icon tile, the status, and a second line around the name. `.facts([..])` shows three to five values in a strip under it, each with an optional colored note.
+- **`Infolist::hide_empty()`** (Rust): entries without a value are left out, and cards with nothing left.
+- **Relations among the cards of a record** (Rust): `.compact()` and `.compact_aside()` draw a short list with its count, in the main or the side column of the view page. `Infolist::relation_tabs()` turns the other relations into tabs of the page, after an "Overview" tab.
+- **`RelationManager::siblings(name, parent_column, child_column)`** (Rust): a view-only list of the records that share a value with the open one, such as the other orders of its customer.
+- **Go and PHP:** types for the other new `schema/v1` `1.23` fields. `docs/parity.md` lists what has no builder there yet.
 
 ### Changed
 
 - **Tables in a group of page tabs have no second title.** The number of records stands beside the open tab, and the page's buttons join the row of the search box. The heading stays for screen readers. A tab with nothing to count shows no pill.
 - **On phones the table toolbar is one row:** search, then round buttons for filters (date ranges included), table settings, and a "More" menu with the secondary buttons. An empty cell of a row card drops its label, and record pages show one way back instead of the breadcrumb.
+- **One toolbar row inside a group of page tabs:** the search box, the table's own tabs as pills with their counts, one "Filters" button holding every filter, date ranges too, and round buttons for the rest. Active filters stay below as removable chips. A table on its own page keeps its underlined tabs.
+- **Text columns give way in a tight table:** a long company name ends in an ellipsis, with the whole text on hover, before the table gets a scroll bar. Seven columns fit a 1440 px screen. Codes, months, and text with a copy button are never cut.
+- **Rows with a second line are about 60 px high**, and a row whose only action is to open ends in an arrow instead of a menu of one item.
 - **Names in the first text column stay on one line**, cut with an ellipsis and shown in full on hover.
 - **Rust: records are named by the first column a person can read**, including dates, badge labels, and titles of related records. A UUID or ULID key is never shown; a record with nothing readable is named by its resource alone.
 

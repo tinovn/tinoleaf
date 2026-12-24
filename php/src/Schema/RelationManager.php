@@ -20,5 +20,7 @@ final readonly class RelationManager implements JsonSerializable
         public Table $table,
         public ?Icon $icon = null,
         public ?Form $form = null,
+        /** Short list on the view page instead of a table (schema/v1 1.23). */
+        public ?RelationCompact $compact = null,
     ) {}
 }

@@ -170,6 +170,15 @@ pub struct InfolistRecord {
     /// Props of the `app` entries for this record and user, by entry name (`schema/v1` 1.21); omitted when empty.
     #[serde(rename = "_props", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub props: BTreeMap<String, Map<String, Value>>,
+    /// Icon tile before the title (`schema/v1` 1.23).
+    #[serde(rename = "_tile", default, skip_serializing_if = "Option::is_none")]
+    pub tile: Option<RowTile>,
+    /// Line under the title (`schema/v1` 1.23).
+    #[serde(rename = "_subtitle", default, skip_serializing_if = "Option::is_none")]
+    pub subtitle: Option<String>,
+    /// Colored notes of `Infolist.facts`, by entry name (`schema/v1` 1.23); omitted when empty.
+    #[serde(rename = "_notes", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub notes: BTreeMap<String, CellNote>,
 }
 
 /// Response of `POST` (201) and `PATCH` (200) on `_records`.

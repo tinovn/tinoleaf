@@ -1459,6 +1459,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
             search_placeholder: None,
         },
         form: None,
+        compact: None,
     };
     let rel_json = serde_json::to_value(&relation).unwrap();
     assert!(rel_json.get("icon").is_none());
@@ -2539,6 +2540,9 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         title: None,
         actions: Vec::new(),
         props: BTreeMap::new(),
+        tile: None,
+        subtitle: None,
+        notes: BTreeMap::new(),
     };
     let info_no_urls_val = serde_json::to_value(&info_no_urls).unwrap();
     assert!(info_no_urls_val.get("_urls").is_none());
@@ -2565,6 +2569,9 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         title: None,
         actions: Vec::new(),
         props: BTreeMap::new(),
+        tile: None,
+        subtitle: None,
+        notes: BTreeMap::new(),
     };
     let info_urls_val = serde_json::to_value(&info_with_urls).unwrap();
     assert!(errors(&validator(&root, "InfolistRecord"), &info_urls_val).is_empty());
@@ -3910,6 +3917,9 @@ fn v1_19_contract_round_trips_and_rejects_invalid_shapes() {
         title: None,
         actions: Vec::new(),
         props: BTreeMap::new(),
+        tile: None,
+        subtitle: None,
+        notes: BTreeMap::new(),
     };
     let vi_val = serde_json::to_value(&versioned_infolist).unwrap();
     assert_eq!(vi_val["version"], json!(version));
@@ -4265,6 +4275,9 @@ fn v1_20_contract_validation_and_round_trip() {
             new_tab: false,
         }],
         props: BTreeMap::new(),
+        tile: None,
+        subtitle: None,
+        notes: BTreeMap::new(),
     };
     let qi_val = serde_json::to_value(&quick_infolist).unwrap();
     assert_eq!(qi_val["title"], json!("Lan Nguyễn"));

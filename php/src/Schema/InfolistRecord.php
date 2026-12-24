@@ -18,6 +18,7 @@ final readonly class InfolistRecord implements JsonSerializable
      * @param  array<string, string>  $_urls
      * @param  list<CustomAction>  $actions
      * @param  array<string, array<string, mixed>>  $_props  Props of the `app` entries, by entry name.
+     * @param  array<string, CellNote>  $_notes  Colored notes of `Infolist::$facts`, by entry name.
      */
     public function __construct(
         public string $key,
@@ -32,5 +33,11 @@ final readonly class InfolistRecord implements JsonSerializable
         public array $actions = [],
         #[MapOf('map<mixed>')]
         public array $_props = [],
+        /** Icon tile before the page title (schema/v1 1.23). */
+        public ?RowTile $_tile = null,
+        /** Line under the page title (schema/v1 1.23). */
+        public ?string $_subtitle = null,
+        #[MapOf(CellNote::class)]
+        public array $_notes = [],
     ) {}
 }

@@ -318,4 +318,12 @@ type InfolistSection struct {
 type Infolist struct {
 	Columns  int               `json:"columns,omitzero"`
 	Sections []InfolistSection `json:"sections"`
+	// Badge is the status beside the page title (schema/v1 1.23).
+	Badge *BadgeEntry `json:"badge,omitempty"`
+	// Facts are three to five values in a strip under the page title (schema/v1 1.23).
+	Facts Entries `json:"facts,omitempty"`
+	// HideEmpty leaves out entries without a value, and sections with nothing left (schema/v1 1.23).
+	HideEmpty bool `json:"hide_empty,omitzero"`
+	// RelationTabs turns two or more relations shown as tables into tabs of the view page (schema/v1 1.23).
+	RelationTabs bool `json:"relation_tabs,omitzero"`
 }

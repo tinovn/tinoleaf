@@ -1,0 +1,347 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        },
+        {
+          "label": "Khách hàng",
+          "page": "customers",
+          "icon": "users"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "view",
+    "title": "10482",
+    "resource": {
+      "slug": "orders",
+      "label": "Đơn hàng",
+      "singular_label": "đơn hàng"
+    },
+    "record_key": "1",
+    "can": {
+      "create": false,
+      "update": true,
+      "delete": true
+    }
+  },
+  "infolist": {
+    "sections": [
+      {
+        "title": "Giao hàng",
+        "columns": 2,
+        "entries": [
+          {
+            "type": "text",
+            "name": "customer.name",
+            "label": "Khách hàng"
+          },
+          {
+            "type": "text",
+            "name": "phone",
+            "label": "Điện thoại",
+            "mono": true,
+            "copyable": true
+          },
+          {
+            "type": "text",
+            "name": "address",
+            "label": "Địa chỉ",
+            "span": "full"
+          },
+          {
+            "type": "text",
+            "name": "note",
+            "label": "Ghi chú"
+          }
+        ]
+      },
+      {
+        "title": "Thanh toán",
+        "aside": true,
+        "entries": [
+          {
+            "type": "boolean",
+            "name": "paid",
+            "label": "Thanh toán",
+            "true_label": "Đã thanh toán",
+            "false_label": "Chưa thanh toán"
+          },
+          {
+            "type": "text",
+            "name": "invoice",
+            "label": "Số hoá đơn"
+          }
+        ]
+      },
+      {
+        "title": "Khiếu nại",
+        "aside": true,
+        "entries": [
+          {
+            "type": "text",
+            "name": "complaint",
+            "label": "Nội dung"
+          }
+        ]
+      }
+    ],
+    "badge": {
+      "type": "badge",
+      "name": "status",
+      "label": "Trạng thái",
+      "options": [
+        {
+          "value": "new",
+          "label": "Chờ xử lý",
+          "color": "warning"
+        },
+        {
+          "value": "ship",
+          "label": "Đang giao",
+          "color": "info"
+        },
+        {
+          "value": "done",
+          "label": "Hoàn tất",
+          "color": "success"
+        },
+        {
+          "value": "cancel",
+          "label": "Đã huỷ",
+          "color": "danger"
+        }
+      ]
+    },
+    "facts": [
+      {
+        "type": "money",
+        "name": "total",
+        "label": "Giá trị",
+        "currency": "VND"
+      },
+      {
+        "type": "number",
+        "name": "items_count",
+        "label": "Số món"
+      },
+      {
+        "type": "date",
+        "name": "due_on",
+        "label": "Hẹn giao",
+        "format": "date"
+      }
+    ],
+    "hide_empty": true,
+    "relation_tabs": true
+  },
+  "relations": [
+    {
+      "name": "same-customer",
+      "kind": "has_many",
+      "title": "Đơn khác của khách",
+      "resource": {
+        "slug": "orders",
+        "label": "Đơn hàng",
+        "singular_label": "đơn hàng"
+      },
+      "icon": "clipboard",
+      "can": {
+        "create": false,
+        "attach": false,
+        "detach": false
+      },
+      "table": {
+        "columns": [
+          {
+            "type": "text",
+            "name": "code",
+            "label": "Mã đơn",
+            "mono": true,
+            "tile": true,
+            "note": true
+          },
+          {
+            "type": "money",
+            "name": "total",
+            "label": "Tổng",
+            "currency": "VND"
+          },
+          {
+            "type": "badge",
+            "name": "status",
+            "label": "Trạng thái",
+            "options": [
+              {
+                "value": "new",
+                "label": "Chờ xử lý",
+                "color": "warning"
+              },
+              {
+                "value": "ship",
+                "label": "Đang giao",
+                "color": "info"
+              },
+              {
+                "value": "done",
+                "label": "Hoàn tất",
+                "color": "success"
+              },
+              {
+                "value": "cancel",
+                "label": "Đã huỷ",
+                "color": "danger"
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "type": "view"
+          }
+        ]
+      },
+      "compact": "aside"
+    },
+    {
+      "name": "payments",
+      "kind": "has_many",
+      "title": "Phiếu thu",
+      "resource": {
+        "slug": "payments",
+        "label": "Phiếu thu",
+        "singular_label": "phiếu thu"
+      },
+      "icon": "coins",
+      "can": {
+        "create": false,
+        "attach": false,
+        "detach": false
+      },
+      "table": {
+        "columns": [
+          {
+            "type": "text",
+            "name": "code",
+            "label": "Số phiếu"
+          },
+          {
+            "type": "date",
+            "name": "paid_on",
+            "label": "Ngày thu",
+            "format": "date"
+          },
+          {
+            "type": "money",
+            "name": "amount",
+            "label": "Số tiền",
+            "currency": "VND"
+          }
+        ],
+        "actions": [
+          {
+            "type": "view"
+          }
+        ]
+      },
+      "compact": "main"
+    },
+    {
+      "name": "items",
+      "kind": "has_many",
+      "title": "Món trong đơn",
+      "resource": {
+        "slug": "items",
+        "label": "Món",
+        "singular_label": "món"
+      },
+      "icon": "cube",
+      "can": {
+        "create": false,
+        "attach": false,
+        "detach": false
+      },
+      "table": {
+        "columns": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Món"
+          },
+          {
+            "type": "number",
+            "name": "quantity",
+            "label": "Số lượng"
+          }
+        ],
+        "actions": [
+          {
+            "type": "view"
+          }
+        ]
+      }
+    },
+    {
+      "name": "history",
+      "kind": "has_many",
+      "title": "Nhật ký giao",
+      "resource": {
+        "slug": "history",
+        "label": "Nhật ký",
+        "singular_label": "dòng nhật ký"
+      },
+      "icon": "clock",
+      "can": {
+        "create": false,
+        "attach": false,
+        "detach": false
+      },
+      "table": {
+        "columns": [
+          {
+            "type": "text",
+            "name": "text",
+            "label": "Việc"
+          },
+          {
+            "type": "date",
+            "name": "at",
+            "label": "Lúc",
+            "format": "datetime"
+          }
+        ],
+        "actions": [
+          {
+            "type": "view"
+          }
+        ]
+      }
+    }
+  ]
+}

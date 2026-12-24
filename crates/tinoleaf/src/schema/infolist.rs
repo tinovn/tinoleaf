@@ -10,6 +10,27 @@ pub struct Infolist {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub columns: Option<u8>,
     pub sections: Vec<InfolistSection>,
+    /// Status beside the title, always a `badge` entry (`schema/v1` 1.23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<Entry>,
+    /// Three to five values in a strip under the title (`schema/v1` 1.23); omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub facts: Vec<Entry>,
+    /// Leaves out entries without a value, and sections with nothing left (`schema/v1` 1.23); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub hide_empty: bool,
+    /// Relations below the record become tabs of the page when there are two or more, after one for the record itself
+    /// (`schema/v1` 1.23); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub relation_tabs: bool,
 }
 
 /// Group of read-only entries on a record view page.

@@ -84,6 +84,28 @@ Call `.hidden_on_edit()` on a `has_many` or `belongs_to_many` builder when a rel
 - On the view page (`GET {path}/_schema?page={resource}/{key}`), the relation renders normally, and all `_relations/**` endpoints remain unchanged.
 - `Panel::check` rejects `.hidden_on_edit()` when the parent resource has no `infolist` (otherwise the relation would never appear anywhere).
 
+## Short lists, tabs, and records of the same group {#on-the-view-page}
+
+On the view page a relation can also stand among the cards of the record (Rust version, since `0.4.2`):
+
+```rust check="RelationManager,siblings,has_many,title,compact_aside,compact"
+fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
+    vec![
+        RelationManager::siblings::<OrderResource>("same-customer", Order::customer_id, Order::customer_id)
+            .title("Other orders of this customer")
+            .compact_aside()
+            .into(),
+        RelationManager::has_many::<PaymentResource>("payments", Payment::order_id).compact().into(),
+        RelationManager::has_many::<ItemResource>("items", Item::order_id).into(),
+        RelationManager::has_many::<EventResource>("events", Event::order_id).into(),
+    ]
+}
+```
+
+- **`.compact()`** draws a short list below the main column, **`.compact_aside()`** in the narrow side column: the icon tile, the name, a second line with the other columns, the badge columns at the end, and the count beside the heading. The first 10 records show, then more on request. It is view only, so it does not combine with `.allow_on_view()`, and the edit page still draws the table.
+- **`Infolist::relation_tabs()`** turns two or more relations drawn as tables into tabs of the page. The first tab, "Overview", holds the record and its short lists. Without it, the tables stand below the record.
+- **`RelationManager::siblings::<ChildResource>(name, parent_column, child_column)`** lists the records whose `child_column` holds what the open record has in `parent_column`, any column of the parent, not only its key. The open record is left out, an empty column has no siblings, and the list is view only: edit and delete actions are dropped, and writing to it answers `404`. `ChildResource::can_view_any` and `query(user)` apply as always.
+
 ## Reordering `has_many` records {#reordering}
 
 Enable drag-and-drop ordering inside a `has_many` relation by calling `.reorderable(Child::position)` (and optional `.before_reorder(..)`) inside `.table(|t| ...)`. The Shop demo orders products inside each category and rejects moving hidden products ahead of visible ones:

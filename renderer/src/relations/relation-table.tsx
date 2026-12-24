@@ -24,7 +24,7 @@ import type { RowsParams } from "../api/client";
 import { useApi } from "../api/queries";
 import { formatNumber } from "../format";
 import { lowerFirst, retryAfterText, useLocale, useText } from "../i18n";
-import { tableColumns } from "../nodes/columns";
+import { tableColumns, tableRowClassName } from "../nodes/columns";
 import { UnsupportedNode } from "../nodes/unsupported-node";
 import { useNotify } from "../notify/notify";
 import { ReorderLiveRegion } from "../reorder/drag-handle";
@@ -64,7 +64,7 @@ type ConfirmTarget =
   | { kind: "detach-one"; key: string; name: string }
   | { kind: "detach-many"; keys: string[] };
 
-function initialTableState(relation: RelationManager): ListState {
+export function initialTableState(relation: RelationManager): ListState {
   const rawPerPage = relation.table.per_page;
   const pageSize =
     rawPerPage && (RELATION_PAGE_SIZES as readonly number[]).includes(rawPerPage) ? rawPerPage : 10;
@@ -74,7 +74,7 @@ function initialTableState(relation: RelationManager): ListState {
   return { q: "", filters: defaultFilters(relation.table), sort, page: 1, pageSize, cursor: null };
 }
 
-function toRowsParams(state: ListState): RowsParams {
+export function toRowsParams(state: ListState): RowsParams {
   const params: RowsParams = {
     page: state.page,
     per_page: state.pageSize,
@@ -456,6 +456,7 @@ export function RelationTable({
         <div className={tableReorder.enabled ? REORDER_TABLE_WRAPPER_CLASS : undefined}>
           <DataTable
             className={summaryTableClassName({
+              baseClassName: tableRowClassName(columns),
               hasBulk: canDetach,
               hasSummaries,
               selectedCount: selected.size,

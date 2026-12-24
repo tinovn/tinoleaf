@@ -2000,6 +2000,14 @@
       ],
       "description": "Relationship cardinality managed by a RelationManager."
     },
+    "RelationCompact": {
+      "type": "string",
+      "enum": [
+        "main",
+        "aside"
+      ],
+      "description": "On the view page, a short view-only list among the blocks of the record: below the main column, or in the side column. The edit page draws the table (schema/v1 1.23)."
+    },
     "RelationCan": {
       "type": "object",
       "description": "Permissions for a relation manager. create applies only to has_many; attach and detach apply only to belongs_to_many.",
@@ -2052,6 +2060,9 @@
         },
         "form": {
           "$ref": "#/$defs/Form"
+        },
+        "compact": {
+          "$ref": "#/$defs/RelationCompact"
         }
       },
       "required": [
@@ -3996,6 +4007,27 @@
             "$ref": "#/$defs/InfolistSection"
           },
           "minItems": 1
+        },
+        "badge": {
+          "$ref": "#/$defs/BadgeEntry",
+          "description": "Status beside the page title; its value is in InfolistRecord.data (schema/v1 1.23)."
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Entry"
+          },
+          "minItems": 3,
+          "maxItems": 5,
+          "description": "Values in a strip under the page title: text, number, money, badge, boolean or date entries. Their notes are in InfolistRecord._notes (schema/v1 1.23)."
+        },
+        "hide_empty": {
+          "const": true,
+          "description": "Entries without a value are left out, and sections with nothing left too. Omitted when false (schema/v1 1.23)."
+        },
+        "relation_tabs": {
+          "const": true,
+          "description": "Two or more relations without compact become tabs of the view page, after a first tab with the record itself. Omitted when false (schema/v1 1.23)."
         }
       },
       "required": [
@@ -4805,6 +4837,24 @@
             "$ref": "#/$defs/AppProps"
           },
           "description": "Props of AppEntry entries (entry name -> JSON built by the server for this record and user); omitted when the infolist has no app entry (schema/v1 1.21)."
+        },
+        "_tile": {
+          "$ref": "#/$defs/RowTile"
+        },
+        "_subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Line under the page title, computed for the record (schema/v1 1.23)."
+        },
+        "_notes": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/CellNote"
+          },
+          "description": "Colored notes computed for the record, for entries in Infolist.facts (entry name -> note) (schema/v1 1.23)."
         }
       },
       "required": [

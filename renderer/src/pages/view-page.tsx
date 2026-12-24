@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   EmptyState,
+  KpiStrip,
   PageGrid,
   PageHeader,
   Skeleton,
@@ -17,10 +18,12 @@ import {
 import { ActionDialog, actionIcon } from "../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../actions/confirm-delete";
 import { LinkActionButton } from "../actions/link-action";
-import { actionButtonKind, actionRunKey, useCustomActionRunner } from "../actions/run-custom-action";
+import { actionButtonKind, actionRunKey, isDuoIconName, useCustomActionRunner } from "../actions/run-custom-action";
 import { queryKeys, useApi } from "../api/queries";
 import { useLocale, useText } from "../i18n";
 import { EntryNode, type EntryContext, type EntryValue } from "../nodes/entries";
+import { TONE } from "../nodes/entries/badge-entry";
+import { isEmpty } from "../nodes/entries/entry-props";
 import { isSafeLinkUrl, pageHref, useRouter } from "../router";
 import {
   isKnownEntry,
@@ -30,8 +33,10 @@ import {
   type InfolistRecord,
   type InfolistSection,
   type Page,
+  type Scalar,
   type UnknownNode,
 } from "../schema";
+import { CompactRelation } from "../relations/compact-relation";
 import { ApiErrorView } from "../states/api-error-view";
 import { resourceNavIcon } from "../shell/cluster-nav";
 import { RelationManagersSection } from "../relations/relation-section";
@@ -58,6 +63,9 @@ export interface InfolistViewProps {
   infolist: Infolist;
   data: Readonly<Record<string, EntryValue>>;
   ctx: EntryContext;
+  /** Drawn below the sections of the main column, and of the side column. */
+  mainEnd?: ReactNode;
+  sideEnd?: ReactNode;
   /** Compact single-column stack for narrow containers such as the 640 px quick-view drawer. */
   compact?: boolean;
 }
@@ -170,11 +178,47 @@ function InfolistSectionCard({
   );
 }
 
+/** With `hide_empty`, what is left of the sections once entries without a value are gone. */
+function visibleSections({ sections, hide_empty }: Infolist, data: Readonly<Record<string, EntryValue>>): InfolistSection[] {
+  if (!hide_empty) return sections;
+  const kept = sections.map((section) => ({
+    ...section,
+    entries: section.entries.filter((entry) => {
+      if (!isKnownEntry(entry) || entry.type === "app") return true;
+      const value = data[entry.name];
+      return Array.isArray(value) ? value.length > 0 : !isEmpty(value as Scalar | undefined);
+    }),
+  }));
+  return kept.filter((section) => section.entries.length > 0) as InfolistSection[];
+}
+
+/** Three to five values people look for first, in a strip under the title. */
+function FactStrip({ infolist, record, ctx }: { infolist: Infolist; record: InfolistRecord; ctx: EntryContext }) {
+  if (!infolist.facts) return null;
+  return (
+    <KpiStrip
+      className="mb-4"
+      ariaLabel={ctx.text.viewFacts}
+      items={infolist.facts.filter(isKnownEntry).map((fact) => {
+        const note = record._notes?.[fact.name];
+        return {
+          id: fact.name,
+          label: fact.label ?? fact.name,
+          value: <EntryNode entry={fact} value={record.data[fact.name]} ctx={ctx} />,
+          note: note?.text,
+          tone: note?.color ? TONE[note.color] : undefined,
+        };
+      })}
+    />
+  );
+}
+
 /** Pure layout component rendering infolist sections and entries; reused by documentation showcases and quick-view drawer. */
-export function InfolistView({ infolist, data, ctx, compact = false }: InfolistViewProps) {
-  const main = infolist.sections.filter((s) => !s.aside);
-  const side = infolist.sections.filter((s) => s.aside);
-  const hasSplit = !compact && main.length > 0 && side.length > 0;
+export function InfolistView({ infolist, data, ctx, mainEnd, sideEnd, compact = false }: InfolistViewProps) {
+  const sections = visibleSections(infolist, data);
+  const main = sections.filter((s) => !s.aside);
+  const side = sections.filter((s) => s.aside);
+  const hasSplit = !compact && (main.length > 0 || Boolean(mainEnd)) && (side.length > 0 || Boolean(sideEnd));
   const flat = hasSplit ? [] : compact ? [...main, ...side] : main.length > 0 ? main : side;
 
   if (hasSplit) {
@@ -184,17 +228,19 @@ export function InfolistView({ infolist, data, ctx, compact = false }: InfolistV
           {main.map((section, i) => (
             <InfolistSectionCard key={i} section={section} infolist={infolist} data={data} ctx={ctx} />
           ))}
+          {mainEnd}
         </div>
         <div className="min-w-0 space-y-4">
           {side.map((section, i) => (
             <InfolistSectionCard key={i} section={section} infolist={infolist} data={data} ctx={ctx} />
           ))}
+          {sideEnd}
         </div>
       </div>
     );
   }
 
-  if (!compact && flat.length > 1 && (infolist.columns === 2 || infolist.columns === 3)) {
+  if (!compact && !mainEnd && !sideEnd && flat.length > 1 && (infolist.columns === 2 || infolist.columns === 3)) {
     return (
       <PageGrid cols={infolist.columns === 3 ? 3 : 2}>
         {flat.map((section, i) => (
@@ -209,6 +255,8 @@ export function InfolistView({ infolist, data, ctx, compact = false }: InfolistV
       {flat.map((section, i) => (
         <InfolistSectionCard key={i} section={section} infolist={infolist} data={data} ctx={ctx} compact={compact} />
       ))}
+      {mainEnd}
+      {sideEnd}
     </div>
   );
 }
@@ -247,15 +295,28 @@ function ViewHeader({
   page,
   icon,
   actions,
+  infolist,
+  record,
 }: {
   page: Page;
   icon?: DuoIconName;
   actions?: ReactNode;
+  infolist?: Infolist;
+  record?: InfolistRecord;
 }) {
+  const tile = record?._tile && isDuoIconName(record._tile.icon) ? record._tile : undefined;
+  const status = infolist?.badge?.options.find((option) => option.value === String(record?.data[infolist.badge!.name]));
   return (
     <>
       <PageTrail page={page} />
-      <PageHeader title={page.page.title} icon={icon} hue={icon ? "green" : undefined} actions={actions} />
+      <PageHeader
+        title={page.page.title}
+        sub={record?._subtitle}
+        icon={tile ? (tile.icon as DuoIconName) : icon}
+        hue={tile ? tile.hue : icon ? "green" : undefined}
+        badge={status && [TONE[status.color], status.label]}
+        actions={actions}
+      />
     </>
   );
 }
@@ -274,7 +335,6 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   const icon = resource ? resourceNavIcon(page, resource.slug) : undefined;
 
   const hasSplit = infolist.sections.some((s) => !s.aside) && infolist.sections.some((s) => s.aside);
-  const hasEntries = infolist.sections.some((s) => s.entries.length > 0);
 
   const record = useQuery({
     queryKey: queryKeys.infolist(resource?.slug ?? "", recordKey ?? ""),
@@ -387,18 +447,45 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
     </>
   ) : undefined;
 
+  const relations = page.relations ?? [];
+  const tables = relations.filter((relation) => !relation.compact);
+  const inTabs = Boolean(infolist.relation_tabs) && tables.length > 1;
+  const compactAt = (place: "main" | "aside") => {
+    const lists = relations.filter((relation) => relation.compact === place);
+    if (lists.length === 0) return undefined;
+    return lists.map((relation) => (
+      <CompactRelation
+        key={`${data.key}:${relation.name}`}
+        page={page}
+        relation={relation}
+        hideEmpty={infolist.hide_empty}
+      />
+    ));
+  };
+  const mainEnd = compactAt("main");
+  const sideEnd = compactAt("aside");
+  const overview =
+    mainEnd || sideEnd || visibleSections(infolist, data.data).some((section) => section.entries.length > 0) ? (
+      <InfolistView infolist={infolist} data={data.data} ctx={ctx} mainEnd={mainEnd} sideEnd={sideEnd} />
+    ) : (
+      <Card>
+        <EmptyState icon={icon ?? "doc"} title={t.viewEmptyTitle} text={t.viewEmptyText} />
+      </Card>
+    );
+
   return (
     <>
-      <ViewHeader page={page} icon={icon} actions={actions} />
+      <ViewHeader page={page} icon={icon} actions={actions} infolist={infolist} record={data} />
       <TrashedBanner page={page} canRestore={data.can.restore} />
-      {hasEntries ? (
-        <InfolistView infolist={infolist} data={data.data} ctx={ctx} />
+      <FactStrip infolist={infolist} record={data} ctx={ctx} />
+      {inTabs ? (
+        <RelationManagersSection page={page} relations={tables} overview={overview} />
       ) : (
-        <Card>
-          <EmptyState icon={icon ?? "doc"} title={t.viewEmptyTitle} text={t.viewEmptyText} />
-        </Card>
+        <>
+          {overview}
+          <RelationManagersSection page={page} relations={tables} />
+        </>
       )}
-      <RelationManagersSection page={page} />
       <ConfirmDelete
         resource={resource.slug}
         singular={resource.singular_label}

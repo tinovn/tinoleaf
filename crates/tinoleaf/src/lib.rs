@@ -70,7 +70,7 @@ pub use field::{
 };
 pub use filter::{DateRangeFilter, FilterField, MonthFilter, SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Fieldset, Form, Section, Tab, Tabs};
-pub use infolist::{Infolist, InfolistSection};
+pub use infolist::{Fact, Infolist, InfolistSection};
 pub use list_kpis::{ListKpi, ListKpiValue, ListKpis};
 pub use panel::{ContextPicker, Panel};
 pub use panel_check::PanelError;
@@ -78,7 +78,9 @@ pub use password_reset::PasswordReset;
 pub use profile::Profile;
 pub use provider::TinoleafServiceProvider;
 pub use record_title::RecordTitle;
-pub use relation_manager::{BelongsToManyRelation, ForeignKeyColumn, HasManyRelation, RelationManager, TitleColumn};
+pub use relation_manager::{
+    BelongsToManyRelation, ForeignKeyColumn, HasManyRelation, RelationManager, SiblingRelation, TitleColumn,
+};
 pub use renderer::Renderer;
 pub use request_context::RequestContext;
 pub use resource::Resource;
@@ -110,13 +112,13 @@ pub mod prelude {
         BulkCustomAction, BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries,
         ChartWidget, CheckboxList, ContentSources, ContextPicker, CsvExport, CsvImport, CustomPage, DashboardPeriod,
         DateColumn, DateEntry, DatePicker, DateRangeFilter, DateTimePicker, DeleteAction, EditAction, ExportReport,
-        Fieldset, FileUpload, FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist,
-        InfolistSection, JsonEntry, JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry, MoneyInput,
-        MonthFilter, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm,
-        PageFormContext, PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RecordTitle, RelationManager,
-        Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, SavedViews, Section, Select, SelectFilter,
-        SignIn, SignInProvider, SignInRequest, Stat, StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs,
-        TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput,
-        Untyped, ViewAction, When, WidgetContext,
+        Fact, Fieldset, FileUpload, FilterField, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry,
+        Infolist, InfolistSection, JsonEntry, JsonInput, ListKpi, ListKpiValue, ListKpis, MoneyColumn, MoneyEntry,
+        MoneyInput, MonthFilter, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext,
+        PageForm, PageFormContext, PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio, RecordTitle,
+        RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, SavedViews, Section,
+        Select, SelectFilter, SignIn, SignInProvider, SignInRequest, Stat, StatValue, StatsWidget, Tab, Table,
+        TableTab, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle,
+        ToggleColumn, TypedInput, Untyped, ViewAction, When, WidgetContext,
     };
 }

@@ -267,6 +267,12 @@ type InfolistRecord struct {
 	Actions []CustomAction    `json:"actions,omitempty"`
 	// Props holds the props of the AppEntry entries for this record and user, by entry name (schema/v1 1.21).
 	Props map[string]map[string]any `json:"_props,omitempty"`
+	// Tile is the icon tile before the page title (schema/v1 1.23).
+	Tile *RowTile `json:"_tile,omitempty"`
+	// Subtitle is the line under the page title (schema/v1 1.23).
+	Subtitle string `json:"_subtitle,omitempty"`
+	// Notes holds the colored notes of Infolist.Facts, by entry name (schema/v1 1.23).
+	Notes map[string]CellNote `json:"_notes,omitempty"`
 }
 
 // Saved is the response of POST (201) and PATCH (200) on _records.

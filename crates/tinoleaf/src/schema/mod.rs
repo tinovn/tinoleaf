@@ -41,7 +41,7 @@ pub use profile::{
     RecoveryCodesResponse, SessionItem, SessionsResponse, TwoFactorConfirmRequest, TwoFactorLoginRequest,
     TwoFactorSetupResponse,
 };
-pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, RelationManager};
+pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationCompact, RelationKind, RelationManager};
 pub use response::{
     ActionRequest, ActionResult, BulkActionRequest, CellNote, CellUpdateRequest, ContextChoices, ContextOption,
     ErrorBody, FileItem, ForgotPasswordRequest, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus,

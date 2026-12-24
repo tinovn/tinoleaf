@@ -56,6 +56,36 @@ Infolist::new()
 | `.columns(u8)` | Override entry columns (`1`, `2`, or `3`) for this section |
 | `.entry(..)` | Append any of the eight `Entry` builders (`TextEntry`, `NumberEntry`, `MoneyEntry`, `BadgeEntry`, `BooleanEntry`, `DateEntry`, `ImageEntry`, `JsonEntry`) in declaration order |
 
+## Page header and facts {#page-header}
+
+What people look for first stands above the cards (Rust version, since `0.4.2`):
+
+```rust check="Infolist,BadgeEntry,Fact,MoneyEntry,NumberEntry,DateEntry,CellNote,Icon,Hue,Color,make,tile,badge,option,subtitle,facts,note,new,color,hide_empty,label,Success,Danger,Clipboard,Blue"
+infolist
+    .tile(|_: &Order, _| Some((Icon::Clipboard, Hue::Blue)))
+    .badge(BadgeEntry::make(Order::status).option("done", "Done", Color::Success))
+    .subtitle(|order: &Order| Some(format!("Order {}", order.code)))
+    .facts([
+        Fact::make(MoneyEntry::make(Order::total).label("Total")),
+        Fact::make(NumberEntry::make(Order::items_count).label("Items")),
+        Fact::make(DateEntry::make(Order::due_on).label("Due")).note(|order: &Order, today| {
+            (order.due_on < today).then(|| CellNote::new("overdue").color(Color::Danger))
+        }),
+    ])
+    .hide_empty()
+```
+
+| Method | Purpose |
+| --- | --- |
+| `.tile(fn)` | Icon tile before the title. Default: the icon of the resource |
+| `.badge(BadgeEntry)` | Status beside the title |
+| `.subtitle(fn)` | A line under the title; `None` leaves it out |
+| `.facts([..])` | Three to five values in a strip under the title, each with an optional colored `.note(..)`. `today` is the date in the panel's time zone |
+| `.hide_empty()` | Leaves out entries without a value, and cards with nothing left. `false` and `0` are values. Default: a dash |
+| `.relation_tabs()` | [Relations become tabs](/docs/rust/0.x/resources/relation-managers#on-the-view-page) of the page |
+
+A fact is any entry but an image, JSON, or a React component. Facts and the status follow the same rules as other entries for related titles and hidden values. The quick view shows the cards only.
+
 ## Your own React component (`AppEntry`) {#app-entry}
 
 `AppEntry` draws a React component of your app on the view page and in the quick view (Rust version, since `0.4`). It always takes the whole row.
