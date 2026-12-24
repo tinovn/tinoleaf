@@ -61,7 +61,14 @@ test.describe("signed in", () => {
       const path = pathOf(r.url());
       if (path === "/admin/_me" || path === "/admin/_rows/products") asked.push(path);
     });
-    await page.route("**/admin/_rows/products*", csrfMismatch, { times: 1 });
+    // Not `{ times: 1 }`: Playwright then stops intercepting while the page already sends the next request, and may never
+    // report that one.
+    let refused = false;
+    await page.route("**/admin/_rows/products*", (route) => {
+      if (refused) return route.continue();
+      refused = true;
+      return csrfMismatch(route);
+    });
     await page.goto("/admin/products");
     await expect(page.getByRole("cell", { name: /Bánh kem dâu 20 cm/ }).first()).toBeVisible();
     const rows = asked.filter((p) => p === "/admin/_rows/products");

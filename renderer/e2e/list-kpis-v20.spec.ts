@@ -43,14 +43,12 @@ test("list KPI strip counts match filtered rows, stays cached on browsing, refre
   const initialRowsGate = new Promise<void>((resolve) => {
     releaseInitialRows = resolve;
   });
-  await page.route(
-    "**/admin/_rows/orders*",
-    async (route) => {
-      await initialRowsGate;
-      await route.continue();
-    },
-    { times: 1 },
-  );
+  // The gate stays open afterwards. Not `{ times: 1 }`: Playwright may miss a request sent while it stops intercepting,
+  // and this test counts requests.
+  await page.route("**/admin/_rows/orders*", async (route) => {
+    await initialRowsGate;
+    await route.continue();
+  });
 
   await page.goto("/admin/orders");
 
@@ -148,10 +146,17 @@ test("list KPI strip counts match filtered rows, stays cached on browsing, refre
   expect(chartRequests).toBe(0);
 
   // Confirm 1 pending order via custom action -> KPI strip refreshes automatically (pending -1, shipping +1).
+  // The rows of the filter before stay until the new ones arrive, and an order on its way has no "Xác nhận & giao".
+  const pendingAgain = page.waitForResponse(
+    (res) =>
+      new URL(res.url()).pathname === "/admin/_rows/orders" && new URL(res.url()).searchParams.get("tab") === "pending",
+  );
   await pendingBtn.click();
   await expect(pendingBtn).toHaveAttribute("aria-pressed", "true");
+  await pendingAgain;
   try {
     const firstRow = page.getByRole("table", { name: "Danh sách đơn hàng" }).locator("tbody tr").first();
+    await expect(firstRow).toContainText("Chờ xử lý");
     await firstRow.getByRole("button", { name: ROW_MENU }).click();
     await page.getByRole("menuitem", { name: "Xác nhận & giao" }).click();
     const dialog = page.getByRole("dialog");
