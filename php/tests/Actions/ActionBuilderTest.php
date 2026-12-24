@@ -247,7 +247,7 @@ final class ActionBuilderTest extends TestCase
             'missing handle',
         ];
         yield 'reserved bulk_delete' => [
-            static fn () => BulkAction::make('bulk_delete', 'Xoá')->canRun($allow)->handle($noop)->validate('products'),
+            static fn () => BulkAction::make('bulk_delete', 'Xóa')->canRun($allow)->handle($noop)->validate('products'),
             'reserved action name',
         ];
         yield 'reserved edit' => [
@@ -263,15 +263,15 @@ final class ActionBuilderTest extends TestCase
             'label cannot be empty',
         ];
         yield 'min_reason 0' => [
-            static fn () => Action::make('cancel', 'Huỷ')->confirmReason('Huỷ?', '', 0)->canRun($allow)->handle($noop)->validate('products'),
+            static fn () => Action::make('cancel', 'Hủy')->confirmReason('Hủy?', '', 0)->canRun($allow)->handle($noop)->validate('products'),
             'min_reason(0)',
         ];
         yield 'min_reason 501' => [
-            static fn () => Action::make('cancel', 'Huỷ')->confirmReason('Huỷ?', '', 501)->canRun($allow)->handle($noop)->validate('products'),
+            static fn () => Action::make('cancel', 'Hủy')->confirmReason('Hủy?', '', 501)->canRun($allow)->handle($noop)->validate('products'),
             'min_reason(501)',
         ];
         yield 'duplicate dialog field' => [
-            static fn () => Action::make('cancel', 'Huỷ')
+            static fn () => Action::make('cancel', 'Hủy')
                 ->field(new TextField(name: 'reason', label: 'Lý do 1'))
                 ->field(new TextField(name: 'reason', label: 'Lý do 2'))
                 ->canRun($allow)
@@ -280,7 +280,7 @@ final class ActionBuilderTest extends TestCase
             'duplicate dialog field `reason`',
         ];
         yield 'repeater in action dialog' => [
-            static fn () => Action::make('cancel', 'Huỷ')
+            static fn () => Action::make('cancel', 'Hủy')
                 ->field(new RepeaterField(name: 'items', label: 'Mục', fields: [new TextField(name: 'k', label: 'K')]))
                 ->canRun($allow)
                 ->handle($noop)

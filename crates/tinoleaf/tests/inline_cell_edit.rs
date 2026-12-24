@@ -846,7 +846,7 @@ async fn cell_patch_enforces_security_order_csrf_and_validation(app: Application
     .unwrap();
     let cancelled_item = create!(CellItem {
         category_id: cat.id,
-        name: "Bánh đã huỷ",
+        name: "Bánh đã hủy",
         branch: "hn",
         price: 90_000,
         stock: 4,

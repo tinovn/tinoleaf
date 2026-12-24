@@ -95,7 +95,7 @@ describe("list page", () => {
       ({ url }) => (url.pathname === "/admin/_rows/products" ? json(rows) : undefined),
     ]);
     await user.click(await screen.findByRole("button", { name: /Trần Thu Hà, 21\/12\/2026/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Xoá" }));
+    await user.click(screen.getByRole("menuitem", { name: "Xóa" }));
     expect((await screen.findByRole("dialog")).textContent).toContain("Trần Thu Hà, 21/12/2026");
     expect(document.body.textContent).not.toContain("bdd77d16");
   });
@@ -181,7 +181,7 @@ describe("list page", () => {
     const { router } = setup("/admin/products?q=zzz", fixture("rows.empty"));
     expect(await screen.findByText("Không có kết quả")).toBeTruthy();
     expect(screen.queryByText("Chưa có sản phẩm")).toBeNull();
-    await user.click(screen.getAllByRole("button", { name: "Xoá lọc" })[0]!);
+    await user.click(screen.getAllByRole("button", { name: "Xóa lọc" })[0]!);
     await waitFor(() => expect(router.current()).toBe("/admin/products"));
   });
 

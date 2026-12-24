@@ -285,7 +285,7 @@ fn panel_check_rejects_reserved_names_bad_slugs_duplicates_and_bad_relations() {
     bad_resource!(
         ReservedBulkDelete,
         |t: Table<Product>| t.bulk_action(
-            BulkCustomAction::<Product, User>::make("bulk_delete", "Xoá")
+            BulkCustomAction::<Product, User>::make("bulk_delete", "Xóa")
                 .can_run(|u: &User, _: &Product| u.role == "admin")
                 .handle_batch(|_ctx, _rows: Vec<Product>| async move { Ok(ActionOutcome::success("ok")) })
         ),
@@ -361,8 +361,8 @@ fn panel_check_rejects_reserved_names_bad_slugs_duplicates_and_bad_relations() {
     bad_resource!(
         BadMinReason,
         |t: Table<Product>| t.action(
-            Action::<Product, User>::make("cancel", "Huỷ")
-                .confirm_reason("Huỷ?", "", 0)
+            Action::<Product, User>::make("cancel", "Hủy")
+                .confirm_reason("Hủy?", "", 0)
                 .can_run(|u: &User, _: &Product| u.role == "admin")
                 .handle(|_ctx, _p: Product| async move { Ok(ActionOutcome::success("ok")) })
         ),

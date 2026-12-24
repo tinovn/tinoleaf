@@ -429,15 +429,15 @@ const TEMPLATES: &[(&str, &str)] = &[
     ),
     (
         "The :attribute field must only contain the following keys: :values.",
-        ":Attribute chỉ được chứa các khoá: :values.",
+        ":Attribute chỉ được chứa các khóa: :values.",
     ),
     (
         "The :attribute field must contain entries for: :values.",
-        ":Attribute phải có đủ các khoá: :values.",
+        ":Attribute phải có đủ các khóa: :values.",
     ),
     (
         "The :attribute field must contain at least one of the following keys: :values.",
-        ":Attribute phải có ít nhất một trong các khoá: :values.",
+        ":Attribute phải có ít nhất một trong các khóa: :values.",
     ),
     (
         "The :attribute field must exist in :other.",
@@ -453,7 +453,7 @@ const TEMPLATES: &[(&str, &str)] = &[
     ),
     (
         "The :attribute field must be encoded in :encoding.",
-        ":Attribute phải được mã hoá theo chuẩn :encoding.",
+        ":Attribute phải được mã hóa theo chuẩn :encoding.",
     ),
     // Conditional presence / required / prohibited / accepted / declined (specific before `:other is :value`).
     (
@@ -883,18 +883,18 @@ mod tests {
         assert_eq!(
             validation_message(
                 Locale::Vi,
-                Some("Lý do huỷ"),
+                Some("Lý do hủy"),
                 "The reason field must be at least 10 characters."
             ),
-            "Lý do huỷ cần ít nhất 10 ký tự."
+            "Lý do hủy cần ít nhất 10 ký tự."
         );
         assert_eq!(
             validation_message(
                 Locale::Vi,
-                Some("Lý do huỷ"),
+                Some("Lý do hủy"),
                 "The reason field must not be greater than 500 characters."
             ),
-            "Lý do huỷ dài tối đa 500 ký tự."
+            "Lý do hủy dài tối đa 500 ký tự."
         );
         assert_eq!(
             validation_message(
@@ -949,10 +949,10 @@ mod tests {
         assert_eq!(
             validation_message(
                 Locale::Vi,
-                Some("Tuỳ chọn"),
+                Some("Tùy chọn"),
                 "The options field must not have more than limit items."
             ),
-            "Tuỳ chọn có tối đa limit mục."
+            "Tùy chọn có tối đa limit mục."
         );
     }
 
@@ -960,10 +960,10 @@ mod tests {
     fn lookup_label_resolves_nested_and_action_data_keys() {
         let labels = HashMap::from([
             ("items".to_owned(), "Danh sách món".to_owned()),
-            ("reason".to_owned(), "Lý do huỷ".to_owned()),
+            ("reason".to_owned(), "Lý do hủy".to_owned()),
         ]);
         assert_eq!(lookup_label(&labels, "items.0.name", false), Some("Danh sách món"));
-        assert_eq!(lookup_label(&labels, "data.reason", true), Some("Lý do huỷ"));
+        assert_eq!(lookup_label(&labels, "data.reason", true), Some("Lý do hủy"));
         assert_eq!(lookup_label(&labels, "data.items.0.name", true), Some("Danh sách món"));
         assert_eq!(lookup_label(&labels, "unknown", false), None);
     }

@@ -37,7 +37,7 @@ describe("useUnsavedGuard — 7 situations & session integrity (v1.20)", () => {
     const { router, unmount } = renderPanel("/admin/products/create", [createSchemaRoute()]);
 
     // Clean form: clicking Cancel leaves immediately without dialog.
-    const cancelBtn = await screen.findByRole("button", { name: "Huỷ" });
+    const cancelBtn = await screen.findByRole("button", { name: "Hủy" });
     await user.click(cancelBtn);
     await waitFor(() => expect(router.current()).toBe("/admin/products"));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -47,7 +47,7 @@ describe("useUnsavedGuard — 7 situations & session integrity (v1.20)", () => {
     const second = renderPanel("/admin/products/create", [createSchemaRoute()]);
     const nameInput = await screen.findByRole("textbox", { name: "Tên sản phẩm" });
     await user.type(nameInput, "Bánh kem");
-    await user.click(screen.getByRole("button", { name: "Huỷ" }));
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
     expect(dialog.textContent).toContain("Các thay đổi bạn vừa nhập chưa được lưu");
@@ -56,7 +56,7 @@ describe("useUnsavedGuard — 7 situations & session integrity (v1.20)", () => {
     expect(second.router.current()).toBe("/admin/products/create");
     expect(nameInput).toHaveProperty("value", "Bánh kem");
 
-    await user.click(screen.getByRole("button", { name: "Huỷ" }));
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
     const dialog2 = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
     await user.click(within(dialog2).getByRole("button", { name: "Bỏ thay đổi và rời trang" }));
     await waitFor(() => expect(second.router.current()).toBe("/admin/products"));
@@ -66,7 +66,7 @@ describe("useUnsavedGuard — 7 situations & session integrity (v1.20)", () => {
     const third = renderPanel("/admin/products/create", [createSchemaRoute({ no_unsaved_warning: true })]);
     const nameOptOut = await screen.findByRole("textbox", { name: "Tên sản phẩm" });
     await user.type(nameOptOut, "Bánh nháp");
-    await user.click(screen.getByRole("button", { name: "Huỷ" }));
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
     await waitFor(() => expect(third.router.current()).toBe("/admin/products"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -325,9 +325,9 @@ describe("useUnsavedGuard — 7 situations & session integrity (v1.20)", () => {
     expect(capturedSignal!.aborted).toBe(false);
 
     // Try to cancel/leave while upload is in progress (no text field touched!).
-    await user.click(screen.getByRole("button", { name: "Huỷ" }));
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
     const dialog = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
-    expect(dialog.textContent).toContain("Tệp đang tải lên dở sẽ bị huỷ");
+    expect(dialog.textContent).toContain("Tệp đang tải lên dở sẽ bị hủy");
 
     await user.click(within(dialog).getByRole("button", { name: "Bỏ thay đổi và rời trang" }));
     expect(capturedSignal!.aborted).toBe(true);
@@ -424,7 +424,7 @@ describe("useUnsavedGuard — 7 situations & session integrity (v1.20)", () => {
     expect(router.current()).toBe("/admin/products/create");
 
     // Verify leave guard is STILL active after failed logout!
-    await user.click(screen.getByRole("button", { name: "Huỷ" }));
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
     const guardStillOn = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
     await user.click(within(guardStillOn).getByRole("button", { name: "Ở lại tiếp tục sửa" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

@@ -682,7 +682,7 @@ async fn filter_query_evaluates_all_and_any_rules_and_matches_csv_export(app: Ap
     .await
     .unwrap();
     let trashed_cust = create!(AdvCustomer {
-        name: "Khách đã xoá",
+        name: "Khách đã xóa",
         branch: "HCM",
         deleted_at: Some(Timestamp::now()),
     })

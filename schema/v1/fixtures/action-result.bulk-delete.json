@@ -1,7 +1,7 @@
 {
   "notification": {
     "status": "warning",
-    "title": "Đã xoá 8 trong 10 bản ghi",
-    "body": "2 bản ghi không có quyền xoá."
+    "title": "Đã xóa 8 trong 10 bản ghi",
+    "body": "2 bản ghi không có quyền xóa."
   }
 }

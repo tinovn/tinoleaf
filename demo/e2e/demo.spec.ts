@@ -269,9 +269,9 @@ test("creates, edits, exports CSV, deletes a record, and reloads cleanly on sub-
   // Delete the created service
   const updatedRow = page.locator("tr", { hasText: "DV-888" });
   await updatedRow.getByRole("button", { name: /Thao tác|Mở menu/ }).click();
-  await page.getByRole("menuitem", { name: /Xoá/ }).click();
+  await page.getByRole("menuitem", { name: /Xóa/ }).click();
   const confirmDialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
-  await confirmDialog.getByRole("button", { name: /Xoá/ }).click();
+  await confirmDialog.getByRole("button", { name: /Xóa/ }).click();
   await expect(page.locator("tr", { hasText: "DV-888" })).toHaveCount(0);
 
   await expectNoCspViolations(page);

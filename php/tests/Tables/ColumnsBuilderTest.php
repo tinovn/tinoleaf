@@ -421,7 +421,7 @@ final class ColumnsBuilderTest extends TestCase
         $badge = BadgeColumn::make('status')
             ->option('new', 'Mới', Color::Info)
             ->option('done', 'Xong', Color::Success)
-            ->option('cancel', 'Huỷ', Color::Danger)
+            ->option('cancel', 'Hủy', Color::Danger)
             ->editableOptions([
                 new Choice('new', 'Mới'),
                 'done' => 'Xong',

@@ -133,7 +133,7 @@ var texts = map[text][2]string{ // {vi, en}
 	textChoiceNotAllowed:   {"Lựa chọn này không có trong danh sách.", "This choice is not in the list."},
 	textDashboard:          {"Tổng quan", "Dashboard"},
 	textCreate:             {"Thêm", "New"},
-	textSearchTooLong:      {"Từ khoá tìm kiếm dài tối đa 100 ký tự.", "The search text may have at most 100 characters."},
+	textSearchTooLong:      {"Từ khóa tìm kiếm dài tối đa 100 ký tự.", "The search text may have at most 100 characters."},
 	textUnknownSort:        {"Bảng không sắp xếp được theo cột này.", "The table cannot be sorted by this column."},
 	textUnknownDirection:   {"Chiều sắp xếp là asc hoặc desc.", "The sort direction is asc or desc."},
 	textUnknownFilter:      {"Bộ lọc hoặc giá trị lọc không hợp lệ.", "The filter or its value is not valid."},
@@ -151,7 +151,7 @@ var texts = map[text][2]string{ // {vi, en}
 		"The period is not valid.",
 	},
 	textCustomPeriodNotAllowed: {
-		"Kỳ tuỳ chọn chưa được bật trên trang tổng quan này.",
+		"Kỳ tùy chọn chưa được bật trên trang tổng quan này.",
 		"Custom date ranges are not enabled on this dashboard.",
 	},
 	textPeriodDateRequired: {
@@ -167,7 +167,7 @@ var texts = map[text][2]string{ // {vi, en}
 		"Period comparison is not valid or not enabled.",
 	},
 	textForceDeleteConflict: {
-		"Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.",
+		"Không xóa vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.",
 		"Could not delete permanently: other data still refers to this record.",
 	},
 	textJSONTooLarge: {
@@ -183,7 +183,7 @@ var texts = map[text][2]string{ // {vi, en}
 		"Each item must be a valid object.",
 	},
 	textRepeaterDuplicateKey: {
-		"Khoá phần tử bị trùng trong danh sách.",
+		"Khóa phần tử bị trùng trong danh sách.",
 		"Duplicate item key in list.",
 	},
 	textRepeaterRequiredField: {
@@ -275,7 +275,7 @@ var texts = map[text][2]string{ // {vi, en}
 		"This column cannot be edited inline.",
 	},
 	textCellFieldLocked: {
-		"Trường này đang bị khoá trên bản ghi hiện tại.",
+		"Trường này đang bị khóa trên bản ghi hiện tại.",
 		"This field is locked on the current record.",
 	},
 	textUnknownTab: {
@@ -340,9 +340,9 @@ func deletedTitle(locale Locale, deleted, selected int) string {
 	case locale == En:
 		return fmt.Sprintf("Deleted %d of %d records", deleted, selected)
 	case deleted == selected:
-		return fmt.Sprintf("Đã xoá %d bản ghi", deleted)
+		return fmt.Sprintf("Đã xóa %d bản ghi", deleted)
 	default:
-		return fmt.Sprintf("Đã xoá %d trong %d bản ghi", deleted, selected)
+		return fmt.Sprintf("Đã xóa %d trong %d bản ghi", deleted, selected)
 	}
 }
 
@@ -375,7 +375,7 @@ func deletedBody(locale Locale, skipped int) string {
 	if locale == En {
 		return fmt.Sprintf("%d records may not be deleted.", skipped)
 	}
-	return fmt.Sprintf("%d bản ghi không có quyền xoá.", skipped)
+	return fmt.Sprintf("%d bản ghi không có quyền xóa.", skipped)
 }
 
 // countTitle is the title of a batch: "{vi} 10 bản ghi{viTail}", or "{vi} 8 trong 10 bản ghi{viTail}" when
@@ -412,14 +412,14 @@ func restoredBody(locale Locale, skipped int) string {
 
 // forceDeletedTitle is the title of a force delete; forceDeletedBody says why records were skipped.
 func forceDeletedTitle(locale Locale, deleted, selected int) string {
-	return countTitle(locale, deleted, selected, "Đã xoá vĩnh viễn", "", "Permanently deleted", "")
+	return countTitle(locale, deleted, selected, "Đã xóa vĩnh viễn", "", "Permanently deleted", "")
 }
 
 func forceDeletedBody(locale Locale, skipped int) string {
 	if locale == En {
 		return fmt.Sprintf("%d records may not be permanently deleted.", skipped)
 	}
-	return fmt.Sprintf("%d bản ghi không có quyền xoá vĩnh viễn.", skipped)
+	return fmt.Sprintf("%d bản ghi không có quyền xóa vĩnh viễn.", skipped)
 }
 
 // csvText is one message of CSV export and import, {vi, en}; some take fmt arguments.
@@ -474,7 +474,7 @@ func repeaterLockedCannotRemove(locale Locale, label string) string {
 	if locale == En {
 		return fmt.Sprintf("«%s» is locked and cannot be removed.", label)
 	}
-	return fmt.Sprintf("Không xoá được «%s» vì đã khoá.", label)
+	return fmt.Sprintf("Không xóa được «%s» vì đã khóa.", label)
 }
 
 func repeaterMaxLength(locale Locale, max int) string {

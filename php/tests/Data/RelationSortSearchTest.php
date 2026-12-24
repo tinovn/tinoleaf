@@ -240,7 +240,7 @@ final class RelationSortSearchTest extends TestCase
     {
         $branchA = self::makeUser(3, 'branch_a');
         $hiddenB = self::makeCustomer('Bùi Chi Nhánh B', 'B');
-        $trashedA = self::makeCustomer('Vũ Đã Xoá', 'A', trashed: true);
+        $trashedA = self::makeCustomer('Vũ Đã Xóa', 'A', trashed: true);
         $anA = self::makeCustomer('An Chi Nhánh A', 'A');
         $yenA = self::makeCustomer('Yến Chi Nhánh A', 'A');
 

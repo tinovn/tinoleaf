@@ -86,6 +86,6 @@ async fn the_search_text_has_at_most_100_characters(app: Application) {
     assert_schema("ValidationError", &response.json());
     assert_eq!(
         response.json()["errors"]["q"][0],
-        Value::from("Từ khoá tìm kiếm dài tối đa 100 ký tự.")
+        Value::from("Từ khóa tìm kiếm dài tối đa 100 ký tự.")
     );
 }

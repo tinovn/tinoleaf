@@ -516,9 +516,9 @@ describe("QuickViewDrawer on ListPage", () => {
     await user.click(screen.getByRole("button", { name: "Xem nhanh: Lan Nguyễn" }));
     const drawer2 = await screen.findByRole("dialog", { name: "Lan Nguyễn" });
     await within(drawer2).findByText("0901234567");
-    await user.click(within(drawer2).getByRole("button", { name: "Xoá" }));
-    const delDialog = await screen.findByRole("dialog", { name: /Xoá/ });
-    await user.click(within(delDialog).getByRole("button", { name: "Xoá" }));
+    await user.click(within(drawer2).getByRole("button", { name: "Xóa" }));
+    const delDialog = await screen.findByRole("dialog", { name: /Xóa/ });
+    await user.click(within(delDialog).getByRole("button", { name: "Xóa" }));
     await waitFor(() => expect(router.current()).toBe("/admin/customers"));
   });
 
@@ -547,7 +547,7 @@ describe("QuickViewDrawer on ListPage", () => {
         if (name === "force_delete") {
           return new Response(
             JSON.stringify({
-              notification: { status: "success", title: "Đã xoá vĩnh viễn." },
+              notification: { status: "success", title: "Đã xóa vĩnh viễn." },
               redirect: "orders",
             }),
             { status: 200 },
@@ -562,11 +562,11 @@ describe("QuickViewDrawer on ListPage", () => {
     const drawer = await screen.findByRole("dialog", { name: "Lan Nguyễn" });
     await within(drawer).findByText("0901234567");
 
-    await user.click(within(drawer).getByRole("button", { name: "Xoá vĩnh viễn" }));
-    const forceDialog = await screen.findByRole("dialog", { name: /Xoá vĩnh viễn/ });
+    await user.click(within(drawer).getByRole("button", { name: "Xóa vĩnh viễn" }));
+    const forceDialog = await screen.findByRole("dialog", { name: /Xóa vĩnh viễn/ });
     const nameInput = within(forceDialog).getByRole("textbox");
     await user.type(nameInput, "Lan Nguyễn");
-    await user.click(within(forceDialog).getByRole("button", { name: "Xoá vĩnh viễn" }));
+    await user.click(within(forceDialog).getByRole("button", { name: "Xóa vĩnh viễn" }));
     await waitFor(() => expect(router.current()).toBe("/admin/orders"));
     await new Promise((r) => setTimeout(r, 30));
     expect(router.current()).toBe("/admin/orders");

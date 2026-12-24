@@ -322,7 +322,7 @@ impl Resource for V19ItemResource {
                 )
                 .field(
                     Toggle::make(V19Item::show_hidden)
-                        .label("Hiện tuỳ chọn ẩn")
+                        .label("Hiện tùy chọn ẩn")
                         .default(false),
                 )
                 .field(
@@ -336,7 +336,7 @@ impl Resource for V19ItemResource {
                 .field(Toggle::make(V19Item::locked).label("Khoá").default(false))
                 .field(
                     Select::make(V19Item::locked_opt)
-                        .label("Tuỳ chọn bị khoá")
+                        .label("Tuỳ chọn bị khóa")
                         .disabled_when(When::eq(V19Item::locked, true))
                         .options_using(|_ctx: OptionsContext<User>| async move {
                             Ok(vec![Choice::new("allowed_locked", "Cho phép khoá")])

@@ -1,13 +1,22 @@
 // Runtime locale dictionary registry: Vietnamese is bundled eagerly (default panel locale), while English
 // (`../lazy/locale-en`) loads on demand. Direct static imports of `./en` (such as Next.js docs showcases or
 // unit tests) also register English synchronously via `registerLocaleText`.
-import type { Labels } from "../tino-ui";
+import { labelsVi, type Labels } from "../tino-ui";
 import { createLazyLoader } from "../lazy/chunk-loader";
 import type { Locale } from "../schema";
 import { vi, type Text } from "./vi";
 
 const texts: Partial<Record<Locale, Text>> = { vi };
-const uiLabels: Partial<Record<Locale, Labels>> = {};
+/** The design system writes "Huỷ" and "Xoá"; the panel and its messages write "Hủy" and "Xóa". */
+const uiLabelsVi: Labels = {
+  ...labelsVi,
+  cancel: "Hủy",
+  clearSearch: "Xóa chữ tìm",
+  clearFilters: "Xóa lọc",
+  clearDateRange: "Xóa khoảng ngày",
+  dateClear: "Xóa",
+};
+const uiLabels: Partial<Record<Locale, Labels>> = { vi: uiLabelsVi };
 
 const defaultEnLoader = createLazyLoader(() => import("../lazy/locale-en"));
 let activeEnLoader = defaultEnLoader;
@@ -25,7 +34,7 @@ export function getLocaleText(locale: Locale): Text {
 }
 
 export function getLocaleUiLabels(locale: Locale): Labels | undefined {
-  return locale === "vi" ? undefined : uiLabels[locale];
+  return uiLabels[locale];
 }
 
 export function isLocaleLoaded(locale: Locale): boolean {

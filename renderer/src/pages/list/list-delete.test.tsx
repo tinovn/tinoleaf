@@ -16,19 +16,19 @@ describe("delete from the list", () => {
     renderPanel("/admin/products");
     await user.click(await screen.findByRole("button", { name: "Thao tác cho Bánh kem dâu 20 cm" }));
     expect(screen.getByRole("menuitem", { name: "Sửa" })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: "Xoá" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Xóa" })).toBeNull();
   });
 
   it("row menu → confirm → DELETE, notification, rows asked again", async () => {
     const user = userEvent.setup();
     const { sent } = renderPanel("/admin/products", [deleteOk]);
     await user.click(await screen.findByRole("button", { name: "Thao tác cho Croissant bơ" }));
-    await user.click(screen.getByRole("menuitem", { name: "Xoá" }));
-    const dialog = await screen.findByRole("dialog", { name: "Xoá sản phẩm?" });
+    await user.click(screen.getByRole("menuitem", { name: "Xóa" }));
+    const dialog = await screen.findByRole("dialog", { name: "Xóa sản phẩm?" });
     expect(dialog.textContent).toContain("Croissant bơ");
     const before = sent("GET", "_rows/products").length;
-    await user.click(within(dialog).getByRole("button", { name: "Xoá" }));
-    expect(await screen.findByText("Đã xoá sản phẩm")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Xóa" }));
+    expect(await screen.findByText("Đã xóa sản phẩm")).toBeTruthy();
     expect(sent("DELETE", "_records/products/2")).toHaveLength(1);
     await waitFor(() => expect(sent("GET", "_rows/products").length).toBeGreaterThan(before));
   });
@@ -37,7 +37,7 @@ describe("delete from the list", () => {
     const user = userEvent.setup();
     const { requests } = renderPanel("/admin/products", [deleteOk]);
     await user.click(await screen.findByRole("button", { name: "Thao tác cho Croissant bơ" }));
-    await user.click(screen.getByRole("menuitem", { name: "Xoá" }));
+    await user.click(screen.getByRole("menuitem", { name: "Xóa" }));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(requests.filter((r) => r.method !== "GET")).toHaveLength(0);
@@ -50,11 +50,11 @@ describe("delete from the list", () => {
     const boxes = screen.getAllByRole("checkbox", { name: /Chọn hàng/ });
     await user.click(boxes[0]!);
     await user.click(boxes[1]!);
-    await user.click(screen.getByRole("button", { name: "Xoá đã chọn" }));
-    const dialog = await screen.findByRole("dialog", { name: "Xoá 2 sản phẩm?" });
-    await user.click(within(dialog).getByRole("button", { name: "Xoá" }));
-    expect(await screen.findByText("Đã xoá 8 trong 10 bản ghi")).toBeTruthy();
-    expect(screen.getByText("2 bản ghi không có quyền xoá.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Xóa đã chọn" }));
+    const dialog = await screen.findByRole("dialog", { name: "Xóa 2 sản phẩm?" });
+    await user.click(within(dialog).getByRole("button", { name: "Xóa" }));
+    expect(await screen.findByText("Đã xóa 8 trong 10 bản ghi")).toBeTruthy();
+    expect(screen.getByText("2 bản ghi không có quyền xóa.")).toBeTruthy();
     expect(sent("POST", "_action/products/bulk_delete")[0]?.body).toEqual({ ids: ["1", "2"] });
     await waitFor(() => expect(screen.queryByText("2 đã chọn")).toBeNull());
   });

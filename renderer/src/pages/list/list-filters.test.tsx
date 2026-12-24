@@ -15,6 +15,7 @@ import { createApiClient } from "../../api/client";
 import { ApiContext, createQueryClient } from "../../api/queries";
 import { createSessionGuard } from "../../api/session-guard";
 import { TextProvider } from "../../i18n";
+import { getLocaleUiLabels } from "../../i18n/registry";
 import type { Page, RecordData, Rows, Table } from "../../schema";
 import { fixture, json, renderPanel, type Route } from "../../test-utils/render-panel";
 import { Button, TinoUIProvider } from "../../tino-ui";
@@ -185,7 +186,7 @@ describe("ListFilters compact selects (collapseSelects & collapsedCount)", () =>
     expect(screen.getByRole("button", { name: "Bộ lọc 2" })).toBeTruthy();
 
     // Clicking "Xoá lọc" inside the panel restores defaults and resets count to 0.
-    await user.click(within(dialog).getByRole("button", { name: "Xoá lọc" }));
+    await user.click(within(dialog).getByRole("button", { name: "Xóa lọc" }));
     await waitFor(() => expect(router.current()).toBe("/admin/orders?filter%5Bstatus%5D=pending&filter%5Bpaid%5D=false"));
     expect(screen.getByRole("button", { name: "Bộ lọc" }).textContent?.trim()).toBe("Bộ lọc");
   });
@@ -269,7 +270,7 @@ describe("ListFilters compact selects (collapseSelects & collapsedCount)", () =>
     expect(screen.getByRole("button", { name: "Bộ lọc 1" })).toBeTruthy();
     expect(window.location.search).toBe("");
 
-    await user.click(within(dialog).getByRole("button", { name: "Xoá lọc" }));
+    await user.click(within(dialog).getByRole("button", { name: "Xóa lọc" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Bộ lọc" }).textContent?.trim()).toBe("Bộ lọc"));
     collapsed.unmount();
 
@@ -506,7 +507,7 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
     const { unmount } = render(
       <QueryClientProvider client={createQueryClient()}>
         <ApiContext.Provider value={api}>
-          <TinoUIProvider>
+          <TinoUIProvider labels={getLocaleUiLabels("vi")}>
             <TextProvider locale="vi">
               <ListFilters
                 resource="orders"
@@ -535,7 +536,7 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
     const trailingBtn = screen.getByRole("button", { name: "Tùy chỉnh bảng" });
     const statusChips = screen.getByRole("group", { name: "Trạng thái" });
     const dateRangeGroup = screen.getByRole("group", { name: "Ngày đặt" });
-    const clearAllBtn = screen.getByRole("button", { name: "Xoá lọc" });
+    const clearAllBtn = screen.getByRole("button", { name: "Xóa lọc" });
 
     expect(searchEl.compareDocumentPosition(filterBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(filterBtn.compareDocumentPosition(trailingBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -548,8 +549,8 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
     const dialog = screen.getByRole("dialog", { name: "Bộ lọc" });
     expect(dialog.className).toContain("w-[640px]");
     expect(dialog.className).toContain("max-w-[calc(100vw-2rem)]");
-    expect(within(dialog).getByRole("button", { name: "Xoá điều kiện" })).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: "Xoá lọc" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Xóa điều kiện" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Xóa lọc" })).toBeNull();
     unmount();
 
     // 4. Trailing slot still renders when the table has zero search/filter controls.

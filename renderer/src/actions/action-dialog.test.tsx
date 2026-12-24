@@ -49,13 +49,13 @@ describe("custom actions on list page and ActionDialog", () => {
     expect(screen.getByRole("menuitem", { name: "Sửa" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Xác nhận & giao" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Huỷ đơn" })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: "Xoá" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Xóa" })).toBeNull();
     await user.keyboard("{Escape}");
 
     // Row 2 (10481): view=true but update, delete and both custom actions false → the menu offers only "Xem"
     await user.click(await screen.findByRole("button", { name: "Thao tác cho 10481" }));
     expect(screen.getByRole("menuitem", { name: "Xem" })).toBeTruthy();
-    for (const name of ["Sửa", "Xoá", "Xác nhận & giao", "Huỷ đơn"]) {
+    for (const name of ["Sửa", "Xóa", "Xác nhận & giao", "Huỷ đơn"]) {
       expect(screen.queryByRole("menuitem", { name })).toBeNull();
     }
   });
@@ -94,7 +94,7 @@ describe("custom actions on list page and ActionDialog", () => {
 
     // Cancel strictly before primary confirm button (DESIGN-SYSTEM §6).
     const buttons = within(dialog).getAllByRole("button");
-    const cancelIdx = buttons.findIndex((b) => b.textContent === "Huỷ");
+    const cancelIdx = buttons.findIndex((b) => b.textContent === "Hủy");
     const confirmIdx = buttons.findIndex((b) => b.textContent === "Xác nhận & giao");
     expect(cancelIdx).toBeGreaterThan(-1);
     expect(confirmIdx).toBeGreaterThan(cancelIdx);

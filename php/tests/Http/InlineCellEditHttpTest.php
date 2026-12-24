@@ -529,13 +529,13 @@ final class InlineCellEditHttpTest extends TestCase
             'column' => 'price',
             'value' => 180000,
         ])->assertStatus(422);
-        $this->assertSame(['Trường này đang bị khoá trên bản ghi hiện tại.'], $lockedRes->json('errors.price'));
+        $this->assertSame(['Trường này đang bị khóa trên bản ghi hiện tại.'], $lockedRes->json('errors.price'));
 
         $hiddenRes = $this->actingAs($admin)->patchJson("/admin/_records/cell-items/{$cancelledId}/_cell", [
             'column' => 'promo_note',
             'value' => 'Lách ẩn',
         ])->assertStatus(422);
-        $this->assertSame(['Trường này đang bị khoá trên bản ghi hiện tại.'], $hiddenRes->json('errors.promo_note'));
+        $this->assertSame(['Trường này đang bị khóa trên bản ghi hiện tại.'], $hiddenRes->json('errors.promo_note'));
 
         // 9. 422 form builder bounds, `BadgeColumn::editableOptions` subset, AND `Resource::rules($record)`!
         $negPrice = $this->actingAs($admin)->patchJson("/admin/_records/cell-items/{$activeId}/_cell", [
@@ -680,7 +680,7 @@ final class InlineCellEditHttpTest extends TestCase
         // Not allowed by the policy (403), and locked by the form on this record (422).
         $press($viewer, $activeId, false)->assertStatus(403);
         $locked = $press($admin, $cancelledId, true)->assertStatus(422);
-        $this->assertSame(['Trường này đang bị khoá trên bản ghi hiện tại.'], $locked->json('errors.on_sale'));
+        $this->assertSame(['Trường này đang bị khóa trên bản ghi hiện tại.'], $locked->json('errors.on_sale'));
         $this->assertTrue($onSale($activeId));
         $this->assertFalse($onSale($cancelledId));
     }

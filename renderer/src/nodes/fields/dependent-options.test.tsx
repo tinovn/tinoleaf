@@ -659,12 +659,12 @@ describe("dependent options (options_from_server)", () => {
     await waitFor(() => expect(cityInput.value).toBe(""));
     expect(screen.queryByText("Ba Đình")).toBeNull();
 
-    const cancelButton = screen.getByRole("button", { name: "Huỷ" });
+    const cancelButton = screen.getByRole("button", { name: "Hủy" });
     expect(cancelButton.hasAttribute("disabled")).toBe(false);
     await user.click(cancelButton);
 
     await waitFor(() => expect(cityInput.value).toBe("Hà Nội"));
     expect(await screen.findByText("Ba Đình")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Huỷ" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Hủy" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

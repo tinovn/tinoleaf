@@ -703,7 +703,7 @@ func TestCellPatchEnforcesSecurityOrderCSRFAndValidation(t *testing.T) {
 	if err := model.Create(ctx, &paidStaffItem); err != nil {
 		t.Fatal(err)
 	}
-	cancelledItem := CellItem{CategoryID: cat.ID, Name: "Bánh đã huỷ", Branch: "hn", Price: 90_000, Stock: 4, Status: "cancel", OnSale: false}
+	cancelledItem := CellItem{CategoryID: cat.ID, Name: "Bánh đã hủy", Branch: "hn", Price: 90_000, Stock: 4, Status: "cancel", OnSale: false}
 	if err := model.Create(ctx, &cancelledItem); err != nil {
 		t.Fatal(err)
 	}

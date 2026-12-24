@@ -128,7 +128,7 @@ test.describe.serial("Shortcuts bar: preset tabs, async badge counts, and saved 
       await expectNoClippedTabs("1440px đang lọc + 7 ngày");
 
       const dateGroup = page.getByRole("group", { name: "Ngày đặt" });
-      const customizeBtn = page.getByRole("button", { name: "Tuỳ chỉnh bảng" });
+      const customizeBtn = page.getByRole("button", { name: "Tùy chỉnh bảng" });
       const [filteredShortcutsBox, filteredPresetBox, dateGroupBox, customizeBox] = await Promise.all([
         shortcuts.boundingBox(),
         datePreset.boundingBox(),
@@ -260,10 +260,10 @@ test.describe.serial("Shortcuts bar: preset tabs, async badge counts, and saved 
 
       // 5. Delete the newly created shortcut so the database returns to its clean seeded state.
       await page.getByRole("button", { name: `Thao tác lối tắt ${shortcutName}` }).click();
-      await page.getByRole("menuitem", { name: "Xoá lối tắt" }).click();
-      const deleteDialog = page.getByRole("dialog", { name: `Xoá lối tắt "${shortcutName}"?` });
+      await page.getByRole("menuitem", { name: "Xóa lối tắt" }).click();
+      const deleteDialog = page.getByRole("dialog", { name: `Xóa lối tắt "${shortcutName}"?` });
       await expect(deleteDialog).toBeVisible();
-      await deleteDialog.getByRole("button", { name: "Xoá", exact: true }).click();
+      await deleteDialog.getByRole("button", { name: "Xóa", exact: true }).click();
       await expect(
         page.getByRole("tablist", { name: "Lối tắt" }).getByRole("tab", { name: shortcutName }),
       ).toHaveCount(0);

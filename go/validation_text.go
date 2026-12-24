@@ -147,13 +147,13 @@ var validationTemplates = []validationTemplate{
 	{"The :attribute field must not start with one of the following: :values.", ":Attribute không được bắt đầu bằng một trong các giá trị: :values."},
 	{"The :attribute field must not end with one of the following: :values.", ":Attribute không được kết thúc bằng một trong các giá trị: :values."},
 	{"The :attribute field must not contain any of the following: :values.", ":Attribute không được chứa bất kỳ giá trị nào sau đây: :values."},
-	{"The :attribute field must only contain the following keys: :values.", ":Attribute chỉ được chứa các khoá: :values."},
-	{"The :attribute field must contain entries for: :values.", ":Attribute phải có đủ các khoá: :values."},
-	{"The :attribute field must contain at least one of the following keys: :values.", ":Attribute phải có ít nhất một trong các khoá: :values."},
+	{"The :attribute field must only contain the following keys: :values.", ":Attribute chỉ được chứa các khóa: :values."},
+	{"The :attribute field must contain entries for: :values.", ":Attribute phải có đủ các khóa: :values."},
+	{"The :attribute field must contain at least one of the following keys: :values.", ":Attribute phải có ít nhất một trong các khóa: :values."},
 	{"The :attribute field must exist in :other.", ":Attribute phải tồn tại trong :other."},
 	{"The :attribute field must be a file of type: :values.", ":Attribute phải là tệp thuộc loại: :values."},
 	{"The :attribute field must have one of the following extensions: :values.", ":Attribute phải có phần mở rộng thuộc: :values."},
-	{"The :attribute field must be encoded in :encoding.", ":Attribute phải được mã hoá theo chuẩn :encoding."},
+	{"The :attribute field must be encoded in :encoding.", ":Attribute phải được mã hóa theo chuẩn :encoding."},
 
 	// Conditional presence / required / prohibited / accepted / declined (specific before :other is :value).
 	{"The :attribute field is required when :values is not present.", "Nhập :attribute khi không có :values."},

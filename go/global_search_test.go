@@ -164,7 +164,7 @@ func TestALongQueryIsRefusedAndABlankOneFindsNothing(t *testing.T) {
 	}
 	refused := c.ActingAs(admin).Get("/admin/_search?q=" + string(long)).AssertStatus(422)
 	assertSchema(t, "ValidationError", refused.Body)
-	refused.AssertJSONPath("errors.q.0", "Từ khoá tìm kiếm dài tối đa 100 ký tự.")
+	refused.AssertJSONPath("errors.q.0", "Từ khóa tìm kiếm dài tối đa 100 ký tự.")
 
 	sameJSON(t, []byte(c.ActingAs(admin).Get("/admin/_search?q=%20%20%20").AssertOK().Body), []byte(`{"hits":[]}`))
 

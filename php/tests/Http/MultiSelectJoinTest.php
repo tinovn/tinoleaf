@@ -107,7 +107,7 @@ final class MultiSelectJoinTest extends TestCase
     public function test_the_edit_form_shows_only_joined_records_the_user_may_list(): void
     {
         [$admin, $staff, $noCat, $cakes, , $internal] = $this->seedComboShop();
-        $trashedCat = MsjCategoryModel::query()->create(['name' => 'Đã xoá', 'deleted_at' => now()]);
+        $trashedCat = MsjCategoryModel::query()->create(['name' => 'Đã xóa', 'deleted_at' => now()]);
         $trashedKey = (string) $trashedCat->getKey();
 
         $comboKey = $this->createComboWith([$cakes, $internal, $trashedKey]);

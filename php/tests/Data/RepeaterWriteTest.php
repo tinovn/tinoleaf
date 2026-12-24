@@ -174,7 +174,7 @@ final class RepeaterWriteTest extends TestCase
 
         $admin = self::makeUser(1, 'admin@example.vn', true);
 
-        $this->runAdversarialLockCase($admin, '/admin', 'Không xoá được «Kích cỡ bánh» vì đã khoá.');
+        $this->runAdversarialLockCase($admin, '/admin', 'Không xóa được «Kích cỡ bánh» vì đã khóa.');
         $this->runAdversarialLockCase($admin, '/en', '«Kích cỡ bánh» is locked and cannot be removed.');
     }
 

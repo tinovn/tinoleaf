@@ -135,7 +135,7 @@ describe("dashboard period picker", () => {
     renderPanel("/admin?period=custom&from=2026-12-01&to=2026-12-10&compare=1", [makePeriodRoutes(seen)]);
 
     expect(await screen.findByText("Kỳ trước: 114.540.000 đ")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Tuỳ chọn…" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Tùy chọn…" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("switch", { name: "So với kỳ trước" }).getAttribute("aria-checked")).toBe("true");
     expect(seen).toContain("/admin/_widgets/tong-quan?period=custom&from=2026-12-01&to=2026-12-10&compare=1");
   });
@@ -143,9 +143,9 @@ describe("dashboard period picker", () => {
   it("updates URL when selecting custom period and entering a valid date range", async () => {
     const seen: string[] = [];
     const { router } = renderPanel("/admin?period=30d&compare=0", [makePeriodRoutes(seen)]);
-    await screen.findByRole("tab", { name: "Tuỳ chọn…" });
+    await screen.findByRole("tab", { name: "Tùy chọn…" });
 
-    fireEvent.click(screen.getByRole("tab", { name: "Tuỳ chọn…" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Tùy chọn…" }));
 
     const fromInput = screen.getByLabelText("Từ ngày");
     const toInput = screen.getByLabelText("Đến ngày");

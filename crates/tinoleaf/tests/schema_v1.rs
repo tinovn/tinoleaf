@@ -668,12 +668,12 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
         ),
         (
             "ActionConfirm",
-            json!({"kind": "reason", "title": "Huỷ", "min_reason": 0}),
+            json!({"kind": "reason", "title": "Hủy", "min_reason": 0}),
             "min_reason below 1",
         ),
         (
             "ActionConfirm",
-            json!({"kind": "reason", "title": "Huỷ", "min_reason": 501}),
+            json!({"kind": "reason", "title": "Hủy", "min_reason": 501}),
             "min_reason above 500",
         ),
         ("ActionRequest", json!({"ids": []}), "empty ids in action request"),

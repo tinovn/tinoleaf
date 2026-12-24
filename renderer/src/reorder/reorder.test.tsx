@@ -154,7 +154,7 @@ describe("shared reorder hook and DragHandle", () => {
     await user.keyboard("{Escape}");
     expect(handle.getAttribute("aria-pressed")).toBe("false");
     expect(orderOf()).toEqual(["item-1", "item-2", "item-3", "item-4", "item-5"]);
-    expect(screen.getByRole("status").textContent).toBe("Đã huỷ sắp xếp mục Họ và tên, trả về vị trí 3 trên 5.");
+    expect(screen.getByRole("status").textContent).toBe("Đã hủy sắp xếp mục Họ và tên, trả về vị trí 3 trên 5.");
     expect(document.activeElement).toBe(handle);
   });
 

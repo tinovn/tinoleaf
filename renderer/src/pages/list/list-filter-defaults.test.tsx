@@ -80,7 +80,7 @@ describe("ListPage filter defaults", () => {
     expect(reloadRows.url.searchParams.get("filter[paid]")).toBeNull();
   });
 
-  it("restores defaults (not empty) when clicking Xoá lọc in FilterBar and in DataTable noResults", async () => {
+  it("restores defaults (not empty) when clicking Xóa lọc in FilterBar and in DataTable noResults", async () => {
     const user = userEvent.setup();
     const { router, unmount } = renderPanel(
       "/admin/orders?q=104&filter%5Bstatus%5D=done&filter%5Bpaid%5D=",
@@ -90,7 +90,7 @@ describe("ListPage filter defaults", () => {
     expect(await screen.findByText("10482")).toBeTruthy();
     expect(screen.getByText("Trạng thái: Hoàn tất")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Xoá lọc" }));
+    await user.click(screen.getByRole("button", { name: "Xóa lọc" }));
     await waitFor(() => expect(router.current()).toBe("/admin/orders?filter%5Bstatus%5D=pending&filter%5Bpaid%5D=false"));
     expect(screen.getByText("Trạng thái: Chờ xác nhận")).toBeTruthy();
     expect(screen.getByText("Thanh toán: Chưa thanh toán")).toBeTruthy();
@@ -102,7 +102,7 @@ describe("ListPage filter defaults", () => {
       ordersDefaultRoutes({ emptyRows: true }),
     );
     expect(await screen.findByText("Không có kết quả")).toBeTruthy();
-    const clearButtons = screen.getAllByRole("button", { name: "Xoá lọc" });
+    const clearButtons = screen.getAllByRole("button", { name: "Xóa lọc" });
     await user.click(clearButtons.at(-1)!);
     await waitFor(() =>
       expect(empty.router.current()).toBe("/admin/orders?filter%5Bstatus%5D=pending&filter%5Bpaid%5D=false"),

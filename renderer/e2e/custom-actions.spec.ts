@@ -45,14 +45,14 @@ test("confirm a waiting order from the row menu, then cancel one from its view p
   await expect(page).toHaveURL(/\/admin\/orders\/[^/]+$/);
   await page.getByRole("button", { name: "Huỷ đơn" }).click();
   const cancelDialog = page.getByRole("dialog");
-  const reason = cancelDialog.getByRole("textbox", { name: "Lý do huỷ" });
+  const reason = cancelDialog.getByRole("textbox", { name: "Lý do hủy" });
   await reason.fill("ngắn");
   const refused = actionResponse(page, "cancel-order");
   await cancelDialog.getByRole("button", { name: "Huỷ đơn" }).click();
   expect((await refused).status()).toBe(422);
   await expect(cancelDialog).toBeVisible();
   await expect(reason).toHaveAttribute("aria-invalid", "true");
-  await expect(cancelDialog).toContainText("Lý do huỷ cần ít nhất 10 ký tự.");
+  await expect(cancelDialog).toContainText("Lý do hủy cần ít nhất 10 ký tự.");
   await expect(reason).toHaveValue("ngắn");
 
   await reason.fill("Khách đổi ý, không nhận hàng nữa");

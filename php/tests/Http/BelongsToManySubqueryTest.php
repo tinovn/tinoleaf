@@ -97,7 +97,7 @@ final class BelongsToManySubqueryTest extends TestCase
         ])->getKey();
 
         $trashedJoinedId = (int) BtmsCategoryModel::query()->create([
-            'name' => 'Đã xoá đã gắn',
+            'name' => 'Đã xóa đã gắn',
             'internal' => false,
             'deleted_at' => $now,
         ])->getKey();
@@ -237,7 +237,7 @@ final class BelongsToManySubqueryTest extends TestCase
         ])->getKey();
 
         $trashedKey = (string) BtmsCategoryModel::query()->create([
-            'name' => 'Đã xoá',
+            'name' => 'Đã xóa',
             'internal' => false,
             'deleted_at' => $now,
         ])->getKey();
@@ -263,7 +263,7 @@ final class BelongsToManySubqueryTest extends TestCase
         $this->assertSame($visibleKeys, $readRes->json('data.category_ids'));
         $this->assertCount(80, $readRes->json('multi_labels.category_ids'));
         $this->assertStringNotContainsString('Nội bộ', $readBody);
-        $this->assertStringNotContainsString('Đã xoá', $readBody);
+        $this->assertStringNotContainsString('Đã xóa', $readBody);
         $this->assertSame(0, $hydratedRead);
         $this->assertLessThanOrEqual(10, $maxBindingsRead);
 

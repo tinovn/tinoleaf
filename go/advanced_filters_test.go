@@ -451,7 +451,7 @@ func TestFilterQueryEvaluatesAllAndAnyRulesAndMatchesCSVExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	trashedCust := RelCustomer{Name: "Khách đã xoá", Branch: "HCM", DeletedAt: &now}
+	trashedCust := RelCustomer{Name: "Khách đã xóa", Branch: "HCM", DeletedAt: &now}
 	if err := model.Create(ctx, &trashedCust); err != nil {
 		t.Fatal(err)
 	}

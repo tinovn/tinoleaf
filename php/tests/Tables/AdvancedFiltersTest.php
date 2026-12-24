@@ -320,7 +320,7 @@ final class AdvancedFiltersTest extends TestCase
         $mai = AfCustomerModel::create(['name' => 'Đặng Thị Mai', 'branch' => 'HCM']);
         $an = AfCustomerModel::create(['name' => 'Nguyễn Văn An', 'branch' => 'HCM']);
         $trashedCust = AfCustomerModel::create([
-            'name' => 'Khách đã xoá',
+            'name' => 'Khách đã xóa',
             'branch' => 'HCM',
             'deleted_at' => CarbonImmutable::now('UTC'),
         ]);

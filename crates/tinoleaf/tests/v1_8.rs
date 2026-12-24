@@ -1290,7 +1290,7 @@ async fn repeater_adversarial_locking_protection_and_disabled_subfields(app: App
     del_vi.assert_status(422);
     assert_eq!(
         del_vi.json()["errors"]["items"][0],
-        json!("Không xoá được «Kích cỡ» vì đã khoá.")
+        json!("Không xóa được «Kích cỡ» vì đã khóa.")
     );
 
     let del_en = patch_json(
@@ -1325,7 +1325,7 @@ async fn repeater_adversarial_locking_protection_and_disabled_subfields(app: App
     del_parent.assert_status(422);
     assert_eq!(
         del_parent.json()["errors"]["items"][0],
-        json!("Không xoá được «Màu sắc» vì đã khoá.")
+        json!("Không xóa được «Màu sắc» vì đã khóa.")
     );
 
     // 3. Move locked child (`v_child_locked`) from `g_parent` to `g_locked` -> 422 (missing from its parent).

@@ -113,7 +113,7 @@ func TestShopV18ProductRepeaterVisibleWhenAndFillForm(t *testing.T) {
 			{"code": "g_2", "name": "Màu kem phủ", "display": "swatch", "swatch_note": "Màu thực phẩm tự nhiên"},
 		},
 	}).AssertStatus(422)
-	if !strings.Contains(delLocked.Body, "Không xoá được «Kích cỡ» vì đã khoá.") {
+	if !strings.Contains(delLocked.Body, "Không xóa được «Kích cỡ» vì đã khóa.") {
 		t.Fatalf("expected locked-group error message, got %s", delLocked.Body)
 	}
 

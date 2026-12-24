@@ -429,7 +429,7 @@ test("form upgrades v1.20: create-another, ChoiceButtons, counters, constraints,
 
     // 2. Unsaved leave confirmation dialog (1440 light/dark and 390 light/dark).
     if (m.name === "1440-sang" || m.name === "1440-toi" || m.name === "390-sang" || m.name === "390-toi") {
-      await page.getByRole("button", { name: "Huỷ" }).first().click();
+      await page.getByRole("button", { name: "Hủy" }).first().click();
       await expect(page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" })).toBeVisible();
       await page.screenshot({ path: `${dir}/bieu-mau-roi-trang-${m.name}.png`, animations: "disabled" });
       await page.getByRole("button", { name: "Ở lại tiếp tục sửa" }).click();

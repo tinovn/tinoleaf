@@ -63,7 +63,7 @@ describe("soft deletes on list page", () => {
     expect(screen.getByText("Bánh trung thu thập cẩm 2025")).toBeTruthy();
     expect(window.location.search).toContain("trashed=with");
 
-    await user.click(screen.getByRole("button", { name: "Bỏ lọc Thùng rác: Cả đã xoá" }));
+    await user.click(screen.getByRole("button", { name: "Bỏ lọc Thùng rác: Cả đã xóa" }));
     await waitFor(() => expect(window.location.search).toBe(""));
     await waitFor(() => expect(screen.queryByText("Bánh trung thu thập cẩm 2025")).toBeNull());
   });
@@ -72,20 +72,20 @@ describe("soft deletes on list page", () => {
     const user = userEvent.setup();
     renderPanel("/admin/products?trashed=only", softDeleteRoutes());
     expect(await screen.findByText("Bánh trung thu thập cẩm 2025")).toBeTruthy();
-    expect(screen.getAllByText("Đã xoá")).toHaveLength(2);
+    expect(screen.getAllByText("Đã xóa")).toHaveLength(2);
 
     // Row 15 has restore=true and force_delete=true.
     await user.click(screen.getByRole("button", { name: "Thao tác cho Bánh trung thu thập cẩm 2025" }));
     expect(screen.queryByRole("menuitem", { name: "Sửa" })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Xoá" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Xóa" })).toBeNull();
     expect(screen.getByRole("menuitem", { name: "Khôi phục" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Xoá vĩnh viễn" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Xóa vĩnh viễn" })).toBeTruthy();
 
     // Row 16 has restore=true and no force_delete.
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Thao tác cho Bánh dẻo hạt sen 2025" }));
     expect(screen.getByRole("menuitem", { name: "Khôi phục" })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: "Xoá vĩnh viễn" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Xóa vĩnh viễn" })).toBeNull();
   });
 
   it("uses move-to-trash confirmation copy for soft delete on active rows", async () => {
@@ -94,10 +94,10 @@ describe("soft deletes on list page", () => {
     const { sent } = renderPanel("/admin/products", softDeleteRoutes([deleteOk]));
     await user.click(await screen.findByRole("button", { name: "Thao tác cho Croissant bơ" }));
     expect(screen.queryByRole("menuitem", { name: "Khôi phục" })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Xoá vĩnh viễn" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Xóa vĩnh viễn" })).toBeNull();
 
-    await user.click(screen.getByRole("menuitem", { name: "Xoá" }));
-    const dialog = await screen.findByRole("dialog", { name: "Xoá sản phẩm?" });
+    await user.click(screen.getByRole("menuitem", { name: "Xóa" }));
+    const dialog = await screen.findByRole("dialog", { name: "Xóa sản phẩm?" });
     expect(dialog.textContent).toContain("chuyển vào thùng rác");
     await user.click(within(dialog).getByRole("button", { name: "Chuyển vào thùng rác" }));
     expect(await screen.findByText("Đã chuyển sản phẩm vào thùng rác")).toBeTruthy();
@@ -126,16 +126,16 @@ describe("soft deletes on list page", () => {
     const user = userEvent.setup();
     const forceDeleteRoute: Route = (req) =>
       req.method === "POST" && req.url.pathname === "/admin/_action/products/force_delete"
-        ? json({ notification: { status: "success", title: "Đã xoá vĩnh viễn sản phẩm" } })
+        ? json({ notification: { status: "success", title: "Đã xóa vĩnh viễn sản phẩm" } })
         : undefined;
     const { sent } = renderPanel("/admin/products?trashed=only", softDeleteRoutes([forceDeleteRoute]));
     await screen.findByText("Bánh trung thu thập cẩm 2025");
 
     await user.click(screen.getByRole("button", { name: "Thao tác cho Bánh trung thu thập cẩm 2025" }));
-    await user.click(screen.getByRole("menuitem", { name: "Xoá vĩnh viễn" }));
+    await user.click(screen.getByRole("menuitem", { name: "Xóa vĩnh viễn" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Xoá vĩnh viễn sản phẩm?" });
-    const confirmBtn = within(dialog).getByRole("button", { name: "Xoá vĩnh viễn" }) as HTMLButtonElement;
+    const dialog = await screen.findByRole("dialog", { name: "Xóa vĩnh viễn sản phẩm?" });
+    const confirmBtn = within(dialog).getByRole("button", { name: "Xóa vĩnh viễn" }) as HTMLButtonElement;
     expect(confirmBtn.disabled).toBe(true);
 
     const input = within(dialog).getByRole("textbox");
@@ -147,7 +147,7 @@ describe("soft deletes on list page", () => {
     expect(confirmBtn.disabled).toBe(false);
 
     await user.click(confirmBtn);
-    expect(await screen.findByText("Đã xoá vĩnh viễn sản phẩm")).toBeTruthy();
+    expect(await screen.findByText("Đã xóa vĩnh viễn sản phẩm")).toBeTruthy();
     expect(sent("POST", "_action/products/force_delete")[0]?.body).toEqual({ key: "15" });
   });
 
@@ -161,11 +161,11 @@ describe("soft deletes on list page", () => {
     await screen.findByText("Bánh trung thu thập cẩm 2025");
 
     await user.click(screen.getByRole("button", { name: "Thao tác cho Bánh trung thu thập cẩm 2025" }));
-    await user.click(screen.getByRole("menuitem", { name: "Xoá vĩnh viễn" }));
+    await user.click(screen.getByRole("menuitem", { name: "Xóa vĩnh viễn" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Xoá vĩnh viễn sản phẩm?" });
+    const dialog = await screen.findByRole("dialog", { name: "Xóa vĩnh viễn sản phẩm?" });
     await user.type(within(dialog).getByRole("textbox"), "Bánh trung thu thập cẩm 2025");
-    await user.click(within(dialog).getByRole("button", { name: "Xoá vĩnh viễn" }));
+    await user.click(within(dialog).getByRole("button", { name: "Xóa vĩnh viễn" }));
 
     expect(await screen.findByText("Sản phẩm đang có trong 2 đơn hàng.")).toBeTruthy();
   });
@@ -179,7 +179,7 @@ describe("soft deletes on list page", () => {
           : undefined,
       (req) =>
         req.method === "POST" && req.url.pathname === "/admin/_action/products/bulk_force_delete"
-          ? json({ notification: { status: "warning", title: "Đã xoá vĩnh viễn 1 trong 2 sản phẩm" } })
+          ? json({ notification: { status: "warning", title: "Đã xóa vĩnh viễn 1 trong 2 sản phẩm" } })
           : undefined,
     ];
     const { sent } = renderPanel("/admin/products?trashed=only", softDeleteRoutes(bulkRoutes));
@@ -190,9 +190,9 @@ describe("soft deletes on list page", () => {
     await user.click(boxes[1]!);
 
     // Trashed selection hides normal bulk delete and reveals bulk restore + bulk force delete.
-    expect(screen.queryByRole("button", { name: "Xoá đã chọn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xóa đã chọn" })).toBeNull();
     const bulkRestoreBtn = screen.getByRole("button", { name: "Khôi phục đã chọn" });
-    expect(screen.getByRole("button", { name: "Xoá vĩnh viễn đã chọn" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Xóa vĩnh viễn đã chọn" })).toBeTruthy();
 
     await user.click(bulkRestoreBtn);
     expect(await screen.findByText("Đã khôi phục 2 sản phẩm")).toBeTruthy();
@@ -203,13 +203,13 @@ describe("soft deletes on list page", () => {
     const boxesAfter = screen.getAllByRole("checkbox", { name: /Chọn hàng/ });
     await user.click(boxesAfter[0]!);
     await user.click(boxesAfter[1]!);
-    await user.click(screen.getByRole("button", { name: "Xoá vĩnh viễn đã chọn" }));
+    await user.click(screen.getByRole("button", { name: "Xóa vĩnh viễn đã chọn" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Xoá vĩnh viễn 2 sản phẩm?" });
+    const dialog = await screen.findByRole("dialog", { name: "Xóa vĩnh viễn 2 sản phẩm?" });
     expect(sent("POST", "_action/products/bulk_force_delete")).toHaveLength(0);
-    await user.click(within(dialog).getByRole("button", { name: "Xoá vĩnh viễn" }));
+    await user.click(within(dialog).getByRole("button", { name: "Xóa vĩnh viễn" }));
 
-    expect(await screen.findByText("Đã xoá vĩnh viễn 1 trong 2 sản phẩm")).toBeTruthy();
+    expect(await screen.findByText("Đã xóa vĩnh viễn 1 trong 2 sản phẩm")).toBeTruthy();
     expect(sent("POST", "_action/products/bulk_force_delete")[0]?.body).toEqual({ ids: ["15", "16"] });
   });
 });

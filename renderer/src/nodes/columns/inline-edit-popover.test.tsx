@@ -43,7 +43,7 @@ describe("InlineEditPopover", () => {
     rows.data.push({
       _key: "99",
       _can: { view: true, update: true, delete: false, trashed: true, editable_columns: ["price", "stock"] },
-      name: "Bánh đã xoá",
+      name: "Bánh đã xóa",
       price: 120000,
       stock: 0,
       status: "new",
@@ -117,7 +117,7 @@ describe("InlineEditPopover", () => {
     const dialog = screen.getByRole("dialog", { name: /Sửa Giá bán/ });
     // Verify `Huỷ` stands before `Lưu` in DOM order.
     const dialogButtons = within(dialog).getAllByRole("button");
-    expect(dialogButtons.map((b) => b.textContent)).toEqual(["Huỷ", "Lưu"]);
+    expect(dialogButtons.map((b) => b.textContent)).toEqual(["Hủy", "Lưu"]);
 
     const moneyInput = within(dialog).getByLabelText("Giá bán, đơn vị đồng") as HTMLInputElement;
     expect(moneyInput.value).toBe("390.000");
@@ -175,7 +175,7 @@ describe("InlineEditPopover", () => {
 
     // Reopen and click `Huỷ` -> also makes 0 API calls.
     await user.click(stockTrigger);
-    await user.click(within(screen.getByRole("dialog", { name: /Sửa Tồn kho/ })).getByRole("button", { name: "Huỷ" }));
+    await user.click(within(screen.getByRole("dialog", { name: /Sửa Tồn kho/ })).getByRole("button", { name: "Hủy" }));
     expect(screen.queryByRole("dialog", { name: /Sửa Tồn kho/ })).toBeNull();
     expect(view.sent("PATCH", "_records/products/1/_cell")).toHaveLength(0);
 

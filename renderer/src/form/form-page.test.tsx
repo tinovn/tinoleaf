@@ -217,7 +217,7 @@ describe("edit page", () => {
   it("no delete button when the record may not be deleted", async () => {
     renderPanel("/admin/products/1/edit");
     await screen.findByDisplayValue("Bánh kem dâu 20 cm");
-    expect(screen.queryByRole("button", { name: "Xoá" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xóa" })).toBeNull();
   });
 
   it("delete asks first: cancel calls nothing and gives focus back; confirm deletes and opens the list", async () => {
@@ -237,20 +237,20 @@ describe("edit page", () => {
       return undefined;
     };
     const { sent, router } = renderPanel("/admin/products/1/edit", [deletable]);
-    const open = await screen.findByRole("button", { name: "Xoá" });
+    const open = await screen.findByRole("button", { name: "Xóa" });
     await user.click(open);
-    const dialog = await screen.findByRole("dialog", { name: "Xoá sản phẩm?" });
+    const dialog = await screen.findByRole("dialog", { name: "Xóa sản phẩm?" });
     expect(dialog.contains(document.activeElement)).toBe(true);
-    await user.click(within(dialog).getByRole("button", { name: "Huỷ" }));
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(open);
     expect(sent("DELETE", "_records/products/1")).toHaveLength(0);
 
     await user.click(open);
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Xoá" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Xóa" }));
     await waitFor(() => expect(router.current()).toBe("/admin/products"));
     expect(sent("DELETE", "_records/products/1")).toHaveLength(1);
-    expect(await screen.findByText("Đã xoá sản phẩm")).toBeTruthy();
+    expect(await screen.findByText("Đã xóa sản phẩm")).toBeTruthy();
   });
 });
 
@@ -613,7 +613,7 @@ describe("create_another & floating SaveBar (v1.20)", () => {
     expect(openLink.getAttribute("href")).toBe("/admin/products/51/edit");
 
     // `dirty` is false immediately after Save and create another -> clicking Cancel leaves with NO warning dialog!
-    await user.click(screen.getByRole("button", { name: "Huỷ" }));
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
     await waitFor(() => expect(router.current()).toBe("/admin/products"));
     expect(screen.queryByRole("dialog")).toBeNull();
     void resolvePost;

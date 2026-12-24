@@ -234,7 +234,7 @@ pub struct CancelActionInput {
 
 fn cancel_action() -> Action<Product, User, TypedInput<CancelActionInput>> {
     Action::with_input::<CancelActionInput>("cancel-item", "Huỷ sản phẩm")
-        .field(Textarea::make_untyped("reason").label("Lý do huỷ").required())
+        .field(Textarea::make_untyped("reason").label("Lý do hủy").required())
         .can_run(|user: &User, _product: &Product| user.role == "admin")
         .handle(|_ctx, product: Product, _input: CancelActionInput| async move {
             Ok(ActionOutcome::success(format!("Đã huỷ {}", product.name)))
@@ -532,7 +532,7 @@ async fn vi_panel_translates_records_actions_nested_keys_and_preserves_overrides
         .json(json!({ "key": existing.id.to_string(), "data": {} }))
         .await;
     missing_reason.assert_status(422);
-    assert_eq!(missing_reason.json()["errors"]["reason"][0], "Nhập lý do huỷ.");
+    assert_eq!(missing_reason.json()["errors"]["reason"][0], "Nhập lý do hủy.");
 
     let short_reason = app
         .post("/admin/_action/products/cancel-item")
@@ -542,7 +542,7 @@ async fn vi_panel_translates_records_actions_nested_keys_and_preserves_overrides
     short_reason.assert_status(422);
     assert_eq!(
         short_reason.json()["errors"]["reason"][0],
-        "Lý do huỷ cần ít nhất 10 ký tự."
+        "Lý do hủy cần ít nhất 10 ký tự."
     );
 
     // Nested error keys (items.0.name, items.1.price) use the root field's label.

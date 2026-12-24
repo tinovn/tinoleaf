@@ -458,8 +458,8 @@ async fn force_delete_needs_its_own_permission(app: Application) {
         "notification",
         json!({
             "status": "warning",
-            "title": "Đã xoá vĩnh viễn 0 trong 1 bản ghi",
-            "body": "1 bản ghi không có quyền xoá vĩnh viễn."
+            "title": "Đã xóa vĩnh viễn 0 trong 1 bản ghi",
+            "body": "1 bản ghi không có quyền xóa vĩnh viễn."
         }),
     );
     assert_eq!(is_trashed(own.id).await, Some(true));
@@ -473,7 +473,7 @@ async fn force_delete_needs_its_own_permission(app: Application) {
         .assert_ok()
         .assert_json_path(
             "notification",
-            json!({ "status": "success", "title": "Đã xoá vĩnh viễn 1 bản ghi" }),
+            json!({ "status": "success", "title": "Đã xóa vĩnh viễn 1 bản ghi" }),
         );
     assert_eq!(is_trashed(own.id).await, None);
 }
@@ -500,7 +500,7 @@ async fn a_foreign_key_turns_force_delete_into_409_and_keeps_everything(app: App
     response.assert_status(409);
     assert_eq!(
         response.json()["message"],
-        "Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này."
+        "Không xóa vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này."
     );
     assert_eq!(is_trashed(free.id).await, Some(true));
     assert_eq!(is_trashed(used.id).await, Some(true));

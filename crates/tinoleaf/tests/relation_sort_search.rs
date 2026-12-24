@@ -493,7 +493,7 @@ async fn security_denying_target_view_any_hides_schema_flags_and_blocks_search_a
 async fn security_out_of_scope_and_trashed_related_records_never_match_search_and_sort_as_null(app: Application) {
     let branch_a = user("branch_a").await;
     let hidden_b = make_customer("Bùi Chi Nhánh B", "B", false).await;
-    let trashed_a = make_customer("Vũ Đã Xoá", "A", true).await;
+    let trashed_a = make_customer("Vũ Đã Xóa", "A", true).await;
     let an_a = make_customer("An Chi Nhánh A", "A", false).await;
     let yen_a = make_customer("Yến Chi Nhánh A", "A", false).await;
 

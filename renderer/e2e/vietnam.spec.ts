@@ -134,14 +134,14 @@ test("validates VN tax code/ID/phone on server, masks customer list and default 
   await expect(page.getByRole("textbox", { name: "Số căn cước" })).toHaveValue("079201001234");
 
   // Clean up test record via Delete action on Edit page so seeded customer count stays 150.
-  await page.getByRole("button", { name: "Xoá" }).click();
-  const confirmDialog = page.getByRole("dialog", { name: "Xoá khách hàng?" });
+  await page.getByRole("button", { name: "Xóa" }).click();
+  const confirmDialog = page.getByRole("dialog", { name: "Xóa khách hàng?" });
   await expect(confirmDialog).toBeVisible();
   const delResPromise = page.waitForResponse(
     (res) =>
       res.request().method() === "DELETE" && new URL(res.url()).pathname === `/admin/_records/customers/${createdKey}`,
   );
-  await confirmDialog.getByRole("button", { name: "Xoá" }).click();
+  await confirmDialog.getByRole("button", { name: "Xóa" }).click();
   expect((await delResPromise).status()).toBe(204);
 });
 

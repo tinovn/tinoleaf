@@ -184,15 +184,15 @@ final class SoftDeletesTest extends TestCase
         $skipRes->assertOk();
         $skipNotif = $this->decodeNotification((string) $skipRes->getContent());
         $this->assertSame('warning', $skipNotif['status']);
-        $this->assertSame('Đã xoá vĩnh viễn 0 trong 1 bản ghi', $skipNotif['title']);
-        $this->assertSame('1 bản ghi không có quyền xoá vĩnh viễn.', $skipNotif['body'] ?? null);
+        $this->assertSame('Đã xóa vĩnh viễn 0 trong 1 bản ghi', $skipNotif['title']);
+        $this->assertSame('1 bản ghi không có quyền xóa vĩnh viễn.', $skipNotif['body'] ?? null);
 
         $this->actingAs($admin)->postJson('/admin/_action/cakes/force_delete', ['key' => $live])->assertNotFound();
 
         $okRes = $this->actingAs($admin)->postJson('/admin/_action/cakes/force_delete', ['key' => $own]);
         $okRes->assertOk();
         $okNotif = $this->decodeNotification((string) $okRes->getContent());
-        $this->assertSame('Đã xoá vĩnh viễn 1 bản ghi', $okNotif['title']);
+        $this->assertSame('Đã xóa vĩnh viễn 1 bản ghi', $okNotif['title']);
         $this->assertSame('gone', $this->cakeState($own));
 
         $free = $this->createCake('Không ai dùng', null, true);
@@ -204,7 +204,7 @@ final class SoftDeletesTest extends TestCase
         $conflictBody = (string) $conflict->getContent();
         JsonSchema::assert('Error', $conflictBody);
         $this->assertSame(
-            ['message' => 'Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.'],
+            ['message' => 'Không xóa vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.'],
             json_decode($conflictBody, true, 512, JSON_THROW_ON_ERROR),
         );
         $this->assertSame('trash', $this->cakeState($free));

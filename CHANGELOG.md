@@ -63,6 +63,7 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 - **The first column of every table is bold**, with or without a second line: text, links, choices in plain words, dates, numbers, and months. When a user moves another column to the front, that one becomes bold. Labels and switches keep their look.
 - **Names in the first text column stay on one line**, cut with an ellipsis and shown in full on hover.
 - **Rust: records are named by the first column a person can read**, including dates, badge labels, and titles of related records. A UUID or ULID key is never shown; a record with nothing readable is named by its resource alone.
+- **Vietnamese on screen has one spelling:** the panel, its messages, and validation errors in Rust, Go, and PHP write "Xóa", "Hủy", "khóa", and "tùy", no longer "Xoá", "Huỷ", "khoá", and "tuỳ". Tests of an application that look for the old words need the new ones.
 - **Sorting by a related column is several times faster on large tables.** Rust joins the related titles once instead of looking each one up twice: 200,000 rows on PostgreSQL went from 1.2 s to 0.2 s. PHP looks each title up once; Go does so except for descending order on PostgreSQL.
 - **Rust: the totals under a table are computed while its rows load**, not after them.
 

@@ -444,7 +444,7 @@ func TestV18RepeaterAdversarialLocksAndDisabledWhen(t *testing.T) {
 	}
 
 	t.Run("vi", func(t *testing.T) {
-		runCase(t, tinoleaf.Vi, "Không xoá được «Kích cỡ bánh» vì đã khoá.")
+		runCase(t, tinoleaf.Vi, "Không xóa được «Kích cỡ bánh» vì đã khóa.")
 	})
 	t.Run("en", func(t *testing.T) {
 		runCase(t, tinoleaf.En, "«Kích cỡ bánh» is locked and cannot be removed.")

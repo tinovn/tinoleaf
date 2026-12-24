@@ -414,7 +414,7 @@ func TestSecurityDenyingTargetViewAnyHidesSchemaFlagsAndBlocksOracles(t *testing
 func TestSecurityOutOfScopeAndTrashedRelatedRecordsNeverMatchAndSortAsNull(t *testing.T) {
 	f := newRelApp(t)
 	hiddenB := f.makeCustomer(t, "Bùi Chi Nhánh B", "B", false)
-	trashedA := f.makeCustomer(t, "Vũ Đã Xoá", "A", true)
+	trashedA := f.makeCustomer(t, "Vũ Đã Xóa", "A", true)
 	anA := f.makeCustomer(t, "An Chi Nhánh A", "A", false)
 	yenA := f.makeCustomer(t, "Yến Chi Nhánh A", "A", false)
 
