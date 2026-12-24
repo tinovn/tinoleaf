@@ -278,7 +278,7 @@ describe("cluster tabs", () => {
       expect(rowOf(list).contains(button)).toBe(true);
     });
 
-    it("is the same bar above every page of the group with `flush_tabs`, record pages too", async () => {
+    it("is the same bar above full and ordinary pages with `flush_tabs`", async () => {
       const user = userEvent.setup();
       mounts = 0;
       const flush = (page: Page): Page => ({ ...page, panel: { ...page.panel, flush_tabs: true } });
@@ -317,11 +317,10 @@ describe("cluster tabs", () => {
       expect(await problems(container)).toEqual([]);
     });
 
-    it("keeps the bar on the pages of one record with `flush_tabs`", async () => {
+    it("leaves the row out on the pages of one record with `flush_tabs` too", async () => {
       renderPanel("/admin/categories/1/edit", routes((page) => ({ ...page, panel: { ...page.panel, flush_tabs: true } })));
       await screen.findByRole("textbox", { name: "Tên" });
-      expect(within(await tablist()).getByRole("tab", { name: /^Danh mục/ }).getAttribute("aria-selected")).toBe("true");
-      expect(rowOf(await tablist()).classList).toContain("h-14");
+      expect(screen.queryByRole("tablist", { name: "Cài đặt" })).toBeNull();
     });
 
     it("draws the buttons in place when the page has no row of tabs", async () => {

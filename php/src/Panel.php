@@ -345,7 +345,7 @@ final class Panel
     }
 
     /**
-     * Draws every group of page tabs as a bar along the edges of the frame, on every page of the group (schema/v1 1.24).
+     * Draws every group of page tabs as a bar along the edges of the frame on each page that shows them (schema/v1 1.24).
      * The bar keeps its place while the page below scrolls and while the next one loads.
      */
     public function flushTabs(bool $enabled = true): self

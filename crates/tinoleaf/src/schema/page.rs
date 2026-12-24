@@ -209,7 +209,7 @@ pub struct PanelInfo {
     /// The panel is in `locale` only, without a language switch (`schema/v1` 1.22); omitted when false.
     #[serde(default, skip_serializing_if = "is_false")]
     pub single_locale: bool,
-    /// Every group of page tabs is a bar along the edges of the frame, on every page of the group (`schema/v1` 1.24);
+    /// Every group of page tabs is a bar along the edges of the frame on each page that shows them (`schema/v1` 1.24);
     /// omitted when false.
     #[serde(default, skip_serializing_if = "is_false")]
     pub flush_tabs: bool,

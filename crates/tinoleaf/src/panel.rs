@@ -786,10 +786,10 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
-    /// Draws every group of [`Panel::tabs`] as a bar along the edges of the frame, on every page of the group: lists,
-    /// forms, record pages, and custom pages (`schema/v1` 1.24). The bar keeps its place while the page below scrolls and
-    /// while the next one loads. Without it only pages that fill the frame (`.full()`) have the bar, the others a card of
-    /// tabs, and record pages no tabs of their group.
+    /// Draws every group of [`Panel::tabs`] as the same bar along the edges of the frame, above lists and custom pages alike
+    /// (`schema/v1` 1.24). The bar keeps its place while the page below scrolls and while the next one loads. Without it
+    /// only pages that fill the frame (`.full()`) have the bar, and the others a card of tabs. It changes the look only: the
+    /// pages of one record have no tabs of their group either way.
     #[must_use]
     pub fn flush_tabs(mut self) -> Self {
         self.flush_tabs = true;

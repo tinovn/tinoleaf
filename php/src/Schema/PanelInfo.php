@@ -33,7 +33,7 @@ final readonly class PanelInfo implements JsonSerializable
         public bool $single_locale = false,
         /** Text of entries without a value on record pages (schema/v1 1.23); null draws a dash. */
         public ?string $empty_entry_text = null,
-        /** Every group of page tabs is a bar along the edges of the frame, on every page of the group (schema/v1 1.24). */
+        /** Every group of page tabs is a bar along the edges of the frame on each page that shows them (schema/v1 1.24). */
         #[ValueKind('const_true')]
         public bool $flush_tabs = false,
     ) {}

@@ -19,7 +19,7 @@ export interface ClusterTabsProps {
   pathname: string;
   /** The open page fills the frame (isFullPage). While the next one loads: the page before it, so the row changes once. */
   full: boolean;
-  /** `Panel::flush_tabs`: the row is the same bar above every page of the group, and only the page below it scrolls. */
+  /** `Panel::flush_tabs`: the row is the same bar above every page that has it, and only the page below it scrolls. */
   flush: boolean;
   /** The next page is loading: what stands in for it needs the padding that a full page does without. */
   loading: boolean;

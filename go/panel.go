@@ -249,7 +249,7 @@ func (p *Panel[U]) EmptyEntryText(text string) *Panel[U] { p.emptyEntryText = te
 // CompactTopbar moves the language switch, theme toggle, and EnvironmentLabel into the account menu at all widths.
 func (p *Panel[U]) CompactTopbar() *Panel[U] { p.compactTopbar = true; return p }
 
-// FlushTabs draws every group of page tabs as a bar along the edges of the frame, on every page of the group
+// FlushTabs draws every group of page tabs as a bar along the edges of the frame on each page that shows them
 // (schema/v1 1.24). The bar keeps its place while the page below scrolls and while the next one loads.
 func (p *Panel[U]) FlushTabs() *Panel[U] { p.flushTabs = true; return p }
 

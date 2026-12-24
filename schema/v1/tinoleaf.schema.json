@@ -441,7 +441,7 @@
         },
         "flush_tabs": {
           "const": true,
-          "description": "Draw every group of page tabs as a bar along the edges of the frame, on every page of the group (schema/v1 1.24); omitted when false."
+          "description": "Draw every group of page tabs as a bar along the edges of the frame on each page that shows them (schema/v1 1.24); omitted when false."
         },
         "empty_entry_text": {
           "type": "string",
