@@ -67,7 +67,7 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 | Tuỳ chọn | Mặc định | Công dụng |
 | --- | --- | --- |
 | `.title(..)` | `ChildResource::plural_label()` | Tiêu đề hiển thị trên thẻ `Card` hoặc nhãn tab |
-| `.icon(..)` | `ChildResource::ICON` | Biểu tượng hai lớp đặt cạnh tiêu đề |
+| `.icon(..)` | `ChildResource::ICON` | Biểu tượng hai lớp ở khối khi chưa có dòng nào |
 | `.table(\|t\| ..)` | `ChildResource::table(..)` | Tuỳ biến cột, bộ lọc, thao tác dòng, `.reorderable(..)` / `.before_reorder(..)` và sắp xếp mặc định |
 | `.form(\|f\| ..)` | Không có (`None`) | Biểu mẫu hộp thoại tạo/sửa nhanh cho `has_many` (hỗ trợ `Repeater`, `visible_when` và `disabled_when`) |
 | `.allow_on_view()` | `false` (chỉ đọc) | Cho phép giữ các nút ghi (`create`, `attach`, `detach`) trên trang Xem chi tiết |

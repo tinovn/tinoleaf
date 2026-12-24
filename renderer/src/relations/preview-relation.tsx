@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { Card, cx, FOCUS_RING, Skeleton, useTinoLink } from "../tino-ui";
-import { isDuoIconName } from "../actions/run-custom-action";
 import { useApi } from "../api/queries";
 import { formatNumber } from "../format";
 import { lowerFirst, useLocale, useText } from "../i18n";
@@ -64,7 +63,6 @@ export function PreviewRelation({
   return (
     <Card
       flush
-      icon={isDuoIconName(relation.icon) ? relation.icon : undefined}
       title={
         <>
           {relation.title}

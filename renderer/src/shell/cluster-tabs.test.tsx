@@ -121,11 +121,15 @@ describe("cluster tabs", () => {
     expect(router.current()).toBe("/admin/categories");
   });
 
-  it("keeps the tab selected on the record pages of its resource", async () => {
+  it("leaves the row out on the pages of one record, whose trail leads back to the list", async () => {
+    const user = userEvent.setup();
     renderPanel("/admin/categories/1/edit", routes());
-    await screen.findByRole("heading", { level: 1, name: /Bánh kem/ });
-    expect(within(await tablist()).getByRole("tab", { name: "Danh mục" }).getAttribute("aria-selected")).toBe("true");
+    await screen.findByRole("textbox", { name: "Tên" });
+    expect(screen.queryByRole("tablist", { name: "Cài đặt" })).toBeNull();
     expect(menuItem().getAttribute("aria-current")).toBe("page");
+    const trail = within(screen.getByRole("navigation", { name: "Vị trí trang" }));
+    await user.click(trail.getByRole("link", { name: "Danh mục" }));
+    expect(within(await tablist()).getByRole("tab", { name: /Danh mục/ }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("shows the badge of each tab", async () => {

@@ -4,7 +4,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Button, Card, cx, FOCUS_RING, Skeleton, useTinoLink } from "../tino-ui";
 import { useApi } from "../api/queries";
-import { isDuoIconName } from "../actions/run-custom-action";
 import { formatNumber } from "../format";
 import { lowerFirst, useLocale, useText } from "../i18n";
 import { toTableColumn, type CellContext } from "../nodes/columns";
@@ -95,7 +94,6 @@ export function CompactRelation({ page, relation, hideEmpty }: { page: Page; rel
   return (
     <Card
       flush
-      icon={isDuoIconName(relation.icon) ? relation.icon : undefined}
       title={
         <>
           {relation.title}{" "}

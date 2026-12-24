@@ -71,7 +71,7 @@ public static function relations(): array
 | Phương thức | Mặc định | Công dụng |
 | --- | --- | --- |
 | `->title(string $s)` | `$childResource::$pluralLabel` | Tiêu đề thẻ `Card` hoặc nhãn tab |
-| `->icon(Icon $icon)` | `$childResource::$icon` | Biểu tượng hai lớp đặt cạnh tiêu đề |
+| `->icon(Icon $icon)` | `$childResource::$icon` | Biểu tượng hai lớp ở khối khi chưa có dòng nào |
 | `->table(Closure $fn)` | `$childResource::table()` | Tuỳ biến cột, bộ lọc, thao tác dòng, `reorderable()` và `beforeReorder()` (cho `has_many`; `belongs_to_many` tự tắt `reorderable`) |
 | `->form(Closure $fn)` | `null` | Biểu mẫu hộp thoại tạo/sửa nhanh cho `has_many` (hỗ trợ `visibleWhen`, `disabledWhen` và `Repeater`) |
 | `->allowOnView()` | `false` (chỉ đọc) | Cho phép giữ các nút ghi (`create`, `attach`, `detach`, `reorder`) trên trang Xem chi tiết |

@@ -1,6 +1,6 @@
 // Embedded server-mode DataTable for one RelationManager inside a Card.
 // Matches DS patterns `chi-tiet/index.tsx` + `danh-sach/index.tsx`:
-// - Card header with title, icon, and right action button ("Tạo <con>" for has_many, "Thêm <con>" for belongs_to_many)
+// - Card header with title and right action button ("Tạo <con>" for has_many, "Thêm <con>" for belongs_to_many)
 // - Local IME-safe search, pagination 10/25/50, 4 states (loading, empty, error, data)
 // - Create/Edit/Attach modals and confirmed single/bulk delete or detach without touching parent form state.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -389,7 +389,6 @@ export function RelationTable({
     </Button>
   ) : undefined;
 
-  const cardIcon = isDuoIconName(relation.icon) ? relation.icon : undefined;
   const emptyTitle = relation.table.empty_state?.title ?? t.relationEmptyTitle(pluralLower);
   const emptyText =
     relation.table.empty_state?.description ??
@@ -434,7 +433,7 @@ export function RelationTable({
 
   return (
     <>
-      <Card title={relation.title} icon={cardIcon} actions={headerButton} divider>
+      <Card title={relation.title} actions={headerButton} divider>
         {unknown.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-2">
             {unknown.map((type, i) => (
@@ -489,7 +488,7 @@ export function RelationTable({
             }
             empty={
               <EmptyState
-                icon={cardIcon ?? "doc"}
+                icon={isDuoIconName(relation.icon) ? relation.icon : "doc"}
                 title={emptyTitle}
                 text={emptyText}
                 action={emptyAction}

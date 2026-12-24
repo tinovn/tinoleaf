@@ -259,12 +259,16 @@ function visibleSections(
   ) as ShownSection[];
 }
 
+/** Notes on a line of their own under the values, and every cell as high as the highest, all starting at the top. */
+const FACT_CELLS =
+  "[&_[data-kpi-value]+*]:basis-full [&>div]:auto-rows-fr [&_[data-kpi-cell]]:items-start [&_[data-kpi-cell]]:py-3.5";
+
 /** Three to five values people look for first, in a strip under the title. */
 function FactStrip({ infolist, record, ctx }: { infolist: Infolist; record: InfolistRecord; ctx: EntryContext }) {
   if (!infolist.facts) return null;
   return (
     <KpiStrip
-      className="mb-4"
+      className={cx("mb-4", FACT_CELLS)}
       ariaLabel={ctx.text.viewFacts}
       items={infolist.facts.filter((fact) => isKnownEntry(fact) && fact.name in record.data).map((fact) => {
         const note = record._notes?.[fact.name];

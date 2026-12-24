@@ -79,6 +79,8 @@ describe("record page", () => {
     expect(facts.getByText("450.000 đ")).toBeTruthy();
     expect(facts.getByText("20/12/2026")).toBeTruthy();
     expect(facts.getByText("quá hạn 4 ngày")).toBeTruthy();
+    // The note comes right after the value, which the strip puts on a line of its own.
+    expect(facts.getByText("quá hạn 4 ngày").previousElementSibling?.hasAttribute("data-kpi-value")).toBe(true);
   });
 
   it("leaves out entries without a value, and blocks with nothing left", async () => {
@@ -128,6 +130,20 @@ describe("record page", () => {
     expect(within(second!).queryByRole("link")).toBeNull();
     await user.click(within(first!).getByRole("link", { name: "10490" }));
     expect(router.current()).toBe("/admin/orders/7");
+  });
+
+  it("draws no icon beside the title of a relation, in the overview or in its tab", async () => {
+    const user = userEvent.setup();
+    open((page) => {
+      page.relations!.find((relation) => relation.name === "items")!.preview = 3;
+    });
+    const icon = (name: RegExp) => screen.getByRole("heading", { level: 2, name }).querySelector("svg");
+    await card(/^Đơn khác của khách/);
+    expect(icon(/^Đơn khác của khách/)).toBeNull();
+    expect(icon(/^Món trong đơn/)).toBeNull();
+    await user.click(screen.getByRole("tab", { name: /^Món trong đơn/ }));
+    await card(/^Món trong đơn/);
+    expect(icon(/^Món trong đơn/)).toBeNull();
   });
 
   it("asks for more rows when there are more", async () => {

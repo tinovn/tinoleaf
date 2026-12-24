@@ -67,7 +67,7 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `.title(..)` | `ChildResource::plural_label()` | Card heading or tab label |
-| `.icon(..)` | `ChildResource::ICON` | Two-layer icon shown beside the heading |
+| `.icon(..)` | `ChildResource::ICON` | Two-layer icon of the block while it has no rows |
 | `.table(\|t\| ..)` | `ChildResource::table(..)` | Custom columns, filters, actions, `.reorderable(..)` / `.before_reorder(..)`, and default sort |
 | `.form(\|f\| ..)` | `None` | Modal create/edit form for `has_many` (supports `Repeater`, `visible_when`, and `disabled_when`) |
 | `.allow_on_view()` | `false` (read-only) | Keeps write buttons (`create`, `attach`, `detach`) enabled on the view page |
