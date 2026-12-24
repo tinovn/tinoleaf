@@ -169,6 +169,7 @@ func TestPanelMistakesStopTheApp(t *testing.T) {
 		"bad slug":          {panel().Resource(func() *Resource[checkProduct, checkUser] { r := products(plainTable); r.Slug = "Products"; return r }()), "slug `Products`"},
 		"same slug":         {panel().Resource(categories()).Resource(func() *Resource[checkProduct, checkUser] { r := products(plainTable); r.Slug = "categories"; return r }()), "two resources use the slug `categories`"},
 		"profile slug":      {panel().Profile(NewProfile()).Resource(func() *Resource[checkProduct, checkUser] { r := products(plainTable); r.Slug = "profile"; return r }()), "the slug `profile` is the profile page's"},
+		"empty entry text":  {panel().EmptyEntryText(" "), "EmptyEntryText must be 1 to 40 characters"},
 		"environment label": {panel().EnvironmentLabel(strings.Repeat("a", 41)), "EnvironmentLabel must be 1 to 40 characters"},
 		"short password":    {panel().Profile(NewProfile().PasswordMinLength(6)), "PasswordMinLength(6) must be 8 to 128"},
 		"issuer colon":      {panel().Profile(NewProfile().TwoFactor("Tiệm: Lá")), "TwoFactor(issuer) needs 1 to 60 characters without `:`"},

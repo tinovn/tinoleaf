@@ -23,7 +23,7 @@ const (
 )
 
 func profilePanel() *tinoleaf.Panel[User] {
-	return adminPanel().StaffArea().EnvironmentLabel("Thử nghiệm").
+	return adminPanel().StaffArea().EnvironmentLabel("Thử nghiệm").EmptyEntryText("Chưa có").
 		Profile(tinoleaf.NewProfile().TwoFactor("Tiệm bánh Lá").Sessions())
 }
 
@@ -70,7 +70,7 @@ func TestTheProfilePageSaysWhatItOffers(t *testing.T) {
 	if page.Page.Kind != tinoschema.PageKindProfile || page.Page.Title != "Hồ sơ và bảo mật" {
 		t.Errorf("page %+v", page.Page)
 	}
-	if page.Panel.Area != tinoschema.PanelAreaStaff || page.Panel.EnvironmentLabel != "Thử nghiệm" || !page.Panel.HasProfile {
+	if page.Panel.Area != tinoschema.PanelAreaStaff || page.Panel.EnvironmentLabel != "Thử nghiệm" || page.Panel.EmptyEntryText != "Chưa có" || !page.Panel.HasProfile {
 		t.Errorf("panel %+v", page.Panel)
 	}
 	want := tinoschema.ProfileCapabilities{ChangePassword: true, PasswordMinLength: 12, TwoFactor: true}

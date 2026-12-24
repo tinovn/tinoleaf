@@ -52,6 +52,7 @@ CustomPage::make("inbox", "Inbox")
 
 - **Names:** `component` is lowercase letters and digits in parts joined by `.` or `-`. Register it under the same name in `mount({ blocks })` of [a bundle you build yourself](/docs/rust/0.x/core-concepts/renderer-crate#own-bundle). A name the bundle does not know shows an "unsupported" box; the rest of the page works.
 - **Props:** the closure receives the current user on every `_schema` request and returns a JSON object. The props reach the browser, so include only what this user may see.
+- **After a change:** `useRouter().refresh()` of the renderer loads the record, lists, counts, and props of the open page again, in place (since `0.4.2`). Components stay mounted, so tabs, scrolling, and typed text are kept; forms are not loaded again. It returns a promise that resolves when the new data is there, and works on record, list, and custom pages.
 - **`.full()`:** draws the page without its header and padding, over the whole height under the top bar. The description and header actions are not drawn.
 - **Block ID:** the component name with `-` for `.`. To show one component twice, give each block an ID with `.app_block(id, component, props)`.
 - **Startup checks:** a badly written component name, two blocks with the same ID, or a missing `.can_access(..)` stops the app.

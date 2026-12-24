@@ -105,19 +105,18 @@ const CLAMP = "md:line-clamp-1 md:break-all";
 const CLAMP_IN_LINK = "md:[&_.truncate]:line-clamp-1 md:[&_.truncate]:break-all md:[&_.truncate]:whitespace-normal";
 
 /** Text that may be cut in a tight table: not codes, months, or text with a button or an icon beside it. */
-const mayGiveWay = (column: Column): column is TextColumn =>
-  column.type === "text" &&
+const mayGiveWay = (column: TextColumn): boolean =>
   !column.mono &&
   !column.month &&
   !column.copyable &&
   !column.editable &&
   (!column.link || column.link === "page");
 
-/** `cell` of a text column, at least as wide as its text up to 240 px in the first column and 112 px in others. */
+/** `cell` of a text column, at least as wide as its text up to `width`: 240 px with its tile in the first column, 112 px in others. */
 function withNaturalWidth(
   column: TextColumn,
   cell: TableColumn<Row>["cell"],
-  first: boolean,
+  width: string,
 ): TableColumn<Row>["cell"] {
   const naturalWidthCell = (row: Row) => {
     const value = cellValue(row, column.name);
@@ -125,7 +124,7 @@ function withNaturalWidth(
     const { display, truncated } = truncateGraphemes(String(value), column.limit);
     return (
       <span
-        className={cx(NATURAL_WIDTH, first ? "md:before:max-w-60" : "md:before:max-w-28")}
+        className={cx(NATURAL_WIDTH, width)}
         data-natural={display}
         title={truncated ? undefined : String(value)}
       >
@@ -169,8 +168,13 @@ export function tableColumns(
     const tableColumn = toTableColumn(column, ctx);
     if (thumbnail && column === second) tableColumn.lead = (row) => cellOf(thumbnail, row, ctx);
     const isFirst = known.length === 0;
-    if (mayGiveWay(column) || (isFirst && column.type === "text" && !column.month)) {
-      tableColumn.cell = withNaturalWidth(column, tableColumn.cell, isFirst);
+    if (column.type === "text" && (mayGiveWay(column) || (isFirst && !column.month))) {
+      tableColumn.cell = withNaturalWidth(
+        column,
+        tableColumn.cell,
+        // The tile of the first column takes 48 px of its room.
+        !isFirst ? "md:before:max-w-28" : tableColumn.lead ? "md:before:max-w-48" : "md:before:max-w-60",
+      );
     }
     if (known.length > 0) tableColumn.cell = withEmptyMark(column, tableColumn, ctx);
     known.push(tableColumn);

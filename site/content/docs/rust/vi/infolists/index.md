@@ -103,14 +103,16 @@ infolist
 
 - Hàm nhận bản ghi và người dùng hiện tại, chỉ chạy với bản ghi người này được xem. Props đi tới trình duyệt, nên chỉ đưa thứ người này được xem.
 - Tên component theo cùng luật với [trang tuỳ biến](/vi/docs/rust/0.x/panels/custom-pages#app-blocks). `.label(..)` không bắt buộc. Dùng `.name(..)` khi một component xuất hiện hai lần.
+- Component đổi bản ghi xong thì gọi [`useRouter().refresh()`](/vi/docs/rust/0.x/panels/custom-pages#app-blocks) để các mục bên cạnh hiện giá trị mới.
 - Ứng dụng dừng lúc khởi động khi tên viết sai, hai mục trùng tên, hoặc hàm nhận kiểu người dùng khác với kiểu của panel.
 
 ## Kiểm tra lúc khởi động (`Panel::check`) {#kiem-tra-khoi-dong}
 
-Khi khởi chạy panel, `Panel::check` kiểm tra tự động hai quy tắc cho infolist:
+Khi khởi chạy panel, `Panel::check` kiểm tra tự động ba quy tắc cho infolist:
 
 1. Mọi `TextEntry::relationship(..)` phải trỏ tới một model đã đăng ký `Resource` trong cùng panel (nếu thiếu sẽ dừng boot với thông báo rõ tên resource và cột).
 2. Resource có `ViewAction` trong `Table` bắt buộc khai báo ít nhất một mục trong `Resource::infolist`; ngược lại ứng dụng dừng boot kèm hướng dẫn bổ sung `fn infolist`.
+3. `Infolist::facts` có ba tới năm mục, không gồm ảnh, JSON hay component React.
 
 :::cards
 - resources/view-page | Trang xem chi tiết | Đường dẫn `{path}/{slug}/{key}`, `ViewAction`, endpoint `_infolist` và kiểm quyền `can_view`.

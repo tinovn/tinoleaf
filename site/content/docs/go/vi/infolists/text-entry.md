@@ -65,7 +65,7 @@ tinoleaf.NewTextEntry(&o.Code).Copyable()
 
 ### `Placeholder` {#placeholder}
 
-Đặt chuỗi văn bản màu mờ hiển thị khi giá trị là `null` hoặc chuỗi rỗng (mặc định hiển thị `—`).
+Đặt chuỗi văn bản màu mờ hiển thị khi giá trị là `null` hoặc chuỗi rỗng (mặc định: chữ của `.EmptyEntryText("Chưa có")` ở [panel](/vi/docs/go/0.x/panels), hoặc `—`).
 
 ```go check="NewTextEntry,Placeholder"
 tinoleaf.NewTextEntry(&c.Phone).Placeholder("Chưa cập nhật")

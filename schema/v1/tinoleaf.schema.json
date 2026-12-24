@@ -439,6 +439,12 @@
           "const": true,
           "description": "The panel is in `locale` only: no language switch, and a language stored in the browser is ignored (schema/v1 1.22); omitted when false."
         },
+        "empty_entry_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Text of entries without a value on record pages, such as \"Chưa có\"; the placeholder of an entry wins (schema/v1 1.23). Omitted: a dash."
+        },
         "context_picker": {
           "$ref": "#/$defs/ContextPickerRef"
         }

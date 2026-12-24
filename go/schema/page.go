@@ -103,6 +103,8 @@ type PanelInfo struct {
 	// SingleLocale: the panel is in Locale only, without a language switch (schema/v1 1.22). Only the Rust version
 	// sends it.
 	SingleLocale bool `json:"single_locale,omitzero"`
+	// EmptyEntryText is shown by entries without a value on record pages (schema/v1 1.23); empty draws a dash.
+	EmptyEntryText string `json:"empty_entry_text,omitempty"`
 	// ContextPicker configures the working-context picker in the top bar's left slot.
 	ContextPicker *ContextPickerRef `json:"context_picker,omitempty"`
 }

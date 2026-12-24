@@ -649,6 +649,10 @@ export interface PanelInfo {
    * The panel is in `locale` only: no language switch, and a language stored in the browser is ignored (schema/v1 1.22); omitted when false.
    */
   single_locale?: true;
+  /**
+   * Text of entries without a value on record pages, such as "Chưa có"; the placeholder of an entry wins (schema/v1 1.23). Omitted: a dash.
+   */
+  empty_entry_text?: string;
   context_picker?: ContextPickerRef;
 }
 /**

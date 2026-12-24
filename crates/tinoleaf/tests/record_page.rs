@@ -108,6 +108,7 @@ impl<const BROKEN: u8> Resource for Goods<BROKEN> {
 fn panel<const BROKEN: u8>() -> Panel<User> {
     Panel::make("admin")
         .access(common::can_use_panel)
+        .empty_entry_text("Chưa có")
         .resource::<Goods<BROKEN>>()
         .resource::<CategoryResource>()
 }
@@ -147,6 +148,7 @@ async fn the_record_carries_its_tile_second_line_and_notes(app: Application) {
 
     let page = json(&app, &admin, &format!("/admin/_schema?page=goods/{}", shown.id)).await;
     assert_schema("Page", &page);
+    assert_eq!(page["panel"]["empty_entry_text"], "Chưa có");
     let infolist = &page["infolist"];
     assert_eq!(infolist["badge"]["options"][0]["label"], "Loại A");
     assert_eq!(infolist["facts"].as_array().unwrap().len(), 3);
@@ -222,6 +224,7 @@ fn wrong_record_pages_do_not_boot() {
         (panel::<1>().check(), "3 to 5"),
         (panel::<2>().check(), "fact `name`"),
         (panel::<3>().check(), "`.allow_on_view()`"),
+        (panel::<0>().empty_entry_text(" ").check(), "empty_entry_text"),
     ] {
         let error = error.unwrap_err().to_string();
         assert!(error.contains(words), "{error}");

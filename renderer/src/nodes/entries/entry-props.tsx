@@ -1,6 +1,8 @@
 // Shared props and empty-value presentation for read-only infolist entries.
+import { useContext } from "react";
 import type { Text } from "../../i18n";
 import type { Entry, ImageEntry, InfolistRecord, Locale, PageMeta, Scalar } from "../../schema";
+import { PanelContext } from "../../shell/panel-context";
 
 export type EntryValue = Scalar | readonly string[];
 
@@ -33,6 +35,10 @@ export interface EntryProps<E extends Entry> {
 export const isEmpty = (value: Scalar | undefined): value is null | undefined | "" =>
   value === null || value === undefined || value === "";
 
+/** Text shown where there is no value: `Panel::empty_entry_text`, or a dash. */
+export const useEmptyText = (): string => useContext(PanelContext)?.empty_entry_text ?? "—";
+
 export function EmptyValue({ placeholder }: { placeholder?: string }) {
-  return <span className="font-normal text-ink-3">{placeholder ?? "—"}</span>;
+  const empty = useEmptyText();
+  return <span className="font-normal text-ink-3">{placeholder ?? empty}</span>;
 }

@@ -103,14 +103,16 @@ infolist
 
 - The closure receives the record and the current user, and runs only for a record this user may view. Its props reach the browser, so include only what this user may see.
 - The component name follows the same rules as on [custom pages](/docs/rust/0.x/panels/custom-pages#app-blocks). `.label(..)` is optional. Use `.name(..)` when one component appears twice.
+- After the component changes the record, call [`useRouter().refresh()`](/docs/rust/0.x/panels/custom-pages#app-blocks) so the entries beside it show the new values.
 - Startup fails on a badly written name, two entries of the same name, or a closure that takes another user type than the panel's.
 
 ## Startup checks (`Panel::check`) {#boot-checks}
 
-When the panel boots, `Panel::check` enforces two infolist invariants automatically:
+When the panel boots, `Panel::check` enforces three infolist invariants automatically:
 
 1. Every `TextEntry::relationship(..)` must target a model registered as a `Resource` in the same panel.
 2. Any resource whose `Table` attaches `ViewAction` must declare a non-empty `Resource::infolist`; otherwise boot fails with a clear hint to add `fn infolist`.
+3. `Infolist::facts` holds three to five entries, none of them an image, JSON, or a React component.
 
 :::cards
 - resources/view-page | View page | Route `{path}/{slug}/{key}`, `ViewAction`, `_infolist` endpoint, and `can_view` enforcement.

@@ -22,6 +22,7 @@ Mỗi lớp con của `Tinoleaf\PanelProvider` định nghĩa một khu quản t
 | `->logo('/logo.svg')` | `''` (lá Tinoleaf) | Đường dẫn ảnh logo cùng nguồn; thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập (trừ khi bật `loginScene()` hoặc `loginHero()`) |
 | `->loginScene()` | Tắt | Giữ hình lá 3D (theo `chromeColor` nếu có) cùng chữ mặc định ở khối minh hoạ trang đăng nhập kể cả khi đã đặt `logo()` |
 | `->loginHero(LoginHero::make(..))` | `null` | Thay khối minh hoạ trang đăng nhập bằng ảnh cùng nguồn kèm `label()`, `title()` và `text()` tuỳ chọn (loại trừ với `loginScene()`) |
+| `->emptyEntryText('Chưa có')` | `—` | Chữ hiện ở mục không có giá trị trên trang chi tiết, dài 1–40 ký tự (từ `0.4.2`). Chữ giữ chỗ của riêng `TextEntry` vẫn thắng. Ô trống trong bảng vẫn để trống |
 | `->compactTopbar()` | Tắt | Đưa nút đổi sáng/tối, chọn ngôn ngữ và `environmentLabel` từ thanh trên vào menu tài khoản ở mọi độ rộng |
 | `->contextPicker(ContextPicker::make(..))` | `null` | Gắn bộ chọn ngữ cảnh làm việc (`TopbarPicker`) ở bên trái thanh trên, nối với endpoint `GET`/`PUT` cùng nguồn |
 | `->brandColor('#1a40a0')` | `''` (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên sáng và tối |

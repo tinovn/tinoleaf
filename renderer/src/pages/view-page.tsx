@@ -178,10 +178,14 @@ function InfolistSectionCard({
   );
 }
 
+/** A section and its place among the declared ones: a key that stays when a section before it is hidden. */
+type ShownSection = InfolistSection & { at: number };
+
 /** With `hide_empty`, what is left of the sections once entries without a value are gone. */
-function visibleSections({ sections, hide_empty }: Infolist, data: Readonly<Record<string, EntryValue>>): InfolistSection[] {
-  if (!hide_empty) return sections;
-  const kept = sections.map((section) => ({
+function visibleSections({ sections, hide_empty }: Infolist, data: Readonly<Record<string, EntryValue>>): ShownSection[] {
+  const placed = sections.map((section, at) => ({ ...section, at }));
+  if (!hide_empty) return placed;
+  const kept = placed.map((section) => ({
     ...section,
     entries: section.entries.filter((entry) => {
       if (!isKnownEntry(entry) || entry.type === "app") return true;
@@ -189,7 +193,7 @@ function visibleSections({ sections, hide_empty }: Infolist, data: Readonly<Reco
       return Array.isArray(value) ? value.length > 0 : !isEmpty(value as Scalar | undefined);
     }),
   }));
-  return kept.filter((section) => section.entries.length > 0) as InfolistSection[];
+  return kept.filter((section) => section.entries.length > 0) as ShownSection[];
 }
 
 /** Three to five values people look for first, in a strip under the title. */
@@ -213,50 +217,48 @@ function FactStrip({ infolist, record, ctx }: { infolist: Infolist; record: Info
   );
 }
 
-/** Pure layout component rendering infolist sections and entries; reused by documentation showcases and quick-view drawer. */
+/**
+ * Pure layout component rendering infolist sections and entries; reused by documentation showcases and quick-view drawer.
+ * Both columns stay the same elements when `hide_empty` takes a section away: an `app` entry keeps its state.
+ */
 export function InfolistView({ infolist, data, ctx, mainEnd, sideEnd, compact = false }: InfolistViewProps) {
   const sections = visibleSections(infolist, data);
   const main = sections.filter((s) => !s.aside);
   const side = sections.filter((s) => s.aside);
-  const hasSplit = !compact && (main.length > 0 || Boolean(mainEnd)) && (side.length > 0 || Boolean(sideEnd));
-  const flat = hasSplit ? [] : compact ? [...main, ...side] : main.length > 0 ? main : side;
+  const cards = (shown: ShownSection[]) =>
+    shown.map((section) => (
+      <InfolistSectionCard
+        key={section.at}
+        section={section}
+        infolist={infolist}
+        data={data}
+        ctx={ctx}
+        compact={compact}
+      />
+    ));
 
-  if (hasSplit) {
-    return (
-      <div className="grid grid-cols-(--cols-split) items-start gap-4">
-        <div className="min-w-0 space-y-4">
-          {main.map((section, i) => (
-            <InfolistSectionCard key={i} section={section} infolist={infolist} data={data} ctx={ctx} />
-          ))}
+  const oneColumn = infolist.sections.every((s) => Boolean(s.aside) === Boolean(infolist.sections[0]?.aside));
+  const cols = infolist.columns === 2 || infolist.columns === 3 ? infolist.columns : undefined;
+  if (!compact && !mainEnd && !sideEnd && oneColumn && infolist.sections.length > 1 && cols) {
+    return <PageGrid cols={cols}>{cards(sections)}</PageGrid>;
+  }
+
+  const hasMain = main.length > 0 || Boolean(mainEnd);
+  const hasSide = side.length > 0 || Boolean(sideEnd);
+  return (
+    <div className={!compact && hasMain && hasSide ? "grid grid-cols-(--cols-split) items-start gap-4" : "space-y-4"}>
+      {hasMain && (
+        <div key="main" className="min-w-0 space-y-4">
+          {cards(main)}
           {mainEnd}
         </div>
-        <div className="min-w-0 space-y-4">
-          {side.map((section, i) => (
-            <InfolistSectionCard key={i} section={section} infolist={infolist} data={data} ctx={ctx} />
-          ))}
+      )}
+      {hasSide && (
+        <div key="side" className="min-w-0 space-y-4">
+          {cards(side)}
           {sideEnd}
         </div>
-      </div>
-    );
-  }
-
-  if (!compact && !mainEnd && !sideEnd && flat.length > 1 && (infolist.columns === 2 || infolist.columns === 3)) {
-    return (
-      <PageGrid cols={infolist.columns === 3 ? 3 : 2}>
-        {flat.map((section, i) => (
-          <InfolistSectionCard key={i} section={section} infolist={infolist} data={data} ctx={ctx} />
-        ))}
-      </PageGrid>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {flat.map((section, i) => (
-        <InfolistSectionCard key={i} section={section} infolist={infolist} data={data} ctx={ctx} compact={compact} />
-      ))}
-      {mainEnd}
-      {sideEnd}
+      )}
     </div>
   );
 }

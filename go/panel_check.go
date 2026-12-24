@@ -133,6 +133,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 	if p.environmentLabel != "" && (strings.TrimSpace(p.environmentLabel) == "" || utf8.RuneCountInString(p.environmentLabel) > 40) {
 		return fail("EnvironmentLabel must be 1 to 40 characters.")
 	}
+	if p.emptyEntryText != "" && (strings.TrimSpace(p.emptyEntryText) == "" || utf8.RuneCountInString(p.emptyEntryText) > 40) {
+		return fail("EmptyEntryText must be 1 to 40 characters.")
+	}
 	if p.contextPickerSet {
 		if p.contextPicker == nil {
 			return fail("ContextPicker(..) requires non-nil NewContextPicker(label, endpoint).")

@@ -209,6 +209,9 @@ pub struct PanelInfo {
     /// The panel is in `locale` only, without a language switch (`schema/v1` 1.22); omitted when false.
     #[serde(default, skip_serializing_if = "is_false")]
     pub single_locale: bool,
+    /// Text of entries without a value on record pages (`schema/v1` 1.23); `None` draws a dash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_entry_text: Option<String>,
     /// Working-context picker shown in the top bar's left slot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_picker: Option<ContextPickerRef>,

@@ -65,7 +65,7 @@ TextEntry::make('code')->copyable();
 
 ### `placeholder` {#placeholder}
 
-Đặt chuỗi văn bản màu mờ hiển thị khi giá trị là `null` hoặc chuỗi rỗng (mặc định hiển thị `—`).
+Đặt chuỗi văn bản màu mờ hiển thị khi giá trị là `null` hoặc chuỗi rỗng (mặc định: chữ của `->emptyEntryText('Chưa có')` ở [panel](/vi/docs/php/0.x/panels), hoặc `—`).
 
 ```php check="TextEntry,placeholder"
 TextEntry::make('phone')->placeholder('Chưa cập nhật');

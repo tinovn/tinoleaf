@@ -642,6 +642,7 @@ mod tests {
                 compact_topbar: false,
                 hide_staff_badge: false,
                 single_locale: false,
+                empty_entry_text: None,
                 context_picker: None,
             },
             vec![NavGroup {

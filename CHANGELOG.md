@@ -18,11 +18,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The header of a record page** (Rust): `Infolist::tile(..)`, `.badge(BadgeEntry)`, and `.subtitle(..)` put an icon tile, the status, and a second line around the name. `.facts([..])` shows three to five values in a strip under it, each with an optional colored note.
 - **`Infolist::hide_empty()`** (Rust): entries without a value are left out, and cards with nothing left.
 - **Relations among the cards of a record** (Rust): `.compact()` and `.compact_aside()` draw a short list with its count, in the main or the side column of the view page. `Infolist::relation_tabs()` turns the other relations into tabs of the page, after an "Overview" tab.
+- **`Panel::empty_entry_text(..)`** (Rust, Go `EmptyEntryText`, PHP `emptyEntryText`): the text of entries without a value on record pages, for the whole panel. `TextEntry::placeholder` still wins; the default stays a dash.
+- **`useRouter().refresh()`** for React components of the application: the record, lists, counts, and props of the open page are loaded again in place. Nothing is taken down, so tabs, scrolling, and typed text are kept.
 - **`RelationManager::siblings(name, parent_column, child_column)`** (Rust): a view-only list of the records that share a value with the open one, such as the other orders of its customer.
 - **Go and PHP:** types for the other new `schema/v1` `1.23` fields. `docs/parity.md` lists what has no builder there yet.
 
+### Upgrading an application with its own React components
+
+The panel's own pages need nothing. In components that use `PageTabs` of `@tinoleaf/renderer/tino-ui`:
+
+- **Give `surface="panel"`** to every row of tabs that stands on a white background: inside a card, a drawer, a dialog, or the head of a chat. Without it the row draws a white bar of its own inside the white one.
+- **Remove classes that reshape the old tabs**, such as `[&_[role=tab]]:h-…`, `[&_[role=tab]:first-child]:pl-0!`, `[&_[role=tablist]]:-ml-3`, and `[&_[role=tablist]]:border-b-0`. `className="mb-0"` now works without `!`.
+- **Give every tab of a row an `icon`, or none.** Icons are hidden below 640 px.
+- **Tests and screenshots** that name the old classes (`h-11`, `rounded-t-lg`, `bg-brand-fill`) or show tabs change. Props, ARIA roles, and keys do not.
+- **After a component changes the data of its page**, call `useRouter().refresh()` instead of reloading the page.
+
 ### Changed
 
+- **Page tabs have a new look** (tino-ui `2.24.0`): a white bar with rounded corners around the tabs, and a pale pill that slides to the open one, instead of an underline across the page. Tabs of a group of pages show the icons of their pages.
 - **Tables in a group of page tabs have no second title.** The number of records stands beside the open tab, and the page's buttons join the row of the search box. The heading stays for screen readers. A tab with nothing to count shows no pill.
 - **On phones the table toolbar is one row:** search, then round buttons for filters (date ranges included), table settings, and a "More" menu with the secondary buttons. An empty cell of a row card drops its label, and record pages show one way back instead of the breadcrumb.
 - **One toolbar row inside a group of page tabs:** the search box, the table's own tabs as pills with their counts, one "Filters" button holding every filter, date ranges too, and round buttons for the rest. Active filters stay below as removable chips. A table on its own page keeps its underlined tabs.

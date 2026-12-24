@@ -52,6 +52,7 @@ CustomPage::make("inbox", "Hộp thư")
 
 - **Tên:** `component` gồm chữ thường và số, chia phần bằng `.` hoặc `-`. Đăng ký đúng tên đó trong `mount({ blocks })` của [gói giao diện do bạn tự dựng](/vi/docs/rust/0.x/core-concepts/renderer-crate#goi-giao-dien-rieng). Tên mà gói không biết thì hiện ô "chưa hỗ trợ", phần còn lại của trang vẫn chạy.
 - **Props:** hàm nhận người dùng hiện tại ở mỗi lần gọi `_schema` và trả về một object JSON. Props đi tới trình duyệt, nên chỉ đưa thứ người này được xem.
+- **Sau khi đổi dữ liệu:** `useRouter().refresh()` của renderer nạp lại bản ghi, danh sách, số đếm và props của trang đang mở, ngay tại chỗ (từ `0.4.2`). Component không bị dựng lại nên thẻ đang chọn, chỗ cuộn và chữ đang gõ còn nguyên; biểu mẫu không bị nạp lại. Hàm trả promise, xong khi dữ liệu mới đã có, và dùng được ở trang chi tiết, trang danh sách và trang tuỳ biến.
 - **`.full()`:** vẽ trang không có tiêu đề và lề, chiếm hết chiều cao dưới thanh trên. Mô tả và nút đầu trang không được vẽ.
 - **ID của khối:** là tên component, thay `.` bằng `-`. Muốn hiện một component hai lần thì đặt ID riêng cho từng khối bằng `.app_block(id, component, props)`.
 - **Kiểm lúc khởi động:** tên component viết sai, hai khối trùng ID hoặc thiếu `.can_access(..)` làm ứng dụng dừng.

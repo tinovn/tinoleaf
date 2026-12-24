@@ -65,6 +65,7 @@ type Panel[U auth.Authenticatable] struct {
 
 	area             schema.PanelArea
 	environmentLabel string
+	emptyEntryText   string
 	compactTopbar    bool
 	contextPicker    *ContextPicker
 	contextPickerSet bool
@@ -239,6 +240,10 @@ func (p *Panel[U]) StaffArea() *Panel[U] { p.area = schema.PanelAreaStaff; retur
 // EnvironmentLabel puts a chip on the top bar naming the environment, such as "Sản xuất" or "Thử nghiệm",
 // 1 to 40 characters.
 func (p *Panel[U]) EnvironmentLabel(label string) *Panel[U] { p.environmentLabel = label; return p }
+
+// EmptyEntryText is what entries without a value show on record pages, 1 to 40 characters, such as "Chưa có";
+// TextEntry.Placeholder wins for its entry. Default: a dash.
+func (p *Panel[U]) EmptyEntryText(text string) *Panel[U] { p.emptyEntryText = text; return p }
 
 // CompactTopbar moves the language switch, theme toggle, and EnvironmentLabel into the account menu at all widths.
 func (p *Panel[U]) CompactTopbar() *Panel[U] { p.compactTopbar = true; return p }

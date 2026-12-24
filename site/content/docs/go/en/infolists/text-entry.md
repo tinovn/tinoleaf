@@ -65,7 +65,7 @@ tinoleaf.NewTextEntry(&o.Code).Copyable()
 
 ### `Placeholder` {#placeholder}
 
-Set muted fallback text when the value is `null` or an empty string (defaults to `—`).
+Set muted fallback text when the value is `null` or an empty string (default: the text of `.EmptyEntryText("Not set")` on the [panel](/docs/go/0.x/panels), or `—`).
 
 ```go check="NewTextEntry,Placeholder"
 tinoleaf.NewTextEntry(&c.Phone).Placeholder("Not provided")

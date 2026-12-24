@@ -35,6 +35,7 @@ import { NoAccessPage } from "./no-access-page";
 import { NotificationBell } from "./notification-bell";
 import { isFullPage } from "./page-layout";
 import { PanelContext } from "./panel-context";
+import { isPageData, setPageRefresher } from "./refresh-page";
 import { PanelSwitcher } from "./panel-switcher";
 import { setNavigationRefresher, withNavigationOf } from "./refresh-navigation";
 import { useGlobalSearch, type HostSearch } from "./use-global-search";
@@ -192,6 +193,11 @@ export function PanelShell({
       }
     });
   }, [api, needsHome, pageId, queryClient]);
+
+  useEffect(
+    () => setPageRefresher(() => queryClient.invalidateQueries({ predicate: ({ queryKey }) => isPageData(queryKey) })),
+    [queryClient],
+  );
 
   // Browser tab: "Page · Panel", and the panel alone while no page is known or after signing out. The next page's name
   // comes with its schema, so the old one stays while it loads.

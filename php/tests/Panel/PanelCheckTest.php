@@ -198,6 +198,10 @@ final class PanelCheckTest extends TestCase
                 self::basePanel()->environmentLabel('   '),
                 'EnvironmentLabel must be 1 to 40 characters',
             ],
+            'empty entry text blank' => [
+                self::basePanel()->emptyEntryText(' '),
+                'EmptyEntryText must be 1 to 40 characters',
+            ],
             'empty global search placeholder' => [
                 self::basePanel()->globalSearchPlaceholder('   '),
                 'GlobalSearchPlaceholder cannot be empty',

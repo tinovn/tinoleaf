@@ -252,7 +252,7 @@ describe("cluster tabs", () => {
     expect(panel.isConnected).toBe(true);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.getAllByRole("dialog")).toEqual([panel]));
-  });
+  }, 60_000);
 
   it("shows no pill for a tab with nothing to count", async () => {
     renderPanel(

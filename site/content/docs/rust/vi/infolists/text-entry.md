@@ -65,7 +65,7 @@ TextEntry::make(Order::code).copyable()
 
 ### `placeholder` {#placeholder}
 
-Đặt chuỗi văn bản màu mờ hiển thị khi giá trị là `null` hoặc chuỗi rỗng (mặc định hiển thị `—`).
+Đặt chuỗi văn bản màu mờ hiển thị khi giá trị là `null` hoặc chuỗi rỗng (mặc định: chữ của `.empty_entry_text("Chưa có")` ở [panel](/vi/docs/rust/0.x/panels), hoặc `—`).
 
 ```rust check="TextEntry,make,placeholder"
 TextEntry::make(Customer::phone).placeholder("Chưa cập nhật")

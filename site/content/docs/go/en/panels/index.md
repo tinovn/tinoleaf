@@ -21,6 +21,7 @@ A `*tinoleaf.Panel[U]` defines one complete admin area mounted at a URL prefix (
 | `.Logo("/logo.svg")` | `""` (Tinoleaf leaf) | Custom same-origin logo image URL; replaces the Tinoleaf leaf in the sidebar, sign-in header, and sign-in hero illustration (unless `.LoginScene()` or `.LoginHero(..)` is enabled) |
 | `.LoginScene()` | Off | Keeps the 3D leaf scene (following `ChromeColor` when set) and default hero copy on the sign-in page even when `.Logo(..)` is set; the header logo stays unchanged |
 | `.LoginHero(NewLoginHero(..))` | `nil` | Replaces the 3D leaf scene and hero logo on the sign-in page with a same-origin image and optional label, title, and description (mutually exclusive with `.LoginScene()`) |
+| `.EmptyEntryText("Not set")` | `—` | Text of entries without a value on record pages, 1–40 characters (since `0.4.2`). The placeholder of a `TextEntry` wins for its entry. Table cells stay empty |
 | `.CompactTopbar()` | Off | Compact top bar mode: moves the light/dark toggle, language switch, and `EnvironmentLabel` (when set) from the top bar into the account menu at all widths |
 | `.ContextPicker(NewContextPicker(..))` | `nil` | Mounts a working-context picker (`TopbarPicker`) on the left of the top bar backed by a same-origin `GET`/`PUT` endpoint owned by the application |
 | `.BrandColor("#1a40a0")` | `""` (Tino green) | Brand colour as `#rrggbb` for primary actions, active navigation item, and brand text, automatically adjusted for WCAG AA contrast in light and dark themes |

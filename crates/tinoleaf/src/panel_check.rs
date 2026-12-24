@@ -164,6 +164,11 @@ impl<U: Send + Sync + 'static> Panel<U> {
         {
             return fail("environment_label must be 1 to 40 characters.".into());
         }
+        if let Some(text) = &self.empty_entry_text
+            && (text.trim().is_empty() || text.chars().count() > 40)
+        {
+            return fail("empty_entry_text must be 1 to 40 characters.".into());
+        }
         if let Some(picker) = &self.context_picker {
             if picker.label.trim().is_empty() || picker.label.chars().count() > 40 {
                 return fail("context_picker label must be 1 to 40 characters.".into());

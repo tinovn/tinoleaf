@@ -19,6 +19,7 @@ Chỉ thêm, tương thích ngược 100% với `1.0` → `1.22`:
 - **Dải dữ kiện (`Infolist.facts`, `InfolistRecord._notes`):** 3 tới 5 mục, mọi loại trừ `image`, `json`, `app`; giá trị ở `data` như các mục khác, chữ phụ có màu ở `_notes`.
 - **Ẩn mục trống (`Infolist.hide_empty`):** renderer bỏ mục không có giá trị và khối không còn mục nào. Máy chủ vẫn gửi đủ `data`.
 - **Bảng con ở trang chi tiết (`RelationManager.compact`, `RelationCompact`, `Infolist.relation_tabs`):** `compact` là `"main"` hoặc `"aside"`, vẽ danh sách gọn chỉ xem; `relation_tabs` biến các bảng con còn lại thành thẻ khi có từ hai bảng. Renderer cũ vẽ bảng như trước.
+- **Chữ thay ô trống (`PanelInfo.empty_entry_text`):** 1 tới 40 ký tự, hiện ở mục không có giá trị của trang chi tiết; `placeholder` của từng mục vẫn thắng. Vắng thì vẽ dấu gạch như cũ. Có hàm khai báo ở cả ba bản.
 - **Bản ghi cùng nhóm** không thêm trường: là một `RelationManager` `has_many` với `can` toàn `false`, không có `form` và action sửa, xoá.
 - Các phần khai báo khác hiện chỉ có ở bản Rust; Go và PHP có kiểu (xem `docs/parity.md`).
 - **Fixture:** thêm `page.row-extras.json`, `rows.row-extras.json`, `page.record-view.json` và `infolist-record.record-view.json`.

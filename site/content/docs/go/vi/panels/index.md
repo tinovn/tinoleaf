@@ -21,6 +21,7 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 | `.Logo("/logo.svg")` | `""` (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập (trừ khi bật `.LoginScene()` hoặc `.LoginHero(..)`) |
 | `.LoginScene()` | Tắt | Giữ hình lá 3D (theo `ChromeColor` nếu có) cùng chữ mặc định ở khối minh hoạ trang đăng nhập kể cả khi đã đặt `.Logo(..)`; logo vẫn hiện ở đầu trang |
 | `.LoginHero(NewLoginHero(..))` | `nil` | Thay hình lá 3D và logo ở khối minh hoạ trang đăng nhập bằng ảnh cùng nguồn kèm nhãn, tiêu đề và mô tả tuỳ chọn (loại trừ với `.LoginScene()`) |
+| `.EmptyEntryText("Chưa có")` | `—` | Chữ hiện ở mục không có giá trị trên trang chi tiết, dài 1–40 ký tự (từ `0.4.2`). Chữ giữ chỗ của riêng `TextEntry` vẫn thắng. Ô trống trong bảng vẫn để trống |
 | `.CompactTopbar()` | Tắt | Chế độ thanh trên gọn: đưa nút đổi sáng/tối, chọn ngôn ngữ và `EnvironmentLabel` (nếu có) từ thanh trên vào menu tài khoản ở mọi độ rộng |
 | `.ContextPicker(NewContextPicker(..))` | `nil` | Gắn bộ chọn ngữ cảnh làm việc (`TopbarPicker`) ở bên trái thanh trên, nối với điểm cuối `GET`/`PUT` cùng nguồn của ứng dụng |
 | `.BrandColor("#1a40a0")` | `""` (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên nền sáng và tối |

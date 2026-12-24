@@ -65,7 +65,7 @@ TextEntry::make(Order::code).copyable()
 
 ### `placeholder` {#placeholder}
 
-Set muted fallback text when the value is `null` or an empty string (defaults to `—`).
+Set muted fallback text when the value is `null` or an empty string (default: the text of `.empty_entry_text("Not set")` on the [panel](/docs/rust/0.x/panels), or `—`).
 
 ```rust check="TextEntry,make,placeholder"
 TextEntry::make(Customer::phone).placeholder("Not provided")

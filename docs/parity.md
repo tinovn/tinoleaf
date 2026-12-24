@@ -15,4 +15,4 @@ Ba bản dùng chung hợp đồng JSON và renderer. Go và PHP có đủ kiể
 | Danh sách gọn, thẻ của trang chi tiết | `.compact()`, `.compact_aside()`, `Infolist::relation_tabs()` | 1.23 |
 | Bản ghi cùng nhóm | `RelationManager::siblings(..)` | 1.23 |
 
-Có ở cả ba bản từ 1.23: liên kết ra ngoài (`.external_url()`), và ô trống đứng cuối khi xếp giảm dần.
+Có ở cả ba bản từ 1.23: liên kết ra ngoài (`.external_url()`), chữ thay ô trống của panel (`empty_entry_text`), và ô trống đứng cuối khi xếp giảm dần.

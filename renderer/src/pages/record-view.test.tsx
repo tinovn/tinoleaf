@@ -86,6 +86,19 @@ describe("record page", () => {
     expect(await within(await card(/^Phiếu thu/)).findByText("Chưa có phiếu thu")).toBeTruthy();
   });
 
+  it("shows the panel's own text where there is no value, unless the entry has one", async () => {
+    open((page) => {
+      page.panel.empty_entry_text = "Chưa có";
+      delete page.infolist!.hide_empty;
+      const note = page.infolist!.sections.flatMap((section) => section.entries).find((entry) => entry.name === "note")!;
+      Object.assign(note, { placeholder: "Không dặn gì" });
+    });
+    await card(/^Giao hàng/);
+    expect(screen.getByText("Không dặn gì")).toBeTruthy();
+    expect(screen.getAllByText("Chưa có").length).toBeGreaterThan(0);
+    expect(screen.queryByText("—")).toBeNull();
+  });
+
   it("lists a compact relation with its count, and opens a record the user may see", async () => {
     const user = userEvent.setup();
     const { router } = open();
