@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.4.1 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf go/v0.2.0 đến go/v0.4.2 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.4.1` (đồng bộ với Rust `v0.4.1` và PHP `v0.4.1`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.4.2` (đồng bộ với Rust `v0.4.2` và PHP `v0.4.2`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở go/v0.4.2 {#da-phat-hanh-0-4-2}
+
+- **Bảng và trang bản ghi:** `TextColumn.Lines(..)` cho cột cần đọc xuống 2 đến 4 dòng, `TextColumn.ExternalURL()` mở liên kết sang trang khác, và `Panel.EmptyEntryText(..)` đặt chữ cho mục trống. Ô trống xếp cuối trên mọi cơ sở dữ liệu, và bản ghi trong thùng rác không sửa được nữa. Schema `v1.23`; các phần còn lại của `0.4.2` ở bản Rust. (`CHANGELOG.md`)
 
 ## Đã phát hành ở go/v0.4.1 {#da-phat-hanh-0-4-1}
 

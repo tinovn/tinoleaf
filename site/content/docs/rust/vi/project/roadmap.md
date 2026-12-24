@@ -1,11 +1,17 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.4.1 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.4.2 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.4.1` (`v0.4.1` và `go/v0.4.1`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.4.2` (`v0.4.2` và `go/v0.4.2`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.4.2 {#da-phat-hanh-0-4-2}
+
+- **Trang bản ghi:** `Infolist::tile(..)`, `.badge(..)`, `.subtitle(..)` và `.facts([..])` đưa icon, trạng thái và các giá trị chính lên đầu trang; `Infolist::relation_tabs()` đổi quan hệ thành thẻ, và `RelationManager::app(..)` thêm component React của riêng bạn; `InfolistSection::related(..)` hiện một bản ghi khác. (`CHANGELOG.md`)
+- **Bảng:** `.note(..)` cho mọi cột, `TextColumn::description_related(..)`, `.tile(..)`, `.month()`, `.lines(n)` và `.external_url()`; `FilterField::contains_using(..)` trả lời bộ lọc nâng cao bằng điều kiện của riêng bạn. Ô trống xếp cuối trên mọi cơ sở dữ liệu. (`CHANGELOG.md`)
+- **Component React của ứng dụng:** `TabRowActions` đặt nút vào cuối hàng thẻ trang, và `useRouter().refresh()` tải lại dữ liệu của trang ngay tại chỗ. Schema `v1.23`. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.4.1 {#da-phat-hanh-0-4-1}
 

@@ -1,11 +1,17 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf 0.2.0 to 0.4.1 milestones and planned capabilities after 0.4.1, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf 0.2.0 to 0.4.2 milestones and planned capabilities after 0.4.2, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.4.1` (`v0.4.1` and `go/v0.4.1`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.4.2` (`v0.4.2` and `go/v0.4.2`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.4.2 {#shipped-in-0-4-2}
+
+- **Record pages:** `Infolist::tile(..)`, `.badge(..)`, `.subtitle(..)`, and `.facts([..])` put an icon, the status, and key values in the header; `Infolist::relation_tabs()` turns relations into tabs, and `RelationManager::app(..)` adds a React component of your own; `InfolistSection::related(..)` shows another record. (`CHANGELOG.md`)
+- **Tables:** `.note(..)` on every column, `TextColumn::description_related(..)`, `.tile(..)`, `.month()`, `.lines(n)`, and `.external_url()`; `FilterField::contains_using(..)` answers an advanced filter with your own condition. Empty cells sort last on every database. (`CHANGELOG.md`)
+- **React components of the app:** `TabRowActions` puts buttons at the end of the row of page tabs, and `useRouter().refresh()` loads the data of the page again in place. Schema `v1.23`. (`CHANGELOG.md`)
 
 ## Shipped in 0.4.1 {#shipped-in-0-4-1}
 

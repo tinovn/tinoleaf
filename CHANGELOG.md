@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-24
+
+Record pages with a header, key facts, and tabs, calmer tables on every screen, and more room for React components of the application (`schema/v1` `1.23`, additive).
+
 ### Added
 
 - **`.note(|record, today| ..)` on every column** (Rust): a short text under the cell, with an optional color, such as "3 days left". `today` is the date in the panel's time zone. CSV exports leave it out.
@@ -81,6 +85,27 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 - **Renderer:** an empty cell that can be edited in the table is blank like the others, without a dash. On phones it keeps a pencil.
 - **Renderer:** in Vietnamese the table settings are spelled "Tùy chỉnh bảng".
 - **Renderer:** in Vietnamese, the count under the page title uses the name of one record ("3 ảnh"), as the table footer does.
+
+## [go/v0.4.2] - 2026-12-24
+
+The Laravel Go version (`schema/v1` `1.23`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `TextColumn.Lines(n)`, `.ExternalURL()` and `.ExternalURLWithHTTP()` on text columns and entries, and `Panel.EmptyEntryText(..)`, as in `0.4.2`.
+- Types for the other new schema fields. The builders for them exist only in the Rust version (`docs/parity.md`).
+
+### Security
+
+- A record in the trash can no longer be edited, as in `0.4.2`.
+
+### Changed
+
+- The renderer of `0.4.2`, one spelling of Vietnamese in messages, and faster sorting by a related column.
+
+### Fixed
+
+- Empty cells come last when a column is sorted from largest to smallest, on PostgreSQL too.
 
 ## [0.4.1] - 2026-12-24
 

@@ -1,11 +1,15 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf go/v0.2.0 to go/v0.4.1 milestones and planned capabilities after go/v0.4.1, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf go/v0.2.0 to go/v0.4.2 milestones and planned capabilities after go/v0.4.2, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.4.1` (synchronized with Rust `v0.4.1` and PHP `v0.4.1`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.4.2` (synchronized with Rust `v0.4.2` and PHP `v0.4.2`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.4.2 {#shipped-in-0-4-2}
+
+- **Tables and record pages:** `TextColumn.Lines(..)` wraps a column that must be read up to 2 to 4 lines, `TextColumn.ExternalURL()` links to other sites, and `Panel.EmptyEntryText(..)` sets the text of empty entries. Empty cells sort last on every database, and a record in the trash can no longer be edited. Schema `v1.23`; the other additions of `0.4.2` are in the Rust version. (`CHANGELOG.md`)
 
 ## Shipped in go/v0.4.1 {#shipped-in-0-4-1}
 

@@ -1,11 +1,15 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.4.1 (schema 1.22) và các hạng mục kế hoạch cho các bản tiếp theo.
+description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.4.2 (schema 1.23) và các hạng mục kế hoạch cho các bản tiếp theo.
 order: 132
 ---
 
-Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.4.1` (`v0.4.1`, `schema/v1` `1.22`, đồng bộ cùng Rust `v0.4.1` và Go `go/v0.4.1`) và kế hoạch cho giai đoạn tiếp theo.
+Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.4.2` (`v0.4.2`, `schema/v1` `1.23`, đồng bộ cùng Rust `v0.4.2` và Go `go/v0.4.2`) và kế hoạch cho giai đoạn tiếp theo.
+
+## Đã phát hành ở 0.4.2 {#da-phat-hanh-0-4-2}
+
+- **Bảng và trang bản ghi:** `TextColumn::lines(..)` cho cột cần đọc xuống 2 đến 4 dòng, `TextColumn::externalUrl()` mở liên kết sang trang khác, và `Panel::emptyEntryText(..)` đặt chữ cho mục trống. Ô trống xếp cuối trên mọi cơ sở dữ liệu, và bản ghi trong thùng rác không sửa được nữa. Schema `v1.23`; các phần còn lại của `0.4.2` ở bản Rust. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.4.1 {#da-phat-hanh-0-4-1}
 

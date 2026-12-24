@@ -21,7 +21,7 @@ pub trait Renderer: 'static {
 ```
 
 - `ID` names the renderer (`"react"` in `tinoleaf_react::React`).
-- `SCHEMA_VERSION` records which JSON schema major version the bundle was compiled for (`1` in `0.4.1`, covering additive schema `v1.0`–`v1.22`).
+- `SCHEMA_VERSION` records which JSON schema major version the bundle was compiled for (`1` in `0.4.2`, covering additive schema `v1.0`–`v1.23`).
 - `assets()` returns a `laravel::embed::Embedded` archive containing `tinoleaf.js`, `tinoleaf.css`, self-hosted `.woff2` fonts, and `BUILD.txt`.
 
 ## Compile-time schema version guard {#compile-time-guard}
@@ -54,7 +54,7 @@ Install the renderer from the same tag as the crates. With pnpm, one folder of a
   "type": "module",
   "scripts": { "build": "vite build" },
   "dependencies": {
-    "@tinoleaf/renderer": "github:tinovn/tinoleaf#v0.4.1&path:/renderer",
+    "@tinoleaf/renderer": "github:tinovn/tinoleaf#v0.4.2&path:/renderer",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
