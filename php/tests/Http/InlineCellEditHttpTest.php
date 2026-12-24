@@ -451,6 +451,13 @@ final class InlineCellEditHttpTest extends TestCase
             'value' => 120000,
         ])->assertNotFound();
 
+        // 403 for the whole form too: restore the record first.
+        $trashedName = CellItem::withTrashed()->findOrFail($trashedId)->name;
+        $this->actingAs($admin)->patchJson("/admin/_records/cell-items/{$trashedId}", [
+            'name' => 'Sửa trong thùng rác',
+        ])->assertForbidden();
+        $this->assertSame($trashedName, CellItem::withTrashed()->findOrFail($trashedId)->name);
+
         // 5. 403 BEFORE 400 and 422 when `canUpdate` is false!
         $this->actingAs($viewer)->patchJson("/admin/_records/cell-items/{$activeId}/_cell", [
             'column' => 'price',

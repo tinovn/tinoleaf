@@ -60,13 +60,15 @@ describe("TrashedBanner on view and edit pages", () => {
           : undefined,
       (req) =>
         req.method === "GET" && req.url.pathname === "/admin/_infolist/orders/1"
-          ? json({ ...baseRecord, can: { update: false, delete: false, trashed: true } })
+          ? json({ ...baseRecord, can: { update: true, delete: false, trashed: true } })
           : undefined,
     ];
 
     renderPanel("/admin/orders/1", routes);
     expect(await screen.findByText("Bản ghi này đang nằm trong thùng rác.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Khôi phục" })).toBeNull();
+    // Saving would be refused: the record is restored first.
+    expect(screen.queryByRole("link", { name: "Sửa" })).toBeNull();
   });
 
   it("shows banner with Restore button on FormPage edit screen when trashed", async () => {

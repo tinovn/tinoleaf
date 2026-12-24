@@ -37,6 +37,7 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 ### Security
 
 - **Strangers can no longer lock someone out of their own browser** (Rust). The limits by account (5 wrong passwords from one address in 15 minutes, 50 from anywhere in an hour, 5 codes in 5 minutes) also stopped the owner when a colleague behind the same address, or someone who only knew the email, used them up. A finished sign-in now sends an encrypted cookie, `tinoleaf_{panel}_known`, that lasts 180 days and holds the last five accounts. A browser with it has its own 10 wrong passwords in 15 minutes, and as many codes, for those accounts. The limit by address still applies, and other browsers are counted as before. The cookie signs no one in. Go and PHP are unchanged.
+- **A record in the trash can no longer be edited** (Rust, Go, PHP). On a resource with soft deletes and without the conflict check, `PATCH` of the record, or of a child among its parent's relations, still saved it; the answer is now `403`, as with the conflict check. Editing one cell and custom actions already skipped the trash. The view page hides "Edit" until the record is restored.
 
 ### Changed
 

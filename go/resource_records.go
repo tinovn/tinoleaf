@@ -288,7 +288,7 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 	if err != nil {
 		return web.Fail(err)
 	}
-	if ok, err := allowed(r, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil {
+	if ok, err := allowed(r, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil || c.trashed(record) {
 		return web.Fail(forbiddenOr(err))
 	}
 	var fields []compiledField

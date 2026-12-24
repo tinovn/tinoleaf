@@ -736,7 +736,7 @@ pub(crate) async fn update<R: Resource>(
     }
 
     let model = find::<R>(&user, raw).await?;
-    if !R::can_update(&user, &model) {
+    if !R::can_update(&user, &model) || trash::is_trashed::<R>(&model) {
         return Err(forbidden());
     }
     let fields = R::form(Form::new()).into_spec().fields;

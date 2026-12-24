@@ -193,7 +193,7 @@ pub(crate) async fn has_many<R: Resource>(
                 return Ok(RelationReply::Saved(Saved { key }));
             }
             let child = child_of::<R>(R::query(&user).filter(of_parent), child_key).await?;
-            if !R::can_update(&user, &child) {
+            if !R::can_update(&user, &child) || trash::is_trashed::<R>(&child) {
                 return Err(forbidden());
             }
             let (held, _) = fields_and_key(&child, <R::Model as Model>::META.key.name())?;

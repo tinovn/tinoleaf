@@ -348,7 +348,10 @@ func inheritedRelationCategoryResource(items *tinoleaf.Resource[CellItem, User])
 		},
 		Relations: []tinoleaf.RelationOf[Category, User]{
 			// Inherits CellItemResource.Table without custom .Table(..) -> editable metadata must be stripped.
-			tinoleaf.NewHasMany[Category, CellItem, User]("items", items, func(i *CellItem) any { return &i.CategoryID }),
+			tinoleaf.NewHasMany[Category, CellItem, User]("items", items, func(i *CellItem) any { return &i.CategoryID }).
+				Form(func(i *CellItem) *tinoleaf.Form {
+					return tinoleaf.NewForm().Field(tinoleaf.NewTextInput(&i.Name).Label("Tên món").Required())
+				}),
 		},
 		Query:      func(context.Context, *User) *model.Builder[Category] { return model.Query[Category]() },
 		CanViewAny: canUseCellPanel,
@@ -746,6 +749,22 @@ func TestCellPatchEnforcesSecurityOrderCSRFAndValidation(t *testing.T) {
 	c.ActingAs(admin).
 		PatchJSON(cellURL(trashedItem.ID), map[string]any{"column": "price", "value": 150_000}).
 		AssertNotFound()
+
+	// 403 for the whole form too, on its own and among the children of a parent: restore the record first.
+	trashedKey := strconv.FormatInt(trashedItem.ID, 10)
+	for _, url := range []string{
+		"/admin/_records/cell-items/" + trashedKey,
+		"/admin/_relations/cell-categories/" + strconv.FormatInt(cat.ID, 10) + "/items/_records/" + trashedKey,
+	} {
+		c.ActingAs(admin).PatchJSON(url, map[string]any{
+			"category_id": cat.ID, "name": "Sửa trong thùng rác", "branch": "hn", "price": 1,
+			"stock": 1, "status": "new", "on_sale": false,
+		}).AssertForbidden()
+	}
+	kept, err := model.Query[CellItem]().Find(ctx, trashedItem.ID)
+	if err != nil || kept.Name != trashedItem.Name {
+		t.Fatalf("a record in the trash was edited: %q, %v", kept.Name, err)
+	}
 
 	// 403 wins over 422 AND over 400 non-object JSON when CanUpdate is false!
 	c.ActingAs(viewer).

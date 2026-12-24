@@ -389,7 +389,8 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   const data = record.data;
   const listHref = pageHref(path, resource.slug);
   const editHref = pageHref(path, `${resource.slug}/${data.key}/edit`);
-  const canUpdate = Boolean(page.page.can.update && data.can.update);
+  // The server refuses to save a record in the trash: it is restored first.
+  const canUpdate = Boolean(page.page.can.update && data.can.update && !data.can.trashed);
   const canDelete = Boolean(page.page.can.delete && data.can.delete);
   const pageActions = (page.actions ?? []).filter((a) => !a.link || isSafeLinkUrl(a.url));
   const target = {

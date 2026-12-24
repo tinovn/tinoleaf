@@ -14,6 +14,7 @@ Ba bản dùng chung hợp đồng JSON và renderer. Go và PHP có đủ kiể
 | Đầu trang chi tiết và dải dữ kiện | `Infolist::tile`, `badge`, `subtitle`, `facts` | 1.23 |
 | Ẩn mục trống | `Infolist::hide_empty()` | 1.23 |
 | Danh sách gọn, thẻ của trang chi tiết | `.compact()`, `.compact_aside()`, `Infolist::relation_tabs()` | 1.23 |
+| Đếm riêng cho trình duyệt đã đăng nhập xong | có sẵn, không cần khai | không thuộc schema |
 | Bản ghi cùng nhóm | `RelationManager::siblings(..)` | 1.23 |
 
 Có ở cả ba bản từ 1.23: liên kết ra ngoài (`.external_url()`), chữ thay ô trống của panel (`empty_entry_text`), và ô trống đứng cuối khi xếp giảm dần.

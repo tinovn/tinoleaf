@@ -375,7 +375,11 @@ impl Resource for InheritedRelationCategoryResource {
     }
     fn relations() -> Vec<RelationManager<Category, User>> {
         // Inherits CellItemResource::table() without custom `.table(..)` — editable metadata must be stripped.
-        vec![RelationManager::has_many::<CellItemResource>("items", CellItem::category_id).into()]
+        vec![
+            RelationManager::has_many::<CellItemResource>("items", CellItem::category_id)
+                .form(|f| f.field(TextInput::make(CellItem::name).label("Tên món").required()))
+                .into(),
+        ]
     }
     fn query(_user: &User) -> Builder<Category> {
         Category::query()
@@ -910,6 +914,28 @@ async fn cell_patch_enforces_security_order_csrf_and_validation(app: Application
         .json(json!({"column": "price", "value": 150_000}))
         .await
         .assert_status(404);
+
+    // 403 for the whole form too, on its own and among the children of a parent: restore the record first.
+    for url in [
+        format!("/admin/_records/cell-items/{}", trashed_item.id),
+        format!(
+            "/admin/_relations/cell-categories/{}/items/_records/{}",
+            cat.id, trashed_item.id
+        ),
+    ] {
+        app.patch(&url)
+            .acting_as(&admin)
+            .json(json!({
+                "category_id": cat.id, "name": "Sửa trong thùng rác", "branch": "hn", "price": 1,
+                "stock": 1, "status": "new", "on_sale": false
+            }))
+            .await
+            .assert_status(403);
+    }
+    assert_eq!(
+        CellItem::find(trashed_item.id).await.unwrap().unwrap().name,
+        "Bánh trong thùng rác"
+    );
 
     // 403 wins over 422 AND over 400 non-object JSON when `can_update` is false!
     app.patch(cell_url(admin_item.id))

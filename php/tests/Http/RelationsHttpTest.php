@@ -447,6 +447,26 @@ final class RelationsHttpTest extends TestCase
         $this->actingAs($noParent)->postJson("/admin/_relations/v18-groups/{$gid}/items/_reorder", ['keys' => []])->assertForbidden();
     }
 
+    public function test_a_child_in_the_trash_is_not_edited(): void
+    {
+        $this->registerPanels(
+            Panel::make('admin')
+                ->access(static fn (): bool => true)
+                ->resource(RelV18GroupResource::class)
+                ->resource(RelV18GroupItemResource::class)
+                ->resource(RelV18TagResource::class),
+        );
+        $admin = self::makeUser(1, self::ADMIN_EMAIL);
+        $group = RelV18GroupModel::query()->create(['name' => 'G1']);
+        $item = RelV18GroupItemModel::query()->create(['group_id' => $group->getKey(), 'title' => 'C1']);
+        $url = "/admin/_relations/v18-groups/{$group->getKey()}/plain-items/_records/{$item->getKey()}";
+
+        $this->actingAs($admin)->patchJson($url, ['title' => 'Sửa'])->assertOk();
+        $item->delete();
+        $this->actingAs($admin)->patchJson($url, ['title' => 'Sửa trong thùng rác'])->assertForbidden();
+        $this->assertSame('Sửa', RelV18GroupItemModel::withTrashed()->findOrFail($item->getKey())->getAttribute('title'));
+    }
+
     public function test_hidden_on_edit_and_dynamic_relation_empty_action(): void
     {
         $this->registerPanels(
@@ -1300,6 +1320,7 @@ final class RelV18GroupResource extends Resource
                         }
                     })),
             HasManyRelation::make('plain-items', RelV18GroupItemResource::class, 'group_id')
+                ->form(static fn (Form $f): Form => $f->field(TextInput::make('title')))
                 ->title('Không sắp xếp'),
             BelongsToManyRelation::make('tags', 'tags', RelV18TagResource::class, 'name')
                 ->title('Nhãn'),
