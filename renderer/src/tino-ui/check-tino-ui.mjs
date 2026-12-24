@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
 // Kiểm bản chép tino-ui trong app khớp tino-ui.lock.json. App gắn vào `pnpm lint`:
 //   node <dest>/check-tino-ui.mjs [<dest>] [--allow-rc]
 // Lỗi khi: thiếu tệp; có tệp lạ không trong lock; hash khác lock mà không có bản vá (patches) ghi lý do;

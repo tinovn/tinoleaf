@@ -86,7 +86,7 @@ export function StackTabs({ rust, go, php }: { rust: ReactNode; go: ReactNode; p
         label={s.stackGroup}
         idPrefix={idPrefix}
         surface="panel"
-        className="mb-3!"
+        className="mb-3"
         tabs={tabs}
       />
       <div

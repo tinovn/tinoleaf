@@ -1,4 +1,4 @@
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
 // Lưới thẻ của trang (2.15.0): dưới 1241 px một cột, từ 1241 px 2 cột, `cols={3}` thêm 3 cột từ 1680 px.
 // Khoảng cách 20 px, thẻ cùng hàng cao bằng nhau; con rộng hết hàng bọc bằng `<PageGrid.Full>`.
 import type { ReactNode } from "react";

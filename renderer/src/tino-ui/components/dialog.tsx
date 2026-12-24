@@ -1,4 +1,4 @@
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
 // Hộp thoại (DESIGN-SYSTEM §6): rộng tối đa 440, bo 20, đệm 24, Huỷ đứng trước nút chính.
 // a11y: role="dialog" + aria-modal, bẫy focus, Esc và bấm nền để đóng, trả focus khi đóng (useOverlay).
 // 2.3.0: cao tối đa bằng khung nhìn trừ lề; phần đầu và chân đứng yên, mô tả + nội dung cuộn bên trong.

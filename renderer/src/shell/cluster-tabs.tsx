@@ -1,7 +1,8 @@
 // Pages of a cluster drawn as tabs (`ClusterNav.layout = "tabs"`, schema/v1 1.21): one PageTabs row above the page.
 // Part of the shell, not of the page, so the row stays (with its focus and scroll position) while the next tab loads.
 import { useCallback, useId, useState, type ReactNode } from "react";
-import { PageTabs, cx, pageTabPanelProps } from "../tino-ui";
+import { isDuoIconName } from "../actions/run-custom-action";
+import { DuoIcon, PageTabs, cx, pageTabPanelProps, type DuoIconName } from "../tino-ui";
 import { pageHref } from "../router";
 import type { ClusterNav } from "../schema";
 import { BadgeTonesContext, badgeText, badgeTones } from "./nav-badge";
@@ -38,6 +39,9 @@ export function ClusterTabs({ cluster, base, current, full, children }: ClusterT
       : item,
   );
 
+  // All or none: a tab without an icon among others that have one looks like a mistake.
+  const hasIcons = shown.every((item) => isDuoIconName(item.icon));
+
   // The same elements in every case, so the open page is not mounted again when the row appears or the frame changes.
   // A full page leaves the frame its line (a 1px inset shadow at the top and left) and its rounded corner.
   return (
@@ -56,12 +60,13 @@ export function ClusterTabs({ cluster, base, current, full, children }: ClusterT
             tabs={shown.map((item) => ({
               value: item.page,
               label: item.label,
+              icon: hasIcons ? <DuoIcon name={item.icon as DuoIconName} /> : undefined,
               href: pageHref(base, item.page),
               // Nothing to count needs no pill.
               count: badgeText(item.badge) || undefined,
             }))}
             // The negative margins undo the 1px of the box, so the row does not move between a full page and a padded one.
-            className={cx(full && "-mt-px mb-0 -ml-px shrink-0 p-(--page-pad) pb-0")}
+            className={cx(full && "-mt-px mb-0 -ml-px shrink-0 p-(--page-pad) pb-3")}
           />
         </BadgeTonesContext.Provider>
       )}

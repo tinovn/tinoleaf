@@ -305,7 +305,7 @@ export function ShortcutsBar({
           onChange={handleTabChange}
           tabs={tabItems}
           trailing={trailing}
-          className="mb-0! max-md:[&_[role=tab]]:px-2"
+          className="mb-0"
         />
       ) : null}
       <SaveShortcutDialog

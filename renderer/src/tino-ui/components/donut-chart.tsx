@@ -1,4 +1,4 @@
-// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
+// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
 // Biểu đồ vòng tròn tỷ trọng (DonutChart) vẽ bằng SVG thuần, không thư viện ngoài, không style=, không màu hex.
 // - Khe 2 px màu stroke-panel tách hai lát; đúng 1 lát 100% vẽ vòng khép kín và không kẻ khe.
 // - Tổng phần trăm hiển thị luôn bằng 100,0% (phương pháp phần dư lớn nhất).
