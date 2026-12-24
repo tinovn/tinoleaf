@@ -39,7 +39,7 @@ BadgeColumn::make('status')
 
 ### `label`, `sortable`, `hideBelow` {#common}
 
-Sets the column header, enables sorting on the underlying status column, and hides below `Breakpoint::Md` or `Breakpoint::Lg`.
+Sets the column header, enables sorting on the underlying status column, and hides below `Breakpoint::Md`, `Breakpoint::Lg`, or `Breakpoint::Xl`.
 
 ```php check="BadgeColumn,label,sortable,hideBelow,Breakpoint"
 BadgeColumn::make('status')

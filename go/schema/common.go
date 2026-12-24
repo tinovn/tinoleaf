@@ -204,7 +204,7 @@ func AllIcons() []Icon {
 	}
 }
 
-// Breakpoint hides a table column below a viewport width: md = 768 px, lg = 1024 px.
+// Breakpoint hides a table column below a viewport width: md = 768 px, lg = 1024 px, xl = 1280 px.
 type Breakpoint string
 
 const (
@@ -212,6 +212,9 @@ const (
 	BreakpointMd Breakpoint = "md"
 	// BreakpointLg hides the column below 1024 px.
 	BreakpointLg Breakpoint = "lg"
+	// BreakpointXl hides the column of a table below 1280 px (schema/v1 1.25). It stays on the cards that phones show
+	// below 768 px, and shows again for a user who turns it on in the column menu.
+	BreakpointXl Breakpoint = "xl"
 )
 
 // Choice is one selectable option of a select field or select filter.

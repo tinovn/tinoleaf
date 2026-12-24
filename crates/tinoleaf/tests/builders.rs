@@ -393,6 +393,22 @@ fn each_column_option_adds_only_its_own_key() {
         ),
         json!({"type": "toggle", "name": "visible", "label": "Hiện", "sortable": true, "hide_below": "md"})
     );
+    // Every kind of column takes every breakpoint, and the schema knows each.
+    for (breakpoint, value) in [
+        (Breakpoint::Md, "md"),
+        (Breakpoint::Lg, "lg"),
+        (Breakpoint::Xl, "xl"),
+    ] {
+        for column in [
+            column(TextColumn::make(Product::name).hide_below(breakpoint)),
+            column(NumberColumn::make(Product::stock).hide_below(breakpoint)),
+            column(MoneyColumn::make(Product::price).hide_below(breakpoint)),
+            column(BadgeColumn::make(Item::state).option("on", "Bật", Color::Success).hide_below(breakpoint)),
+            column(ToggleColumn::make(Product::visible).hide_below(breakpoint)),
+        ] {
+            assert_eq!(column["hide_below"], value, "{column}");
+        }
+    }
 }
 
 #[test]
@@ -719,7 +735,12 @@ fn every_kind_equals_the_all_kinds_fixture() {
                 .limit(60)
                 .url(|item: &Item| Some(format!("/admin/items/{}", item.id))),
         )
-        .column(TextColumn::make(Item::phone).mono().mask_vn_phone())
+        .column(
+            TextColumn::make(Item::phone)
+                .hide_below(Breakpoint::Xl)
+                .mono()
+                .mask_vn_phone(),
+        )
         .column(
             NumberColumn::make(Item::weight)
                 .decimals(2)

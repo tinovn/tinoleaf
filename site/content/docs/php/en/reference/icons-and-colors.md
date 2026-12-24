@@ -12,7 +12,7 @@ Tinoleaf PHP exposes backed enums under `Tinoleaf\Schema\` and `Tinoleaf\Tables\
 | Enum | Cases | Purpose |
 | --- | --- | --- |
 | `Tinoleaf\Schema\Color` | `Color::Success`, `Color::Warning`, `Color::Danger`, `Color::Info`, `Color::Neutral` | Five semantic tones for `BadgeColumn`, `BadgeEntry`, `Action::color()`, `Stat::color()`, and `StatValue::badge()` |
-| `Tinoleaf\Schema\Breakpoint` | `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`) | Viewport threshold below which `->hideBelow(...)` hides a table column |
+| `Tinoleaf\Schema\Breakpoint` | `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`), `Breakpoint::Xl` (`1280 px`) | Viewport threshold below which `->hideBelow(...)` hides a table column |
 | `Tinoleaf\Schema\WidgetSpan` | `WidgetSpan::Full`, `WidgetSpan::Main` (2/3), `WidgetSpan::Side` (1/3) | Dashboard grid span for `StatsWidget`, `ChartWidget`, and `TableWidget` |
 | `Tinoleaf\Tables\SortDirection` | `SortDirection::Asc`, `SortDirection::Desc` | Default sort direction in `Table::defaultSort()` |
 | `Tinoleaf\Schema\Locale` | `Locale::Vi` (default), `Locale::En` | Panel UI and server-message locale |

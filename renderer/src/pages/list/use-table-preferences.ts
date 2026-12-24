@@ -5,6 +5,8 @@
 //   resets via `DELETE`.
 // - If a Saved View temporarily supplies `overrideColumns`, those columns take precedence for display without
 //   overwriting the user's personal preference.
+// - `hide_below: "xl"` leaves a column out of a table narrower than 1280 px unless the user turned it on. That choice is
+//   about the width of this screen, so it stays in this browser and is not part of the saved preference.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isApiError } from "../../api/errors";
@@ -20,7 +22,9 @@ import {
   type TablePreferencePayload,
   type UnknownNode,
 } from "../../schema";
+import { isWideOnly } from "../../nodes/columns/columns-for-width";
 import { useToast, type DataTableDensity } from "../../tino-ui";
+import { useNarrowTables } from "../../use-wide-screen";
 
 const SAVE_DEBOUNCE_MS = 300;
 
@@ -40,7 +44,19 @@ function readLocal(key: string): Partial<TablePreferencePayload> | null {
   }
 }
 
-function writeLocal(key: string, payload: TablePreferencePayload): void {
+const turnedOnKey = (storageKey: string): string => `${storageKey}:xl`;
+
+/** Columns the user turned on although the table is narrow. */
+function readTurnedOn(storageKey: string): readonly string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(turnedOnKey(storageKey)) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((name) => typeof name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocal(key: string, payload: TablePreferencePayload | readonly string[]): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(payload));
   } catch {
@@ -126,7 +142,11 @@ export interface TablePreferencesController {
   density: DataTableDensity;
   orderedColumns: Column[];
   visibleSchemaColumns: Array<Column | UnknownNode>;
+  /** `visibleSchemaColumns` without those that are left out at this width. */
+  shownColumns: Array<Column | UnknownNode>;
   hiddenSet: ReadonlySet<string>;
+  /** Columns that are off in the menu: hidden by the user, or left out at this width. */
+  offSet: ReadonlySet<string>;
   lockedSet: ReadonlySet<string>;
   isCustomized: boolean;
   resetting: boolean;
@@ -185,7 +205,9 @@ export function useTablePreferences({
   const [pref, setPref] = useState<TablePreferencePayload>(() =>
     enabled ? sanitizePreference(readLocal(storageKey), declaredNames, lockedSet, defaults) : defaults,
   );
+  const [turnedOn, setTurnedOn] = useState<readonly string[]>(() => (enabled ? readTurnedOn(storageKey) : []));
   const [resetting, setResetting] = useState(false);
+  const narrow = useNarrowTables();
 
   // Track whether the user edited locally since this tableKey mounted so an in-flight GET doesn't clobber edits.
   const dirtyRef = useRef(false);
@@ -201,6 +223,7 @@ export function useTablePreferences({
         timerRef.current = null;
       }
       setPref(enabled ? sanitizePreference(readLocal(storageKey), declaredNames, lockedSet, defaults) : defaults);
+      setTurnedOn(enabled ? readTurnedOn(storageKey) : []);
     }
   }, [storageKey, enabled, declaredNames, lockedSet, defaults]);
 
@@ -282,6 +305,19 @@ export function useTablePreferences({
   const toggleColumn = useCallback(
     (name: string, visible: boolean) => {
       if (!enabled || lockedSet.has(name)) return;
+      const column = knownColumns.find((col) => col.name === name);
+      if (column && isWideOnly(column)) {
+        const next = turnedOn.filter((other) => other !== name);
+        if (visible) next.push(name);
+        setTurnedOn(next);
+        writeLocal(turnedOnKey(storageKey), next);
+        // Turned on: nothing else to change unless it was hidden. Turned off in a narrow table: it goes there only,
+        // as before the user turned it on.
+        const done = visible
+          ? !pref.hidden_columns.includes(name)
+          : narrow && !defaults.hidden_columns.includes(name);
+        if (done) return;
+      }
       dirtyRef.current = true;
       setPref((current) => {
         const hidden = new Set(current.hidden_columns);
@@ -293,7 +329,7 @@ export function useTablePreferences({
         return next;
       });
     },
-    [declaredNames, enabled, lockedSet, schedulePersist],
+    [declaredNames, defaults, enabled, knownColumns, lockedSet, narrow, pref.hidden_columns, schedulePersist, storageKey, turnedOn],
   );
 
   const reorderColumn = useCallback(
@@ -318,7 +354,9 @@ export function useTablePreferences({
     }
     dirtyRef.current = true;
     setPref(defaults);
+    setTurnedOn([]);
     removeLocal(storageKey);
+    removeLocal(turnedOnKey(storageKey));
     if (!persisted) return;
     setResetting(true);
     try {
@@ -361,7 +399,26 @@ export function useTablePreferences({
     return [...(visible.length > 0 ? visible : orderedColumns.slice(0, 1)), ...unknownColumns];
   }, [enabled, hiddenSet, knownColumns, orderedColumns, overrideColumns, table.columns, unknownColumns]);
 
-  const isCustomized = useMemo(() => enabled && !samePayload(pref, defaults), [enabled, pref, defaults]);
+  // A column that starts hidden and is no longer hidden was turned on by the user, in this browser or another.
+  const leftOut = useMemo<ReadonlySet<string>>(() => {
+    if (!narrow) return new Set();
+    const chosen = new Set([...turnedOn, ...defaults.hidden_columns]);
+    return new Set(
+      knownColumns
+        .filter((col) => isWideOnly(col) && !(enabled && (lockedSet.has(col.name) || chosen.has(col.name))))
+        .map((col) => col.name),
+    );
+  }, [defaults, enabled, knownColumns, lockedSet, narrow, turnedOn]);
+  const shownColumns = useMemo(
+    () => visibleSchemaColumns.filter((col) => !(isKnownColumn(col) && leftOut.has(col.name))),
+    [leftOut, visibleSchemaColumns],
+  );
+  const offSet = useMemo<ReadonlySet<string>>(() => new Set([...hiddenSet, ...leftOut]), [hiddenSet, leftOut]);
+
+  const isCustomized = useMemo(
+    () => enabled && (turnedOn.length > 0 || !samePayload(pref, defaults)),
+    [enabled, pref, defaults, turnedOn],
+  );
 
   return {
     enabled,
@@ -369,7 +426,9 @@ export function useTablePreferences({
     density: enabled ? pref.density : "default",
     orderedColumns,
     visibleSchemaColumns,
+    shownColumns,
     hiddenSet,
+    offSet,
     lockedSet,
     isCustomized,
     resetting,

@@ -50,7 +50,7 @@ ImageColumn::make('avatar_path')->circular();
 
 ### `hideBelow` {#hide-below}
 
-Ẩn cột dưới `Breakpoint::Md` (`768 px`) hoặc `Breakpoint::Lg` (`1024 px`).
+Ẩn cột dưới `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`) hoặc `Breakpoint::Xl` (`1280 px`).
 
 ```php check="ImageColumn,hideBelow,Breakpoint"
 ImageColumn::make('image_path')->hideBelow(Breakpoint::Md);

@@ -101,7 +101,7 @@ tinoleaf.NewTextColumn(&p.SKU).Copyable()
 
 ### `HideBelow` {#hide-below}
 
-Ẩn cột dưới điểm ngắt `schema.BreakpointMd` (`768 px`) hoặc `schema.BreakpointLg` (`1024 px`).
+Ẩn cột dưới điểm ngắt `schema.BreakpointMd` (`768 px`), `schema.BreakpointLg` (`1024 px`) hoặc `schema.BreakpointXl` (`1280 px`).
 
 ```go check="NewTextColumn,HideBelow,BreakpointMd"
 tinoleaf.NewTextColumn(&p.SKU).HideBelow(schema.BreakpointMd)

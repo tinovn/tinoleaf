@@ -53,7 +53,7 @@ NumberColumn::make('stock')->suffix('pcs');
 
 ### `label`, `sortable`, `hideBelow` {#common}
 
-Sets the column header, enables numeric sorting, and hides the column below `Breakpoint::Md` or `Breakpoint::Lg`.
+Sets the column header, enables numeric sorting, and hides the column below `Breakpoint::Md`, `Breakpoint::Lg`, or `Breakpoint::Xl`.
 
 ```php check="NumberColumn,label,sortable,hideBelow,Breakpoint"
 NumberColumn::make('stock')

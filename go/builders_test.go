@@ -170,7 +170,7 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 		},
 		{
 			schemaDef: "TextColumn",
-			builder:   NewTextColumn(&item.Phone).Mono().MaskVNPhone(),
+			builder:   NewTextColumn(&item.Phone).HideBelow(schema.BreakpointXl).Mono().MaskVNPhone(),
 			name:      nodeName{Name: "phone", Label: "Phone"},
 		},
 		{
@@ -382,7 +382,7 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 
 	tbl := NewTable().
 		Column(NewTextColumn(&proto.Title).Sortable().Searchable().HideBelow(schema.BreakpointMd).Description(&proto.Subtitle).Mono().Copyable().Limit(60).URL(func(*builderItem) string { return "/admin/items/1" })).
-		Column(NewTextColumn(&proto.Phone).Mono().MaskVNPhone()).
+		Column(NewTextColumn(&proto.Phone).HideBelow(schema.BreakpointXl).Mono().MaskVNPhone()).
 		Column(NewNumberColumn(&proto.Weight).Decimals(2).Suffix("kg").Sum().Min().Max()).
 		Column(NewMoneyColumn(&proto.Amount).Currency("USD").Decimals(2).Sum().Avg().InWords()).
 		Column(NewBadgeColumn(&proto.State).Option("on", "On", schema.ColorSuccess)).

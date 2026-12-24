@@ -5,22 +5,24 @@
 // - density toggles between "default" (Thoáng) and "compact" (Gọn);
 // - persisted mode loads via GET /_table-preferences/{key}, debounces PUT (300 ms), resets via DELETE;
 // - non-persisted mode falls back cleanly to localStorage without hitting the server;
+// - a column with `hide_below: "xl"` is off below 1280 px until the user turns it on, in this browser only;
 // - axe WCAG 2.2 AA check passes with drawer open.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../api/client";
 import { createQueryClient, queryKeys } from "../../api/queries";
 import { createSessionGuard } from "../../api/session-guard";
 import { TextProvider } from "../../i18n";
 import { createRouter, RouterContext } from "../../router";
-import type { Page, Rows, TablePreferencePayload } from "../../schema";
+import type { Page, Rows, Table, TablePreferencePayload } from "../../schema";
 import { TinoUIProvider, ToastProvider } from "../../tino-ui";
 import { ApiContext } from "../../api/queries";
+import { windowOf } from "../../test-utils/window-of";
 import { ListPage } from "./list-page";
 import { tablePreferenceStorageKey } from "./use-table-preferences";
 
@@ -61,6 +63,8 @@ const sampleRows: Rows = {
 interface HarnessOptions {
   persisted?: boolean;
   initialServerPref?: TablePreferencePayload;
+  /** Columns with `hide_below: "xl"`. */
+  wideOnly?: readonly string[];
 }
 
 function renderCustomizableList(opts: HarnessOptions = {}) {
@@ -69,6 +73,9 @@ function renderCustomizableList(opts: HarnessOptions = {}) {
     ...ordersCustomizableFixture,
     table: {
       ...ordersCustomizableFixture.table!,
+      columns: ordersCustomizableFixture.table!.columns.map((column) =>
+        opts.wideOnly?.includes(column.name) ? { ...column, hide_below: "xl" } : column,
+      ) as Table["columns"],
       customizable: persisted
         ? ordersCustomizableFixture.table!.customizable
         : {
@@ -251,6 +258,90 @@ describe("TableCustomizerDrawer & useTablePreferences", () => {
     unmount();
     renderCustomizableList({ persisted: false });
     expect(await screen.findByRole("columnheader", { name: /Ghi chú/ })).toBeTruthy();
+  });
+
+  describe("columns left out below 1280 px", () => {
+    const wideOnly = ["code", "customer.name", "placed_at", "note"];
+    // The sorted column also says how it is sorted.
+    const heads = () =>
+      screen
+        .getAllByRole("columnheader")
+        .map((head) => head.textContent!.replace(/Đang sắp xếp.*/, ""))
+        .filter((label) => label !== "Thao tác");
+    const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: "Tùy chỉnh bảng" }));
+      const dialog = await screen.findByRole("dialog", { name: "Tùy chỉnh bảng" });
+      return (label: string) => within(dialog).getByRole("switch", { name: `Hiển thị cột ${label}` });
+    };
+    const puts = (calls: Array<{ method: string }>) => calls.filter((call) => call.method === "PUT").length;
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("lists them as off, and lets the user turn one on and off again without changing the wide table", async () => {
+      const size = windowOf(1200);
+      const user = userEvent.setup();
+      const { calls, unmount } = renderCustomizableList({ wideOnly });
+      await screen.findByText("DH-001");
+      // The pinned column stays.
+      expect(heads()).toEqual(["Mã đơn", "Tổng"]);
+
+      let toggle = await openMenu(user);
+      expect(toggle("Lúc đặt").getAttribute("aria-checked")).toBe("false");
+      await user.click(toggle("Lúc đặt"));
+      expect(toggle("Lúc đặt").getAttribute("aria-checked")).toBe("true");
+      expect(heads()).toEqual(["Mã đơn", "Tổng", "Lúc đặt"]);
+
+      // Still there after a reload, also with the saved preference of the server.
+      unmount();
+      const again = renderCustomizableList({ wideOnly });
+      await screen.findByText("DH-001");
+      expect(heads()).toEqual(["Mã đơn", "Tổng", "Lúc đặt"]);
+
+      toggle = await openMenu(user);
+      await user.click(toggle("Lúc đặt"));
+      expect(heads()).toEqual(["Mã đơn", "Tổng"]);
+      act(() => size.resize(1440));
+      expect(heads()).toEqual(["Mã đơn", "Khách hàng", "Tổng", "Lúc đặt"]);
+      expect(toggle("Lúc đặt").getAttribute("aria-checked")).toBe("true");
+      // The choice is about this screen: nothing went to the server.
+      await new Promise((done) => setTimeout(done, 400));
+      expect(puts(calls) + puts(again.calls)).toBe(0);
+    });
+
+    it("shows one that starts hidden once the user turned it on, in every browser", async () => {
+      windowOf(1200);
+      const user = userEvent.setup();
+      const { getServerPref, unmount } = renderCustomizableList({ wideOnly });
+      await screen.findByText("DH-001");
+      let toggle = await openMenu(user);
+      await user.click(toggle("Ghi chú"));
+      expect(heads()).toEqual(["Mã đơn", "Tổng", "Ghi chú"]);
+      await waitFor(() => expect(getServerPref().hidden_columns).toEqual([]));
+
+      // In another browser of this user the saved preference alone says so.
+      unmount();
+      window.localStorage.clear();
+      const again = renderCustomizableList({ wideOnly, initialServerPref: getServerPref() });
+      expect(await screen.findByRole("columnheader", { name: /Ghi chú/ })).toBeTruthy();
+      expect(heads()).toEqual(["Mã đơn", "Tổng", "Ghi chú"]);
+      toggle = await openMenu(user);
+      await user.click(toggle("Ghi chú"));
+      expect(heads()).toEqual(["Mã đơn", "Tổng"]);
+      await waitFor(() => expect(again.getServerPref().hidden_columns).toEqual(["note"]));
+    });
+
+    it("goes back to the width rule with a reset", async () => {
+      windowOf(1200);
+      const user = userEvent.setup();
+      renderCustomizableList({ wideOnly, persisted: false });
+      await screen.findByText("DH-001");
+      const toggle = await openMenu(user);
+      await user.click(toggle("Khách hàng"));
+      expect(heads()).toEqual(["Mã đơn", "Khách hàng", "Tổng"]);
+      await user.click(screen.getByRole("button", { name: "Đặt lại mặc định" }));
+      expect(heads()).toEqual(["Mã đơn", "Tổng"]);
+      expect(window.localStorage.length).toBe(0);
+    });
   });
 
   it("restores server-saved preferences even when localStorage is empty", async () => {

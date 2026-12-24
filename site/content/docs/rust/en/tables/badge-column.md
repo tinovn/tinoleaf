@@ -39,7 +39,7 @@ BadgeColumn::make(Order::status)
 
 ### `label`, `sortable`, `hide_below` {#common}
 
-Sets the column header, enables sorting on the underlying status column, and hides below `Breakpoint::Md` or `Breakpoint::Lg`.
+Sets the column header, enables sorting on the underlying status column, and hides below `Breakpoint::Md`, `Breakpoint::Lg`, or `Breakpoint::Xl`.
 
 ```rust check="BadgeColumn,Breakpoint,make,label,sortable,hide_below"
 BadgeColumn::make(Order::status)

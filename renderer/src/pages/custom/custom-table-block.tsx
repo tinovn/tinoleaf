@@ -111,8 +111,8 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
 
   const ctx = useMemo(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
   const { columns, unknown } = useMemo(
-    () => tableColumns(prefs.visibleSchemaColumns, ctx),
-    [prefs.visibleSchemaColumns, ctx],
+    () => tableColumns(prefs.shownColumns, ctx),
+    [prefs.shownColumns, ctx],
   );
   const hasSummaries = useMemo(
     () => hasSummaryColumns(prefs.visibleSchemaColumns),
@@ -285,7 +285,7 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
               open={customizerOpen}
               onClose={() => setCustomizerOpen(false)}
               columns={prefs.orderedColumns}
-              hiddenSet={prefs.hiddenSet}
+              hiddenSet={prefs.offSet}
               lockedSet={prefs.lockedSet}
               density={prefs.density}
               isCustomized={prefs.isCustomized}

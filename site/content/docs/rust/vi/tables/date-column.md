@@ -63,7 +63,7 @@ DateColumn::make(Order::placed_at).time_only()
 
 ### `hide_below` {#hide-below}
 
-Ẩn cột dưới `Breakpoint::Md` (`768 px`) hoặc `Breakpoint::Lg` (`1024 px`).
+Ẩn cột dưới `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`) hoặc `Breakpoint::Xl` (`1280 px`).
 
 ```rust check="DateColumn,Breakpoint,make,hide_below"
 DateColumn::make(Order::placed_at).hide_below(Breakpoint::Lg)

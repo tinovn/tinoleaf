@@ -101,7 +101,7 @@ Resolves a foreign-key column to the target model's title column via `.belongs_t
 
 ### `hide_below` {#hide-below}
 
-Hides the column below `Breakpoint::Md` (`768 px`) or `Breakpoint::Lg` (`1024 px`).
+Hides the column below `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`), or `Breakpoint::Xl` (`1280 px`).
 
 ```rust check="TextColumn,Breakpoint,make,hide_below"
 TextColumn::make(Product::sku).hide_below(Breakpoint::Md)

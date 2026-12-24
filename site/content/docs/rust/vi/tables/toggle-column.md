@@ -46,7 +46,7 @@ ToggleColumn::make(Product::is_visible).sortable()
 
 ### `hide_below` {#hide-below}
 
-Ẩn cột dưới `Breakpoint::Md` (`768 px`) hoặc `Breakpoint::Lg` (`1024 px`).
+Ẩn cột dưới `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`) hoặc `Breakpoint::Xl` (`1280 px`).
 
 ```rust check="ToggleColumn,Breakpoint,make,hide_below"
 ToggleColumn::make(Product::is_visible).hide_below(Breakpoint::Md)

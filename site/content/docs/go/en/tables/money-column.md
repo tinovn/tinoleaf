@@ -50,7 +50,7 @@ tinoleaf.NewMoneyColumn(&o.Total).Currency("USD").Decimals(2)
 
 ### `Label`, `Sortable`, `HideBelow` {#common}
 
-Sets the column header, enables integer sorting, and hides the column below `schema.BreakpointMd` or `schema.BreakpointLg`.
+Sets the column header, enables integer sorting, and hides the column below `schema.BreakpointMd`, `schema.BreakpointLg`, or `schema.BreakpointXl`.
 
 ```go check="NewMoneyColumn,Label,Sortable,HideBelow,BreakpointMd"
 tinoleaf.NewMoneyColumn(&p.Price).

@@ -50,7 +50,7 @@ MoneyColumn::make('total')->currency('USD')->decimals(2);
 
 ### `label`, `sortable`, `hideBelow` {#common}
 
-Sets the column header, enables integer sorting, and hides the column below `Breakpoint::Md` or `Breakpoint::Lg`.
+Sets the column header, enables integer sorting, and hides the column below `Breakpoint::Md`, `Breakpoint::Lg`, or `Breakpoint::Xl`.
 
 ```php check="MoneyColumn,label,sortable,hideBelow,Breakpoint"
 MoneyColumn::make('price')

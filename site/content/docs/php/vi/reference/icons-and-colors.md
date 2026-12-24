@@ -12,7 +12,7 @@ Tinoleaf PHP định nghĩa các backed enum dưới `Tinoleaf\Schema\` và `Tin
 | Enum | Các giá trị | Ý nghĩa |
 | --- | --- | --- |
 | `Tinoleaf\Schema\Color` | `Color::Success`, `Color::Warning`, `Color::Danger`, `Color::Info`, `Color::Neutral` | Năm sắc thái ngữ nghĩa cho `BadgeColumn`, `BadgeEntry`, `Action::color()`, `Stat::color()` và `StatValue::badge()` |
-| `Tinoleaf\Schema\Breakpoint` | `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`) | Ngưỡng chiều rộng khung nhìn mà dưới mức đó `->hideBelow(...)` ẩn cột bảng |
+| `Tinoleaf\Schema\Breakpoint` | `Breakpoint::Md` (`768 px`), `Breakpoint::Lg` (`1024 px`), `Breakpoint::Xl` (`1280 px`) | Ngưỡng chiều rộng khung nhìn mà dưới mức đó `->hideBelow(...)` ẩn cột bảng |
 | `Tinoleaf\Schema\WidgetSpan` | `WidgetSpan::Full`, `WidgetSpan::Main` (2/3), `WidgetSpan::Side` (1/3) | Độ rộng lưới trên trang tổng quan của `StatsWidget`, `ChartWidget` và `TableWidget` |
 | `Tinoleaf\Tables\SortDirection` | `SortDirection::Asc`, `SortDirection::Desc` | Chiều sắp xếp mặc định trong `Table::defaultSort()` |
 | `Tinoleaf\Schema\Locale` | `Locale::Vi` (mặc định), `Locale::En` | Ngôn ngữ giao diện và thông báo máy chủ của `Panel` |

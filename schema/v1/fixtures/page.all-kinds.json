@@ -76,6 +76,7 @@
         "type": "text",
         "name": "phone",
         "label": "Phone",
+        "hide_below": "xl",
         "mono": true,
         "masked": true
       },

@@ -53,7 +53,7 @@ tinoleaf.NewNumberColumn(&p.Stock).Suffix("pcs")
 
 ### `Label`, `Sortable`, `HideBelow` {#common}
 
-Sets the column header, enables numeric sorting, and hides the column below `schema.BreakpointMd` or `schema.BreakpointLg`.
+Sets the column header, enables numeric sorting, and hides the column below `schema.BreakpointMd`, `schema.BreakpointLg`, or `schema.BreakpointXl`.
 
 ```go check="NewNumberColumn,Label,Sortable,HideBelow,BreakpointLg"
 tinoleaf.NewNumberColumn(&p.Stock).

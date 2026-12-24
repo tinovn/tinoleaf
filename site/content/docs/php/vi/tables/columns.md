@@ -6,7 +6,7 @@ description: Tra cứu bảy lớp tạo cột trong PHP, dòng mô tả phụ, 
 order: 51
 ---
 
-Mọi lớp cột trong `Tinoleaf\Tables\Columns` đều khởi tạo bằng `::make($column)` và có chung ba phương thức `->label(..)`, `->sortable()` cùng `->hideBelow(Breakpoint::Md | Breakpoint::Lg)` (riêng `ImageColumn` không hỗ trợ sắp xếp).
+Mọi lớp cột trong `Tinoleaf\Tables\Columns` đều khởi tạo bằng `::make($column)` và có chung ba phương thức `->label(..)`, `->sortable()` cùng `->hideBelow(Breakpoint::Md | Breakpoint::Lg | Breakpoint::Xl)` (riêng `ImageColumn` không hỗ trợ sắp xếp).
 
 ## Bảy lớp tạo cột dữ liệu {#sau-builder-cot}
 
@@ -37,7 +37,7 @@ Mọi lớp cột trong `Tinoleaf\Tables\Columns` đều khởi tạo bằng `::
 
 ## Ẩn cột phụ trên màn hình hẹp {#an-cot-man-nho}
 
-Gọi `->hideBelow(Breakpoint::Md)` (ẩn dưới `768 px`) hoặc `->hideBelow(Breakpoint::Lg)` (ẩn dưới `1024 px`) trên các cột phụ để màn hình di động gọn gàng, không tràn ngang.
+Gọi `->hideBelow(Breakpoint::Md)` (ẩn dưới `768 px`) hoặc `->hideBelow(Breakpoint::Lg)` (ẩn dưới `1024 px`) trên các cột phụ để màn hình di động gọn gàng, không tràn ngang. Bảng vẫn dài hơn khung ở máy xách tay thì dùng `->hideBelow(Breakpoint::Xl)` để ẩn cột phụ dưới `1280 px`: cột vẫn có ở thẻ trên điện thoại (dưới `768 px`), trong tệp CSV và trong menu chọn cột, nơi người dùng tự bật lại được cho trình duyệt đang dùng. Các khổ này chỉ dành cho cột của bảng; lưới của biểu mẫu có `columns` và `span` riêng.
 
 :::cards
 - tables/inline-editing | Sửa trực tiếp trong ô | Bật `->editable()` trên `TextColumn`, `NumberColumn`, `MoneyColumn` và `BadgeColumn`.

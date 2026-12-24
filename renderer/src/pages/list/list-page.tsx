@@ -125,8 +125,8 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     [locale, timezone, t, prefs.density, resource.slug],
   );
   const { columns: rawColumns, unknown } = useMemo(
-    () => tableColumns(prefs.visibleSchemaColumns, ctx),
-    [prefs.visibleSchemaColumns, ctx],
+    () => tableColumns(prefs.shownColumns, ctx),
+    [prefs.shownColumns, ctx],
   );
   const columns = useMemo(() => {
     if (!table.soft_deletes || rawColumns.length === 0) return rawColumns;
@@ -977,7 +977,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
               open={customizerOpen}
               onClose={() => setCustomizerOpen(false)}
               columns={prefs.orderedColumns}
-              hiddenSet={prefs.hiddenSet}
+              hiddenSet={prefs.offSet}
               lockedSet={prefs.lockedSet}
               density={prefs.density}
               isCustomized={prefs.isCustomized}

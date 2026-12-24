@@ -32,12 +32,15 @@ pub enum Hue {
     Slate,
 }
 
-/// Hide a column below this width: `md` = 768 px, `lg` = 1024 px.
+/// Hide a table column below this width: `md` = 768 px, `lg` = 1024 px, `xl` = 1280 px.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Breakpoint {
     Md,
     Lg,
+    /// For tables only (`schema/v1` 1.25): the column stays on the cards that phones show below 768 px, and shows again
+    /// for a user who turns it on in the column menu.
+    Xl,
 }
 
 /// Two-layer icon of Tino Design System v2.

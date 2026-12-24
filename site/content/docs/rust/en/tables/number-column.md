@@ -53,7 +53,7 @@ NumberColumn::make(Product::stock).suffix("pcs")
 
 ### `label`, `sortable`, `hide_below` {#common}
 
-Sets the column header, enables numeric sorting, and hides the column below `Breakpoint::Md` or `Breakpoint::Lg`.
+Sets the column header, enables numeric sorting, and hides the column below `Breakpoint::Md`, `Breakpoint::Lg`, or `Breakpoint::Xl`.
 
 ```rust check="NumberColumn,Breakpoint,make,label,sortable,hide_below"
 NumberColumn::make(Product::stock)

@@ -62,7 +62,7 @@ final class ColumnsBuilderTest extends TestCase
             ],
             [
                 'TextColumn',
-                TextColumn::make('phone')->mono()->maskVnPhone(),
+                TextColumn::make('phone')->hideBelow(Breakpoint::Xl)->mono()->maskVnPhone(),
             ],
             [
                 'NumberColumn',

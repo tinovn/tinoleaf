@@ -112,12 +112,12 @@ export type Icon =
   | "users"
   | "warning";
 /**
- * Hide below this width: md = 768 px, lg = 1024 px.
+ * Hide a table column below this width: md = 768 px, lg = 1024 px, xl = 1280 px (schema/v1 1.25). xl is for tables: the column stays on the cards that phones show below 768 px, and shows again for a user who turns it on in the column menu.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Breakpoint".
  */
-export type Breakpoint = "md" | "lg";
+export type Breakpoint = "md" | "lg" | "xl";
 /**
  * A value of a record cell or infolist entry. null only when the stored value is null.
  *

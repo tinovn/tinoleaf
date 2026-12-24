@@ -12,7 +12,7 @@ Tinoleaf exposes typed enums in `tinoleaf::schema` (and re-exports them in `tino
 | Enum | Variants | Meaning |
 | --- | --- | --- |
 | `Color` | `Success`, `Warning`, `Danger`, `Info`, `Neutral` | Semantic palette tones for `BadgeColumn`, `Stat::color`, and `StatValue::badge` |
-| `Breakpoint` | `Md` (`768 px`), `Lg` (`1024 px`) | Viewport width threshold below which `.hide_below(..)` hides a table column |
+| `Breakpoint` | `Md` (`768 px`), `Lg` (`1024 px`), `Xl` (`1280 px`) | Viewport width threshold below which `.hide_below(..)` hides a table column |
 | `WidgetSpan` | `Full`, `Main` (2/3), `Side` (1/3) | Dashboard grid column span on `StatsWidget` and `TableWidget` |
 | `SortDirection` | `Asc`, `Desc` | Default sort direction passed to `Table::default_sort` |
 | `Locale` | `Vi` (default), `En` | Panel UI and server validation language |
