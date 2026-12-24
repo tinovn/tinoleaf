@@ -1231,6 +1231,10 @@ export interface DateColumn {
    * Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false.
    */
   lunar?: true;
+  /**
+   * Show only this part of a datetime, in the panel time zone (schema/v1 1.23); the value stays whole. Only with format datetime.
+   */
+  part?: "date" | "time";
 }
 /**
  * Displays a thumbnail image loaded from Row.media.
@@ -2225,6 +2229,10 @@ export interface DateEntry {
    * Show the Vietnamese lunar calendar date (UTC+7) beside the Gregorian date (schema/v1 1.19); omitted when false.
    */
   lunar?: true;
+  /**
+   * Show only this part of a datetime, in the panel time zone (schema/v1 1.23); the value stays whole. Only with format datetime.
+   */
+  part?: "date" | "time";
 }
 /**
  * Displays a read-only image or image grid on a record view page.
