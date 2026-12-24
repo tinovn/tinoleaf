@@ -52,5 +52,7 @@ final readonly class Page implements JsonSerializable
         /** Components of the application among the relations of a view page (schema/v1 1.23). */
         #[ListOf(AppSection::class)]
         public array $app_sections = [],
+        /** The server answers `_relation-counts` (schema/v1 1.23); only the Rust version does. */
+        public bool $relation_counts = false,
     ) {}
 }

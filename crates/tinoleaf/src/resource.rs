@@ -380,6 +380,14 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         name: &'a str,
         op: RelationOp<'a>,
     ) -> BoxFuture<'a, laravel::Result<RelationReply>>;
+    /// `_relation-counts`: how many rows the relations `names` of record `key` have (all of them when empty).
+    fn relation_counts<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
+        key: &'a str,
+        names: &'a [&'a str],
+    ) -> BoxFuture<'a, laravel::Result<TabCountsResponse>>;
     /// `_export`: the rows `query` matches, or the `ids` it selects, as a CSV file of at most `max_rows`, with
     /// what it holds.
     fn export_csv<'a>(
@@ -924,6 +932,16 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         op: RelationOp<'a>,
     ) -> BoxFuture<'a, laravel::Result<RelationReply>> {
         Box::pin(relations::run::<R>(panel, user, key, name, op))
+    }
+
+    fn relation_counts<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: Arc<R::User>,
+        key: &'a str,
+        names: &'a [&'a str],
+    ) -> BoxFuture<'a, laravel::Result<TabCountsResponse>> {
+        Box::pin(relations::counts::<R>(panel, user, key, names))
     }
 
     fn export_csv<'a>(

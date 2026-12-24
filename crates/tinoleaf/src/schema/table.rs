@@ -320,6 +320,26 @@ pub enum FilterKind {
     Month,
 }
 
+impl FilterKind {
+    /// What the filter holds when a table opens, as `filter[name]` sends it.
+    pub(crate) fn default_value(&self) -> Option<String> {
+        match self {
+            Self::Select { default, .. } => default.clone().filter(|value| !value.is_empty()),
+            Self::Ternary { default, .. } => default.map(|value| value.to_string()),
+            Self::DateRange {
+                default_from,
+                default_to,
+                ..
+            } if default_from.is_some() || default_to.is_some() => Some(format!(
+                "{}..{}",
+                default_from.as_deref().unwrap_or_default(),
+                default_to.as_deref().unwrap_or_default()
+            )),
+            Self::DateRange { .. } | Self::Month => None,
+        }
+    }
+}
+
 /// Kind of a field declared in [`Table::advanced_filters`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

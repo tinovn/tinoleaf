@@ -11,7 +11,8 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use tinoleaf::prelude::*;
 
-/// `Panel::check` refuses `BROKEN` 1 (two facts), 2 (a JSON fact) and 3 (a compact list that writes).
+/// `Panel::check` refuses `BROKEN` 1 (two facts), 2 (a JSON fact), 3 (a compact list that writes), 4 (a preview of no
+/// rows) and 5 (a preview without tabs).
 struct Goods<const BROKEN: u8>;
 
 impl<const BROKEN: u8> Resource for Goods<BROKEN> {
@@ -41,7 +42,7 @@ impl<const BROKEN: u8> Resource for Goods<BROKEN> {
         let shown =
             Fact::make(BooleanEntry::make(Product::visible).label("Hiện")).note(|_, _| Some(CellNote::new(" ")));
         let made = Fact::make(DateEntry::make(Product::created_at).label("Tạo"));
-        infolist
+        let infolist = infolist
             .entry(TextEntry::make(Product::sku).label("Mã"))
             .tile(|product: &Product, _| product.visible.then_some((Icon::Cube, Hue::Blue)))
             .badge(BadgeEntry::make(Product::sku).option("A", "Loại A", Color::Success))
@@ -51,8 +52,12 @@ impl<const BROKEN: u8> Resource for Goods<BROKEN> {
                 2 => vec![price, shown, Fact::make(JsonEntry::make(Product::name))],
                 _ => vec![price, shown, made],
             })
-            .hide_empty()
-            .relation_tabs()
+            .hide_empty();
+        if BROKEN == 5 {
+            infolist
+        } else {
+            infolist.relation_tabs()
+        }
     }
     fn relations() -> Vec<RelationManager<Product, User>> {
         let mut relations: Vec<RelationManager<Product, User>> = vec![
@@ -60,7 +65,14 @@ impl<const BROKEN: u8> Resource for Goods<BROKEN> {
                 .title("Cùng danh mục")
                 .compact_aside()
                 .into(),
-            RelationManager::siblings::<Self>("same-owner", Product::owner_id, Product::owner_id).into(),
+            RelationManager::siblings::<Self>("same-owner", Product::owner_id, Product::owner_id)
+                .table(|table| {
+                    table
+                        .column(TextColumn::make(Product::name).label("Tên"))
+                        .filter(TernaryFilter::make(Product::visible).label("Hiện").default(true))
+                })
+                .preview(if BROKEN == 4 { 0 } else { 2 })
+                .into(),
             // The other side is of another model, so no record is the open one: ids do not mix.
             RelationManager::siblings::<CategoryResource>("categories", Product::category_id, common::Category::id)
                 .compact()
@@ -198,7 +210,11 @@ async fn siblings_share_a_column_without_the_open_record_and_are_view_only(app: 
         (&relations[0]["compact"], &relations[2]["compact"]),
         (&json!("aside"), &json!("main"))
     );
-    assert!(relations[1].get("compact").is_none());
+    assert!(relations[1].get("compact").is_none() && relations[0].get("preview").is_none());
+    assert_eq!(
+        (&relations[1]["preview"], &page["relation_counts"]),
+        (&json!(2), &json!(true))
+    );
     assert_eq!(
         relations[0]["can"],
         json!({ "create": false, "attach": false, "detach": false })
@@ -218,12 +234,36 @@ async fn siblings_share_a_column_without_the_open_record_and_are_view_only(app: 
     delete.acting_as(&admin).await.assert_status(404);
 }
 
+#[laravel::test(app = app)]
+async fn one_request_counts_what_each_tab_opens_with(app: Application) {
+    let (admin, staff) = (user("admin").await, user("staff").await);
+    let cakes = category("Bánh kem").await;
+    let open = product("Dâu", "1", &cakes, Some(&staff), true).await;
+    product("Dừa", "2", &cakes, None, true).await;
+    product("Kem", "3", &cakes, Some(&staff), true).await;
+    // Out of the default filter of `same-owner`, and still in the category.
+    product("Ẩn", "4", &cakes, Some(&staff), false).await;
+
+    let path = format!("/admin/_relation-counts/goods/{}", open.id);
+    let all = json(&app, &admin, &path).await;
+    assert_schema("TabCountsResponse", &all);
+    assert_eq!(
+        all["counts"],
+        json!({ "same-category": 3, "same-owner": 1, "categories": 1 })
+    );
+    // Within the user's own query, and only the relations asked for; unknown names are left out.
+    let some = json(&app, &staff, &format!("{path}?relations=same-category,nope")).await;
+    assert_eq!(some["counts"], json!({ "same-category": 2 }));
+}
+
 #[test]
 fn wrong_record_pages_do_not_boot() {
     for (error, words) in [
         (panel::<1>().check(), "3 to 5"),
         (panel::<2>().check(), "fact `name`"),
         (panel::<3>().check(), "`.allow_on_view()`"),
+        (panel::<4>().check(), "preview(0)"),
+        (panel::<5>().check(), "`.relation_tabs()`"),
         (panel::<0>().empty_entry_text(" ").check(), "empty_entry_text"),
     ] {
         let error = error.unwrap_err().to_string();

@@ -33,13 +33,21 @@ import {
   type InfolistRecord,
   type InfolistSection,
   type Page,
+  type RelationManager,
   type Scalar,
   type UnknownNode,
 } from "../schema";
 import { CompactRelation } from "../relations/compact-relation";
 import { ApiErrorView } from "../states/api-error-view";
 import { resourceNavIcon } from "../shell/cluster-nav";
-import { isAppSection, RelationManagersSection, recordSections, type RecordSection } from "../relations/relation-section";
+import { PreviewRelation } from "../relations/preview-relation";
+import {
+  isAppSection,
+  RelationManagersSection,
+  recordSections,
+  type OverviewTabs,
+  type RecordSection,
+} from "../relations/relation-section";
 import { AppBlock } from "./custom/app-block";
 import { PageTrail } from "./page-trail";
 import { TrashedBanner } from "./trashed-banner";
@@ -452,31 +460,44 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   ) : undefined;
 
   const sections = recordSections(page, data).filter((section) => isAppSection(section) || !section.compact);
-  const tables = sections.filter((section) => !isAppSection(section));
+  const tables = sections.filter((section): section is RelationManager => !isAppSection(section));
   const apps = sections.filter(isAppSection);
-  const inTabs = Boolean(infolist.relation_tabs) && (tables.length > 1 || apps.length > 0);
-  const compactAt = (place: "main" | "aside") => {
-    const lists = (page.relations ?? []).filter((relation) => relation.compact === place);
+  const inTabs = Boolean(infolist.relation_tabs) && (tables.length > 1 || apps.length > 0 || tables.some((table) => table.preview));
+  const listsAt = (place: "main" | "aside", tabs?: OverviewTabs) => {
+    const previews = (relation: RelationManager) => place === "main" && tabs && relation.preview;
+    const lists = (page.relations ?? []).filter((relation) => relation.compact === place || previews(relation));
     if (lists.length === 0) return undefined;
-    return lists.map((relation) => (
-      <CompactRelation
-        key={`${data.key}:${relation.name}`}
-        page={page}
-        relation={relation}
-        hideEmpty={infolist.hide_empty}
-      />
-    ));
+    return lists.map((relation) =>
+      relation.compact ? (
+        <CompactRelation
+          key={`${data.key}:${relation.name}`}
+          page={page}
+          relation={relation}
+          hideEmpty={infolist.hide_empty}
+        />
+      ) : (
+        <PreviewRelation
+          key={`${data.key}:${relation.name}`}
+          page={page}
+          relation={relation}
+          hideEmpty={infolist.hide_empty}
+          onTotal={tabs!.setTotal}
+          onOpen={tabs!.open}
+        />
+      ),
+    );
   };
-  const mainEnd = compactAt("main");
-  const sideEnd = compactAt("aside");
-  const overview =
-    mainEnd || sideEnd || visibleSections(infolist, data.data).some((section) => section.entries.length > 0) ? (
+  const overview = (tabs?: OverviewTabs) => {
+    const mainEnd = listsAt("main", tabs);
+    const sideEnd = listsAt("aside");
+    return mainEnd || sideEnd || visibleSections(infolist, data.data).some((section) => section.entries.length > 0) ? (
       <InfolistView infolist={infolist} data={data.data} ctx={ctx} mainEnd={mainEnd} sideEnd={sideEnd} />
     ) : (
       <Card>
         <EmptyState icon={icon ?? "doc"} title={t.viewEmptyTitle} text={t.viewEmptyText} />
       </Card>
     );
+  };
 
   const facts = <FactStrip infolist={infolist} record={data} ctx={ctx} />;
   // Without tabs, components declared before the first table stand above the tables, the others below.
@@ -504,17 +525,17 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
           page={page}
           relations={sections}
           appProps={data._app_sections}
-          overview={
+          overview={(tabs) => (
             <>
               {facts}
-              {overview}
+              {overview(tabs)}
             </>
-          }
+          )}
         />
       ) : (
         <>
           {facts}
-          {overview}
+          {overview()}
           {appCards(sections.slice(0, firstTable))}
           <RelationManagersSection page={page} relations={tables} />
           {appCards(sections.slice(firstTable))}

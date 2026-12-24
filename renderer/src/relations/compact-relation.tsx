@@ -19,10 +19,10 @@ import { initialTableState, toRowsParams } from "./relation-table";
 const SIZES = [10, 25, 50, 100] as const;
 
 // The name's link covers the row; links and buttons of other cells stay above it.
-const ROW_LINK = "after:absolute after:inset-0";
+export const ROW_LINK = "after:absolute after:inset-0";
 const ABOVE_ROW_LINK = "[&_a]:relative [&_a]:z-1 [&_button]:relative [&_button]:z-1";
 
-function CompactRow({ row, columns, ctx, href }: { row: Row; columns: Column[]; ctx: CellContext; href?: string }) {
+export function CompactRow({ row, columns, ctx, href }: { row: Row; columns: Column[]; ctx: CellContext; href?: string }) {
   const { Link } = useTinoLink();
   const [name, ...others] = columns;
   const lead = name && toTableColumn(name, ctx);

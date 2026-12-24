@@ -49,6 +49,9 @@ pub struct RelationManager {
     /// Short list among the blocks of the view page instead of a table below them (`schema/v1` 1.23).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compact: Option<RelationCompact>,
+    /// The first rows of the table in the overview of the view page too, with `Infolist.relation_tabs` (`schema/v1` 1.23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<u8>,
 }
 
 /// React component of the host application as a section of its own on a view page (`schema/v1` 1.23): a tab with

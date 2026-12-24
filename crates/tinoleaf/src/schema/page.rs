@@ -439,6 +439,13 @@ pub struct Page {
     /// React components of the application among the relations of a view page (`schema/v1` 1.23).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub app_sections: Vec<AppSection>,
+    /// The server answers `_relation-counts/{resource}/{key}` for this page (`schema/v1` 1.23); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "super::common::deserialize_const_true",
+        skip_serializing_if = "super::common::is_false"
+    )]
+    pub relation_counts: bool,
     /// Global search bar configuration when the user can search at least one resource.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<GlobalSearchConfig>,

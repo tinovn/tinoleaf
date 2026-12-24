@@ -223,6 +223,8 @@ Sếp 21/12: thêm bản cho Laravel PHP, không dựng demo công khai trên `t
 - **Danh sách gọn chỉ xem:** ghi vẫn ở bảng của trang sửa. Một chỗ ghi thứ hai trong cột 1/3 sẽ phải có đủ hộp thoại, chọn nhiều và phân trang.
 - **Ẩn mục trống, thẻ "Tổng quan" và danh sách gọn đều phải khai:** ứng dụng đang chạy không khai gì thì trang chi tiết không đổi.
 - **Component của ứng dụng là một mục riêng (`app_sections`), không phải một `RelationManager` thiếu bảng:** `resource` và `table` của `RelationManager` là bắt buộc trong v1, và client cũ sẽ vẽ một bảng rỗng. `position` giữ đúng thứ tự khai trong `relations()`.
+- **Số trên thẻ đi bằng một lượt gọi riêng sau khi trang hiện, không nằm trong `_schema`:** đếm trong `_schema` thì trang phải chờ bảng con chậm nhất. Số là số dòng bảng hiện khi vừa mở (theo bộ lọc mặc định), để bấm vào thẻ không thấy số nhảy.
+- **`.preview(n)` tải đúng trang đầu của bảng trong thẻ, không có tham số "n dòng" riêng:** hai nơi dùng chung một lượt tải nên mở thẻ là có ngay, và tổng số đi kèm nên không phải đếm thêm.
 - **Trong thẻ, component không có khung sẵn:** thẻ là cả một trang con, thường gồm nhiều khối. Không có thẻ thì khối có tiêu đề là chỗ duy nhất cho biết nó là gì.
 - **Nạp lại trang là `useRouter().refresh()`, không phải một hàm trong `AppBlockProps`:** component con sâu bên trong và phần nổi (`overlays`) cũng cần gọi, và mã đang dùng `AppBlockProps` không phải đổi. Biểu mẫu không nằm trong lượt nạp lại: dữ liệu mới không được đè lên chữ đang gõ.
 - **Mũi tên ở cuối dòng chỉ thay cho menu khi mở là việc duy nhất của dòng:** có thêm thao tác khác thì vẫn cần menu, và bấm cả dòng vẫn mở như cũ.

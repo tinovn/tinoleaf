@@ -57,6 +57,8 @@ export interface RelationTableProps {
   parentKey: string;
   relation: RelationManager;
   onTotalLoaded?: (relationName: string, total: number) => void;
+  /** The page already asked for the first rows (`RelationManager.preview`): show those instead of asking again. */
+  previewed?: boolean;
 }
 
 type ConfirmTarget =
@@ -106,6 +108,7 @@ export function RelationTable({
   parentKey,
   relation,
   onTotalLoaded,
+  previewed = false,
 }: RelationTableProps) {
   const t = useText();
   const locale = useLocale();
@@ -142,6 +145,7 @@ export function RelationTable({
     queryKey: relationQueryKeys.rows(parentResource, parentKey, relation.name, params),
     queryFn: ({ signal }) => api.relationRows(parentResource, parentKey, relation.name, params, signal),
     placeholderData: keepPreviousData,
+    refetchOnMount: !previewed,
   });
 
   // Report unfiltered total up to PageTabs counter pill once loaded.

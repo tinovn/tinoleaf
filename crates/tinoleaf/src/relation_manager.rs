@@ -152,6 +152,7 @@ pub(crate) struct RelationCheckInfo {
     pub(crate) hidden_on_edit: bool,
     pub(crate) allow_on_view: bool,
     pub(crate) compact: bool,
+    pub(crate) preview: Option<u8>,
     pub(crate) empty_action_label: Option<String>,
 }
 
@@ -272,6 +273,7 @@ impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
             allow_on_view: false,
             hidden_on_edit: false,
             compact: None,
+            preview: None,
             parent_column: None,
             empty_action: None,
             markers: PhantomData,
@@ -327,6 +329,7 @@ impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
             allow_on_view: false,
             hidden_on_edit: false,
             compact: None,
+            preview: None,
             empty_action: None,
             markers: PhantomData,
         }
@@ -438,6 +441,7 @@ pub struct HasManyRelation<M: Model, R: Resource> {
     allow_on_view: bool,
     hidden_on_edit: bool,
     compact: Option<RelationCompact>,
+    preview: Option<u8>,
     /// Set by [`RelationManager::siblings`]: the column of the parent whose value the children share.
     parent_column: Option<(&'static str, ReadFields<M>)>,
     empty_action: Option<RelationEmptyAction<M>>,
@@ -519,6 +523,15 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
         self
     }
 
+    /// The first `rows` rows (1 to 10) in the overview of the view page too, below its main column, with the count and
+    /// a "View all" button that opens the tab. The relation stays a tab, so it needs
+    /// [`Infolist::relation_tabs`](crate::Infolist::relation_tabs) and does not go with `.compact()`.
+    #[must_use]
+    pub fn preview(mut self, rows: u8) -> Self {
+        self.preview = Some(rows);
+        self
+    }
+
     /// Primary link button shown below the empty-state description of this relation's table,
     /// with its URL computed from the parent record when building `Page.relations`.
     ///
@@ -555,6 +568,7 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
             table,
             self.form.as_ref().map(|form| form.schema.clone()),
             self.compact,
+            self.preview,
         )
     }
 
@@ -689,6 +703,7 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
             hidden_on_edit: self.hidden_on_edit,
             allow_on_view: self.allow_on_view,
             compact: self.compact.is_some(),
+            preview: self.preview,
             empty_action_label: self.empty_action.as_ref().map(|action| action.label.clone()),
         }
     }
@@ -773,6 +788,12 @@ impl<M: Model, R: Resource> SiblingRelation<M, R> {
     pub fn compact_aside(self) -> Self {
         Self(self.0.compact_aside())
     }
+
+    /// The first rows in the overview of the view page too, as [`HasManyRelation::preview`].
+    #[must_use]
+    pub fn preview(self, rows: u8) -> Self {
+        Self(self.0.preview(rows))
+    }
 }
 
 impl<M: Model, R: Resource> From<SiblingRelation<M, R>> for RelationManager<M, R::User> {
@@ -793,6 +814,7 @@ pub struct BelongsToManyRelation<M: Model, R: Resource, J: 'static = ()> {
     allow_on_view: bool,
     hidden_on_edit: bool,
     compact: Option<RelationCompact>,
+    preview: Option<u8>,
     empty_action: Option<RelationEmptyAction<M>>,
     markers: PhantomData<fn() -> (R, J)>,
 }
@@ -810,6 +832,7 @@ impl<M: Model, R: Resource, J: 'static> Clone for BelongsToManyRelation<M, R, J>
             allow_on_view: self.allow_on_view,
             hidden_on_edit: self.hidden_on_edit,
             compact: self.compact,
+            preview: self.preview,
             empty_action: self.empty_action.clone(),
             markers: PhantomData,
         }
@@ -883,6 +906,15 @@ impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
         self
     }
 
+    /// The first `rows` rows (1 to 10) in the overview of the view page too, below its main column, with the count and
+    /// a "View all" button that opens the tab. The relation stays a tab, so it needs
+    /// [`Infolist::relation_tabs`](crate::Infolist::relation_tabs) and does not go with `.compact()`.
+    #[must_use]
+    pub fn preview(mut self, rows: u8) -> Self {
+        self.preview = Some(rows);
+        self
+    }
+
     /// Primary link button shown below the empty-state description of this relation's table,
     /// with its URL computed from the parent record when building `Page.relations`.
     ///
@@ -919,6 +951,7 @@ impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
             table,
             None,
             self.compact,
+            self.preview,
         )
     }
 
@@ -1047,6 +1080,7 @@ impl<M: Model, R: Resource, J: 'static> ErasedRelationManager<M, R::User> for Be
             hidden_on_edit: self.hidden_on_edit,
             allow_on_view: self.allow_on_view,
             compact: self.compact.is_some(),
+            preview: self.preview,
             empty_action_label: self.empty_action.as_ref().map(|action| action.label.clone()),
         }
     }
@@ -1110,6 +1144,7 @@ fn build_schema<R: Resource>(
     table: schema::Table,
     form: Option<schema::Form>,
     compact: Option<RelationCompact>,
+    preview: Option<u8>,
 ) -> schema::RelationManager {
     schema::RelationManager {
         name: name.to_owned(),
@@ -1121,5 +1156,6 @@ fn build_schema<R: Resource>(
         table,
         form,
         compact,
+        preview,
     }
 }

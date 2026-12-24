@@ -1460,6 +1460,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
         },
         form: None,
         compact: None,
+        preview: None,
     };
     let rel_json = serde_json::to_value(&relation).unwrap();
     assert!(rel_json.get("icon").is_none());
@@ -3149,6 +3150,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
         widgets: vec![],
         relations: vec![],
         app_sections: vec![],
+        relation_counts: false,
         global_search: None,
         panels: vec![],
         notifications: None,

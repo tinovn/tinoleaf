@@ -40,6 +40,8 @@ type RelationManager struct {
 	Form     *Form        `json:"form,omitempty"`
 	// Compact draws a short list on the view page: RelationCompactMain or RelationCompactAside (schema/v1 1.23).
 	Compact RelationCompact `json:"compact,omitempty"`
+	// Preview is how many of the first rows stand in the overview of the view page too; 0 for none (schema/v1 1.23).
+	Preview int `json:"preview,omitzero"`
 }
 
 // AttachRequest is the JSON request body of POST {path}/_relations/{resource}/{key}/{relation}/_attach.

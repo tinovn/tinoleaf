@@ -804,6 +804,10 @@
           "minItems": 1,
           "description": "Relation managers on an edit or view page that the user may view; omitted when none are visible."
         },
+        "relation_counts": {
+          "const": true,
+          "description": "The server answers GET {path}/_relation-counts/{resource}/{key}, the numbers of the relation tabs of this page; omitted when it does not (schema/v1 1.23)."
+        },
         "app_sections": {
           "type": "array",
           "items": {
@@ -2115,6 +2119,12 @@
         },
         "compact": {
           "$ref": "#/$defs/RelationCompact"
+        },
+        "preview": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "With Infolist.relation_tabs, the first rows of the table in the overview of the view page too, with the count and a button that opens the tab (schema/v1 1.23)."
         }
       },
       "required": [
@@ -6213,7 +6223,7 @@
     },
     "TabCountsResponse": {
       "type": "object",
-      "description": "Response of GET {path}/_tab-counts/{resource}: live scoped record counts keyed by tab slug for tabs with badge: true.",
+      "description": "Response of GET {path}/_tab-counts/{resource}: live scoped record counts keyed by tab slug for tabs with badge: true; and of GET {path}/_relation-counts/{resource}/{key}: rows of each relation keyed by its name (schema/v1 1.23).",
       "properties": {
         "counts": {
           "type": "object",

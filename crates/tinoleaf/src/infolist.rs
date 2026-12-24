@@ -350,6 +350,7 @@ pub(crate) fn view_page(
         widgets: Vec::new(),
         relations: Vec::new(),
         app_sections: Vec::new(),
+        relation_counts: false,
         global_search: None,
         panels: Vec::new(),
         notifications: None,

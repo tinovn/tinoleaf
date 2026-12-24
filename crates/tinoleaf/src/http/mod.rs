@@ -466,6 +466,15 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                         saved_views::tab_counts(auth, panel, params).await
                     }),
                 );
+                // The numbers on the tabs of a record's page (schema v1.23).
+                route.get(
+                    "/_relation-counts/{resource}/{parent}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String)>,
+                                      request: Request| {
+                        relations::show_counts(auth, panel, params, request).await
+                    }),
+                );
                 // Fixed business KPI strip above resource list tables (schema v1.20).
                 route.get(
                     "/_list-kpis/{resource}",

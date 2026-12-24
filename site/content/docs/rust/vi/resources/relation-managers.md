@@ -103,7 +103,9 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 ```
 
 - **`.compact()`** vẽ danh sách gọn dưới cột chính, **`.compact_aside()`** vẽ ở cột phụ hẹp: ô icon, tên, dòng hai gồm các cột còn lại, cột nhãn ở cuối, và số đếm cạnh tiêu đề. Hiện 10 bản ghi đầu, bấm để xem thêm. Danh sách chỉ xem nên không dùng chung với `.allow_on_view()`; trang sửa vẫn vẽ bảng.
-- **`Infolist::relation_tabs()`** biến từ hai bảng con trở lên thành thẻ của trang. Thẻ đầu, "Tổng quan", giữ dải dữ kiện, các khối của bản ghi và các danh sách gọn. Chỉ một [component của ứng dụng](#component-rieng) cũng đủ để có hàng thẻ. Không khai thì các bảng nằm dưới bản ghi như cũ.
+- **`Infolist::relation_tabs()`** biến từ hai bảng con trở lên thành thẻ của trang. Thẻ đầu, "Tổng quan", giữ dải dữ kiện, các khối của bản ghi và các danh sách gọn. Chỉ một bảng có `.preview(..)` hoặc một [component của ứng dụng](#component-rieng) cũng đủ để có hàng thẻ. Không khai thì các bảng nằm dưới bản ghi như cũ.
+- **Số trên thẻ** có ngay sau khi trang hiện: một lượt gọi đếm mọi bảng con, theo `query(user)` của từng resource và bộ lọc mặc định của bảng. Bảng con mà người dùng không được xem thì không có thẻ lẫn số.
+- **`.preview(3)`** giữ bảng con là thẻ, đồng thời đưa 3 dòng đầu (1 tới 10) vào cột chính của thẻ "Tổng quan", kèm tổng số và nút "Xem tất cả" mở thẻ. Hai nơi dùng chung một lượt tải. Cần `relation_tabs()` và không đi cùng `.compact()`; `Panel::check` báo khi khai sai.
 - **`RelationManager::siblings::<ChildResource>(name, parent_column, child_column)`** liệt kê các bản ghi có `child_column` bằng giá trị `parent_column` của bản ghi đang mở; đó là cột bất kỳ của bản ghi cha, không chỉ khoá chính. Bản ghi đang mở bị bỏ ra, cột trống thì không có bản ghi cùng nhóm, và danh sách chỉ xem: thao tác sửa, xoá bị bỏ, gọi ghi thì nhận `404`. `ChildResource::can_view_any` và `query(user)` vẫn áp như thường.
 
 ### Thẻ vẽ bằng component React của ứng dụng {#component-rieng}

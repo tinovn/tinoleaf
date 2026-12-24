@@ -103,7 +103,9 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 ```
 
 - **`.compact()`** draws a short list below the main column, **`.compact_aside()`** in the narrow side column: the icon tile, the name, a second line with the other columns, the badge columns at the end, and the count beside the heading. The first 10 records show, then more on request. It is view only, so it does not combine with `.allow_on_view()`, and the edit page still draws the table.
-- **`Infolist::relation_tabs()`** turns two or more relations drawn as tables into tabs of the page. The first tab, "Overview", holds the facts, the cards of the record, and its short lists. One [component of your own](#app-relation) is enough to get tabs. Without it, the tables stand below the record.
+- **`Infolist::relation_tabs()`** turns two or more relations drawn as tables into tabs of the page. The first tab, "Overview", holds the facts, the cards of the record, and its short lists. One relation with `.preview(..)`, or one [component of your own](#app-relation), is enough to get tabs. Without it, the tables stand below the record.
+- **Tab numbers** arrive right after the page: one request counts every relation within each resource's `query(user)` and the table's default filters. A relation the user may not list has neither a tab nor a number.
+- **`.preview(3)`** keeps the relation as a tab and also puts its first 3 rows (1 to 10) in the main column of the "Overview" tab, with the total and a "View all" button that opens the tab. Both share one load. It needs `relation_tabs()` and does not go with `.compact()`; `Panel::check` reports a wrong combination.
 - **`RelationManager::siblings::<ChildResource>(name, parent_column, child_column)`** lists the records whose `child_column` holds what the open record has in `parent_column`, any column of the parent, not only its key. The open record is left out, an empty column has no siblings, and the list is view only: edit and delete actions are dropped, and writing to it answers `404`. `ChildResource::can_view_any` and `query(user)` apply as always.
 
 ### A tab with your own React component {#app-relation}

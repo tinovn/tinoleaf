@@ -863,6 +863,10 @@ export interface Page {
    */
   relations?: [RelationManager, ...RelationManager[]];
   /**
+   * The server answers GET {path}/_relation-counts/{resource}/{key}, the numbers of the relation tabs of this page; omitted when it does not (schema/v1 1.23).
+   */
+  relation_counts?: true;
+  /**
    * React components of the host application among the relations of a view page, only those the user may see on this record (schema/v1 1.23).
    *
    * @minItems 1
@@ -2410,6 +2414,10 @@ export interface RelationManager {
   table: Table;
   form?: Form;
   compact?: RelationCompact;
+  /**
+   * With Infolist.relation_tabs, the first rows of the table in the overview of the view page too, with the count and a button that opens the tab (schema/v1 1.23).
+   */
+  preview?: number;
 }
 /**
  * Permissions for a relation manager. create applies only to has_many; attach and detach apply only to belongs_to_many.
@@ -3807,7 +3815,7 @@ export interface SavedViewsListResponse {
   items: SavedViewItem[];
 }
 /**
- * Response of GET {path}/_tab-counts/{resource}: live scoped record counts keyed by tab slug for tabs with badge: true.
+ * Response of GET {path}/_tab-counts/{resource}: live scoped record counts keyed by tab slug for tabs with badge: true; and of GET {path}/_relation-counts/{resource}/{key}: rows of each relation keyed by its name (schema/v1 1.23).
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "TabCountsResponse".

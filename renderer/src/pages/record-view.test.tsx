@@ -48,6 +48,11 @@ function open(change: (page: Page, record: InfolistRecord) => void = () => {}, l
       const name = /^\/admin\/_relations\/orders\/1\/([^/]+)\/_rows$/.exec(url.pathname)?.[1];
       return name ? json(rows[name]) : undefined;
     },
+    ({ url }) => {
+      if (url.pathname !== "/admin/_relation-counts/orders/1") return undefined;
+      const names = (url.searchParams.get("relations") ?? "").split(",");
+      return json({ counts: Object.fromEntries(names.map((name) => [name, rows[name]!.total])) });
+    },
   ], undefined, { blocks });
 }
 function Messages({ props, page, setCount }: AppBlockProps<{ order: number; can_send: boolean }>) {
@@ -139,7 +144,7 @@ describe("record page", () => {
     const tabs = await screen.findByRole("tablist", { name: "10482" });
     expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Tổng quan", "Món trong đơn", "Trao đổi", "Nhật ký giao"]);
     await card(/^Giao hàng/);
-    await user.click(within(tabs).getByRole("tab", { name: "Món trong đơn" }));
+    await user.click(within(tabs).getByRole("tab", { name: /^Món trong đơn/ }));
     expect(await screen.findByText("Bánh kem")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Giao hàng" })).toBeNull();
     // The facts are part of the overview.
@@ -160,11 +165,58 @@ describe("record page", () => {
     expect(block.textContent).toBe("1: 1, gửi được");
     await waitFor(() => expect(tabs.getByRole("tab", { name: /^Trao đổi/ }).textContent).toBe("Trao đổi 3"));
     await user.type(screen.getByRole("textbox", { name: "Nội dung" }), "chào");
-    await user.click(tabs.getByRole("tab", { name: "Món trong đơn" }));
+    await user.click(tabs.getByRole("tab", { name: /^Món trong đơn/ }));
     expect(screen.queryByRole("region", { name: "Tin nhắn" })).toBeNull();
     await user.click(tabs.getByRole("tab", { name: /^Trao đổi/ }));
     expect((screen.getByRole("textbox", { name: "Nội dung" }) as HTMLInputElement).value).toBe("chào");
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("numbers the tabs in one request once the page stands, without loading their rows", async () => {
+    const { sent } = open(undefined, { items: listed([], 23), history: listed([], 4) });
+    const tabs = within(await screen.findByRole("tablist", { name: "10482" }));
+    await waitFor(() =>
+      expect(tabs.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Tổng quan", "Món trong đơn 23", "Trao đổi", "Nhật ký giao 4"]),
+    );
+    expect(sent("GET", "_relation-counts/orders/1").map(({ url }) => url.searchParams.get("relations"))).toEqual(["items,history"]);
+    expect(sent("GET", "_relations/orders/1/items/_rows")).toHaveLength(0);
+  });
+
+  it("asks for no numbers when the server does not count", async () => {
+    const { sent } = open((page) => {
+      delete page.relation_counts;
+    });
+    await card(/^Đơn khác của khách/);
+    expect(sent("GET", "_relation-counts/orders/1")).toHaveLength(0);
+  });
+
+  it("previews the first rows of a tab in the overview and loads them once", async () => {
+    const user = userEvent.setup();
+    const items = ["Bánh kem", "Bánh mì", "Trà", "Nến"].map((name, at): Row => ({ _key: String(at + 1), _can: can, name, quantity: at + 2 }));
+    const { sent } = open((page) => {
+      page.relations!.find((relation) => relation.name === "items")!.preview = 3;
+    }, { items: listed(items, 23) });
+    const block = within(await card(/^Món trong đơn/));
+    expect(await block.findByText("23 món")).toBeTruthy();
+    const rows = block.getAllByRole("row").slice(1);
+    expect(rows.map((row) => row.textContent)).toEqual(["Bánh kem2", "Bánh mì3", "Trà4"]);
+    expect(within(rows[0]!).getByRole("link", { name: "Bánh kem" }).getAttribute("href")).toBe("/admin/items/1");
+    const tabs = within(screen.getByRole("tablist", { name: "10482" }));
+    await waitFor(() => expect(tabs.getByRole("tab", { name: /^Món trong đơn/ }).textContent).toBe("Món trong đơn 23"));
+    expect(sent("GET", "_relation-counts/orders/1").map(({ url }) => url.searchParams.get("relations"))).toEqual(["history"]);
+
+    await user.click(block.getByRole("button", { name: "Xem tất cả: Món trong đơn" }));
+    expect(tabs.getByRole("tab", { name: /^Món trong đơn/ }).getAttribute("aria-selected")).toBe("true");
+    expect(await screen.findByText("Nến")).toBeTruthy();
+    expect(sent("GET", "_relations/orders/1/items/_rows")).toHaveLength(1);
+  });
+
+  it("leaves out the preview of a relation without records with hide_empty", async () => {
+    open((page) => {
+      page.relations!.find((relation) => relation.name === "items")!.preview = 3;
+    }, { items: listed([]) });
+    await card(/^Giao hàng/);
+    await waitFor(() => expect(screen.queryByRole("heading", { level: 2, name: /^Món trong đơn/ })).toBeNull());
   });
 
   it("needs only one component of the app to make tabs", async () => {

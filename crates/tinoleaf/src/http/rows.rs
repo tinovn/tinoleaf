@@ -150,6 +150,33 @@ async fn rows_of_inner<R: Resource>(
     Ok(payload)
 }
 
+/// How many rows a relation's table shows when it opens: in sight, out of the trash, within its default filters.
+pub(crate) async fn count_of<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    table: &TableSpec,
+    builder: Builder<R::Model>,
+) -> laravel::Result<u64> {
+    let query = RowsQuery {
+        sort: None,
+        dir: None,
+        q: String::new(),
+        per_page: None,
+        filter: table
+            .filters
+            .iter()
+            .filter_map(|filter| Some((filter.schema.name.clone(), filter.schema.kind.default_value()?.into())))
+            .collect(),
+        trashed: None,
+        rules: None,
+        tab: None,
+    };
+    filtered::<R>(panel, user, &query, table, builder)?
+        .unordered()
+        .count()
+        .await
+}
+
 /// Gives each row its record's name, unless the first column of `table` already says it.
 pub(crate) async fn name_rows<R: Resource>(
     panel: &Panel<R::User>,

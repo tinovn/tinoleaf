@@ -14,6 +14,7 @@ use crate::custom_page::CustomPageBlockEntry;
 use crate::field::FieldSpec;
 use crate::filter::FilterSpec;
 use crate::form::FormSpec;
+use crate::infolist::InfolistSpec;
 use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
@@ -551,7 +552,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             check_relation_managers(
                 slug,
                 resource.user_type(),
-                !infolist.is_empty(),
+                &infolist,
                 &relation_managers,
                 &resource.app_relation_checks(),
                 &registered,
@@ -2449,12 +2450,13 @@ fn check_empty_action(where_table: &str, table: &TableSpec) -> Result<(), String
 fn check_relation_managers(
     slug: &str,
     resource_user: (std::any::TypeId, &'static str),
-    has_infolist: bool,
+    infolist: &InfolistSpec,
     relations: &[RelationCheckInfo],
     app_relations: &[AppRelationCheckInfo],
     registered: &HashMap<&'static str, std::any::TypeId>,
     models: &HashSet<std::any::TypeId>,
 ) -> Result<(), String> {
+    let has_infolist = !infolist.is_empty();
     let mut seen_names = HashSet::new();
     let named = relations.iter().map(|rel| (rel.name.as_str(), rel.title.as_str()));
     let named = named.chain(app_relations.iter().map(|app| (app.name.as_str(), app.title.as_str())));
@@ -2510,6 +2512,19 @@ fn check_relation_managers(
             return Err(format!(
                 "`{slug}` relation `{name}`: a `.compact()` list is view only; remove `.compact()` or `.allow_on_view()`."
             ));
+        }
+        if let Some(rows) = rel.preview {
+            if !(1..=10).contains(&rows) {
+                return Err(format!(
+                    "`{slug}` relation `{name}`: preview({rows}) must be 1 to 10 rows."
+                ));
+            }
+            if !infolist.schema.relation_tabs || !has_infolist || rel.compact {
+                return Err(format!(
+                    "`{slug}` relation `{name}` uses `.preview(..)`, which shows the first rows of a tab in the overview. \
+                     Add `.relation_tabs()` to the `infolist` of `{slug}` and do not combine it with `.compact()`."
+                ));
+            }
         }
         if registered.get(rel.child_slug) != Some(&rel.child_model.0) {
             return Err(format!(
