@@ -1,4 +1,4 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 // Tệp sinh từ design-source/v2-20261210/handoff/icons, additions-20261213/icons và additions-20261216/icons bằng scripts/gen-icons.mjs. Không sửa tay: chạy pnpm gen:icons.
 import type { ReactElement } from "react";
 

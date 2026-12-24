@@ -1,4 +1,4 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 // Ngăn kéo bên phải (khung chi tiết của mẫu danh sách + chi tiết): role="dialog" aria-modal, lớp mờ, Esc và bấm
 // nền để đóng, bẫy focus, khoá cuộn, trả focus khi đóng (useOverlay). Rộng 480 (tối đa 100% khổ), cao hết màn.
 import { X } from "lucide-react";

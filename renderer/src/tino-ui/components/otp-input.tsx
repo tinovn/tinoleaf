@@ -1,4 +1,4 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 // Ô mã xác thực N số (mặc định 6) của đăng nhập nhân viên 2 bước.
 // - Gõ một số thì sang ô sau; dán cả mã (kể cả có khoảng trắng, gạch) thì điền hết.
 // - Backspace ở ô rỗng thì lùi về ô trước và xoá; mũi tên trái/phải, Home/End chuyển ô.

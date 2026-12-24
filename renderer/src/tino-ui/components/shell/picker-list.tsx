@@ -1,4 +1,4 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 // Danh sách chọn bật ra dưới một nút (ô chọn nhóm ở thanh bên, ô website/tài khoản ở thanh trên).
 // Bàn phím: mở thì focus mục đang chọn; mũi tên lên/xuống, Home/End chuyển mục; Enter chọn; Esc hoặc bấm ra
 // ngoài thì đóng và trả focus về nút mở.

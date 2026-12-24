@@ -1,4 +1,4 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 // Phân trang ở chân bảng: theo trang (số trang có dấu "…") hoặc theo con trỏ (chỉ trước/sau).
 // DataTable dùng; app cũng dùng riêng được.
 // 2.11.0 theo `.kh-pgr` của khu khách Tino: trái "1–20 / 135 dịch vụ" (danh từ do app truyền); phải ô "20 / trang"

@@ -1,4 +1,4 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 // Cụm nút chọn một giá trị cho biểu mẫu (2.23.0): role="radiogroup" / role="radio", một điểm dừng Tab,
 // mũi tên bốn chiều vòng quanh, Home/End bỏ qua mục khoá, cao 42 px cùng token với TextInput, tự xuống dòng,
 // nhận biết trạng thái chọn không chỉ dựa vào màu (dấu chọn + viền đậm + chữ đậm).

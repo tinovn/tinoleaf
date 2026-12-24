@@ -1,4 +1,4 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 import { useState, type ChangeEvent, type TextareaHTMLAttributes } from "react";
 import { cx, fieldBox } from "./utils";
 

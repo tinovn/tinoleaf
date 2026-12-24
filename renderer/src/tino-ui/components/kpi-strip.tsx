@@ -1,4 +1,4 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 // Thanh số liệu gọn đặt trên đầu trang danh sách (2.23.0): cao khoảng 64 px ở khung rộng, tối đa 6 ô trên một hàng,
 // co xuống lưới 2 cột theo container query (số ô lẻ thì ô cuối trải hết hàng), hỗ trợ liên kết/nút bấm lọc,
 // trạng thái đang áp (active), đang tải (giữ chiều cao) và lỗi cục bộ từng ô.

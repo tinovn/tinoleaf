@@ -1,10 +1,10 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 import { Check, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useLabels, useTinoLink } from "../context/tino-ui-provider";
 import { DuoIcon, type DuoIconName } from "../icons/duo-icon";
 import { StatusBadge } from "./badge";
-import { centerTabScrollLeft, useScrollEdges, type FadeSurface } from "./page-tabs-scroll";
+import { centerTabScrollLeft, fitTabRow, useScrollEdges, type FadeSurface } from "./page-tabs-scroll";
 import { IconTile } from "./tile";
 import { cx, FOCUS_RING, type Hue, type Tone } from "./utils";
 
@@ -191,6 +191,7 @@ export function pageTabPanelProps(
 }
 
 /** Tab cấp trang (2.24.0): thanh trắng bo góc như thẻ, tab đang chọn là viên xanh nhạt chữ xanh trượt theo lựa chọn.
+ *  (2.24.1) Dải không đủ chỗ thì tự ẩn icon và bớt khe để nhiều tab hơn nằm vừa một hàng.
  *  Hỗ trợ nút onChange hoặc liên kết href, icon (ẩn dưới 640 px), mục khoá theo gói, viên count, idPrefix, kích hoạt
  *  auto/manual, tự căn giữa và mép mờ hai bên khi tràn ngang. */
 export function PageTabs<V extends string>({
@@ -206,6 +207,7 @@ export function PageTabs<V extends string>({
 }: PageTabsProps<V>) {
   const labels = useLabels();
   const { Link, navigate } = useTinoLink();
+  const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const prevValueRef = useRef(value);
   const items = tabs.map((t) =>
@@ -225,18 +227,25 @@ export function PageTabs<V extends string>({
     const width = tab?.offsetWidth ?? 0;
     setPill((prev) => (width === 0 ? null : prev?.left === left && prev.width === width ? prev : { left, width }));
   }, []);
+  const rowKey = items
+    .map((t) => `${t.label}|${t.count ?? ""}|${t.icon ? 1 : 0}|${t.locked ? 1 : 0}`)
+    .join("\n");
+  useLayoutEffect(() => {
+    if (listRef.current) fitTabRow(listRef.current);
+  }, [rowKey, value, surface]);
   // Chạy sau mỗi lần vẽ: nhãn, số đếm hoặc icon đổi cũng làm tab đổi chỗ.
   useLayoutEffect(measurePill);
 
   const realign = useCallback(() => {
     const row = listRef.current;
     if (!row) return;
+    fitTabRow(row);
     const tab = row.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     alignTab(row, tab, false);
     measurePill();
   }, [measurePill]);
 
-  const { edges, refresh } = useScrollEdges(listRef, items.length, realign);
+  const { edges, refresh } = useScrollEdges(listRef, items.length, realign, rootRef);
 
   // Căn tab đang chọn vào giữa hàng khi tràn ngang: lúc gắn đặt ngay, lúc đổi tab cuộn mượt (trừ reduced motion).
   // Không dùng scrollIntoView để trang không bị nhảy theo chiều dọc.
@@ -297,7 +306,9 @@ export function PageTabs<V extends string>({
     const cls = cx(
       // transition-none: tránh quy tắc reduced-motion (transition-duration: 0.01ms trên *) làm trễ đổi font-weight khi đo căn giữa.
       "relative inline-flex shrink-0 items-center rounded-[calc(var(--radius-tile)-2px)] whitespace-nowrap transition-none",
-      inPanel ? "h-9 gap-1.5 px-3 text-sm" : "h-10 gap-2 px-4 text-[14.5px] max-sm:px-2.5 max-sm:text-sm",
+      inPanel
+        ? "h-9 gap-1.5 px-3 text-sm"
+        : "h-10 gap-2 px-4 text-[14.5px] max-sm:px-2.5 max-sm:text-sm sm:in-data-[tabs-tight]:px-3 sm:in-data-[tabs-tight]:text-sm",
       TAB_FOCUS_RING,
       selected
         ? cx("font-semibold text-brand-ink forced-colors:underline", !pill && "bg-brand-100")
@@ -307,7 +318,10 @@ export function PageTabs<V extends string>({
     const iconNode = t.icon !== undefined && t.icon !== null && t.icon !== false && (
       <span
         aria-hidden="true"
-        className={cx("inline-flex shrink-0 items-center max-sm:hidden [&_svg]:size-[18px]", !selected && "text-ink-3")}
+        className={cx(
+          "inline-flex shrink-0 items-center max-sm:hidden sm:in-data-[tabs-tight]:hidden [&_svg]:size-[18px]",
+          !selected && "text-ink-3",
+        )}
       >
         {t.icon}
       </span>
@@ -429,6 +443,7 @@ export function PageTabs<V extends string>({
   // `[:where(&)]:mb-5` có độ ưu tiên 0 nên `className="mb-0"` của app thắng, không cần `mb-0!`.
   return (
     <div
+      ref={rootRef}
       className={cx(
         "relative flex items-center gap-2 [:where(&)]:mb-5",
         inPanel && hasTrailing && "border-b border-line",

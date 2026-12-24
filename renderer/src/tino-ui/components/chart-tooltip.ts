@@ -1,4 +1,4 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 // Vị trí tooltip của AreaChart (nội bộ, không export ra ngoài gói): luôn nằm trọn trong vùng vẽ.
 // Ưu tiên bên phải điểm (bên trái khi điểm ở nửa phải), rồi kẹp trong [0, plotW − tipW]. Bị kẹp mà đè lên chấm
 // của điểm thì đưa tooltip lên trên điểm (không đủ chỗ thì xuống dưới). Đo ở 390 px (2.3.0): tooltip rộng ~256 px

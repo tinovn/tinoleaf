@@ -45,7 +45,7 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 ### Changed
 
 - **Rust: `RelationManager::kind()` and `RelationManager::schema(..)` return an `Option`**, `None` for a component of the application. Only code that inspects a relation manager is affected.
-- **Page tabs have a new look** (tino-ui `2.24.0`): a white bar with rounded corners around the tabs, and a pale pill that slides to the open one, instead of an underline across the page. Tabs of a group of pages show the icons of their pages.
+- **Page tabs have a new look** (tino-ui `2.24.1`): a white bar with rounded corners around the tabs, and a pale pill that slides to the open one, instead of an underline across the page. Tabs of a group of pages show the icons of their pages.
 - **Tables in a group of page tabs have no second title.** The number of records stands beside the open tab, and the page's buttons join the row of the search box. The heading stays for screen readers. A tab with nothing to count shows no pill.
 - **On phones the table toolbar is one row:** search, then round buttons for filters (date ranges included), table settings, and a "More" menu with the secondary buttons. An empty cell of a row card drops its label, and record pages show one way back instead of the breadcrumb.
 - **One toolbar row inside a group of page tabs:** the search box, the table's own tabs as pills with their counts, one "Filters" button holding every filter, date ranges too, and round buttons for the rest. Active filters stay below as removable chips. A table on its own page keeps its underlined tabs.

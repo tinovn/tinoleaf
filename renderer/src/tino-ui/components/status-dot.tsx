@@ -1,4 +1,4 @@
-// tino-ui 2.24.0 (703b729). Không sửa tay: chạy sync
+// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
 import { cx, type Tone } from "./utils";
 
 const DOT_TONE: Record<Tone, string> = {
