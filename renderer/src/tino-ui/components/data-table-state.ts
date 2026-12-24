@@ -1,4 +1,4 @@
-// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Trạng thái của DataTable và các phép chuyển. Hợp đồng chốt ở 2.0.0: trong dòng 2.x chỉ thêm trường tuỳ chọn.
 // Luật: đổi sắp xếp, lọc, ô tìm hay số dòng mỗi trang thì về trang 1 và bỏ con trỏ.
 import type { ReactNode } from "react";

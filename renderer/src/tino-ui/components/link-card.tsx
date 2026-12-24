@@ -1,4 +1,4 @@
-// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 import type { ReactNode } from "react";
 import { useTinoLink, type UILinkProps } from "../context/tino-ui-provider";
 import { cx, FOCUS_RING } from "./utils";

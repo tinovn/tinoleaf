@@ -1,4 +1,4 @@
-// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Toán căn giữa tab đang chọn và theo dõi mép mờ khi hàng cuộn ngang tràn (nội bộ, không xuất ra index.ts).
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
@@ -54,12 +54,20 @@ export function scrollEdges({ scrollLeft, clientWidth, scrollWidth, epsilon = 1 
   };
 }
 
+/** Bề rộng thật của các tab trong hàng. Không dùng thẳng `scrollWidth`: viên nền đang trượt từ tab cũ cũng được tính vào đó,
+ *  nên vừa bỏ chọn tab cuối là hàng bị coi là tràn dù còn đủ chỗ. */
+function tabsWidth(row: HTMLElement): number {
+  const last = [...row.querySelectorAll<HTMLElement>('[role="tab"]')].at(-1);
+  const end = last ? last.offsetLeft + last.offsetWidth : 0;
+  return end > 0 ? Math.min(end, row.scrollWidth) : row.scrollWidth;
+}
+
 export function readScrollEdges(el: HTMLElement | null): ScrollEdges {
   if (!el) return { left: false, right: false };
   return scrollEdges({
     scrollLeft: el.scrollLeft,
     clientWidth: el.clientWidth,
-    scrollWidth: el.scrollWidth,
+    scrollWidth: tabsWidth(el),
   });
 }
 
@@ -67,7 +75,7 @@ export function readScrollEdges(el: HTMLElement | null): ScrollEdges {
  *  phụ thuộc bề rộng đang có, không bật tắt qua lại. */
 export function fitTabRow(row: HTMLElement) {
   row.removeAttribute("data-tabs-tight");
-  if (row.clientWidth > 0 && row.scrollWidth > row.clientWidth + 1) row.setAttribute("data-tabs-tight", "");
+  if (row.clientWidth > 0 && tabsWidth(row) > row.clientWidth + 1) row.setAttribute("data-tabs-tight", "");
 }
 
 /**

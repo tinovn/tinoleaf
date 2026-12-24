@@ -1,4 +1,4 @@
-// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 import { Check, ChevronDown, Copy } from "lucide-react";
 import {
   useEffect,

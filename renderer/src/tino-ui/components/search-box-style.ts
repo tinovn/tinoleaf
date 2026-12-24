@@ -1,4 +1,4 @@
-// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Khung dùng chung cho SearchBox và nút tìm trên Topbar (2.10.0; 2.14.0 viền line-2, di chuột ink-4): nền panel, bo 10, focus fieldBox.
 import { fieldBox } from "./utils";
 

@@ -1,4 +1,4 @@
-// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Khung ô tìm thả xuống gắn với Topbar (2.15.0, bất đồng bộ 2.15.1, đè tại chỗ ≥ 1241 px từ 2.17.1): thay hộp thoại tìm giữa màn của app.
 // - ≥ 1241 px: mở đè trực tiếp lên ô gợi ý trên thanh trên (cùng mép trái, mép trên và chiều cao 36 px với SearchBox cỡ sm),
 //   rộng max(ô gợi ý, 440 px); danh sách gợi ý, trạng thái đang tìm và rỗng nối ngay dưới ô nhập trong cùng một khung,

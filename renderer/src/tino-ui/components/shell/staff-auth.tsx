@@ -1,4 +1,4 @@
-// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Khối giao diện của khu nhân viên:
 // - StaffBadge: nhãn NHÂN VIÊN. Kiểu "auth" (trang đăng nhập, nền mực chữ trắng) và "topbar" (thanh trên khu
 //   nhân viên, nền neon mờ chữ neon).

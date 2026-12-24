@@ -1,4 +1,4 @@
-// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 // Phép tính thuần cho DonutChart: làm tròn phần trăm kiểu phần dư lớn nhất (tổng luôn bằng 100,0%)
 // và góc cung SVG bảo đảm lát rất nhỏ (> 0) không bị mất hút sau khe ngăn 2 px.
 

@@ -53,7 +53,7 @@ The panel's own pages need nothing. In components that use `PageTabs` of `@tinol
 ### Changed
 
 - **Rust: `RelationManager::kind()` and `RelationManager::schema(..)` return an `Option`**, `None` for a component of the application. Only code that inspects a relation manager is affected.
-- **Page tabs have a new look** (tino-ui `2.24.1`): a white bar with rounded corners around the tabs, and a pale pill that slides to the open one, instead of an underline across the page. Tabs of a group of pages show the icons of their pages.
+- **Page tabs have a new look** (tino-ui `2.24.2`): a white bar with rounded corners around the tabs, and a pale pill that slides to the open one, instead of an underline across the page. Tabs of a group of pages show the icons of their pages.
 - **The view page has a main button without Edit:** when the user may not edit the record, the first header action with `Color::Success` is drawn as the main button.
 - **Above a page that fills the frame, the row of page tabs is a toolbar:** 56 px high, from edge to edge, with a line under it, instead of a white bar floating over the gray. Other pages keep the bar.
 - **The pages of one record no longer show the tabs of their menu group.** The record has its own tabs, and the trail above its name leads back to the list. Lists and custom pages of the group keep the row.

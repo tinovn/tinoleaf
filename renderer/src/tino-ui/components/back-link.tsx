@@ -1,4 +1,4 @@
-// tino-ui 2.24.1 (52c5a77). Không sửa tay: chạy sync
+// tino-ui 2.24.2 (f5162ce). Không sửa tay: chạy sync
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTinoLink } from "../context/tino-ui-provider";
