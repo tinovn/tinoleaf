@@ -6,6 +6,7 @@ mod builders;
 mod lenient_input;
 
 use std::any::{Any, TypeId};
+use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
@@ -16,6 +17,7 @@ use serde::de::DeserializeOwned;
 pub use builders::{Action, BulkCustomAction, HeaderAction};
 
 use crate::field::FieldSpec;
+use crate::link_url::{LinkScope, checked_scoped_url};
 use crate::resource::BoxFuture;
 use crate::schema::{
     ActionResult, BulkAction, CustomAction, Locale, Notification, NotificationStatus, RecordInput, RowAction,
@@ -272,6 +274,20 @@ pub(crate) trait ErasedRecordAction<M, U>: Send + Sync {
         record: M,
         input: ValidatedActionInput,
     ) -> BoxFuture<'static, laravel::Result<ActionOutcome>>;
+}
+
+/// The address of link action `action` for `record`: a path of this site, or with `.external_url()` an `https://` one.
+/// Others are dropped and logged once per action in `warned`.
+pub(crate) fn checked_action_url<'a, M, U>(
+    action: &'a dyn ErasedRecordAction<M, U>,
+    record: &M,
+    warned: &mut HashSet<&'a str>,
+) -> Option<String> {
+    let scope = match action.schema().external {
+        true => LinkScope::External { http: false },
+        false => LinkScope::SameSite,
+    };
+    checked_scoped_url(action.resolve_url(record), scope, "action", action.name(), warned)
 }
 
 /// Erased bulk custom action running on a selected batch of records.

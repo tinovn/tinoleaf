@@ -11,10 +11,11 @@ use crate::column::{ColumnSpec, Relation};
 use crate::commands::{Lang, sensitive_fields};
 use crate::csv::{MAX_CSV_IMPORT_KB, MAX_CSV_ROWS};
 use crate::custom_page::CustomPageBlockEntry;
+use crate::entry::EntrySpec;
 use crate::field::FieldSpec;
 use crate::filter::FilterSpec;
 use crate::form::FormSpec;
-use crate::infolist::InfolistSpec;
+use crate::infolist::{InfolistSpec, SecondLine};
 use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
@@ -372,6 +373,25 @@ impl<U: Send + Sync + 'static> Panel<U> {
                          `.name(..)`."
                     ));
                 }
+                let same_name = |other: &&EntrySpec| other.schema.name == name;
+                if entry.display.is_some() && infolist.entries.iter().filter(same_name).count() > 1 {
+                    return fail(format!(
+                        "`{slug}` infolist: `{name}` uses `.display(..)`, so no other entry or fact may show that column; \
+                         make the other one from another column."
+                    ));
+                }
+                if entry.display.is_some() && entry.relation.is_some() {
+                    return fail(format!(
+                        "`{slug}` infolist: text entry `{name}` uses both `.display(..)` and `.relationship(..)`; remove \
+                         one of them."
+                    ));
+                }
+                if entry.related.is_some() && matches!(entry.schema.kind, EntryKind::Image { .. }) {
+                    return fail(format!(
+                        "`{slug}` infolist: image entry `{name}` is in a section of a related record, which takes every \
+                         entry but an image."
+                    ));
+                }
                 if let EntryKind::App { component } = &entry.schema.kind {
                     if !valid_component(component) {
                         return fail(format!("`{slug}` infolist: {}.", component_error(component)));
@@ -457,6 +477,17 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     ));
                 }
             }
+            for section in &infolist.sections {
+                if let Some(SecondLine::Related { link, .. }) = &section.lead {
+                    check_relation(slug, link, &models).or_else(fail)?;
+                }
+                if section.lead.is_some() && section.related.is_none() {
+                    return fail(format!(
+                        "`{slug}` infolist: a section uses `.lead(..)` or `.lead_related(..)` without `InfolistSection::related(..)`; its name \
+                         comes from the related record."
+                    ));
+                }
+            }
             if table.schema.actions.contains(&RowAction::View) && infolist.is_empty() {
                 return fail(format!(
                     "`{slug}` table uses `ViewAction`, but the resource has no infolist. Implement `fn infolist` \
@@ -539,7 +570,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 .flat_map(ColumnSpec::relations)
                 .chain(table.filters.iter().filter_map(|f| f.relation.as_ref()))
                 .chain(form.fields.iter().filter_map(|f| f.relation.as_ref()))
-                .chain(infolist.entries.iter().filter_map(|e| e.relation.as_ref()));
+                .chain(infolist.entries.iter().filter_map(|e| e.relation.as_ref()))
+                .chain(infolist.entries.iter().filter_map(|e| e.related.as_ref()));
             for relation in relations {
                 check_relation(slug, relation, &models).or_else(fail)?;
             }
@@ -2694,7 +2726,8 @@ fn check_actions(
         } else {
             if action.schema.new_tab {
                 return Err(format!(
-                    "{where_label}: `.new_tab()` requires `.url(..)`; add `.url(|record| ...)` or remove `.new_tab()`."
+                    "{where_label}: `.new_tab()` and `.external_url()` require `.url(..)`; add `.url(|record| ...)` or \
+                     remove them."
                 ));
             }
             if !action.has_handle {

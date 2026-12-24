@@ -10,12 +10,13 @@ use laravel::db::Builder;
 use laravel::http::{Request, Response};
 use laravel::model::{Column, Model};
 use laravel::time::Timestamp;
+use laravel::time::civil::Date;
 use laravel::validation::ValidatesRequest;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
+use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction, checked_action_url};
 use crate::app_relation::AppRelationCheckInfo;
 use crate::column::Relation;
 use crate::csv::ExportReport;
@@ -23,10 +24,9 @@ use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
 use crate::http::record_title::record_titles;
 use crate::http::relations::{self, RelationOp, RelationReply};
-use crate::http::support::{fields_and_key, forbidden};
+use crate::http::support::{fields_and_key, forbidden, parse_key};
 use crate::http::{actions, cell_edit, csv, options, records, rows, saved_views, search, trash, uploads};
-use crate::infolist::{Infolist, InfolistSpec};
-use crate::link_url::checked_optional_url;
+use crate::infolist::{Infolist, InfolistSpec, Projection, Reads, project};
 use crate::list_kpis::ListKpis;
 use crate::panel::Panel;
 use crate::record_title::{RecordTitle, TitlePart};
@@ -282,6 +282,16 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         user: &'a U,
         key: &'a str,
     ) -> BoxFuture<'a, laravel::Result<InfolistRecord>>;
+    /// What the infolist of another resource reads from record `key` of this one. `None` alike when there is no such
+    /// record and when `user` may not view it.
+    fn related_record<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        key: &'a str,
+        reads: &'a Reads<'a>,
+        today: Date,
+    ) -> BoxFuture<'a, laravel::Result<Option<Projection>>>;
     /// `user_id` is the user's id as text, which staged uploads are checked against.
     fn store<'a>(
         &'a self,
@@ -426,12 +436,7 @@ pub(crate) fn resolve_header_actions<R: Resource>(user: &R::User, model: &R::Mod
         }
         let mut schema = action.schema().clone();
         if action.0.is_link() {
-            let Some(url) = checked_optional_url(
-                action.0.resolve_url(model),
-                "action",
-                action.name(),
-                &mut warned_action_urls,
-            ) else {
+            let Some(url) = checked_action_url(action.0.as_ref(), model, &mut warned_action_urls) else {
                 continue;
             };
             schema.url = Some(url);
@@ -800,6 +805,32 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
             }
             let (model, can) = records::viewable::<R>(user, key).await?;
             crate::infolist::project_record::<R>(panel, user, &model, can).await
+        })
+    }
+
+    fn related_record<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        key: &'a str,
+        reads: &'a Reads<'a>,
+        today: Date,
+    ) -> BoxFuture<'a, laravel::Result<Option<Projection>>> {
+        Box::pin(async move {
+            if !R::can_view_any(user) {
+                return Ok(None);
+            }
+            let Some(key) = parse_key::<<R::Model as Model>::Key>(key) else {
+                return Ok(None);
+            };
+            let Some(model) = trash::live::<R>(user).find(key).await? else {
+                return Ok(None);
+            };
+            if !R::can_view(user, &model) {
+                return Ok(None);
+            }
+            let (fields, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
+            project(panel, user, &model, &fields, reads, today).await.map(Some)
         })
     }
 

@@ -29,6 +29,7 @@ struct ActionBase {
     /// Fixed address of a page-header link.
     url: Option<String>,
     new_tab: bool,
+    external: bool,
 }
 
 impl ActionBase {
@@ -43,6 +44,7 @@ impl ActionBase {
             link: false,
             url: None,
             new_tab: false,
+            external: false,
         }
     }
 
@@ -94,6 +96,7 @@ impl ActionBase {
             link: self.link,
             url: self.url.clone(),
             new_tab: self.new_tab,
+            external: self.external,
         }
     }
 }
@@ -280,6 +283,16 @@ impl<M, U> Action<M, U, NoInput> {
     /// Requires `.url(..)`; enforced at boot by `Panel::check()`.
     #[must_use]
     pub fn new_tab(mut self) -> Self {
+        self.base.new_tab = true;
+        self
+    }
+
+    /// Lets `.url(..)` open another site, always in a new tab. Only complete `https://` addresses pass, by the rule of
+    /// [`TextEntry::external_url`](crate::TextEntry::external_url); any other hides the action for that record and is
+    /// logged once per action in a request.
+    #[must_use]
+    pub fn external_url(mut self) -> Self {
+        self.base.external = true;
         self.base.new_tab = true;
         self
     }

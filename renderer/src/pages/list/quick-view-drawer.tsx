@@ -9,13 +9,13 @@ import { Button, Card, Drawer, Skeleton, useTinoLink } from "../../tino-ui";
 import { ActionDialog, actionIcon } from "../../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
 import { ConfirmForceDelete, type ForceDeleteTarget } from "../../actions/confirm-force-delete";
-import { LinkActionButton } from "../../actions/link-action";
+import { LinkActionButton, linkActionUrl } from "../../actions/link-action";
 import { actionButtonKind, actionRunKey, isCustomAction, useCustomActionRunner } from "../../actions/run-custom-action";
 import { queryKeys, useApi } from "../../api/queries";
 import { useLocale, useText } from "../../i18n";
 import type { EntryContext } from "../../nodes/entries";
 import { redirectHref } from "../../actions/run-bulk-delete";
-import { isSafeLinkUrl, pageHref, useRouter } from "../../router";
+import { pageHref, useRouter } from "../../router";
 import type { CustomAction, Infolist, Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
 import { TrashedBanner } from "../trashed-banner";
@@ -147,9 +147,11 @@ export function QuickViewDrawer({
       recordKey: viewedKey,
       urls: record?._urls,
       appProps: record?._props,
+      colors: record?._colors,
+      sections: record?._sections,
       page: syntheticViewPage.page,
     }),
-    [locale, timezone, t, path, resourceSlug, viewedKey, record?._urls, record?._props, syntheticViewPage],
+    [locale, timezone, t, path, resourceSlug, viewedKey, record, syntheticViewPage],
   );
 
   const mergedActions = useMemo<CustomAction[]>(() => {
@@ -157,7 +159,7 @@ export function QuickViewDrawer({
     const seen = new Set<string>();
     const list: CustomAction[] = [];
     for (const action of record.actions ?? []) {
-      if (action.link && !isSafeLinkUrl(action.url)) continue;
+      if (action.link && !linkActionUrl(action, action.url)) continue;
       if (seen.has(action.name)) continue;
       seen.add(action.name);
       list.push(action);
@@ -168,7 +170,7 @@ export function QuickViewDrawer({
       if (!allowed) continue;
       if (action.link) {
         const resolvedUrl = currentRow?._action_urls?.[action.name] ?? action.url;
-        if (!isSafeLinkUrl(resolvedUrl)) continue;
+        if (!linkActionUrl(action, resolvedUrl)) continue;
         seen.add(action.name);
         list.push({ ...action, url: resolvedUrl });
       } else {

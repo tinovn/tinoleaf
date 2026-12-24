@@ -236,13 +236,17 @@ export type CustomAction = {
    */
   link?: true;
   /**
-   * Address of a link action, in Page.actions and Table.header_actions: a safe relative URL (starts with '/', second character not '/'), or, only for an action declared on the page header, an absolute https URL, always with new_tab (schema/v1 1.23). No backslash/whitespace/control characters, max 2048 chars.
+   * Address of a link action, in Page.actions and Table.header_actions: a safe relative URL (starts with '/', second character not '/'), or an absolute https URL without user info, always with new_tab (schema/v1 1.23). No backslash/whitespace/control characters, max 2048 chars.
    */
   url?: string;
   /**
    * True when a link action opens in a new browser tab. Omitted when false.
    */
   new_tab?: true;
+  /**
+   * True when a link action of a record opens another site: its url is then an absolute https URL, always with new_tab. Omitted when false (schema/v1 1.23).
+   */
+  external?: true;
 };
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2122,6 +2126,14 @@ export interface InfolistSection {
    */
   columns?: 1 | 2 | 3;
   /**
+   * Name of a column or field of the record, as sent in rows and request bodies.
+   */
+  name?: string;
+  /**
+   * Text of the link at the end of the title row, drawn when InfolistRecord._sections has its url (schema/v1 1.23).
+   */
+  link?: string;
+  /**
    * @minItems 1
    */
   entries: [Entry, ...Entry[]];
@@ -2770,7 +2782,7 @@ export interface Row {
     [k: string]: string;
   };
   /**
-   * Same-origin relative URLs for row link actions the current user may follow (action slug -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars); a link action absent here is hidden on that row.
+   * URLs of row link actions the current user may follow (action slug -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars; or, for an action that opens another site, an absolute https URL without user info (1.23)); a link action absent here is hidden on that row.
    */
   _action_urls?: {
     [k: string]: string;
@@ -2985,6 +2997,29 @@ export interface Record {
   version?: string;
 }
 /**
+ * What a section of an infolist shows besides its entries, computed for the record (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SectionHead".
+ */
+export interface SectionHead {
+  lead?: SectionLead;
+  /**
+   * Address of InfolistSection.link: a safe relative URL.
+   */
+  url?: string;
+}
+/**
+ * The record a section is about, drawn with its initials (schema/v1 1.23).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SectionLead".
+ */
+export interface SectionLead {
+  name: string;
+  sub?: string;
+}
+/**
  * Response of GET {path}/_infolist/{resource}/{key}.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2993,7 +3028,7 @@ export interface Record {
 export interface InfolistRecord {
   key: Key;
   /**
-   * Values of the declared infolist entries.
+   * Values of the declared infolist entries. An entry read from another record has no key when that record does not exist or the user may not view it; a fact without a key is not drawn (schema/v1 1.23).
    */
   data: {
     [k: string]: Scalar;
@@ -3039,6 +3074,18 @@ export interface InfolistRecord {
    */
   _notes?: {
     [k: string]: CellNote;
+  };
+  /**
+   * Colors of entry values, computed for the record (entry name -> color) (schema/v1 1.23).
+   */
+  _colors?: {
+    [k: string]: Color;
+  };
+  /**
+   * What sections with a name show besides their entries (section name -> head). A section about another record is absent when that record does not exist or the user may not view it, and so are its entries in data (schema/v1 1.23).
+   */
+  _sections?: {
+    [k: string]: SectionHead;
   };
 }
 /**

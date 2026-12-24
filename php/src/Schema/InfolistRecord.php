@@ -20,6 +20,8 @@ final readonly class InfolistRecord implements JsonSerializable
      * @param  array<string, array<string, mixed>>  $_props  Props of the `app` entries, by entry name.
      * @param  array<string, CellNote>  $_notes  Colored notes of `Infolist::$facts`, by entry name.
      * @param  array<string, array<string, mixed>>  $_app_sections  Props of `Page::$app_sections`, by section name.
+     * @param  array<string, Color>  $_colors  Colors of entry values, by entry name (schema/v1 1.23).
+     * @param  array<string, SectionHead>  $_sections  What named sections show besides their entries (schema/v1 1.23).
      */
     public function __construct(
         public string $key,
@@ -42,5 +44,9 @@ final readonly class InfolistRecord implements JsonSerializable
         public array $_notes = [],
         #[MapOf('map<mixed>')]
         public array $_app_sections = [],
+        #[MapOf(Color::class)]
+        public array $_colors = [],
+        #[MapOf(SectionHead::class)]
+        public array $_sections = [],
     ) {}
 }

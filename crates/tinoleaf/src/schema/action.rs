@@ -45,6 +45,8 @@ struct CustomActionWire {
     url: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     new_tab: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    external: bool,
 }
 
 #[derive(Serialize)]
@@ -67,6 +69,8 @@ enum CustomActionRef<'a> {
         url: Option<&'a str>,
         #[serde(skip_serializing_if = "is_false")]
         new_tab: bool,
+        #[serde(skip_serializing_if = "is_false")]
+        external: bool,
     },
 }
 
@@ -81,10 +85,13 @@ pub struct CustomAction {
     pub fields: Vec<Field>,
     /// True when the action is a plain `<a href>` link rather than a `POST _action` call.
     pub link: bool,
-    /// Safe relative URL computed for the current record; present only in `Page.actions`.
+    /// Address computed for the current record; present only in `Page.actions`.
     pub url: Option<String>,
     /// True when a link action opens in a new browser tab.
     pub new_tab: bool,
+    /// True when a link action of a record opens another site: its address is a complete `https://` one
+    /// (`schema/v1` 1.23).
+    pub external: bool,
 }
 
 impl From<CustomActionWire> for CustomAction {
@@ -99,6 +106,7 @@ impl From<CustomActionWire> for CustomAction {
             link: wire.link,
             url: wire.url,
             new_tab: wire.new_tab,
+            external: wire.external,
         }
     }
 }
@@ -115,6 +123,7 @@ impl Serialize for CustomAction {
             link: self.link,
             url: self.url.as_deref(),
             new_tab: self.new_tab,
+            external: self.external,
         }
         .serialize(serializer)
     }

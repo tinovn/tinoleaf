@@ -75,8 +75,16 @@ Action liên kết ở từng dòng đơn hàng mở trong thẻ mới (`OrderRe
 - **Ẩn theo từng bản ghi:** trả về `None` sẽ ẩn action cho bản ghi đó (`_can.actions[tên] = false` và không có trong `_action_urls` của dòng; bỏ khỏi `Page.actions` trên trang xem/sửa).
 - **Luật URL tương đối an toàn:** URL phải bắt đầu bằng `/` (ký tự thứ hai không phải `/`), không chứa `\`, khoảng trắng hay ký tự điều khiển và dài tối đa `2048` ký tự (cùng một luật với `TextColumn::url` và `TextEntry::url`). URL sai bị bỏ và ghi cảnh báo `warn` tối đa một lần cho mỗi action trong một request.
 - **`new_tab()`:** thêm `target="_blank" rel="noopener noreferrer"` cùng văn bản ẩn cho trình đọc màn hình báo mở thẻ mới.
+- **`external_url()`** (chỉ bản Rust, từ `0.4.2`): địa chỉ mở một trang khác, luôn ở thẻ mới. Chỉ nhận địa chỉ `https://` đầy đủ, không kèm tên người dùng hay mật khẩu, như [`TextEntry::external_url`](/vi/docs/rust/0.x/infolists/text-entry#external-url). Địa chỉ khác, kể cả đường dẫn trong trang, thì action bị ẩn ở bản ghi đó.
 - **Không chạy qua `POST _action`:** `POST {path}/_action/{resource}/{tên}` tới một action liên kết trả `404` ngay lập tức, trước khi đọc thân request hay kiểm quyền resource.
 - **Phạm vi:** dùng được trên `Action<M, U>` và `HeaderAction<U>` không có biểu mẫu hộp thoại; không dùng cho `with_input` hay `BulkCustomAction`.
+
+```rust check="Action,make,can_run,url,external_url"
+Action::<Order, User>::make("invoice-site", "Mở hoá đơn")
+    .can_run(|user: &User, _: &Order| user.role == "admin")
+    .url(|order: &Order| order.invoice_url.clone())
+    .external_url()
+```
 
 `HeaderAction` ở đầu trang danh sách hoặc trang tuỳ biến không gắn với bản ghi nào nên địa chỉ là cố định. Địa chỉ nhận cả tham số, để mở một trang của panel với việc đã bày sẵn:
 
@@ -95,7 +103,7 @@ HeaderAction::<User>::make("schedule", "Lên lịch bài")
 `Panel::check()` từ chối khởi động ứng dụng (`PanelError`) nếu một action vi phạm bất kỳ quy tắc an toàn nào sau đây:
 
 1. **Bắt buộc khai báo `can_run` và `handle` / `handle_batch` (hoặc `.url(..)`):** không có mặc định cho phép chạy; quên `.can_run(...)` làm app dừng ngay lúc boot, còn action không phải liên kết bắt buộc có `.handle(...)` / `.handle_batch(...)`.
-2. **Ràng buộc action liên kết:** `.url(..)` không được đi cùng `.handle(..)`, `.field(..)` hay bất kỳ `.confirm*(..)` nào; `.new_tab()` bắt buộc phải đi cùng `.url(..)`.
+2. **Ràng buộc action liên kết:** `.url(..)` không được đi cùng `.handle(..)`, `.field(..)` hay bất kỳ `.confirm*(..)` nào; `.new_tab()` và `.external_url()` bắt buộc phải đi cùng `.url(..)`.
 3. **Tên slug hợp lệ, không trùng, không lấy tên dành riêng:** tên phải khớp quy tắc slug (chữ thường, số, `-`) và không được trùng `bulk_delete`, `edit`, `delete`, `view`, `restore`, `force_delete`, `bulk_restore`, `bulk_force_delete`.
 4. **Dùng lại trên dòng và đầu trang sửa:** chỉ cho phép cùng tên giữa `Table::action` và `Resource::header_actions` khi khai báo schema hoàn toàn khớp nhau (nên tách thành hàm helper dùng chung như ví dụ Shop).
 5. **Kiểu người dùng và trường quan hệ khớp panel:** `User` của action phải khớp `Resource::User`, `min_reason` nằm trong `1..=500`, và mọi `Select` quan hệ trong hộp thoại phải trỏ tới model đã đăng ký resource trong panel.

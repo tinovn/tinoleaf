@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 
-use super::{EntryBase, InfolistEntry, entry_options};
+use super::{EntryBase, InfolistEntry, entry_color, entry_options};
 use crate::schema::EntryKind;
 use crate::value::NumberValue;
 
@@ -16,6 +16,7 @@ pub struct NumberEntry<M> {
 }
 
 entry_options!(NumberEntry);
+entry_color!(NumberEntry);
 
 impl<M: Model> NumberEntry<M> {
     /// Takes a number column of the model: an integer, `f32` or `f64`.

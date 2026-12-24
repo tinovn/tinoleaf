@@ -11,7 +11,11 @@
     "status": "ship",
     "total": 450000,
     "items_count": 3,
-    "due_on": "2026-12-20"
+    "due_on": "2026-12-20",
+    "customer_id.Customer.phone": "090***0001",
+    "customer_id.Customer.debt": 1250000,
+    "customer_id.Customer.since": "2021-03-14",
+    "customer_id.Customer.paid": 28750000
   },
   "can": {
     "view": true,
@@ -33,6 +37,21 @@
     "due_on": {
       "text": "quá hạn 4 ngày",
       "color": "danger"
+    },
+    "customer_id.Customer.paid": {
+      "text": "23 lần từ 01/2025"
+    }
+  },
+  "_colors": {
+    "customer_id.Customer.debt": "danger"
+  },
+  "_sections": {
+    "s2": {
+      "lead": {
+        "name": "Lan Nguyễn",
+        "sub": "lan@example.com"
+      },
+      "url": "/admin/customers/7"
     }
   }
 }

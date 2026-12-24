@@ -36,6 +36,9 @@ final readonly class CustomAction implements BulkAction, JsonSerializable, RowAc
         public ?string $url = null,
         #[ValueKind('const_true')]
         public bool $new_tab = false,
+        /** A link action of a record that opens another site (schema/v1 1.23). */
+        #[ValueKind('const_true')]
+        public bool $external = false,
     ) {
         $this->type = self::TYPE;
     }

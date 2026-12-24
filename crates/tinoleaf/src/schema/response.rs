@@ -183,6 +183,31 @@ pub struct InfolistRecord {
     /// Colored notes of `Infolist.facts`, by entry name (`schema/v1` 1.23); omitted when empty.
     #[serde(rename = "_notes", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub notes: BTreeMap<String, CellNote>,
+    /// Colors of entry values, by entry name (`schema/v1` 1.23); omitted when empty.
+    #[serde(rename = "_colors", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub colors: BTreeMap<String, Color>,
+    /// What sections with a name show besides their entries (`schema/v1` 1.23). A section whose record does not exist or
+    /// may not be viewed is absent, and so are its entries in `data`.
+    #[serde(rename = "_sections", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sections: BTreeMap<String, SectionHead>,
+}
+
+/// What a section of an infolist shows besides its entries (`schema/v1` 1.23).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SectionHead {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead: Option<SectionLead>,
+    /// Address of `InfolistSection.link`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// The record a section is about: drawn with its initials (`schema/v1` 1.23).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SectionLead {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub: Option<String>,
 }
 
 /// Response of `POST` (201) and `PATCH` (200) on `_records`.

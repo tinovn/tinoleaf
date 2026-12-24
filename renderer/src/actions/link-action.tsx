@@ -6,7 +6,7 @@ import { ExternalLink } from "lucide-react";
 import { isValidElement, type ReactNode } from "react";
 import { Button, type ButtonKind, type ButtonSize, type MenuItem } from "../tino-ui";
 import { useText } from "../i18n";
-import { isSafeHeaderUrl, isSafeLinkUrl } from "../router";
+import { isSafeExternalUrl, isSafeHeaderUrl, isSafeLinkUrl } from "../router";
 import type { CustomAction, EmptyStateAction, Row } from "../schema";
 import { actionIcon } from "./action-dialog";
 
@@ -53,6 +53,12 @@ export function findNativeLinkMeta(node: ReactNode, depth = 0): NativeLinkMeta |
   return null;
 }
 
+/** `url` when link action `action` may open it: a path of this site, or an `https://` address when it is `external`. */
+export function linkActionUrl(action: CustomAction, url: string | undefined): string | undefined {
+  const safe = action.external ? isSafeExternalUrl(url) && url.startsWith("https://") : isSafeLinkUrl(url);
+  return safe ? url : undefined;
+}
+
 export interface LinkActionButtonProps {
   action: CustomAction;
   url: string | undefined;
@@ -60,20 +66,22 @@ export interface LinkActionButtonProps {
   size?: ButtonSize;
 }
 
-/** Header link action styled as a tino-ui Button (`<a href>`), hidden when `url` fails `isSafeLinkUrl`. */
+/** Header link action styled as a tino-ui Button (`<a href>`), hidden when `linkActionUrl` refuses `url`. */
 export function LinkActionButton({ action, url, kind = "secondary", size }: LinkActionButtonProps) {
   const t = useText();
-  if (!isSafeLinkUrl(url)) return null;
+  const href = linkActionUrl(action, url);
+  if (!href) return null;
+  const newTab = action.new_tab || action.external;
   return (
     <Button
       kind={kind}
       size={size}
       icon={actionIcon(action.icon, size === "sm" ? "sm" : "md")}
-      href={url}
-      target={action.new_tab ? "_blank" : undefined}
-      rel={action.new_tab ? "noopener noreferrer" : undefined}
+      href={href}
+      target={newTab ? "_blank" : undefined}
+      rel={newTab ? "noopener noreferrer" : undefined}
     >
-      <NativeLinkLabel label={action.label} newTab={action.new_tab} newTabText={t.opensNewTab} />
+      <NativeLinkLabel label={action.label} newTab={newTab} newTabText={t.opensNewTab} />
     </Button>
   );
 }
@@ -102,7 +110,8 @@ export function buildHeaderLinkMenuItem(action: CustomAction, base: string, newT
   };
 }
 
-const isPanelUrl = (url: string, base: string) => url === base || ["/", "?"].some((next) => url.startsWith(base + next));
+/** Whether `url` is a page of the panel at `base`, which the router opens in place. */
+export const isPanelUrl = (url: string, base: string) => url === base || ["/", "?"].some((next) => url.startsWith(base + next));
 
 function ExternalHeaderLink({ action, url, kind }: { action: CustomAction; url: string; kind: ButtonKind }) {
   const t = useText();
@@ -117,11 +126,13 @@ function ExternalHeaderLink({ action, url, kind }: { action: CustomAction; url: 
 export function buildRowLinkMenuItem(action: CustomAction, row: Row, newTabText: string): MenuItem | null {
   if (!action.link) return null;
   if (row._can.actions?.[action.name] !== true) return null;
-  const url = row._action_urls?.[action.name];
-  if (!isSafeLinkUrl(url)) return null;
+  const url = linkActionUrl(action, row._action_urls?.[action.name]);
+  if (!url) return null;
   return {
     key: `custom:${action.name}`,
-    label: <NativeLinkLabel label={action.label} newTab={action.new_tab} newTabText={newTabText} />,
+    label: (
+      <NativeLinkLabel label={action.label} newTab={action.new_tab || action.external} newTabText={newTabText} />
+    ),
     icon: actionIcon(action.icon, "md"),
     tone: action.color === "danger" ? "danger" : undefined,
     href: url,

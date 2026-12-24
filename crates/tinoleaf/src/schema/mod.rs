@@ -48,7 +48,7 @@ pub use response::{
     ActionRequest, ActionResult, BulkActionRequest, CellNote, CellUpdateRequest, ContextChoices, ContextOption,
     ErrorBody, FileItem, ForgotPasswordRequest, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus,
     Options, OptionsRequest, Record, RecordConflictError, RecordInput, ReorderRequest, ResetPasswordRequest, Row,
-    RowCan, RowTile, Rows, Saved, ValidationError,
+    RowCan, RowTile, Rows, Saved, SectionHead, SectionLead, ValidationError,
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{

@@ -79,6 +79,28 @@ Resolve a foreign key to the target model's title column through `TargetResource
 TextEntry::make(Order::customer_id).relationship(Customer::name)
 ```
 
+### `display` {#display}
+
+Sends text built on the server in place of the value, such as a masked phone number (`tinoleaf::vn_rules::mask_vn_phone`) or several columns in one line (Rust version, since `0.4.2`). The value of the column never leaves the server, and the copy button copies the text shown. `None` shows the placeholder.
+
+```rust check="TextEntry,make,label,display"
+TextEntry::make(Customer::phone)
+    .label("Phone")
+    .display(|customer: &Customer| Some(mask_vn_phone(&customer.phone)))
+```
+
+Startup fails when another entry or fact shows the same column, or together with `.relationship(..)`.
+
+### `color` {#color}
+
+Colors the value for this record. `TextEntry`, `NumberEntry`, `MoneyEntry`, and `DateEntry` have it (Rust version, since `0.4.2`). The closure receives the record and today's date in the panel's time zone, as `.note(..)` does in tables; `None` keeps the usual color. Color only draws attention, so the label or the value has to say it too.
+
+```rust check="MoneyEntry,make,label,color,Color,Danger"
+MoneyEntry::make(Customer::debt)
+    .label("Owes")
+    .color(|customer: &Customer, _today| (customer.debt > 0).then_some(Color::Danger))
+```
+
 ### `column_span_full` {#column-span-full}
 
 Stretch the entry across all columns inside a 2- or 3-column `InfolistSection`.

@@ -275,6 +275,23 @@ type InfolistRecord struct {
 	Subtitle string `json:"_subtitle,omitempty"`
 	// Notes holds the colored notes of Infolist.Facts, by entry name (schema/v1 1.23).
 	Notes map[string]CellNote `json:"_notes,omitempty"`
+	// Colors holds the colors of entry values, by entry name (schema/v1 1.23).
+	Colors map[string]Color `json:"_colors,omitempty"`
+	// Sections holds what sections with a name show besides their entries, by section name (schema/v1 1.23).
+	Sections map[string]SectionHead `json:"_sections,omitempty"`
+}
+
+// SectionHead is what a section of an infolist shows besides its entries (schema/v1 1.23).
+type SectionHead struct {
+	Lead *SectionLead `json:"lead,omitempty"`
+	// URL is the address of InfolistSection.Link.
+	URL string `json:"url,omitempty"`
+}
+
+// SectionLead is the record a section is about, drawn with its initials (schema/v1 1.23).
+type SectionLead struct {
+	Name string `json:"name"`
+	Sub  string `json:"sub,omitempty"`
 }
 
 // Saved is the response of POST (201) and PATCH (200) on _records.

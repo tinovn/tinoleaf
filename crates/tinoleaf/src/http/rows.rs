@@ -18,11 +18,12 @@ use std::sync::Arc;
 use super::record_title::{browser_names_rows, record_titles};
 use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
 use super::{cell_edit, trash, uploads};
+use crate::action::checked_action_url;
 use crate::column::{ColumnSpec, Relation};
 use crate::commands::sensitive_fields;
 use crate::form::{Form, FormSpec};
 use crate::i18n::Text;
-use crate::link_url::{checked_optional_url, checked_scoped_url};
+use crate::link_url::checked_scoped_url;
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{ColumnKind, ColumnSummaryValue, Row, RowAction, RowCan, Sort, SortDirection, SummaryKind};
@@ -642,12 +643,7 @@ async fn project_inner<R: Resource>(
                 let allowed = action.can_run(user, model);
                 if action.is_link() {
                     let url = if allowed {
-                        checked_optional_url(
-                            action.resolve_url(model),
-                            "action",
-                            action.name(),
-                            &mut warned_action_urls,
-                        )
+                        checked_action_url(action.as_ref(), model, &mut warned_action_urls)
                     } else {
                         None
                     };

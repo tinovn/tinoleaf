@@ -72,12 +72,13 @@ impl LinkScope {
         match self {
             Self::SameSite => {
                 "URLs must start with `/` (not `//`), contain no `\\`, whitespace or control characters, and be at \
-                 most 2048 characters. A column or entry opens another site with `.external_url()`."
+                 most 2048 characters. A column, an entry or a record's action opens another site with \
+                 `.external_url()`."
             }
             Self::External { http: false } => {
                 "`.external_url()` opens only complete `https://` addresses, without a user name or password, `\\`, \
-                 whitespace or control characters, of at most 2048 characters. Use `.external_url_with_http()` for \
-                 `http://` ones."
+                 whitespace or control characters, of at most 2048 characters. Columns and entries take \
+                 `http://` ones with `.external_url_with_http()`."
             }
             Self::External { http: true } => {
                 "`.external_url_with_http()` opens only complete `https://` or `http://` addresses, without a user \
