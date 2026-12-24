@@ -34,8 +34,9 @@ export function cellValue(row: Row, name: string): Scalar | undefined {
 export const isEmpty = (value: Scalar | undefined): value is null | undefined | "" =>
   value === null || value === undefined || value === "";
 
-/** Text with a button, a link, or an icon around it: one line in a table, and up to three on a phone's card. */
-export const CELL_TEXT = "min-w-0 md:truncate max-md:line-clamp-3 max-md:break-words max-md:whitespace-normal";
+/** Text with a button, a link, or an icon around it: one line in a table, and up to three on a phone's card, by words.
+ * `wrap-anywhere`, unlike `break-words`, also lets the box around a code without spaces be as narrow as the card. */
+export const CELL_TEXT = "min-w-0 md:truncate max-md:line-clamp-3 max-md:wrap-anywhere max-md:whitespace-normal";
 
 const LINES: Partial<Record<number, string>> = {
   2: "md:line-clamp-2",

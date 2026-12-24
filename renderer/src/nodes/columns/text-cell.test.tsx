@@ -118,6 +118,15 @@ describe("TextCell with limit", () => {
     vi.restoreAllMocks();
   });
 
+  it("lets a code without spaces break on a phone's card, so the card is never wider than the screen", () => {
+    const code = "MBVCB7741209TRANMYDUYENCHUYENTIENBANHKEM";
+    const { container, rerender } = render(<TextCell column={{ ...baseColumn, limit: 30 }} value={code} row={row} ctx={ctx} />);
+    const text = () => container.querySelector("[data-cell-text]")!.className;
+    expect(text()).toContain("max-md:wrap-anywhere");
+    rerender(<TextCell column={{ ...baseColumn, link: "page" }} value={code} row={{ ...row, _urls: { [baseColumn.name]: "/admin/x" } }} ctx={ctx} />);
+    expect(text()).toContain("max-md:wrap-anywhere");
+  });
+
   it("copies the full untruncated text when copyable and limit are both set", async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);

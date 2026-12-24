@@ -133,7 +133,7 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
         )}
       >
         {/* The button is one box: the text inside it is what a narrow column cuts. */}
-        <span ref={textRef} data-cell-text="" className={lines ?? "max-md:whitespace-normal"}>
+        <span ref={textRef} data-cell-text="" className={lines ?? "max-md:wrap-anywhere max-md:whitespace-normal"}>
           {display}
         </span>
       </button>
