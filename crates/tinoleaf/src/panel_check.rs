@@ -1990,6 +1990,13 @@ fn check_advanced_filters(
                 reason.text(Lang::En)
             ));
         }
+        if adv.contains_using.is_some()
+            && (adv.relation.is_some() || adv.schema.kind != crate::schema::FilterFieldKind::Text)
+        {
+            return Err(format!(
+                "{where_table}: advanced filter `{name}`: `.contains_using(..)` only applies to `FilterField::text`."
+            ));
+        }
         if let Some(rel) = &adv.relation {
             check_relation(slug_for_rel, rel, models)?;
             if !crate::search::sql::plain_identifier(rel.foreign_key)

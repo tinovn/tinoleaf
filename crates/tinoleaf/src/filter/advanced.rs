@@ -1,7 +1,9 @@
 //! Builders and auto-derivation for sentence-based advanced filter fields (`Table.advanced_filters`,
 //! schema v1.15).
 
+use std::fmt;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::db::{Condition, Expr, IntoExpr};
 use laravel::model::{Column, Model};
@@ -19,6 +21,16 @@ use crate::value::{BoolValue, IntegerValue, NumberValue, TemporalValue, TextValu
 /// be an enum, text, or integer.
 pub(crate) type SelectMatcher = fn(Expr, &str, bool) -> Option<Condition>;
 
+/// The application's own `contains` condition of a text field ([`FilterField::contains_using`]).
+#[derive(Clone)]
+pub(crate) struct ContainsUsing(pub(crate) Arc<dyn Fn(&str) -> Condition + Send + Sync>);
+
+impl fmt::Debug for ContainsUsing {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ContainsUsing")
+    }
+}
+
 /// Server-side metadata for one allowed field in `Table.advanced_filters`.
 #[derive(Clone, Debug)]
 pub(crate) struct AdvancedFilterSpec {
@@ -27,6 +39,7 @@ pub(crate) struct AdvancedFilterSpec {
     pub(crate) relation: Option<Relation>,
     pub(crate) temporal_format: Option<DateFormat>,
     pub(crate) select_matcher: Option<SelectMatcher>,
+    pub(crate) contains_using: Option<ContainsUsing>,
 }
 
 /// Typed builder for an explicit field in [`Table::advanced_filter_field`](crate::Table::advanced_filter_field):
@@ -111,6 +124,7 @@ impl<M: Model> FilterField<M> {
                 relation,
                 temporal_format,
                 select_matcher,
+                contains_using: None,
             },
             model: PhantomData,
         }
@@ -120,6 +134,28 @@ impl<M: Model> FilterField<M> {
     #[must_use]
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.spec.schema.label = label.into();
+        self
+    }
+
+    /// Answers the `contains` operator of a [`Self::text`] field with your own condition instead of folding the
+    /// column, so that a large table can use an index:
+    ///
+    /// ```ignore
+    /// FilterField::text(Payment::content).contains_using(|text| {
+    ///     raw!("payments.search_index @@ websearch_to_tsquery('simple', {text})")
+    /// })
+    /// ```
+    ///
+    /// `text` is trimmed, never empty, and at most 200 characters, with `%` and `_` as typed. The condition
+    /// stands in a group of its own inside `R::query(user)`, also between rules joined by "or". The other
+    /// operators stay as they are.
+    #[must_use]
+    pub fn contains_using<F, C>(mut self, condition: F) -> Self
+    where
+        F: Fn(&str) -> C + Send + Sync + 'static,
+        C: Into<Condition>,
+    {
+        self.spec.contains_using = Some(ContainsUsing(Arc::new(move |text| condition(text).into())));
         self
     }
 
@@ -252,6 +288,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
                     relation: Some(rel.clone()),
                     temporal_format: None,
                     select_matcher: None,
+                    contains_using: None,
                 });
             }
             if let Some(FilterKind::Select {
@@ -271,6 +308,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
                     relation: None,
                     temporal_format: None,
                     select_matcher: None,
+                    contains_using: None,
                 });
             }
             Some(AdvancedFilterSpec {
@@ -285,6 +323,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
                 relation: None,
                 temporal_format: None,
                 select_matcher: None,
+                contains_using: None,
             })
         }
         ColumnKind::Number { .. } => Some(AdvancedFilterSpec {
@@ -299,6 +338,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
             relation: None,
             temporal_format: None,
             select_matcher: None,
+            contains_using: None,
         }),
         ColumnKind::Money { currency, .. } => Some(AdvancedFilterSpec {
             schema: FilterFieldSpec {
@@ -312,6 +352,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
             relation: None,
             temporal_format: None,
             select_matcher: None,
+            contains_using: None,
         }),
         ColumnKind::Badge { options, .. } => {
             if options.is_empty() {
@@ -337,6 +378,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
                 relation: None,
                 temporal_format: None,
                 select_matcher: None,
+                contains_using: None,
             })
         }
         ColumnKind::Toggle { .. } => Some(AdvancedFilterSpec {
@@ -351,6 +393,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
             relation: None,
             temporal_format: None,
             select_matcher: None,
+            contains_using: None,
         }),
         ColumnKind::Date { format, .. } => {
             let label = match matching_filter {
@@ -369,6 +412,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
                 relation: None,
                 temporal_format: Some(*format),
                 select_matcher: None,
+                contains_using: None,
             })
         }
     }
@@ -390,6 +434,7 @@ fn derive_from_filter(filter: &FilterSpec) -> Option<AdvancedFilterSpec> {
             relation: None,
             temporal_format: None,
             select_matcher: None,
+            contains_using: None,
         }),
         FilterKind::Select { options: None, .. } => {
             let rel = filter.relation.as_ref()?;
@@ -408,6 +453,7 @@ fn derive_from_filter(filter: &FilterSpec) -> Option<AdvancedFilterSpec> {
                 relation: Some(rel.clone()),
                 temporal_format: None,
                 select_matcher: None,
+                contains_using: None,
             })
         }
         FilterKind::Ternary { .. } => Some(AdvancedFilterSpec {
@@ -422,6 +468,7 @@ fn derive_from_filter(filter: &FilterSpec) -> Option<AdvancedFilterSpec> {
             relation: None,
             temporal_format: None,
             select_matcher: None,
+            contains_using: None,
         }),
         FilterKind::DateRange { .. } => {
             let format = match filter.evaluator {
@@ -440,6 +487,7 @@ fn derive_from_filter(filter: &FilterSpec) -> Option<AdvancedFilterSpec> {
                 relation: None,
                 temporal_format: Some(format),
                 select_matcher: None,
+                contains_using: None,
             })
         }
         FilterKind::Select { .. } | FilterKind::Month => None,

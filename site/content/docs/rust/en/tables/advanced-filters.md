@@ -56,6 +56,22 @@ The server strictly validates `rule.field` against `Table.advanced_filters` and 
 
 The browser sends only the operator name and the number of days. The server works out "today" in the panel's timezone, so at 01:30 on 24 December in Vietnam it is 24 December, although it is still the 23rd in UTC. On a column with a time, the whole of today belongs to `today` and `upcoming`, including the hours already gone. Using these operators on a field that is not a `date` returns `422`.
 
+### Your own "contains" condition (`contains_using`) {#contains-using}
+
+Folding the column reads every row, which is slow on large tables. `.contains_using(..)` replaces the `contains` operator of a `FilterField::text` field with your own condition (Rust only), for example on an indexed `tsvector` column:
+
+```rust check="FilterField,text,label,contains_using"
+FilterField::text(Payment::content)
+    .label("Content")
+    .contains_using(|text| raw!("payments.search_index @@ websearch_to_tsquery('simple', {text})"))
+```
+
+- `text` is trimmed and has 1 to 200 characters, with `%` and `_` as typed. Values in `raw!` are always bound.
+- The condition stands in its own group after `R::query(user)`, also when rules are joined by "or". It applies to rows and CSV exports.
+- The other operators (`eq`, `neq`, `is_empty`, `is_not_empty`) stay as they are.
+- On a `belongs_to` field, or a field that is not text, the application does not start.
+- The search box of the table has its own hook, `Table::search_using`.
+
 ## Security and SQL parenthesization {#security}
 
 - **Never widens `Resource::query(user)`:** all `rules` are wrapped in one parenthesized group `AND (rule_1 OR rule_2 ...)` applied after `R::query(user)` and soft-delete `deleted_at` clauses. `match: "any"` (`OR`) can never leak out-of-scope or trashed rows.

@@ -21,5 +21,6 @@ Ba bản dùng chung hợp đồng JSON và renderer. Go và PHP có đủ kiể
 | Thẻ của trang chi tiết vẽ bằng component React | `RelationManager::app(..)` | 1.23 |
 | Đếm riêng cho trình duyệt đã đăng nhập xong | có sẵn, không cần khai | không thuộc schema |
 | Bản ghi cùng nhóm | `RelationManager::siblings(..)` | 1.23 |
+| Điều kiện riêng cho "chứa" ở bộ lọc nâng cao | `FilterField::text(..).contains_using(..)` | không đổi schema |
 
 Có ở cả ba bản từ 1.23: liên kết ra ngoài (`.external_url()`), chữ thay ô trống của panel (`empty_entry_text`), và ô trống đứng cuối khi xếp giảm dần.

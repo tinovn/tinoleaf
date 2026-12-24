@@ -5,7 +5,7 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::{NameInput, User, assert_schema, user};
-use laravel::db::Builder;
+use laravel::db::{Builder, Condition, raw};
 use laravel::model::{Column, create, model};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -105,14 +105,24 @@ impl Resource for AdvCustomerResource {
     }
 }
 
-struct AdvOrderResource;
+/// `CASE` 1 answers `contains` on the note itself. `Panel::check` refuses 2 and 3, which do so on a related title and
+/// on an amount.
+struct AdvOrderResource<const CASE: u8 = 0>;
 
-impl Resource for AdvOrderResource {
+/// Matches the whole note or the whole code. The built-in condition would match a part of the note, and the raw `or`
+/// would reach outside `query(user)` if it were not kept in a group.
+fn whole_note(text: &str) -> Condition {
+    assert_eq!(text, text.trim());
+    assert!(!text.is_empty(), "never called without a text");
+    raw!("adv_orders.note = {text} or adv_orders.code = {text}").into()
+}
+
+impl<const CASE: u8> Resource for AdvOrderResource<CASE> {
     type Model = AdvOrder;
     type User = User;
     type CreateInput = NameInput;
     type UpdateInput = NameInput;
-    const SLUG: &'static str = "adv-orders";
+    const SLUG: &'static str = if CASE == 0 { "adv-orders" } else { "own-orders" };
     const ICON: Icon = Icon::Clipboard;
 
     fn label() -> &'static str {
@@ -125,6 +135,15 @@ impl Resource for AdvOrderResource {
         Some(AdvOrder::deleted_at)
     }
     fn table(table: Table<AdvOrder>) -> Table<AdvOrder> {
+        let total = FilterField::money(AdvOrder::total).label("Tổng tiền");
+        let note = FilterField::text(AdvOrder::note).label("Ghi chú");
+        let table = match CASE {
+            1 => table.advanced_filter_field(note.contains_using(whole_note)),
+            2 => table.advanced_filter_field(
+                FilterField::belongs_to(AdvOrder::customer_id, AdvCustomer::name).contains_using(whole_note),
+            ),
+            _ => table.advanced_filter_field(note),
+        };
         table
             .column(TextColumn::make(AdvOrder::code).label("Mã đơn").sortable().searchable())
             .column(
@@ -155,8 +174,11 @@ impl Resource for AdvOrderResource {
                     .max_date("2026-12-31"),
             )
             .advanced_filters()
-            .advanced_filter_field(FilterField::money(AdvOrder::total).label("Tổng tiền"))
-            .advanced_filter_field(FilterField::text(AdvOrder::note).label("Ghi chú"))
+            .advanced_filter_field(if CASE == 3 {
+                total.contains_using(whole_note)
+            } else {
+                total
+            })
             .default_sort(AdvOrder::code, SortDirection::Asc)
             .action(DeleteAction)
             .action(RestoreAction)
@@ -273,6 +295,18 @@ fn adv_app() -> Application {
             .resource::<PlainOrderResource>()
     });
     common::configure_with(provider).create()
+}
+
+fn own_app() -> Application {
+    let provider = tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(own_panel::<1>);
+    common::configure_with(provider).create()
+}
+
+fn own_panel<const CASE: u8>() -> Panel<User> {
+    Panel::make("admin")
+        .access(common::can_use_panel)
+        .resource::<AdvOrderResource<CASE>>()
+        .resource::<AdvCustomerResource>()
 }
 
 fn encode(text: &str) -> String {
@@ -1032,4 +1066,100 @@ async fn security_any_match_never_escapes_resource_scope_or_soft_deletes_and_rej
         admin_set,
         BTreeSet::from(["HCM-LIVE".to_owned(), "HN-OTHER-BRANCH".to_owned()])
     );
+}
+
+#[test]
+fn panel_check_keeps_contains_using_to_plain_text_fields() {
+    own_panel::<1>().check().unwrap();
+    for (error, name) in [
+        (own_panel::<2>().check().unwrap_err().to_string(), "`customer_id`"),
+        (own_panel::<3>().check().unwrap_err().to_string(), "`total`"),
+    ] {
+        assert!(error.contains("contains_using") && error.contains(name), "{error}");
+    }
+}
+
+#[laravel::test(app = own_app)]
+async fn contains_using_answers_contains_with_the_condition_of_the_app(app: Application) {
+    async fn codes(app: &Application, actor: &User, path: &str, rules: Value) -> Vec<String> {
+        let rules = encode(&rules.to_string());
+        let res = app
+            .get(format!("/admin/{path}/own-orders?rules={rules}"))
+            .header("accept", "application/json")
+            .acting_as(actor)
+            .await;
+        res.assert_ok();
+        if path == "_export" {
+            return res.text().lines().skip(1).map(|line| line[..1].to_owned()).collect();
+        }
+        let rows = res.json()["data"].as_array().unwrap().clone();
+        rows.iter()
+            .map(|row| row["code"].as_str().unwrap().to_owned())
+            .collect()
+    }
+    let note =
+        |op: &str, value: &str| json!({ "match": "all", "rules": [{ "field": "note", "op": op, "value": value }] });
+
+    let admin = user("admin").await;
+    let staff = user("staff").await;
+    let special = r"100%_ 'giảm' \ {text} ?";
+    for (code, branch, text) in [
+        ("A", "HCM", Some("Giao gấp buổi sáng")),
+        ("B", "HCM", Some("Giao gấp")),
+        ("C", "HCM", Some("")),
+        ("D", "HCM", None),
+        ("E", "HCM", Some(special)),
+        ("F", "HCM", Some("100 cái giảm")),
+        ("G", "HN", Some("Giao gấp")),
+    ] {
+        create!(AdvOrder {
+            code: code,
+            branch: branch,
+            status: "new",
+            is_priority: false,
+            placed_at: ts_hcm(2026, 12, 10, 9, 30, 0),
+            note: text.map(str::to_owned),
+        })
+        .await
+        .unwrap();
+    }
+
+    // The condition of the app, not a part of the text, trimmed, in rows and in the CSV file; blank notes never match.
+    for path in ["_rows", "_export"] {
+        assert_eq!(
+            codes(&app, &admin, path, note("contains", "  Giao gấp ")).await,
+            ["B", "G"],
+            "{path}"
+        );
+    }
+    assert!(codes(&app, &admin, "_rows", note("contains", "gấp")).await.is_empty());
+    // Special characters arrive as typed and are bound.
+    assert_eq!(codes(&app, &admin, "_rows", note("contains", special)).await, ["E"]);
+    assert!(codes(&app, &admin, "_rows", note("contains", "%")).await.is_empty());
+    // Its `or` stays inside `query(user)` and inside its own rule.
+    assert_eq!(codes(&app, &staff, "_rows", note("contains", "Giao gấp")).await, ["B"]);
+    let two = |mode: &str| {
+        json!({ "match": mode, "rules": [
+            { "field": "note", "op": "contains", "value": "Giao gấp" },
+            { "field": "code", "op": "eq", "value": "A" }
+        ]})
+    };
+    assert_eq!(codes(&app, &staff, "_rows", two("any")).await, ["A", "B"]);
+    assert!(codes(&app, &staff, "_rows", two("all")).await.is_empty());
+
+    // The other operators are the usual ones, and "is not" keeps the blank rows.
+    assert_eq!(codes(&app, &admin, "_rows", note("eq", "Giao gấp")).await, ["B", "G"]);
+    assert_eq!(
+        codes(&app, &admin, "_rows", note("neq", "Giao gấp")).await,
+        ["A", "C", "D", "E", "F"]
+    );
+    let empty = json!({ "match": "all", "rules": [{ "field": "note", "op": "is_empty" }] });
+    assert_eq!(codes(&app, &admin, "_rows", empty).await, ["C", "D"]);
+
+    let blank = encode(&note("contains", "   ").to_string());
+    app.get(format!("/admin/_rows/own-orders?rules={blank}"))
+        .header("accept", "application/json")
+        .acting_as(&admin)
+        .await
+        .assert_status(422);
 }

@@ -254,6 +254,10 @@ fn compile_text_rule<M: Model, U: Send + Sync + 'static>(
             let Some(text) = extract_non_empty_str(rule.value.as_ref()) else {
                 return Ok(Err(()));
             };
+            if let Some(own) = &spec.contains_using {
+                let text = text.trim();
+                return Ok(if text.is_empty() { Err(()) } else { Ok((own.0)(text)) });
+            }
             let Some(cond) = search::condition::<M>(&[spec.column], text)? else {
                 return Ok(Err(()));
             };

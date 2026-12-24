@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`.color(|record, today| ..)`** on `TextEntry`, `NumberEntry`, `MoneyEntry`, and `DateEntry` (Rust): colors the value for this record, such as red while there is a debt.
 - **`Action::external_url()`** (Rust): with `.url(..)`, a button or row action of a record opens an `https://` address in a new tab, by the rule of `TextEntry::external_url`.
 - **`RelationManager::siblings(name, parent_column, child_column)`** (Rust): a view-only list of the records that share a value with the open one, such as the other orders of its customer.
+- **`FilterField::text(..).contains_using(|text| ..)`** (Rust): answers "contains" in the advanced filters of a table with your own condition, such as one on an indexed search column, the way `Table::search_using` does for the search box.
 - **Go and PHP:** types for the other new `schema/v1` `1.23` fields. `docs/parity.md` lists what has no builder there yet.
 
 ### Upgrading an application with its own React components
