@@ -371,11 +371,13 @@ export function PanelShell({
           cluster={cluster}
           base={base}
           current={navKeyOf(route)}
+          pathname={pathname}
           full={
             schema.data !== undefined &&
             isFullPage(schema.data) &&
             (!schema.isPlaceholderData || cluster !== undefined)
           }
+          flush={Boolean(panel.flush_tabs)}
           loading={schema.isPlaceholderData}
         >
           {children}

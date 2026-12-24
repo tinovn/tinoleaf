@@ -58,7 +58,7 @@ Trình duyệt chỉ gửi tên toán tử và số ngày. Máy chủ tính "hô
 
 - **Không bao giờ nới lỏng `Resource.Query(ctx, user)`:** toàn bộ nhóm `rules` luôn được bọc trong một lời gọi `q.WhereGroup(...)` duy nhất đặt sau `Query(ctx, user)` và bộ lọc thùng rác `deleted_at`. Nhóm `match: "any"` (`OR`) không bao giờ thoát khỏi phạm vi dữ liệu của người dùng.
 - **Chặn cột nhạy cảm và kiểm quyền `belongs_to`:** `tinoleaf.New` dừng khởi động nếu khai báo cột nhạy cảm (`password`, `remember_token`, `two_factor_*`, ...) hoặc trùng tên; trường `belongs_to` tự ẩn khỏi `_schema` và từ chối `422` khi thiếu `TargetResource.CanViewAny`.
-- **Giới hạn tài nguyên:** tham số `rules` tối đa `2048` byte, `1..=10` điều kiện, chuỗi chữ tối đa `255` ký tự (`contains` tối đa `100` ký tự); áp dụng đồng nhất trên `GET _rows/{resource}` và `GET _export/{resource}`.
+- **Giới hạn tài nguyên:** tham số `rules` tối đa `2048` byte, `1..=10` điều kiện, chuỗi chữ tối đa `200` ký tự; áp dụng đồng nhất trên `GET _rows/{resource}` và `GET _export/{resource}`.
 
 :::cards
 - tables/date-range-filter | DateRangeFilter | Lọc khoảng ngày từ–đến có mốc chọn nhanh và quy đổi múi giờ panel.

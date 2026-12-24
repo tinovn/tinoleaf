@@ -121,6 +121,14 @@ Cho cột phải đọc được cả nội dung, như nội dung chuyển kho�
 tinoleaf.NewTextColumn(&p.Content).Label("Nội dung").Lines(2)
 ```
 
+### `MinWidth` {#min-width}
+
+Giữ phần chữ của cột rộng ít nhất chừng đó px (`80` tới `600`), không kể ô icon hay ảnh đứng trước. Dòng mô tả dài (`Description`), như email dưới tên, không tự làm cột rộng ra: hãy khai bề rộng mà dòng đó cần. Thẻ của dòng ở điện thoại bỏ qua giá trị này. `tinoleaf.New` dừng khởi động khi `.MinWidth(px)` ngoài khoảng này.
+
+```go check="NewTextColumn,Description,MinWidth"
+tinoleaf.NewTextColumn(&m.Name).Description(&m.Email).MinWidth(280)
+```
+
 ### `URL` và `Download` {#url-download}
 
 Gắn liên kết cho từng ô bằng `.URL(func(*M) string)` (trả chuỗi rỗng `""` để bỏ liên kết ở dòng đó), áp dụng đồng nhất cho `_rows`, bảng của `RelationManager` và `TableWidget`. Gọi thêm `.Download()` để đánh dấu `link: "download"` (bộ hiển thị vẽ thẻ `<a href download>` và biểu tượng tải xuống). Bộ hiển thị luôn vẽ thẻ `<a href>` thường đi thẳng không qua router SPA để đường tải tệp hay đường có tiền tố `_` hoạt động tự nhiên.

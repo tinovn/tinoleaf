@@ -116,12 +116,18 @@ func (c *compiledResource[M, U]) listHeaderActions(ctx context.Context, user *U)
 	return out, nil
 }
 
+// pageActionsFor lists the header actions the user may run on record; of a record in the trash only the links, as an
+// action that runs takes only records outside it.
 func (c *compiledResource[M, U]) pageActionsFor(ctx context.Context, user *U, record *M) ([]schema.CustomAction, error) {
 	if len(c.m.pageHeaderActions) == 0 {
 		return nil, nil
 	}
 	var out []schema.CustomAction
+	trashed := c.trashed(record)
 	for _, action := range c.m.pageHeaderActions {
+		if trashed && !action.isLink() {
+			continue
+		}
 		ok, err := c.canRunRecordAction(ctx, user, action, record)
 		if err != nil {
 			return nil, err

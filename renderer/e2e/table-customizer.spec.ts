@@ -1,4 +1,4 @@
-// Table customizer Drawer ("Tuỳ chỉnh bảng", schema/v1 1.15) against the real Shop server
+// Table customizer Drawer ("Tùy chỉnh bảng", schema/v1 1.15) against the real Shop server
 // (`E2E_SHOP=rust`, `go`, and `php`):
 // - Opens `/admin/orders`, verifies `Ghi chú` starts hidden (`default_hidden`) and `Đơn` is pinned (`Cố định`).
 // - Turns on `Ghi chú` and switches row density to `Gọn` (`compact`), waiting for `PUT /admin/_table-preferences/orders`.
@@ -28,9 +28,9 @@ test("customizes orders columns and density, persists across localStorage clear 
 
   await expectNoSideScroll(page, "đơn hàng 1440px");
 
-  // Open "Tuỳ chỉnh bảng" drawer.
-  await page.getByRole("button", { name: "Tuỳ chỉnh bảng" }).click();
-  const dialog = page.getByRole("dialog", { name: "Tuỳ chỉnh bảng" });
+  // Open "Tùy chỉnh bảng" drawer.
+  await page.getByRole("button", { name: "Tùy chỉnh bảng" }).click();
+  const dialog = page.getByRole("dialog", { name: "Tùy chỉnh bảng" });
   await expect(dialog).toBeVisible();
 
   // First column `Đơn` is pinned and its switch is disabled.
@@ -71,8 +71,8 @@ test("customizes orders columns and density, persists across localStorage clear 
   await expect(reloadedTable.getByRole("columnheader", { name: /Ghi chú/ })).toBeVisible();
 
   // Reopen drawer: verify `Gọn` is selected and `Ghi chú` is checked.
-  await page.getByRole("button", { name: "Tuỳ chỉnh bảng" }).click();
-  const reopened = page.getByRole("dialog", { name: "Tuỳ chỉnh bảng" });
+  await page.getByRole("button", { name: "Tùy chỉnh bảng" }).click();
+  const reopened = page.getByRole("dialog", { name: "Tùy chỉnh bảng" });
   await expect(reopened).toBeVisible();
   await expect(reopened.getByRole("tab", { name: "Gọn" })).toHaveAttribute("aria-selected", "true");
   await expect(reopened.getByRole("switch", { name: "Hiển thị cột Ghi chú" })).toHaveAttribute("aria-checked", "true");
@@ -107,8 +107,8 @@ test("customizes orders columns and density, persists across localStorage clear 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoSideScroll(page, "đơn hàng 390px tối");
-  await page.getByRole("button", { name: "Tuỳ chỉnh bảng" }).click();
-  await expect(page.getByRole("dialog", { name: "Tuỳ chỉnh bảng" })).toBeVisible();
+  await page.getByRole("button", { name: "Tùy chỉnh bảng" }).click();
+  await expect(page.getByRole("dialog", { name: "Tùy chỉnh bảng" })).toBeVisible();
   await expectNoSideScroll(page, "tuỳ chỉnh bảng 390px tối");
   await expectNoViolations(page, "tuỳ chỉnh bảng 390 tối");
 });

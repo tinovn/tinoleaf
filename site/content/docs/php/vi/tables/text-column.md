@@ -121,6 +121,14 @@ Cho cột phải đọc được cả nội dung, như nội dung chuyển kho�
 TextColumn::make('content')->label('Nội dung')->lines(2)
 ```
 
+### `minWidth` {#min-width}
+
+Giữ phần chữ của cột rộng ít nhất chừng đó px (`80` tới `600`), không kể ô icon hay ảnh đứng trước. Dòng mô tả dài (`description`), như email dưới tên, không tự làm cột rộng ra: hãy khai bề rộng mà dòng đó cần. Thẻ của dòng ở điện thoại bỏ qua giá trị này. `Panel::check()` dừng khởi động khi `->minWidth($px)` ngoài khoảng này.
+
+```php check="TextColumn,make,description,minWidth"
+TextColumn::make('name')->description('email')->minWidth(280)
+```
+
 ### `url` và `download` {#url-download}
 
 Gắn liên kết cho từng ô bằng `->url(fn (Model $record): ?string)` (trả `''` hoặc `null` để bỏ liên kết ở dòng đó), áp dụng đồng nhất cho `_rows`, bảng của `RelationManager` và `TableWidget`. Gọi thêm `->download()` để đánh dấu `link: "download"` (bộ hiển thị vẽ thẻ `<a href download>` và biểu tượng tải xuống). Bộ hiển thị luôn vẽ thẻ `<a href>` thường đi thẳng không qua router SPA để đường tải tệp hay đường có tiền tố `_` hoạt động tự nhiên.

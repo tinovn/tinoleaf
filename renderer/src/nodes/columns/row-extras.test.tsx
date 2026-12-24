@@ -65,6 +65,21 @@ describe("row extras", () => {
     expect(screen.getByRole("link", { name: "Lộc Phát" }).parentElement!.className).not.toMatch(/(^| )md:line-clamp-1/);
   });
 
+  it("holds a text column open at the width it declares, with a tile, a code, or an empty cell too", () => {
+    const row: Row = { _key: "1", _can: can, name: "Hà", email: "ha@example.com", code: "DH-1", _tile: { icon: "cube", hue: "blue" } };
+    const container = draw(
+      [
+        { type: "text", name: "name", label: "Tên", description: "email", tile: true, min_width: 280 },
+        { type: "text", name: "code", label: "Mã", mono: true, min_width: 120 },
+        { type: "text", name: "company", label: "Doanh nghiệp" },
+      ],
+      [row, { ...row, _key: "2", code: null }],
+    );
+    const widths = [...container.querySelectorAll("tbody td")].map((cell) =>
+      cell.querySelector<HTMLElement>('[class*="md:min-w-"]')?.style.getPropertyValue("--column-min-width"));
+    expect(widths).toEqual(["280px", "120px", undefined, "280px", undefined, undefined]);
+  });
+
   it("draws whichever column stands first as the name of the row, and leaves labels alone", () => {
     const text: Column = { type: "text", name: "company", label: "Doanh nghiệp", link: "page" };
     const date: Column = { type: "date", name: "at", label: "Ngày", format: "datetime", part: "date" };

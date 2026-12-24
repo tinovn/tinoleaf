@@ -30,6 +30,7 @@ const (
 	textPeriodDateOrder
 	textCompareNotAllowed
 	textForceDeleteConflict
+	textParentTrashed
 	textTwoFactorCodeRequired
 	textTwoFactorCodeWrong
 	textTwoFactorExpired
@@ -165,6 +166,10 @@ var texts = map[text][2]string{ // {vi, en}
 	textCompareNotAllowed: {
 		"Chế độ so với kỳ trước không hợp lệ hoặc chưa được bật.",
 		"Period comparison is not valid or not enabled.",
+	},
+	textParentTrashed: {
+		"Bản ghi chứa danh sách này đang nằm trong thùng rác. Hãy khôi phục bản ghi đó trước.",
+		"The record this list belongs to is in the trash. Restore it first.",
 	},
 	textForceDeleteConflict: {
 		"Không xóa vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.",

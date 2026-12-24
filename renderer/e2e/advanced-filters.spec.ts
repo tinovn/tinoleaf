@@ -128,12 +128,15 @@ test.describe.serial("DateRangeFilter and sentence advanced filters", () => {
       await expect(page.getByText("Trạng thái là Chờ xử lý", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Bộ lọc 1" })).toBeVisible();
 
-      // 5. At 390px mobile viewport, opening "Bộ lọc 1" renders the modal bottom sheet with zero overflow and passes axe.
+      // 5. At 390px the date range waits behind the button too, which counts it: "Bộ lọc 2" opens the modal bottom sheet with
+      // both, with zero overflow, and passes axe.
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.getByRole("button", { name: "Bộ lọc 1" }).click();
+      await page.getByRole("button", { name: "Bộ lọc 2" }).click();
       const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
       await expect(sheet).toBeVisible();
       await expect(sheet).toHaveAttribute("aria-modal", "true");
+      await expect(sheet.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" })).toHaveValue("7d");
+      await expect(sheet.getByRole("combobox", { name: "Trường điều kiện 1" })).toHaveValue("status");
       await expectNoSideScroll(page, "tấm trượt câu điều kiện 390px");
       await expectNoViolations(page, "tấm trượt câu điều kiện 390px");
     } finally {

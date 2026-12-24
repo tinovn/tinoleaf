@@ -18,9 +18,9 @@ Tinoleaf for Laravel PHP (`tinovn/tinoleaf`) lets you declare resources, tables,
 - **Deny-by-default Laravel Policies:** a missing Policy class or missing method always denies (`false`); `tinoleaf:install` and `make:tinoleaf-resource` never overwrite existing files, skip sensitive columns, and generate policies returning `false` until you open them.
 - **Prebuilt React bundle included:** `TinoleafServiceProvider` serves `php/dist/` through `AssetController` at `/vendor/tinoleaf/{file}`, so production needs no frontend build step.
 
-## Support matrix for 0.4.2 {#support-matrix}
+## Support matrix for 0.4.3 {#support-matrix}
 
-| Component | Supported in 0.4.2 | Verified with |
+| Component | Supported in 0.4.3 | Verified with |
 | --- | --- | --- |
 | Laravel | `^13.0` (`laravel/framework`) | Orchestra Testbench 11 & `php/examples/shop` |
 | PHP | `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`) | PHPUnit 13 + Larastan / PHPStan |

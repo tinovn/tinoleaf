@@ -24,6 +24,7 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 | `.login_footer(None)` | The Tinoleaf line | Text at the bottom of the sign-in pages, up to 200 characters; `None` shows no line |
 | `.empty_entry_text("Not set")` | `—` | Text of entries without a value on record pages, 1–40 characters (since `0.4.2`). The placeholder of a `TextEntry` wins for its entry. Table cells stay empty |
 | `.compact_topbar()` | Off | Compact top bar mode: moves the light/dark toggle, language switch, and `environment_label` (when set) from the top bar into the account menu at all widths |
+| `.flush_tabs()` | Off | Every group of [page tabs](#tabs) is the same bar along the edges of the frame, above lists and custom pages alike (since `0.4.3`) |
 | `.context_picker(ContextPicker::new(..))` | None | Mounts a working-context picker (`TopbarPicker`) on the left of the top bar backed by a same-origin `GET`/`PUT` endpoint owned by the application |
 | `.brand_color("#1a40a0")` | None (Tino green) | Brand colour as `#rrggbb` for primary actions, active navigation item, and brand text, automatically adjusted for WCAG AA contrast in light and dark themes |
 | `.chrome_color("#0f2a6e")` | None (area default) | Frame background colour as `#rrggbb` for the sidebar, top bar, and sign-in hero illustration; independent of `brand_color`, with all derived frame tokens meeting ≥ 4.5:1 contrast in light and dark themes |
@@ -122,6 +123,7 @@ Panel::make("admin")
 - **Permissions:** the item opens the first tab the user may see, and disappears when there is none.
 - **Badges:** each tab shows its own count, and the item shows their sum.
 - **Pages that fill the screen (`.full()`):** the row becomes the toolbar of the page, and your component can put buttons at its end with [`TabRowActions`](/docs/rust/0.x/panels/custom-pages#app-blocks).
+- **One look for the whole group (`Panel::flush_tabs()`, since `0.4.3`):** by default the row is a toolbar only above pages that fill the screen, and a white card above the others. With `.flush_tabs()` it is the same toolbar above all of them, lists too: it keeps its place while the page scrolls and while the next one loads. The pages of one record leave the row out either way.
 - **Addresses:** each page keeps its own URL. The item's slug follows the same startup checks as a cluster's.
 
 ## A home page per user (`home`) {#home}

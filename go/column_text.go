@@ -53,6 +53,7 @@ type TextColumn struct {
 	copyable bool
 	limit    int
 	lines    int
+	minWidth int
 }
 
 // NewTextColumn returns a text column for field, a pointer into the model prototype such as &p.Name.
@@ -80,6 +81,7 @@ func NewTextColumn[T any](field *T) *TextColumn {
 			Copyable:    c.copyable,
 			Limit:       c.limit,
 			Lines:       c.lines,
+			MinWidth:    c.minWidth,
 			Link:        link,
 			Editable:    editable,
 			Masked:      c.def.mask.enabled(),
@@ -148,6 +150,16 @@ func (c *TextColumn) Lines(n int) *TextColumn {
 	c.lines = n
 	c.def.lines = n
 	c.def.hasLines = true
+	return c
+}
+
+// MinWidth keeps the text at least pixels wide (80..=600) in a table, without the image before it; the second line of
+// Description gets the same room. For a column whose second line is longer than the text above it, such as an email
+// address under a name. The cards of a phone ignore it.
+func (c *TextColumn) MinWidth(pixels int) *TextColumn {
+	c.minWidth = pixels
+	c.def.minWidth = pixels
+	c.def.hasMinWidth = true
 	return c
 }
 

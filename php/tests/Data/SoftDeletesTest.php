@@ -18,6 +18,8 @@ use Tinoleaf\Actions\ActionOutcome;
 use Tinoleaf\Forms\Components\Select;
 use Tinoleaf\Forms\Components\TextInput;
 use Tinoleaf\Forms\Form;
+use Tinoleaf\Infolists\Entries\TextEntry;
+use Tinoleaf\Infolists\Infolist;
 use Tinoleaf\Panel;
 use Tinoleaf\PanelProvider;
 use Tinoleaf\Resource;
@@ -113,6 +115,21 @@ final class SoftDeletesTest extends TestCase
         $pageRes->assertOk();
         JsonSchema::assert('Page', (string) $pageRes->getContent());
         $this->assertTrue($pageRes->json('page.trashed'));
+    }
+
+    public function test_the_pages_of_a_record_in_the_trash_offer_no_action_that_runs(): void
+    {
+        [$admin] = $this->seedBakery();
+        $gone = $this->createCake('Su kem', null, true);
+        $live = $this->createCake('Bông lan', null, false);
+
+        foreach ([[$gone, 0], [$live, 1]] as [$key, $count]) {
+            foreach (['', '/edit'] as $suffix) {
+                $res = $this->actingAs($admin)->getJson('/admin/_schema?page=cakes/'.$key.$suffix);
+                $res->assertOk();
+                $this->assertCount($count, $res->json('actions') ?? [], $key.$suffix);
+            }
+        }
     }
 
     public function test_choices_and_titles_skip_the_trash(): void
@@ -484,11 +501,7 @@ final class SdCakeResource extends Resource
             ->deleteAction()
             ->restoreAction()
             ->forceDeleteAction()
-            ->action(
-                Action::make('rename', 'Đổi tên')
-                    ->canRun(static fn (Authenticatable $u, SdCakeModel $c): bool => ($u->email ?? '') !== 'viewer@example.vn')
-                    ->handle(static fn (ActionContext $ctx, SdCakeModel $c): ActionOutcome => ActionOutcome::success('Đã đổi')),
-            )
+            ->action(self::rename())
             ->bulkDeleteAction()
             ->bulkRestoreAction()
             ->bulkForceDeleteAction();
@@ -497,6 +510,23 @@ final class SdCakeResource extends Resource
     public static function form(Form $form): Form
     {
         return $form->field(TextInput::make('name')->label('Tên')->required());
+    }
+
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->entry(TextEntry::make('name')->label('Tên'));
+    }
+
+    public static function headerActions(): array
+    {
+        return [self::rename()];
+    }
+
+    private static function rename(): Action
+    {
+        return Action::make('rename', 'Đổi tên')
+            ->canRun(static fn (Authenticatable $u, SdCakeModel $c): bool => ($u->email ?? '') !== 'viewer@example.vn')
+            ->handle(static fn (ActionContext $ctx, SdCakeModel $c): ActionOutcome => ActionOutcome::success('Đã đổi'));
     }
 }
 

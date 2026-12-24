@@ -1320,7 +1320,14 @@ fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), 
                 column.schema.name
             ));
         }
-        if let ColumnKind::Text { limit, lines, link, .. } = column.schema.kind {
+        if let ColumnKind::Text {
+            limit,
+            lines,
+            min_width,
+            link,
+            ..
+        } = column.schema.kind
+        {
             if let Some(limit) = limit
                 && !(1..=500).contains(&limit)
             {
@@ -1334,6 +1341,14 @@ fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), 
             {
                 return Err(format!(
                     "{where_table}: text column `{}` lines({lines}) must be between 2 and 4.",
+                    column.schema.name
+                ));
+            }
+            if let Some(pixels) = min_width
+                && !(80..=600).contains(&pixels)
+            {
+                return Err(format!(
+                    "{where_table}: text column `{}` min_width({pixels}) must be between 80 and 600.",
                     column.schema.name
                 ));
             }

@@ -121,7 +121,7 @@ describe('layout "full"', () => {
     // Out of the padded flow of <main>: the frame's own scroller has nothing to scroll.
     expect(slot.parentElement!.className).toContain("absolute inset-0");
     // The shell's box keeps the frame's line and rounded corner visible.
-    expect(slot.parentElement!.parentElement!.parentElement!.className).toContain("top-px left-px");
+    expect(slot.parentElement!.parentElement!.parentElement!.parentElement!.className).toContain("top-px left-px");
   });
 
   it("keeps the default frame inside a cluster drawn as a side column", async () => {

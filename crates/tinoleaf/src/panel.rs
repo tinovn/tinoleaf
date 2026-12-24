@@ -60,6 +60,7 @@ pub struct Panel<U> {
     pub(crate) compact_topbar: bool,
     pub(crate) hide_staff_badge: bool,
     pub(crate) single_locale: bool,
+    pub(crate) flush_tabs: bool,
     pub(crate) empty_entry_text: Option<String>,
     pub(crate) context_picker: Option<ContextPicker>,
     pub(crate) user_roles: Option<fn(&U) -> Option<String>>,
@@ -324,6 +325,7 @@ impl<U> Clone for Panel<U> {
             compact_topbar: self.compact_topbar,
             hide_staff_badge: self.hide_staff_badge,
             single_locale: self.single_locale,
+            flush_tabs: self.flush_tabs,
             empty_entry_text: self.empty_entry_text.clone(),
             context_picker: self.context_picker.clone(),
             user_roles: self.user_roles,
@@ -375,6 +377,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             compact_topbar: false,
             hide_staff_badge: false,
             single_locale: false,
+            flush_tabs: false,
             empty_entry_text: None,
             context_picker: None,
             user_roles: None,
@@ -783,6 +786,16 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
+    /// Draws every group of [`Panel::tabs`] as the same bar along the edges of the frame, above lists and custom pages alike
+    /// (`schema/v1` 1.24). The bar keeps its place while the page below scrolls and while the next one loads. Without it
+    /// only pages that fill the frame (`.full()`) have the bar, and the others a card of tabs. It changes the look only: the
+    /// pages of one record have no tabs of their group either way.
+    #[must_use]
+    pub fn flush_tabs(mut self) -> Self {
+        self.flush_tabs = true;
+        self
+    }
+
     /// What entries without a value show on record pages, 1 to 40 characters, such as "Chưa có" (`schema/v1` 1.23).
     /// `TextEntry::placeholder` wins for its entry. Default: a dash.
     #[must_use]
@@ -824,6 +837,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             compact_topbar: self.compact_topbar,
             hide_staff_badge: self.hide_staff_badge,
             single_locale: self.single_locale,
+            flush_tabs: self.flush_tabs,
             empty_entry_text: self.empty_entry_text.clone(),
             context_picker: self.context_picker.as_ref().map(|picker| ContextPickerRef {
                 label: picker.label.clone(),

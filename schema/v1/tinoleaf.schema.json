@@ -439,6 +439,10 @@
           "const": true,
           "description": "The panel is in `locale` only: no language switch, and a language stored in the browser is ignored (schema/v1 1.22); omitted when false."
         },
+        "flush_tabs": {
+          "const": true,
+          "description": "Draw every group of page tabs as a bar along the edges of the frame on each page that shows them (schema/v1 1.24); omitted when false."
+        },
         "empty_entry_text": {
           "type": "string",
           "minLength": 1,
@@ -991,6 +995,12 @@
           "minimum": 2,
           "maximum": 4,
           "description": "From the md breakpoint up, wrap by words up to this many lines, then an ellipsis; the full text appears on hover, tap, and keyboard focus (schema/v1 1.23). Omitted: one line."
+        },
+        "min_width": {
+          "type": "integer",
+          "minimum": 80,
+          "maximum": 600,
+          "description": "From the md breakpoint up, the text of this column is at least this many pixels wide, its second line too (schema/v1 1.24). Omitted: the width follows the text."
         },
         "link": {
           "enum": [

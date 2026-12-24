@@ -121,6 +121,7 @@ fn panel<const BROKEN: u8>() -> Panel<User> {
     Panel::make("admin")
         .access(common::can_use_panel)
         .empty_entry_text("Chưa có")
+        .flush_tabs()
         .resource::<Goods<BROKEN>>()
         .resource::<CategoryResource>()
 }
@@ -161,6 +162,7 @@ async fn the_record_carries_its_tile_second_line_and_notes(app: Application) {
     let page = json(&app, &admin, &format!("/admin/_schema?page=goods/{}", shown.id)).await;
     assert_schema("Page", &page);
     assert_eq!(page["panel"]["empty_entry_text"], "Chưa có");
+    assert_eq!(page["panel"]["flush_tabs"], true);
     let infolist = &page["infolist"];
     assert_eq!(infolist["badge"]["options"][0]["label"], "Loại A");
     assert_eq!(infolist["facts"].as_array().unwrap().len(), 3);

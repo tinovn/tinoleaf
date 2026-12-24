@@ -86,6 +86,9 @@ func (c *compiledResource[M, U]) relation(r *web.Request, p *Panel[U], user *U, 
 		if ok, err := allowed(r, user, c.def.CanUpdate(parent)); err != nil || !ok {
 			return web.Fail(forbiddenOr(err))
 		}
+		if c.trashed(parent) {
+			return web.Fail(&web.Error{Status: 409, Message: textParentTrashed.in(p.locale)})
+		}
 	}
 	op.parentKey = keyText(reflect.ValueOf(parent).Elem().FieldByIndex(c.m.model.Key.Index))
 	if rel.kind == schema.RelationKindBelongsToMany {

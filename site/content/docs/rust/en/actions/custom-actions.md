@@ -78,6 +78,7 @@ Row link action opening in a new tab in Shop (`OrderResource::table`):
 - **`external_url()`** (Rust version, since `0.4.2`): the address opens another site, always in a new tab. Only complete `https://` addresses without a user name or password pass, as with [`TextEntry::external_url`](/docs/rust/0.x/infolists/text-entry#external-url). Any other address, a path of this site too, hides the action for that record.
 - **Not runnable via `POST _action`:** `POST {path}/_action/{resource}/{name}` for a link action answers `404` immediately, before reading the request body or checking resource permissions.
 - **Scope:** link actions are available on `Action<M, U>` and `HeaderAction<U>` without dialog input, not on `with_input` or `BulkCustomAction`.
+- **Records in the trash:** the page of a deleted record keeps its link actions and leaves out those that run on the server, which take only records outside the trash (since `0.4.3`). In a table, neither kind is offered on such a row.
 
 ```rust check="Action,make,can_run,url,external_url"
 Action::<Order, User>::make("invoice-site", "Open invoice")

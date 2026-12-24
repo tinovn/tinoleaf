@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-24
+
+One look for the tabs of a whole group, room for the second line of a table cell, and records in the trash that can only be read (`schema/v1` `1.24`, additive).
+
+### Added
+
+- **`TextColumn::min_width(px)`** (Rust, Go `MinWidth`, PHP `minWidth`): keeps a text column at least 80 to 600 px wide in a table (`schema/v1` `1.24`). The second line gets the same room, so a long email address under a name is no longer cut while other columns have space.
+- **`Panel::flush_tabs()`** (Rust): every group of page tabs is the same bar along the edges of the frame, 56 px high, above lists and custom pages alike. The pages of one record leave the tabs of their group out, as before. The bar keeps its place while the page scrolls and while the next one loads. Without it nothing changes. Go `FlushTabs` and PHP `flushTabs` send the same field; groups of page tabs themselves are declared only in Rust so far.
+
+### Fixed
+
+- **The page of a record in the trash no longer offers custom actions that run**, on all three servers. They take only records outside the trash, so pressing one answered 404. Links stay, and the others are back once the record is restored.
+- **No empty strip for saved views that are not there:** a table with saved views but no preset tabs left room for them before the first one was saved, which moved the "Filters" button 10 px to the right, or added 10 px under the search box.
+- **The relations of a record in the trash can no longer be written** (Rust, Go, PHP): adding, editing, deleting, sorting, attaching, or detaching a child answers `409` and asks to restore the record first. The panel no longer offers these buttons there.
+- **The edit page of a record in the trash can only be read** until the record is restored. Before, the form opened as usual and saving was refused.
+- **Documentation:** a text in the advanced filters has at most 200 characters, not 255 or 100.
+
+## [go/v0.4.3] - 2026-12-24
+
+The Laravel Go version (`schema/v1` `1.24`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `TextColumn.MinWidth(px)` and `Panel.FlushTabs()`, as in `0.4.3`. Groups of page tabs themselves are declared only in the Rust version so far.
+
+### Fixed
+
+- The relations of a record in the trash can no longer be written, its edit page can only be read, and its pages no longer offer custom actions that run, as in `0.4.3`.
+- The renderer of `0.4.3`.
+
 ## [0.4.2] - 2026-12-24
 
 Record pages with a header, key facts, and tabs, calmer tables on every screen, and more room for React components of the application (`schema/v1` `1.23`, additive).

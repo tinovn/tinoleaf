@@ -677,6 +677,10 @@ final class RelationsController
             return self::errorResponse(403, 'This action is unauthorized.');
         }
 
+        if ($requiresParentUpdate && RecordScope::isTrashed($parentResource, $parentRecord)) {
+            return self::errorResponse(409, I18n::get('parent_trashed', $panel->getLocale()));
+        }
+
         return [
             'panel' => $panel,
             'user' => $user,

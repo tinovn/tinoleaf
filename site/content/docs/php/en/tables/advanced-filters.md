@@ -65,7 +65,7 @@ The browser sends only the operator name and the number of days. The server work
 
 - **Never widens `Resource::query($user)`:** all `rules` are wrapped inside one parenthesized group via `RecordScope::narrow($query, fn (Builder $group) => ...)` applied after `Resource::query($user)` and `SoftDeletes` clauses. `match: "any"` (`OR`) can never leak out-of-scope or trashed rows.
 - **Sensitive-column blocklist and `belongsTo` policy checks:** `Panel::check()` fails startup on sensitive fields (`password`, `remember_token`, `two_factor_*`, ...) or duplicate names; `belongsTo` fields are omitted from `_schema` and rejected with `422` when `Policy::viewAny` denies access to the target resource.
-- **Resource limits:** `rules` is capped at `2048` bytes and `1..10` rules, with string values up to `255` characters (`contains` up to `100` characters); enforced identically on `GET _rows/{resource}` and `GET _export/{resource}`.
+- **Resource limits:** `rules` is capped at `2048` bytes and `1..10` rules, with string values up to `200` characters; enforced identically on `GET _rows/{resource}` and `GET _export/{resource}`.
 
 :::cards
 - tables/date-range-filter | DateRangeFilter | Inclusive from..to date range filter with quick presets and panel-timezone boundaries.

@@ -30,6 +30,8 @@ type compiledColumn struct {
 	hasLimit           bool
 	lines              int
 	hasLines           bool
+	minWidth           int
+	hasMinWidth        bool
 	url                *recordURLFunc
 	download           bool
 	external           linkScope
@@ -335,6 +337,8 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			hasLimit:           def.hasLimit,
 			lines:              def.lines,
 			hasLines:           def.hasLines,
+			minWidth:           def.minWidth,
+			hasMinWidth:        def.hasMinWidth,
 			url:                def.url,
 			download:           def.download,
 			external:           def.external,

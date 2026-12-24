@@ -100,6 +100,7 @@ Server, security, and boot-check rules:
 - **`POST _action` rejected:** calling `POST {path}/_action/{resource}/{name}` for a link action always returns `404` as if the action did not exist, before reading the request body or checking resource permissions.
 - **Boot checks:** fails startup if `->url(..)` is combined with `->handle(..)`, `->field(..)`, `->rules(..)`, or any `->confirm*(..)`, or if `->newTab()` is called without `->url(..)`.
 - **Rendering:** renders a native `<a href>` (full page load bypassing the SPA router) with the action's color and icon; `->newTab()` adds `target="_blank" rel="noopener noreferrer"` and a screen-reader hint.
+- **Records in the trash:** the page of a deleted record keeps its link actions and leaves out those that run on the server, which take only records outside the trash (since `0.4.3`). In a table, neither kind is offered on such a row.
 
 ## Request context for audit logs {#request-context}
 

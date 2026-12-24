@@ -159,7 +159,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		page.Infolist = infolist
 		// The page-header custom actions the user may run on this record, as on the edit page.
 		page.Actions = actions
-		if page.Relations, err = p.relationSchemas(r, user, m, parent, can.Update, true); err != nil {
+		if page.Relations, err = p.relationSchemas(r, user, m, parent, can.Update && !can.Trashed, true); err != nil {
 			return web.Fail(err)
 		}
 		if page.Cluster, err = p.clusterNavForResource(r, user, m.slug, navCache); err != nil {
@@ -187,7 +187,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 			RecordKey: segments[1], Can: schema.Can{Update: m.updates, Delete: can.Delete}, Trashed: can.Trashed}
 		page.Form = &form
 		page.Actions = pageActions
-		if page.Relations, err = p.relationSchemas(r, user, m, parent, can.Update, false); err != nil {
+		if page.Relations, err = p.relationSchemas(r, user, m, parent, can.Update && !can.Trashed, false); err != nil {
 			return web.Fail(err)
 		}
 		if page.Cluster, err = p.clusterNavForResource(r, user, m.slug, navCache); err != nil {

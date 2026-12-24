@@ -202,6 +202,8 @@ type TextColumn struct {
 	Month bool `json:"month,omitzero"`
 	// Lines: wrap by words up to this many lines, 2 to 4; one line without it (schema/v1 1.23).
 	Lines int `json:"lines,omitzero"`
+	// MinWidth: at least this many pixels wide, 80 to 600 (schema/v1 1.24).
+	MinWidth int `json:"min_width,omitzero"`
 }
 
 func (TextColumn) isColumn() {}

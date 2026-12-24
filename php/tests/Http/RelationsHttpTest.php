@@ -108,6 +108,7 @@ final class RelationsHttpTest extends TestCase
             $table->id();
             $table->string('name');
             $table->integer('position')->default(0);
+            $table->softDeletes();
             $table->timestamps();
         });
 
@@ -467,6 +468,50 @@ final class RelationsHttpTest extends TestCase
         $this->assertSame('Sửa', RelV18GroupItemModel::withTrashed()->findOrFail($item->getKey())->getAttribute('title'));
     }
 
+    public function test_the_children_of_a_record_in_the_trash_are_not_written(): void
+    {
+        $this->registerPanels(
+            Panel::make('admin')
+                ->access(static fn (): bool => true)
+                ->resource(RelV18GroupResource::class)
+                ->resource(RelV18GroupItemResource::class)
+                ->resource(RelV18TagResource::class),
+        );
+        $admin = self::makeUser(1, self::ADMIN_EMAIL);
+        $group = RelV18GroupModel::query()->create(['name' => 'G1']);
+        $item = RelV18GroupItemModel::query()->create(['group_id' => $group->getKey(), 'title' => 'C1']);
+        $tag = RelV18TagModel::query()->create(['name' => 'T1']);
+        $key = (string) $item->getKey();
+        $base = "/admin/_relations/v18-groups/{$group->getKey()}";
+        $group->delete();
+
+        foreach ([
+            ['POST', "{$base}/plain-items/_records", ['title' => 'Thêm']],
+            ['PATCH', "{$base}/plain-items/_records/{$key}", ['title' => 'Sửa']],
+            ['DELETE', "{$base}/plain-items/_records/{$key}", []],
+            ['POST', "{$base}/items/_reorder", ['keys' => [$key]]],
+            ['POST', "{$base}/tags/_attach", ['id' => (string) $tag->getKey()]],
+            ['POST', "{$base}/tags/_detach", ['ids' => [(string) $tag->getKey()]]],
+            ['GET', "{$base}/tags/_attach-options", []],
+        ] as [$method, $url, $body]) {
+            $refused = $this->actingAs($admin)->json($method, $url, $body)->assertStatus(409);
+            JsonSchema::assert('Error', (string) $refused->getContent());
+            $this->assertSame(
+                'Bản ghi chứa danh sách này đang nằm trong thùng rác. Hãy khôi phục bản ghi đó trước.',
+                $refused->json('message'),
+            );
+        }
+        $this->assertSame(['C1'], RelV18GroupItemModel::query()->pluck('title')->all());
+
+        $page = $this->actingAs($admin)->getJson("/admin/_schema?page=v18-groups/{$group->getKey()}/edit")->assertOk();
+        foreach ($page->json('relations') as $relation) {
+            $this->assertSame([], array_filter($relation['can']), $relation['name']);
+        }
+
+        $group->restore();
+        $this->actingAs($admin)->patchJson("{$base}/plain-items/_records/{$key}", ['title' => 'Sửa'])->assertOk();
+    }
+
     public function test_hidden_on_edit_and_dynamic_relation_empty_action(): void
     {
         $this->registerPanels(
@@ -796,6 +841,8 @@ final class RelSliceModel extends Model
 
 final class RelV18GroupModel extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'rel_v18_groups';
 
     protected $guarded = [];

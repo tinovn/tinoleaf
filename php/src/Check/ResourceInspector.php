@@ -446,6 +446,13 @@ final class ResourceInspector
                         "{$where} table: column `{$column->name()}` lines({$lines}) must be between 2 and 4.",
                     );
                 }
+                $minWidth = $column->getMinWidth();
+                if ($minWidth !== null && ($minWidth < 80 || $minWidth > 600)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where} table: column `{$column->name()}` minWidth({$minWidth}) must be between 80 and 600.",
+                    );
+                }
 
                 if ($column->isDownload() && $column->getUrlResolver() === null) {
                     throw PanelConfigurationException::forPanel(
@@ -522,6 +529,12 @@ final class ResourceInspector
                     throw PanelConfigurationException::forPanel(
                         $panelId,
                         "{$where} table: column `{$schemaCol->name}` lines({$schemaCol->lines}) must be between 2 and 4.",
+                    );
+                }
+                if ($schemaCol->min_width !== null && ($schemaCol->min_width < 80 || $schemaCol->min_width > 600)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where} table: column `{$schemaCol->name}` min_width({$schemaCol->min_width}) must be between 80 and 600.",
                     );
                 }
                 if ($schemaCol->searchable && ! PanelChecker::isPlainIdentifier($schemaCol->name)) {

@@ -121,6 +121,14 @@ For a column that must be read in full, such as the content of a bank transfer: 
 TextColumn::make('content')->label('Content')->lines(2)
 ```
 
+### `minWidth` {#min-width}
+
+Keeps the text at least that many pixels wide in a table (`80` to `600`), without the tile or image before it. A long `description`, such as an email address under a name, does not widen its column by itself: give the column the width that line needs. The cards of a phone ignore it. `Panel::check()` refuses `->minWidth($px)` outside this range.
+
+```php check="TextColumn,make,description,minWidth"
+TextColumn::make('name')->description('email')->minWidth(280)
+```
+
 ### `url` and `download` {#url-download}
 
 Links each cell to a per-record relative path via `->url(fn (Model $record): ?string)` (return `''` or `null` to omit the link for that row), applied across `_rows`, `RelationManager` tables, and `TableWidget`. Chain `->download()` to emit `link: "download"` (rendered as `<a href download>` with a download icon). The renderer draws a native `<a href>` that bypasses the SPA router so `_files/...` and download endpoints work directly.

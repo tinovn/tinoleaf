@@ -54,7 +54,8 @@ Table::new()
 | `GET _rows/{slug}` | Mặc định chỉ trả dòng có `deleted_at IS NULL`; truyền giá trị `trashed` lạ hoặc truyền trên resource không bật xoá mềm trả `422` |
 | Ô chọn `_options` và `TableWidget` | Luôn ẩn bản ghi đã xoá mềm để không gán nhầm bản ghi trong thùng rác vào quan hệ mới |
 | Dòng trong thùng rác (`_can.trashed`) | Gắn nhãn **Đã xoá**, ẩn nút **Sửa** / **Xoá** thường, chỉ hiện **Khôi phục** và **Xoá vĩnh viễn** theo `_can.restore` và `_can.force_delete` |
-| Trang Xem và trang Sửa (`page.trashed`) | Hiển thị cảnh báo vàng `"Bản ghi này đang nằm trong thùng rác."` đầu trang kèm nút **Khôi phục** khi có quyền |
+| Trang Xem và trang Sửa (`page.trashed`) | Hiển thị cảnh báo vàng `"Bản ghi này đang nằm trong thùng rác."` đầu trang kèm nút **Khôi phục** khi có quyền. Trang Sửa chỉ xem: các trường bị khóa, không có nút lưu |
+| Bảng quan hệ của bản ghi trong thùng rác | Chỉ xem. Thêm, sửa, xóa, sắp xếp, gắn hay gỡ bản ghi con trả `409` kèm câu báo khôi phục bản ghi cha trước |
 | `DELETE _records/{slug}/{key}` | Chuyển bản ghi chưa xoá vào thùng rác (`ConfirmDialog` xác nhận nhẹ nhàng); bản ghi đã ở trong thùng rác trả `404` |
 | `POST _action/{slug}/restore` và `bulk_restore` | Nạp bản ghi đang ở trong thùng rác qua `query(user)`, kiểm `can_restore` trong một giao dịch và đặt `deleted_at = NULL` |
 | `POST _action/{slug}/force_delete` và `bulk_force_delete` | Chỉ nạp bản ghi đang ở trong thùng rác (bản ghi chưa xoá trả `404`), kiểm `can_force_delete`, yêu cầu gõ đúng tên bản ghi ở giao diện đơn lẻ, xoá cứng khỏi CSDL; vướng khoá ngoại trả `409 Conflict` và không xoá gì |

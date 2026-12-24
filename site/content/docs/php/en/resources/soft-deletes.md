@@ -63,7 +63,8 @@ Table::make()
 | `GET _rows/{slug}` | Returns only `deleted_at IS NULL` rows by default; invalid `trashed` values or using `trashed` on non-soft-delete resources returns `422` |
 | `_options` and `TableWidget` | Always exclude soft-deleted records |
 | Trashed rows (`_can.trashed`) | Display a **Trashed** badge, hide standard Edit/Delete buttons, and show **Restore** / **Force delete** per `_can.restore` and `_can.force_delete` |
-| View and Edit pages (`page.trashed`) | Show a warning banner with a **Restore** button when authorized |
+| View and Edit pages (`page.trashed`) | Show a warning banner with a **Restore** button when authorized. The Edit page can only be read: its fields are locked and it has no save button |
+| Relations of a record in the trash | Read only. Adding, editing, deleting, sorting, attaching, or detaching a child answers `409` with a message to restore the parent first |
 | `DELETE _records/{slug}/{key}` | Soft-deletes active rows (`$record->delete()`); already-trashed rows return `404` |
 | `POST _action/{slug}/restore` & `bulk_restore` | Loads trashed rows via `query($user)->onlyTrashed()`, checks `Policy::restore` inside a transaction, and calls `$record->restore()` |
 | `POST _action/{slug}/force_delete` & `bulk_force_delete` | Accepts only trashed rows (`404` on active rows), checks `Policy::forceDelete`, requires type-name confirmation for single deletes, calls `$record->forceDelete()`; foreign-key conflicts roll back and return `409 Conflict` |

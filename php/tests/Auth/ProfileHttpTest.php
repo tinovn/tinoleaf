@@ -27,6 +27,7 @@ final class ProfileHttpTest extends AuthHttpTestCase
             ->staffArea()
             ->environmentLabel('Thử nghiệm')
             ->emptyEntryText('Chưa có')
+            ->flushTabs()
             ->profile(Profile::make()->twoFactor('Tiệm bánh Lá')->sessions());
     }
 
@@ -76,6 +77,7 @@ final class ProfileHttpTest extends AuthHttpTestCase
         $this->assertSame('staff', $res->json('panel.area'));
         $this->assertSame('Thử nghiệm', $res->json('panel.environment_label'));
         $this->assertSame('Chưa có', $res->json('panel.empty_entry_text'));
+        $this->assertTrue($res->json('panel.flush_tabs'));
         $this->assertTrue((bool) $res->json('panel.has_profile'));
         $this->assertSame([
             'change_password' => true,

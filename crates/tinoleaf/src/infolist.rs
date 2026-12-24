@@ -1005,6 +1005,7 @@ mod tests {
                 compact_topbar: false,
                 hide_staff_badge: false,
                 single_locale: false,
+                flush_tabs: false,
                 empty_entry_text: None,
                 context_picker: None,
             },

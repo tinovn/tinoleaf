@@ -121,6 +121,14 @@ For a column that must be read in full, such as the content of a bank transfer: 
 tinoleaf.NewTextColumn(&p.Content).Label("Content").Lines(2)
 ```
 
+### `MinWidth` {#min-width}
+
+Keeps the text at least that many pixels wide in a table (`80` to `600`), without the tile or image before it. A long `Description`, such as an email address under a name, does not widen its column by itself: give the column the width that line needs. The cards of a phone ignore it. `tinoleaf.New` refuses `.MinWidth(px)` outside this range.
+
+```go check="NewTextColumn,Description,MinWidth"
+tinoleaf.NewTextColumn(&m.Name).Description(&m.Email).MinWidth(280)
+```
+
 ### `URL` and `Download` {#url-download}
 
 Links each cell to a per-record relative path via `.URL(func(*M) string)` (return `""` to omit the link for that row), applied across `_rows`, `RelationManager` tables, and `TableWidget`. Chain `.Download()` to emit `link: "download"` (rendered as `<a href download>` with a download icon). The renderer draws a native `<a href>` that bypasses the SPA router so `_files/...` and download endpoints work directly.

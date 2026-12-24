@@ -41,6 +41,8 @@ final readonly class TextColumn implements Column, JsonSerializable
         public bool $month = false,
         /** Wraps by words up to this many lines, 2 to 4 (schema/v1 1.23). */
         public ?int $lines = null,
+        /** At least this many pixels wide, 80 to 600 (schema/v1 1.24). */
+        public ?int $min_width = null,
     ) {
         $this->type = self::TYPE;
     }

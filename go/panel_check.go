@@ -1302,6 +1302,9 @@ func checkColumnLimits(where string, cols []compiledColumn) error {
 		if c.hasLines && (c.lines < 2 || c.lines > 4) {
 			return fmt.Errorf("`%s` table: column `%s` Lines(%d) must be between 2 and 4.", where, c.name, c.lines)
 		}
+		if c.hasMinWidth && (c.minWidth < 80 || c.minWidth > 600) {
+			return fmt.Errorf("`%s` table: column `%s` MinWidth(%d) must be between 80 and 600.", where, c.name, c.minWidth)
+		}
 	}
 	return nil
 }

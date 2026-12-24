@@ -449,7 +449,8 @@ export function ListFilters({
 
   const pills = (className: string) =>
     shortcuts ? (
-      <div className={className}>{shortcuts}</div>
+      // Empty while the table has no preset tab, no saved view, and nothing to save: then it takes no room at all.
+      <div className={cx(className, "empty:hidden")}>{shortcuts}</div>
     ) : (
       chipFilter && (
         <FilterChips
@@ -520,7 +521,7 @@ export function ListFilters({
     </>
   );
   const pillsPart = pillsInRow && (shortcuts || chipFilter) && (
-    <div key="pills" data-part="pills" className={fits ? "shrink-0" : "min-w-0 basis-full"}>
+    <div key="pills" data-part="pills" className={cx("has-[>:empty]:hidden", fits ? "shrink-0" : "min-w-0 basis-full")}>
       {pills("min-w-0 max-w-full")}
     </div>
   );
@@ -530,7 +531,7 @@ export function ListFilters({
       {...search.handlers}
       role="group"
       aria-label={t.listFilters(lowerFirst(label, locale))}
-      className={cx("min-w-0 space-y-2.5", className)}
+      className={cx("flex min-w-0 flex-col gap-2.5", className)}
     >
       {(hasSearch || collapseSelects || choosers > 0 || Boolean(trailing) || pillsInRow) && (
         <div ref={rowRef} className="flex flex-wrap items-center gap-2.5 max-md:flex-nowrap max-md:gap-2">
@@ -556,7 +557,7 @@ export function ListFilters({
       )}
 
       {((!pillsInRow && (shortcuts || chipFilter)) || (dateRangeControls && !datesInPanel)) && (
-        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-2.5">
+        <div className="flex flex-col gap-2.5 has-[>:only-child:empty]:hidden md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-2.5">
           {!pillsInRow && pills("max-w-full min-w-0 max-md:w-full md:flex-[1_0_auto]")}
           {dateRangeControls && !datesInPanel && (
             <div className="flex flex-col gap-2.5 md:ml-auto md:shrink-0 md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-2">

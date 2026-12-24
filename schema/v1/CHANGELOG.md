@@ -6,6 +6,11 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.24 · 24/12/2026 · bề rộng tối thiểu của cột chữ, dải thẻ sát mép
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.23`:
+- **Bề rộng tối thiểu của cột chữ (`TextColumn.min_width`):** 80 tới 600 px, tính cho phần chữ (không kể ô icon hay ảnh đứng trước), từ bề rộng `md` trở lên. Dòng hai dưới tên dùng cùng bề rộng nên bớt bị cắt. Vắng thì bề rộng theo chữ như trước; renderer cũ bỏ qua. Có hàm khai báo ở cả ba bản.
+- **Dải thẻ sát mép (`PanelInfo.flush_tabs`):** `true` thì mọi nhóm thẻ (`ClusterNav.layout = "tabs"`) vẽ thanh sát mép ở mọi trang có hàng thẻ; thanh đứng yên khi nội dung cuộn. Vắng thì như trước: thanh sát mép ở trang chiếm hết khung, thẻ nổi ở trang khác. Trang xem và sửa một bản ghi không có hàng thẻ của nhóm trong cả hai trường hợp. Renderer cũ bỏ qua.
+
 ## 1.23 · 24/12/2026 · chữ phụ có màu, ô icon của dòng
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.22`:
 - **Chữ phụ dưới ô (`*Column.note`, `Row._notes`, `CellNote`):** `note: true` báo cột có thể có chữ phụ; `_notes` là bản đồ tên cột → `{ text, color? }`, chỉ có ở dòng nào có chữ. Máy chủ tính theo ngày hôm nay của panel. CSV không xuất.

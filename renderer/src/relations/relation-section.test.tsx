@@ -305,6 +305,24 @@ describe("RelationManagersSection on edit, create, and view pages", () => {
     expect(calls.filter((c) => c.method === "PATCH" && c.path === "/admin/_relations/customers/1/orders/_records/101")).toHaveLength(1);
   }, 15_000);
 
+  it("says why a child is not deleted when its parent went to the trash meanwhile", async () => {
+    const user = userEvent.setup();
+    const reason = "Bản ghi chứa danh sách này đang nằm trong thùng rác. Hãy khôi phục bản ghi đó trước.";
+    renderApp("/admin/customers/1/edit", (url, init) => {
+      if (url.pathname === "/admin/_me") return json(meDoc);
+      if (url.pathname === "/admin/_schema") return json(fixture<Page>("page.shop-customer-relations"));
+      if (url.pathname === "/admin/_records/customers/1") return json(customerRecord());
+      if (url.pathname === "/admin/_relations/customers/1/orders/_rows") return json(sampleOrderRows());
+      if (init?.method === "DELETE") return json({ message: reason }, 409);
+      return json({ message: "Not Found" }, 404);
+    });
+    const row = (await screen.findByText("DH-10482")).closest("tr")!;
+    await user.click(within(row).getByRole("button", { name: "Thao tác" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Xóa" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Xóa" }));
+    expect(await screen.findByText(reason)).toBeTruthy();
+  }, 15_000);
+
   it("never renders relation managers on a create page", async () => {
     const createPage = structuredClone(fixture<Page>("page.shop-products-create"));
     createPage.relations = fixture<Page>("page.shop-product-tags").relations;

@@ -1433,6 +1433,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
                     copyable: false,
                     limit: None,
                     lines: None,
+                    min_width: None,
                     link: None,
                     editable: None,
                     masked: false,
@@ -1723,6 +1724,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             copyable: false,
             limit: None,
             lines: None,
+            min_width: None,
             link: None,
             editable: None,
             masked: false,
@@ -1732,6 +1734,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
     let col_no_limit_json = serde_json::to_value(&text_col_no_limit).unwrap();
     assert!(col_no_limit_json.get("limit").is_none());
     assert!(col_no_limit_json.get("lines").is_none());
+    assert!(col_no_limit_json.get("min_width").is_none());
     assert!(col_no_limit_json.get("link").is_none());
     assert!(errors(&validator(&root, "TextColumn"), &col_no_limit_json).is_empty());
     round_trip::<Column>("text_col_no_limit", &col_no_limit_json);
@@ -1750,6 +1753,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             copyable: false,
             limit: Some(40),
             lines: Some(3),
+            min_width: Some(280),
             link: None,
             editable: None,
             masked: false,
@@ -1759,6 +1763,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
     let col_limit_json = serde_json::to_value(&text_col_limit).unwrap();
     assert_eq!(col_limit_json["limit"], json!(40));
     assert_eq!(col_limit_json["lines"], json!(3));
+    assert_eq!(col_limit_json["min_width"], json!(280));
     assert!(errors(&validator(&root, "TextColumn"), &col_limit_json).is_empty());
     round_trip::<Column>("text_col_limit", &col_limit_json);
 
@@ -2051,6 +2056,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             copyable: false,
             limit: None,
             lines: None,
+            min_width: None,
             link: None,
             editable: None,
             masked: false,
@@ -2461,6 +2467,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
                 copyable: false,
                 limit: None,
                 lines: None,
+                min_width: None,
                 link: Some(link),
                 editable: None,
                 masked: false,
@@ -3140,6 +3147,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
             compact_topbar: false,
             hide_staff_badge: false,
             single_locale: false,
+            flush_tabs: false,
             empty_entry_text: None,
             context_picker: None,
         },
