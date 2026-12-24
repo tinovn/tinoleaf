@@ -69,6 +69,7 @@ func (p *Panel[U]) info() schema.PanelInfo {
 		EmptyEntryText:   p.emptyEntryText,
 		HasProfile:       p.profile != nil,
 		CompactTopbar:    p.compactTopbar,
+		FlushTabs:        p.flushTabs,
 		ContextPicker:    p.contextPicker.toSchema(),
 	}
 }

@@ -654,6 +654,10 @@ export interface PanelInfo {
    */
   single_locale?: true;
   /**
+   * Draw every group of page tabs as a bar along the edges of the frame, on every page of the group (schema/v1 1.24); omitted when false.
+   */
+  flush_tabs?: true;
+  /**
    * Text of entries without a value on record pages, such as "Chưa có"; the placeholder of an entry wins (schema/v1 1.23). Omitted: a dash.
    */
   empty_entry_text?: string;

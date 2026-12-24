@@ -88,6 +88,8 @@ final class Panel
 
     private bool $compactTopbar = false;
 
+    private bool $flushTabs = false;
+
     private ?ContextPicker $contextPicker = null;
 
     private bool $contextPickerSet = false;
@@ -338,6 +340,17 @@ final class Panel
     public function compactTopbar(bool $enabled = true): self
     {
         $this->compactTopbar = $enabled;
+
+        return $this;
+    }
+
+    /**
+     * Draws every group of page tabs as a bar along the edges of the frame, on every page of the group (schema/v1 1.24).
+     * The bar keeps its place while the page below scrolls and while the next one loads.
+     */
+    public function flushTabs(bool $enabled = true): self
+    {
+        $this->flushTabs = $enabled;
 
         return $this;
     }
@@ -867,6 +880,7 @@ final class Panel
             context_picker: $this->contextPicker?->toSchema(),
             appearance: $this->appearance?->toSchema(),
             empty_entry_text: $this->emptyEntryText,
+            flush_tabs: $this->flushTabs,
         );
     }
 

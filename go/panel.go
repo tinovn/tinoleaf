@@ -67,6 +67,7 @@ type Panel[U auth.Authenticatable] struct {
 	environmentLabel string
 	emptyEntryText   string
 	compactTopbar    bool
+	flushTabs        bool
 	contextPicker    *ContextPicker
 	contextPickerSet bool
 	userRoles        func(*U) string
@@ -247,6 +248,10 @@ func (p *Panel[U]) EmptyEntryText(text string) *Panel[U] { p.emptyEntryText = te
 
 // CompactTopbar moves the language switch, theme toggle, and EnvironmentLabel into the account menu at all widths.
 func (p *Panel[U]) CompactTopbar() *Panel[U] { p.compactTopbar = true; return p }
+
+// FlushTabs draws every group of page tabs as a bar along the edges of the frame, on every page of the group
+// (schema/v1 1.24). The bar keeps its place while the page below scrolls and while the next one loads.
+func (p *Panel[U]) FlushTabs() *Panel[U] { p.flushTabs = true; return p }
 
 // ContextPicker connects a working-context picker on the left side of the top bar to an application-owned endpoint.
 func (p *Panel[U]) ContextPicker(picker *ContextPicker) *Panel[U] {

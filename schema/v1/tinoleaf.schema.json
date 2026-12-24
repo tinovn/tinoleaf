@@ -439,6 +439,10 @@
           "const": true,
           "description": "The panel is in `locale` only: no language switch, and a language stored in the browser is ignored (schema/v1 1.22); omitted when false."
         },
+        "flush_tabs": {
+          "const": true,
+          "description": "Draw every group of page tabs as a bar along the edges of the frame, on every page of the group (schema/v1 1.24); omitted when false."
+        },
         "empty_entry_text": {
           "type": "string",
           "minLength": 1,

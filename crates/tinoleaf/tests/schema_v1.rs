@@ -3147,6 +3147,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
             compact_topbar: false,
             hide_staff_badge: false,
             single_locale: false,
+            flush_tabs: false,
             empty_entry_text: None,
             context_picker: None,
         },

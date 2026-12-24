@@ -24,3 +24,5 @@ Ba bản dùng chung hợp đồng JSON và renderer. Go và PHP có đủ kiể
 | Điều kiện riêng cho "chứa" ở bộ lọc nâng cao | `FilterField::text(..).contains_using(..)` | không đổi schema |
 
 Có ở cả ba bản từ 1.23: liên kết ra ngoài (`.external_url()`), chữ thay ô trống của panel (`empty_entry_text`), và ô trống đứng cuối khi xếp giảm dần.
+
+Có ở cả ba bản từ 1.24: bề rộng tối thiểu của cột chữ (`min_width`) và lựa chọn dải thẻ sát mép của panel (`flush_tabs`). Riêng nhóm trang dạng thẻ (`Panel::tabs`) vẫn mới khai được ở bản Rust, nên ở Go và PHP `flush_tabs` chưa làm đổi trang nào.

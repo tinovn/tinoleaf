@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - **`TextColumn::min_width(px)`** (Rust, Go `MinWidth`, PHP `minWidth`): keeps a text column at least 80 to 600 px wide in a table (`schema/v1` `1.24`). The second line gets the same room, so a long email address under a name is no longer cut while other columns have space.
+- **`Panel::flush_tabs()`** (Rust): every group of page tabs is one bar along the edges of the frame, 56 px high, on all pages of the group, forms and record pages too. It keeps its place while the page scrolls and while the next one loads. Without it nothing changes. Go `FlushTabs` and PHP `flushTabs` send the same field; groups of page tabs themselves are declared only in Rust so far.
 
 ### Fixed
 

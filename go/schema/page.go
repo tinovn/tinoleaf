@@ -103,6 +103,9 @@ type PanelInfo struct {
 	// SingleLocale: the panel is in Locale only, without a language switch (schema/v1 1.22). Only the Rust version
 	// sends it.
 	SingleLocale bool `json:"single_locale,omitzero"`
+	// FlushTabs draws every group of page tabs as a bar along the edges of the frame, on every page of the group
+	// (schema/v1 1.24).
+	FlushTabs bool `json:"flush_tabs,omitzero"`
 	// EmptyEntryText is shown by entries without a value on record pages (schema/v1 1.23); empty draws a dash.
 	EmptyEntryText string `json:"empty_entry_text,omitempty"`
 	// ContextPicker configures the working-context picker in the top bar's left slot.

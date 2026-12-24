@@ -113,6 +113,7 @@ async fn v1_13_fields_match_boot_fixture_and_emit_in_page_and_omit_when_unset(ap
     let plain_boot = extract_boot_json(&plain_shell.text());
     assert_schema("Boot", &plain_boot);
     assert!(plain_boot["panel"].get("compact_topbar").is_none());
+    assert!(plain_boot["panel"].get("flush_tabs").is_none());
     assert!(plain_boot["panel"].get("context_picker").is_none());
     assert!(plain_boot["panel"]["brand"].get("login_hero").is_none());
 

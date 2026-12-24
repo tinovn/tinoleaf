@@ -278,6 +278,52 @@ describe("cluster tabs", () => {
       expect(rowOf(list).contains(button)).toBe(true);
     });
 
+    it("is the same bar above every page of the group with `flush_tabs`, record pages too", async () => {
+      const user = userEvent.setup();
+      mounts = 0;
+      const flush = (page: Page): Page => ({ ...page, panel: { ...page.panel, flush_tabs: true } });
+      const { container } = renderPanel(
+        "/admin/inbox",
+        [
+          ({ url }) => {
+            const page = url.pathname === "/admin/_schema" ? answer(url.searchParams.get("page") ?? "") : undefined;
+            return page && json(flush(page));
+          },
+          ...routes((page) => flush({ ...page, cluster: { ...page.cluster!, sections: [{ items }] } })),
+        ],
+        undefined,
+        { blocks },
+      );
+      await screen.findByRole("button", { name: "Soạn tin" });
+      const list = await tablist();
+      const looks = rowOf(list).className;
+      expect(looks).toContain("h-14");
+      const same = async (scrolls: boolean) => {
+        expect(await tablist()).toBe(list);
+        expect(rowOf(list).className).toBe(looks);
+        expect(screen.getByRole("tabpanel").className.includes("overflow-y-auto")).toBe(scrolls);
+      };
+      await same(false);
+      await user.click(within(list).getByRole("tab", { name: "Danh mục" }));
+      await same(true);
+      await screen.findByText("Bánh kem");
+      await same(true);
+      screen.getByRole("tabpanel").scrollTop = 300;
+      await user.click(within(list).getByRole("tab", { name: "Ca làm" }));
+      await screen.findByRole("button", { name: "Soạn tin" });
+      await same(true);
+      expect(screen.getByRole("tabpanel").scrollTop).toBe(0);
+      expect(mounts).toBe(2);
+      expect(await problems(container)).toEqual([]);
+    });
+
+    it("keeps the bar on the pages of one record with `flush_tabs`", async () => {
+      renderPanel("/admin/categories/1/edit", routes((page) => ({ ...page, panel: { ...page.panel, flush_tabs: true } })));
+      await screen.findByRole("textbox", { name: "Tên" });
+      expect(within(await tablist()).getByRole("tab", { name: /^Danh mục/ }).getAttribute("aria-selected")).toBe("true");
+      expect(rowOf(await tablist()).classList).toContain("h-14");
+    });
+
     it("draws the buttons in place when the page has no row of tabs", async () => {
       open("/admin/inbox", [items[0]]);
       const button = await screen.findByRole("button", { name: "Soạn tin" });
