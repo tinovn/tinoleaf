@@ -39,6 +39,8 @@ final readonly class TextColumn implements Column, JsonSerializable
         /** The value is a month as YYYY-MM (schema/v1 1.23). */
         #[ValueKind('const_true')]
         public bool $month = false,
+        /** Wraps by words up to this many lines, 2 to 4 (schema/v1 1.23). */
+        public ?int $lines = null,
     ) {
         $this->type = self::TYPE;
     }

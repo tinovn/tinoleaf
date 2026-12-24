@@ -1299,6 +1299,9 @@ func checkColumnLimits(where string, cols []compiledColumn) error {
 		if c.hasLimit && (c.limit < 1 || c.limit > 500) {
 			return fmt.Errorf("`%s` table: column `%s` Limit(%d) must be between 1 and 500.", where, c.name, c.limit)
 		}
+		if c.hasLines && (c.lines < 2 || c.lines > 4) {
+			return fmt.Errorf("`%s` table: column `%s` Lines(%d) must be between 2 and 4.", where, c.name, c.lines)
+		}
 	}
 	return nil
 }

@@ -52,6 +52,7 @@ type TextColumn struct {
 	mono     bool
 	copyable bool
 	limit    int
+	lines    int
 }
 
 // NewTextColumn returns a text column for field, a pointer into the model prototype such as &p.Name.
@@ -78,6 +79,7 @@ func NewTextColumn[T any](field *T) *TextColumn {
 			Mono:        c.mono,
 			Copyable:    c.copyable,
 			Limit:       c.limit,
+			Lines:       c.lines,
 			Link:        link,
 			Editable:    editable,
 			Masked:      c.def.mask.enabled(),
@@ -136,6 +138,16 @@ func (c *TextColumn) Limit(chars int) *TextColumn {
 	c.limit = chars
 	c.def.limit = chars
 	c.def.hasLimit = true
+	return c
+}
+
+// Lines wraps the text by words up to n lines (2..=4), then an ellipsis; hovering, tapping, or focusing shows the
+// full text. For values that must be read in the table, such as the content of a bank transfer. Without it a column
+// keeps to one line; the cards of a phone show the whole text.
+func (c *TextColumn) Lines(n int) *TextColumn {
+	c.lines = n
+	c.def.lines = n
+	c.def.hasLines = true
 	return c
 }
 

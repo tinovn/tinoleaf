@@ -11,7 +11,7 @@ export function BadgeCell({ column, value }: CellProps<BadgeColumn>) {
   const text = String(value);
   const option = column.options.find((o) => o.value === text);
   // `plain`: the label alone, for kinds and groups that are no status.
-  if (column.plain) return <>{option?.label ?? text}</>;
+  if (column.plain) return <span className="max-md:line-clamp-3 max-md:whitespace-normal">{option?.label ?? text}</span>;
   if (!option) return <StatusBadge tone="off">{text}</StatusBadge>;
   return <StatusBadge tone={TONE[option.color]}>{option.label}</StatusBadge>;
 }

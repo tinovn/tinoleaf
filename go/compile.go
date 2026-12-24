@@ -28,6 +28,8 @@ type compiledColumn struct {
 	searchable         bool
 	limit              int
 	hasLimit           bool
+	lines              int
+	hasLines           bool
 	url                *recordURLFunc
 	download           bool
 	external           linkScope
@@ -331,6 +333,8 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			searchable:         def.searchable,
 			limit:              def.limit,
 			hasLimit:           def.hasLimit,
+			lines:              def.lines,
+			hasLines:           def.hasLines,
 			url:                def.url,
 			download:           def.download,
 			external:           def.external,

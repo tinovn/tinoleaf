@@ -986,6 +986,12 @@
           "maximum": 500,
           "description": "Show at most this many characters, then an ellipsis; the full text appears on hover and keyboard focus. Row data still carries the whole text."
         },
+        "lines": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 4,
+          "description": "From the md breakpoint up, wrap by words up to this many lines, then an ellipsis; the full text appears on hover, tap, and keyboard focus (schema/v1 1.23). Omitted: one line."
+        },
         "link": {
           "enum": [
             "page",

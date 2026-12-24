@@ -284,6 +284,7 @@ final class ColumnsBuilderTest extends TestCase
         $col = TextColumn::make('note')
             ->label('Ghi chú')
             ->limit(20)
+            ->lines(3)
             ->searchable()
             ->sortable()
             ->mono()
@@ -305,6 +306,7 @@ final class ColumnsBuilderTest extends TestCase
         $json = Json::encode($col->toSchema());
         JsonSchema::assert('TextColumn', $json);
         $this->assertSame(20, $this->decode($json)['limit']);
+        $this->assertSame(3, $this->decode($json)['lines']);
 
         // Out-of-range limits stay recorded on the builder so PanelChecker reports a structured boot error.
         $this->assertSame(0, TextColumn::make('title')->limit(0)->getLimit());

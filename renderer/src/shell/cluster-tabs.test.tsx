@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Page, Rows } from "../schema";
 import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
 
@@ -235,6 +235,34 @@ describe("cluster tabs", () => {
     await user.click(within(pills).getByRole("button", { name: /Trống/ }));
     expect(new URLSearchParams(router.current().split("?")[1]).get("tab")).toBe("empty");
     expect(await problems(container)).toEqual([]);
+  });
+
+  it("moves the pills to a row of their own, after the buttons, when one row is too short", async () => {
+    const user = userEvent.setup();
+    // Every pill and button is 100 px wide; the row is as wide as `room`.
+    let room = 2000;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const strip = this.parentElement?.getAttribute("aria-label") === "Lối tắt" ? this.parentElement : null;
+      const left = strip ? [...strip.children].indexOf(this) * 100 : 0;
+      return new DOMRect(left, 0, this.querySelector(":scope > [data-part]") ? room : 100, 40);
+    });
+    openToolbar();
+    const toolbar = await screen.findByRole("group", { name: /^Bộ lọc/ });
+    const names = () => within(toolbar).getAllByRole("button").map((button) => button.textContent || button.ariaLabel);
+    await waitFor(() => expect(names().slice(0, 3)).toEqual(["Tất cả7", "Trống", "Bộ lọc"]));
+
+    room = 500;
+    const pill = within(toolbar).getByRole("button", { name: "Trống" });
+    await user.click(pill);
+    await waitFor(() => expect(names()[0]).toBe("Bộ lọc"));
+    expect(names().slice(-2)).toEqual(["Tất cả7", "Trống"]);
+    // Moved, not drawn anew.
+    expect(within(toolbar).getByRole("button", { name: "Trống" })).toBe(pill);
+
+    room = 2000;
+    await user.click(within(toolbar).getByRole("button", { name: /Tất cả/ }));
+    await waitFor(() => expect(names()[0]).toBe("Tất cả7"));
+    vi.restoreAllMocks();
   });
 
   it("keeps the filter panel open while the calendar of a date range is used", async () => {

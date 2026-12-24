@@ -146,6 +146,9 @@ pub enum ColumnKind {
         /// Show at most this many characters, then an ellipsis; full text on hover and keyboard focus.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         limit: Option<u16>,
+        /// Wrap by words up to this many lines, 2 to 4; one line without it (`schema/v1` 1.23).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lines: Option<u8>,
         /// Render the cell as a plain `<a href>` link bypassing the SPA router using `Row._urls[name]`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         link: Option<TextLink>,

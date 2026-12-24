@@ -6,13 +6,15 @@
 //   horizontal scroll when narrow) and labeled `DateRangeFilter` controls flush right at `md`+, stacked below `md`.
 // - Row 3 (active strip): removable active filter pills + "Xoá lọc".
 // With `oneRow` (a table inside a group of page tabs) everything stands on row 1 at `md`+: search, status chips or
-// preset pills, one "Bộ lọc" button with every filter in it, date ranges too, then `trailing`.
+// preset pills, one "Bộ lọc" button with every filter in it, date ranges too, then `trailing`. When that is wider than
+// the table, the pills take a row of their own below, which scrolls sideways; they move in the document too, so that Tab
+// follows what is seen.
 // When `table.advanced_filters` is configured, the desktop "Bộ lọc" popover widens to ~656 px (capped at
 // `calc(100vw - 2rem)`) for single-row sentence conditions and omits the redundant panel-footer "Xoá lọc" button
 // because `SentenceFilterBuilder` already exposes "Xoá điều kiện" + "Áp dụng" and the active strip has "Xoá lọc".
 import { useQueries } from "@tanstack/react-query";
 import { ListFilter, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   Button,
@@ -50,6 +52,7 @@ import { listOverlaysLoader } from "../../lazy/loaders";
 import { useWideScreen } from "../../use-wide-screen";
 import { MonthGrid, MonthPicker } from "./month-picker";
 import { useImeSafeSearch } from "./use-ime-safe-search";
+import { useToolbarFits } from "./use-toolbar-fits";
 import { defaultFilterValue, isSearchableTable, resetListFilters, setFilterRules, setTrashed, type ListState } from "./use-list-params";
 
 /** Below `md` a toolbar button is a circle of 40 px on the row of the search box: its label stays for screen readers. */
@@ -293,6 +296,9 @@ export function ListFilters({
   }
 
   const wide = useWideScreen();
+  const pillsInRow = oneRow && wide;
+  const rowRef = useRef<HTMLDivElement>(null);
+  const fits = useToolbarFits(rowRef, pillsInRow);
   // On a phone, and in a toolbar of one row, every filter waits behind one button, date ranges too.
   const gather = !wide || oneRow;
   const datesInPanel = gather && dateRangeFilters.length > 0;
@@ -455,7 +461,69 @@ export function ListFilters({
         />
       )
     );
-  const pillsInRow = oneRow && wide;
+
+  const searchBox = hasSearch && (
+    <SearchBox
+      variant="filter"
+      value={state.q}
+      onChange={search.onChange}
+      placeholder={table.search_placeholder ?? searchPlaceholder ?? t.listSearch(searchable)}
+      delay={300}
+      className={
+        pillsInRow
+          ? "w-full"
+          : "min-w-0 flex-[0_1_320px] max-md:flex-[1_1_0] md:max-desk:flex-[1_1_100%]"
+      }
+    />
+  );
+  const filterControls = collapseSelects ? (
+    <CollapsedFilterPanel
+      selects={selects}
+      collapsedCount={collapsedCount}
+      widePopover={hasAdvancedFilters}
+      labels={labels}
+      onClear={showActive && (choosers > 0 || datesInPanel) ? clearAllFilters : undefined}
+    >
+      {monthFilters.map((f) => (
+        <div key={f.name} role="group" aria-label={f.label} className="space-y-1.5">
+          <span className="block text-[13px] font-semibold text-ink-2">{f.label}</span>
+          <MonthGrid value={state.filters[f.name] ?? ""} onChange={set(f.name)} locale={locale} timezone={timezone} />
+        </div>
+      ))}
+      {datesInPanel && dateRangeControls}
+      {sentenceBuilder}
+    </CollapsedFilterPanel>
+  ) : (
+    <>
+      {selects.map((s) => (
+        <SelectInput
+          key={s.key}
+          variant="filter"
+          aria-label={s.label}
+          value={s.value}
+          disabled={s.disabled}
+          onChange={(e) => s.onChange(e.target.value)}
+          options={s.options}
+          className="md:w-auto md:min-w-36 md:max-w-60"
+        />
+      ))}
+      {monthFilters.map((f) => (
+        <MonthPicker
+          key={f.name}
+          label={f.label}
+          value={state.filters[f.name] ?? ""}
+          onChange={set(f.name)}
+          locale={locale}
+          timezone={timezone}
+        />
+      ))}
+    </>
+  );
+  const pillsPart = pillsInRow && (shortcuts || chipFilter) && (
+    <div key="pills" data-part="pills" className={fits ? "shrink-0" : "min-w-0 basis-full"}>
+      {pills("min-w-0 max-w-full")}
+    </div>
+  );
 
   return (
     <div
@@ -465,69 +533,25 @@ export function ListFilters({
       className={cx("min-w-0 space-y-2.5", className)}
     >
       {(hasSearch || collapseSelects || choosers > 0 || Boolean(trailing) || pillsInRow) && (
-        <div className="flex flex-wrap items-center gap-2.5 max-md:flex-nowrap max-md:gap-2">
-          {hasSearch && (
-            <SearchBox
-              variant="filter"
-              value={state.q}
-              onChange={search.onChange}
-              placeholder={table.search_placeholder ?? searchPlaceholder ?? t.listSearch(searchable)}
-              delay={300}
-              className={cx(
-                "min-w-0 max-md:flex-[1_1_0] md:max-desk:flex-[1_1_100%]",
-                pillsInRow ? "flex-[0_1_260px]" : "flex-[0_1_320px]",
-              )}
-            />
-          )}
-          {pillsInRow && pills("min-w-0 flex-[0_1_auto]")}
-          {collapseSelects ? (
-            <CollapsedFilterPanel
-              selects={selects}
-              collapsedCount={collapsedCount}
-              widePopover={hasAdvancedFilters}
-              labels={labels}
-              onClear={showActive && (choosers > 0 || datesInPanel) ? clearAllFilters : undefined}
+        <div ref={rowRef} className="flex flex-wrap items-center gap-2.5 max-md:flex-nowrap max-md:gap-2">
+          {pillsInRow && searchBox ? (
+            <div
+              data-part="search"
+              className={fits ? "max-w-[260px] min-w-0 flex-[1_1_200px]" : "max-w-[320px] min-w-0 flex-[1_1_160px]"}
             >
-              {monthFilters.map((f) => (
-                <div key={f.name} role="group" aria-label={f.label} className="space-y-1.5">
-                  <span className="block text-[13px] font-semibold text-ink-2">{f.label}</span>
-                  <MonthGrid value={state.filters[f.name] ?? ""} onChange={set(f.name)} locale={locale} timezone={timezone} />
-                </div>
-              ))}
-              {datesInPanel && dateRangeControls}
-              {sentenceBuilder}
-            </CollapsedFilterPanel>
+              {searchBox}
+            </div>
           ) : (
-            <>
-            {selects.map((s) => (
-              <SelectInput
-                key={s.key}
-                variant="filter"
-                aria-label={s.label}
-                value={s.value}
-                disabled={s.disabled}
-                onChange={(e) => s.onChange(e.target.value)}
-                options={s.options}
-                className="md:w-auto md:min-w-36 md:max-w-60"
-              />
-            ))}
-            {monthFilters.map((f) => (
-              <MonthPicker
-                key={f.name}
-                label={f.label}
-                value={state.filters[f.name] ?? ""}
-                onChange={set(f.name)}
-                locale={locale}
-                timezone={timezone}
-              />
-            ))}
-            </>
+            searchBox
           )}
+          {fits && pillsPart}
+          <Fragment key="filters">{filterControls}</Fragment>
           {trailing && (
             <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 max-md:shrink-0 max-md:flex-nowrap">
               {trailing}
             </div>
           )}
+          {!fits && pillsPart}
         </div>
       )}
 

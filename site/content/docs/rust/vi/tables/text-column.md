@@ -125,6 +125,14 @@ Cắt ngắn hiển thị ô ở tối đa `n` ký tự (`1..=500`, `Panel::chec
 
 {{snippet:order-note-limit}}
 
+### `lines` {#lines}
+
+Cho cột phải đọc được cả nội dung, như nội dung chuyển khoản: từ bề rộng `md` trở lên chữ xuống dòng theo từ, tối đa `2` tới `4` dòng, quá thì kết thúc bằng "…" và rê chuột, chạm hoặc focus sẽ thấy đủ. Không khai thì cột chữ giữ một dòng. Ở điện thoại, thẻ của dòng luôn hiện đủ. `Panel::check` dừng khởi động khi `.lines(n)` ngoài khoảng này.
+
+```rust check="TextColumn,make,label,lines"
+TextColumn::make(Payment::content).label("Nội dung").lines(2)
+```
+
 ### `url` và `download` {#url}
 
 Biến giá trị ô thành thẻ `<a href>` thường đi thẳng qua trình duyệt (không qua router SPA, kể cả đường dẫn có `_` như `/admin/_files/...`). Thêm `.download()` để đặt thuộc tính `download` và biểu tượng tải xuống (`Panel::check` chặn gọi `.download()` mà không có `.url(..)`). Hoạt động thống nhất trên `_rows`, bảng quan hệ và `TableWidget` thông qua `Row._urls`; xuất CSV vẫn chỉ xuất văn bản thuần, không xuất URL.

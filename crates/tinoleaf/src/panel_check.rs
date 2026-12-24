@@ -1320,12 +1320,20 @@ fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), 
                 column.schema.name
             ));
         }
-        if let ColumnKind::Text { limit, link, .. } = column.schema.kind {
+        if let ColumnKind::Text { limit, lines, link, .. } = column.schema.kind {
             if let Some(limit) = limit
                 && !(1..=500).contains(&limit)
             {
                 return Err(format!(
                     "{where_table}: text column `{}` limit({limit}) must be between 1 and 500.",
+                    column.schema.name
+                ));
+            }
+            if let Some(lines) = lines
+                && !(2..=4).contains(&lines)
+            {
+                return Err(format!(
+                    "{where_table}: text column `{}` lines({lines}) must be between 2 and 4.",
                     column.schema.name
                 ));
             }

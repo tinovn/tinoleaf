@@ -135,6 +135,9 @@ export function ShortcutsBar({
     return items;
   }, [locale, presetTabs, savedViewsItems, tabCounts.data, tabCounts.isError]);
 
+  // Room for the numbers still to come (a gap and two digits each): their arrival must not move the pills to another row.
+  const countlessTabs = presetTabs.filter((tab) => tab.badge && !tabCounts.data?.counts[tab.slug]).length;
+
   const activeValue = activeView
     ? `view:${activeView.id}`
     : state.tab
@@ -281,7 +284,7 @@ export function ShortcutsBar({
   return (
     <>
       {pills && (tabItems.length > 0 || Boolean(trailing)) ? (
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5" data-spare-width={countlessTabs * 24}>
           <FilterChips
             label={t.shortcutsLabel}
             value={activeValue}

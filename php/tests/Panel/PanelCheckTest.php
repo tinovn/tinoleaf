@@ -332,6 +332,14 @@ final class PanelCheckTest extends TestCase
                 static fn () => $checkProduct(static fn (Table $t): Table => $t->column(new SchemaTextColumn(name: 'name', label: 'Tên', limit: 0))),
                 'limit(0) must be between 1 and 500',
             ],
+            'column lines out of range' => [
+                static fn () => $checkProduct(static fn (Table $t): Table => $t->column(TextColumn::make('name')->lines(5))),
+                'lines(5) must be between 2 and 4',
+            ],
+            'schema text column lines 1' => [
+                static fn () => $checkProduct(static fn (Table $t): Table => $t->column(new SchemaTextColumn(name: 'name', label: 'Tên', lines: 1))),
+                'lines(1) must be between 2 and 4',
+            ],
             'column download without url' => [
                 static fn () => $checkProduct(static fn (Table $t): Table => $t->column(TextColumn::make('name')->download())),
                 'sets download() without url(..)',

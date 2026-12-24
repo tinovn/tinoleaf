@@ -113,6 +113,14 @@ Cắt ngắn hiển thị ô ở tối đa `n` ký tự (`1..=500`, `tinoleaf.Ne
 
 {{go-snippet:order-note-limit}}
 
+### `Lines` {#lines}
+
+Cho cột phải đọc được cả nội dung, như nội dung chuyển khoản: từ bề rộng `md` trở lên chữ xuống dòng theo từ, tối đa `2` tới `4` dòng, quá thì kết thúc bằng "…" và rê chuột, chạm hoặc focus sẽ thấy đủ. Không khai thì cột chữ giữ một dòng. Ở điện thoại, thẻ của dòng luôn hiện đủ. `tinoleaf.New` dừng khởi động khi `.Lines(n)` ngoài khoảng này.
+
+```go check="NewTextColumn,Label,Lines"
+tinoleaf.NewTextColumn(&p.Content).Label("Nội dung").Lines(2)
+```
+
 ### `URL` và `Download` {#url-download}
 
 Gắn liên kết cho từng ô bằng `.URL(func(*M) string)` (trả chuỗi rỗng `""` để bỏ liên kết ở dòng đó), áp dụng đồng nhất cho `_rows`, bảng của `RelationManager` và `TableWidget`. Gọi thêm `.Download()` để đánh dấu `link: "download"` (bộ hiển thị vẽ thẻ `<a href download>` và biểu tượng tải xuống). Bộ hiển thị luôn vẽ thẻ `<a href>` thường đi thẳng không qua router SPA để đường tải tệp hay đường có tiền tố `_` hoạt động tự nhiên.

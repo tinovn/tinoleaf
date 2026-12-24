@@ -113,6 +113,14 @@ Truncates the rendered cell text to `$chars` characters (`1..500`, enforced at b
 
 {{php-snippet:order-note-limit}}
 
+### `lines` {#lines}
+
+For a column that must be read in full, such as the content of a bank transfer: from the `md` breakpoint up, the text wraps by words onto at most that many lines (`2` to `4`), then ends in "…" with the full text on hover, tap, or focus. Without it a text column keeps to one line. On phones, row cards always show the whole text. `Panel::check()` refuses `->lines($n)` outside this range.
+
+```php check="TextColumn,make,label,lines"
+TextColumn::make('content')->label('Content')->lines(2)
+```
+
 ### `url` and `download` {#url-download}
 
 Links each cell to a per-record relative path via `->url(fn (Model $record): ?string)` (return `''` or `null` to omit the link for that row), applied across `_rows`, `RelationManager` tables, and `TableWidget`. Chain `->download()` to emit `link: "download"` (rendered as `<a href download>` with a download icon). The renderer draws a native `<a href>` that bypasses the SPA router so `_files/...` and download endpoints work directly.

@@ -97,6 +97,27 @@ describe("TextCell with limit", () => {
     expect(tooltip.hidden).toBe(false);
   });
 
+  it("wraps up to `lines` lines, and offers the whole text only when more lines are needed", async () => {
+    const user = userEvent.setup();
+    const full = "NGUYEN VAN AN thanh toan hoa don HD 2412 tien thue may chu thang 12 nam 2026";
+    let needed = 40;
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(40);
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(() => needed);
+    const cell = <TextCell column={{ ...baseColumn, lines: 2 }} value={full} row={row} ctx={ctx} />;
+
+    const fitting = render(cell);
+    expect(fitting.container.firstElementChild!.className).toContain("md:line-clamp-2");
+    expect(screen.queryByRole("button")).toBeNull();
+    fitting.unmount();
+
+    needed = 60;
+    render(cell);
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: full }));
+    expect(screen.getByRole("tooltip").textContent).toBe(full);
+    vi.restoreAllMocks();
+  });
+
   it("copies the full untruncated text when copyable and limit are both set", async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);

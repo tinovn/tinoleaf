@@ -56,6 +56,8 @@ type columnDef struct {
 	searchable         bool
 	limit              int
 	hasLimit           bool
+	lines              int
+	hasLines           bool
 	url                *recordURLFunc
 	download           bool
 	external           linkScope

@@ -200,6 +200,8 @@ type TextColumn struct {
 	Tile bool `json:"tile,omitzero"`
 	// Month: the value is a month as YYYY-MM (schema/v1 1.23).
 	Month bool `json:"month,omitzero"`
+	// Lines: wrap by words up to this many lines, 2 to 4; one line without it (schema/v1 1.23).
+	Lines int `json:"lines,omitzero"`
 }
 
 func (TextColumn) isColumn() {}

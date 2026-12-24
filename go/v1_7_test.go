@@ -853,6 +853,26 @@ func TestV17BootChecks(t *testing.T) {
 			},
 			want: "Limit(501) must be between 1 and 500",
 		},
+		"text column lines 1": {
+			build: func() *tinoleaf.Panel[User] {
+				r := baseRes()
+				r.Table = func(p *bootItem) *tinoleaf.Table {
+					return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&p.Title).Lines(1))
+				}
+				return adminPanel().Resource(r)
+			},
+			want: "Lines(1) must be between 2 and 4",
+		},
+		"text column lines 5": {
+			build: func() *tinoleaf.Panel[User] {
+				r := baseRes()
+				r.Table = func(p *bootItem) *tinoleaf.Table {
+					return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&p.Title).Lines(5))
+				}
+				return adminPanel().Resource(r)
+			},
+			want: "Lines(5) must be between 2 and 4",
+		},
 		"table widget column limit out of range": {
 			build: func() *tinoleaf.Panel[User] {
 				r := baseRes()

@@ -1432,6 +1432,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
                     mono: false,
                     copyable: false,
                     limit: None,
+                    lines: None,
                     link: None,
                     editable: None,
                     masked: false,
@@ -1721,6 +1722,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             mono: false,
             copyable: false,
             limit: None,
+            lines: None,
             link: None,
             editable: None,
             masked: false,
@@ -1729,6 +1731,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
     };
     let col_no_limit_json = serde_json::to_value(&text_col_no_limit).unwrap();
     assert!(col_no_limit_json.get("limit").is_none());
+    assert!(col_no_limit_json.get("lines").is_none());
     assert!(col_no_limit_json.get("link").is_none());
     assert!(errors(&validator(&root, "TextColumn"), &col_no_limit_json).is_empty());
     round_trip::<Column>("text_col_no_limit", &col_no_limit_json);
@@ -1746,6 +1749,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             mono: false,
             copyable: false,
             limit: Some(40),
+            lines: Some(3),
             link: None,
             editable: None,
             masked: false,
@@ -1754,6 +1758,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
     };
     let col_limit_json = serde_json::to_value(&text_col_limit).unwrap();
     assert_eq!(col_limit_json["limit"], json!(40));
+    assert_eq!(col_limit_json["lines"], json!(3));
     assert!(errors(&validator(&root, "TextColumn"), &col_limit_json).is_empty());
     round_trip::<Column>("text_col_limit", &col_limit_json);
 
@@ -2045,6 +2050,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             mono: false,
             copyable: false,
             limit: None,
+            lines: None,
             link: None,
             editable: None,
             masked: false,
@@ -2454,6 +2460,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
                 mono: true,
                 copyable: false,
                 limit: None,
+                lines: None,
                 link: Some(link),
                 editable: None,
                 masked: false,

@@ -37,7 +37,7 @@ import type {
   Scalar,
   TextColumn,
 } from "../../schema";
-import { isEmpty, type CellContext } from "./cell-props";
+import { CELL_TEXT, isEmpty, linesClass, type CellContext } from "./cell-props";
 import { cellErrorText, useCellSave } from "./cell-save";
 import { truncateGraphemes } from "./text-cell";
 
@@ -123,7 +123,7 @@ function renderTriggerDisplay(column: EditableColumn, value: Scalar | undefined,
       const full = String(value);
       const { display, truncated } = truncateGraphemes(full, column.limit);
       return (
-        <span className="min-w-0 truncate" title={truncated ? full : undefined}>
+        <span className={linesClass(column) ?? CELL_TEXT} title={truncated || column.lines ? full : undefined}>
           {display}
         </span>
       );
@@ -135,7 +135,7 @@ function renderTriggerDisplay(column: EditableColumn, value: Scalar | undefined,
     case "badge": {
       const raw = String(value);
       const opt = column.options.find((o) => o.value === raw);
-      if (column.plain) return <span className="min-w-0 truncate">{opt?.label ?? raw}</span>;
+      if (column.plain) return <span className={CELL_TEXT}>{opt?.label ?? raw}</span>;
       if (!opt) return <StatusBadge tone="off">{raw}</StatusBadge>;
       return <StatusBadge tone={BADGE_TONE[opt.color]}>{opt.label}</StatusBadge>;
     }

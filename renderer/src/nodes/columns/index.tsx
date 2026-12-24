@@ -97,12 +97,14 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
 // the same text, no higher than 0 and no wider than 240 px, holds the column open: short codes stay narrow and long
 // names get 240 px, more when the table has room. It is CSS content of a hidden box, so neither screen readers nor
 // text search meet the name twice. Phone cards have no columns to hold. Other text columns give way sooner, at 112 px,
-// so that seven columns fit a laptop without a scroll bar.
+// so that seven columns fit a laptop without a scroll bar. A column of several lines (`lines`) is there to be read, and is
+// held open at 240 px too.
 const NATURAL_WIDTH =
-  "block md:whitespace-normal md:before:invisible md:before:block md:before:h-0 md:before:w-max md:before:overflow-hidden md:before:content-[attr(data-natural)]";
+  "block whitespace-normal md:before:invisible md:before:block md:before:h-0 md:before:w-max md:before:overflow-hidden md:before:content-[attr(data-natural)]";
 const CLAMP = "md:line-clamp-1 md:break-all";
-// Inside a link, so that its focus ring is not cut off.
-const CLAMP_IN_LINK = "md:[&_.truncate]:line-clamp-1 md:[&_.truncate]:break-all md:[&_.truncate]:whitespace-normal";
+// Inside a link or the button of a cut text: its focus ring is not cut off, and a button breaks only from within.
+const CLAMP_INSIDE =
+  "md:[&_[data-cell-text]]:line-clamp-1 md:[&_[data-cell-text]]:break-all md:[&_[data-cell-text]]:whitespace-normal";
 
 /** Text that may be cut in a tight table: not codes, months, or text with a button or an icon beside it. */
 const mayGiveWay = (column: TextColumn): boolean =>
@@ -112,7 +114,7 @@ const mayGiveWay = (column: TextColumn): boolean =>
   !column.editable &&
   (!column.link || column.link === "page");
 
-/** `cell` of a text column, at least as wide as its text up to `width`: 240 px with its tile in the first column, 112 px in others. */
+/** `cell` of a text column, at least as wide as its text up to `width`: 240 px with its tile in the first column or one of several lines, 112 px in others. */
 function withNaturalWidth(
   column: TextColumn,
   cell: TableColumn<Row>["cell"],
@@ -122,13 +124,15 @@ function withNaturalWidth(
     const value = cellValue(row, column.name);
     if (isEmpty(value)) return cell(row);
     const { display, truncated } = truncateGraphemes(String(value), column.limit);
+    const inside = (truncated && !column.masked) || (mayGiveWay(column) && row._urls?.[column.name]);
+    const clamp = inside ? CLAMP_INSIDE : CLAMP;
     return (
       <span
         className={cx(NATURAL_WIDTH, width)}
         data-natural={display}
-        title={truncated ? undefined : String(value)}
+        title={truncated || column.lines ? undefined : String(value)}
       >
-        <span className={mayGiveWay(column) && row._urls?.[column.name] ? CLAMP_IN_LINK : CLAMP}>{cell(row)}</span>
+        <span className={column.lines ? undefined : clamp}>{cell(row)}</span>
       </span>
     );
   };
@@ -179,12 +183,12 @@ export function tableColumns(
     const tableColumn = toTableColumn(column, ctx);
     if (thumbnail && column === second) tableColumn.lead = (row) => cellOf(thumbnail, row, ctx);
     const isFirst = known.length === 0;
-    if (column.type === "text" && (mayGiveWay(column) || (isFirst && !column.month))) {
+    if (column.type === "text" && (mayGiveWay(column) || column.lines || (isFirst && !column.month))) {
       tableColumn.cell = withNaturalWidth(
         column,
         tableColumn.cell,
         // The tile of the first column takes 48 px of its room.
-        !isFirst ? "md:before:max-w-28" : tableColumn.lead ? "md:before:max-w-48" : "md:before:max-w-60",
+        !isFirst && !column.lines ? "md:before:max-w-28" : tableColumn.lead ? "md:before:max-w-48" : "md:before:max-w-60",
       );
     }
     if (!isFirst) tableColumn.cell = withEmptyMark(column, tableColumn, ctx);

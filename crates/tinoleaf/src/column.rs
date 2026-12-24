@@ -229,6 +229,7 @@ pub struct TextColumn<M> {
     mono: bool,
     copyable: bool,
     limit: Option<u16>,
+    lines: Option<u8>,
     relation: Option<Relation>,
     url: Option<ErasedUrlResolver>,
     download: bool,
@@ -251,6 +252,7 @@ impl<M: Model> TextColumn<M> {
             mono: false,
             copyable: false,
             limit: None,
+            lines: None,
             relation: None,
             url: None,
             download: false,
@@ -325,6 +327,15 @@ impl<M: Model> TextColumn<M> {
     #[must_use]
     pub fn limit(mut self, chars: u16) -> Self {
         self.limit = Some(chars);
+        self
+    }
+
+    /// Wraps the text by words up to `lines` lines (`2..=4`), then an ellipsis; hovering, tapping, or focusing shows the
+    /// full text. For values that must be read in the table, such as the content of a bank transfer. Without it a column
+    /// keeps to one line; the cards of a phone show the whole text.
+    #[must_use]
+    pub fn lines(mut self, lines: u8) -> Self {
+        self.lines = Some(lines);
         self
     }
 
@@ -445,6 +456,7 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             mono: column.mono,
             copyable: column.copyable,
             limit: column.limit,
+            lines: column.lines,
             link,
             editable,
             masked: column.mask.is_some(),

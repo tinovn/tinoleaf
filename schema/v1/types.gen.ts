@@ -1056,6 +1056,10 @@ export interface TextColumn {
    */
   limit?: number;
   /**
+   * From the md breakpoint up, wrap by words up to this many lines, then an ellipsis; the full text appears on hover, tap, and keyboard focus (schema/v1 1.23). Omitted: one line.
+   */
+  lines?: number;
+  /**
    * When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download"). "external" (1.23): _urls holds a complete https:// address, or http:// when the server allows it, without user info; the renderer opens it in a new tab and marks it as leaving the panel.
    */
   link?: "page" | "download" | "external";

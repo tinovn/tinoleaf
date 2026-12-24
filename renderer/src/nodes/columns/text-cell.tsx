@@ -1,5 +1,6 @@
 // `text` column: the value as text (server text is never HTML). `mono` for codes; `copyable` adds a copy button;
 // `limit` trims to N visible grapheme clusters with an ellipsis and wraps the truncated value in a tino-ui Tooltip;
+// `lines` (2 to 4) wraps by words from `md` up, and gives the same Tooltip to a value that needs more lines;
 // `link` ("page" | "download") wraps the text in a plain `<a href>` in the ink colour, underlined on hover, with an icon
 // only for downloads (bypassing the SPA router) when `row._urls[name]`
 // passes `isSafeLinkUrl`; "external" opens another site (`isSafeExternalUrl`) in a new tab, with an icon and words for
@@ -10,7 +11,8 @@ import { formatMonth } from "../../format";
 import { lowerFirst } from "../../i18n";
 import { isSafeExternalUrl, isSafeLinkUrl } from "../../router";
 import type { TextColumn } from "../../schema";
-import { isEmpty, type CellProps } from "./cell-props";
+import { CELL_TEXT, isEmpty, linesClass, type CellProps } from "./cell-props";
+import { useClipped } from "./use-clipped";
 
 const graphemeSegmenter =
   typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
@@ -35,10 +37,12 @@ export function truncateGraphemes(text: string, limit: number | undefined): { di
 }
 
 export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
-  if (isEmpty(value)) return null;
-  const text = column.month ? formatMonth(String(value), ctx.locale) : String(value);
+  const text = isEmpty(value) ? "" : column.month ? formatMonth(String(value), ctx.locale) : String(value);
   const { display, truncated } = truncateGraphemes(text, column.limit);
-  const showTooltip = truncated && !column.masked;
+  const lines = linesClass(column);
+  const { ref: textRef, clipped } = useClipped(lines ? display : undefined);
+  if (!text) return null;
+  const showTooltip = (truncated || clipped) && !column.masked;
   const rawUrl = column.link ? row._urls?.[column.name] : undefined;
   const external = column.link === "external";
   const href = (external ? isSafeExternalUrl(rawUrl) : isSafeLinkUrl(rawUrl)) ? rawUrl : undefined;
@@ -58,7 +62,9 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
           FOCUS_RING,
         )}
       >
-        <span className={cx("truncate", column.masked && "tabular-nums")}>{display}</span>
+        <span ref={textRef} data-cell-text="" className={cx(lines ?? CELL_TEXT, column.masked && "tabular-nums")}>
+          {display}
+        </span>
         {column.link === "download" && (
           <Download aria-hidden="true" className="size-3.5 shrink-0 text-ink-3" strokeWidth={2} />
         )}
@@ -93,11 +99,18 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
 
   if (!showTooltip) {
     if (!column.copyable) {
-      return column.masked ? <span className="tabular-nums">{display}</span> : <>{display}</>;
+      if (!lines && !column.masked) return <>{display}</>;
+      return (
+        <span ref={textRef} className={cx(lines, column.masked && "tabular-nums")}>
+          {display}
+        </span>
+      );
     }
     return (
       <span className="inline-flex max-w-full items-center gap-1.5">
-        <span className={cx("truncate", column.masked && "tabular-nums")}>{display}</span>
+        <span ref={textRef} className={cx(lines ?? CELL_TEXT, column.masked && "tabular-nums")}>
+          {display}
+        </span>
         <CopyButton text={text} label={ctx.text.copyValue(lowerFirst(column.label, ctx.locale))} />
       </span>
     );
@@ -119,7 +132,10 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
           FOCUS_RING,
         )}
       >
-        {display}
+        {/* The button is one box: the text inside it is what a narrow column cuts. */}
+        <span ref={textRef} data-cell-text="" className={lines ?? "max-md:whitespace-normal"}>
+          {display}
+        </span>
       </button>
     </Tooltip>
   );

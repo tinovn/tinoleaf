@@ -25,6 +25,8 @@ final class TextColumn extends Column
 
     private ?int $limit = null;
 
+    private ?int $lines = null;
+
     private ?BelongsToSpec $relationship = null;
 
     private ?Closure $urlResolver = null;
@@ -87,6 +89,17 @@ final class TextColumn extends Column
     public function limit(int $chars): self
     {
         $this->limit = $chars;
+
+        return $this;
+    }
+
+    /**
+     * Wraps the text by words up to $lines lines (2..4, checked at boot), then an ellipsis; hovering, tapping, or
+     * focusing shows the full text. Without it a column keeps to one line; the cards of a phone show the whole text.
+     */
+    public function lines(int $lines): self
+    {
+        $this->lines = $lines;
 
         return $this;
     }
@@ -210,6 +223,11 @@ final class TextColumn extends Column
         return $this->limit;
     }
 
+    public function getLines(): ?int
+    {
+        return $this->lines;
+    }
+
     public function getRelationship(): ?BelongsToSpec
     {
         return $this->relationship;
@@ -325,6 +343,7 @@ final class TextColumn extends Column
                 ? new EditableCellSpec(kind: EditableCellKind::Text)
                 : null),
             masked: $this->isMasked(),
+            lines: $this->lines,
         );
     }
 }
