@@ -3,9 +3,11 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { Page, Rows } from "../schema";
 import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
+import { TabRowActions } from "./tab-row-actions";
 
 const req = createRequire(resolve(process.cwd(), "package.json"));
 const axe = createRequire(req.resolve("@axe-core/playwright"))("axe-core") as {
@@ -156,20 +158,132 @@ describe("cluster tabs", () => {
     expect(menuItem().getAttribute("aria-current")).toBe("page");
   });
 
-  it("keeps the row above a page that fills the frame", async () => {
-    const page = structuredClone(fixture("page.app")) as Page;
-    page.cluster = {
-      ...tabsPage().cluster!,
-      sections: [{ items: [{ label: "Hộp thư", page: "shift-ops" }, { label: "Danh mục", page: "categories" }] }],
+  describe("of a page that fills the frame", () => {
+    let mounts = 0;
+    function Inbox() {
+      const [picked, pick] = useState(0);
+      useEffect(() => {
+        mounts += 1;
+      }, []);
+      return (
+        <>
+          <p>Khối, đã bấm {picked}</p>
+          <TabRowActions>
+            <button type="button" onClick={() => pick((n) => n + 1)}>
+              Soạn tin
+            </button>
+          </TabRowActions>
+        </>
+      );
+    }
+    const blocks = { "support.inbox": Inbox, "support.plain": () => <p>Khối trơn</p> };
+    type Items = NonNullable<Page["cluster"]>["sections"][0]["items"];
+    const items: Items = [
+      { label: "Hộp thư", page: "inbox" },
+      { label: "Kho", page: "stock" },
+      { label: "Danh mục", page: "categories" },
+      { label: "Ca làm", page: "shift" },
+    ];
+    /** Two full pages, with and without buttons, a list, and an ordinary page with the same block. */
+    const answer = (page: string, cluster = items): Page | undefined => {
+      const group: Page["cluster"] = { ...tabsPage().cluster!, sections: [{ items: cluster }] };
+      if (page === "categories") return { ...tabsPage(), cluster: group };
+      if (!["inbox", "stock", "shift"].includes(page)) return undefined;
+      const full = structuredClone(fixture("page.app")) as Page;
+      full.cluster = group;
+      full.page.title = page;
+      if (page === "shift") delete full.page.layout;
+      full.blocks = [{ type: "app", id: page, component: page === "stock" ? "support.plain" : "support.inbox", props: {} }];
+      return full;
     };
-    renderPanel("/admin/shift-ops", [({ url }) => (url.pathname === "/admin/_schema" ? json(page) : undefined)], undefined, {
-      blocks: { "support.inbox": () => <p>Khối</p> },
+    const open = (path: string, cluster = items) =>
+      renderPanel(
+        path,
+        [
+          ({ url }) => {
+            const page = url.pathname === "/admin/_schema" ? answer(url.searchParams.get("page") ?? "", cluster) : undefined;
+            return page && json(page);
+          },
+          ...routes(),
+        ],
+        undefined,
+        { blocks },
+      );
+    const rowOf = (list: HTMLElement) => list.parentElement!.parentElement!;
+
+    it("is a toolbar from edge to edge, with the buttons of the page after the tabs", async () => {
+      const user = userEvent.setup();
+      const { container } = open("/admin/inbox");
+      const button = await screen.findByRole("button", { name: "Soạn tin" });
+      const list = await tablist();
+      const panel = screen.getByRole("tabpanel", { name: "Hộp thư" });
+      expect(panel.className).toBe("relative min-h-0 flex-1");
+      expect(panel.parentElement!.className).toContain("absolute inset-0 top-px left-px flex flex-col");
+      for (const name of ["h-14", "bg-panel", "border-b", "mb-0"]) expect(rowOf(list).classList).toContain(name);
+      expect(rowOf(list).contains(button)).toBe(true);
+      expect(list.contains(button)).toBe(false);
+      expect(panel.contains(button)).toBe(false);
+
+      // One Tab from the open tab, and the button still belongs to the block.
+      act(() => within(list).getByRole("tab", { name: "Hộp thư" }).focus());
+      await user.tab();
+      expect(document.activeElement).toBe(button);
+      await user.keyboard("{Enter}");
+      expect(screen.getByText("Khối, đã bấm 1")).toBeTruthy();
+      expect(await problems(container)).toEqual([]);
     });
-    await screen.findByText("Khối");
-    const panel = screen.getByRole("tabpanel", { name: "Hộp thư" });
-    expect(panel.className).toBe("relative min-h-0 flex-1");
-    expect(panel.parentElement!.className).toContain("absolute inset-0 top-px left-px flex flex-col");
-    expect(panel.parentElement!.contains(await tablist())).toBe(true);
+
+    it("hides the end of the row when the page has no buttons there", async () => {
+      open("/admin/stock");
+      await screen.findByText("Khối trơn");
+      const end = rowOf(await tablist()).querySelector("[data-tab-row-actions]")!;
+      expect(end.childElementCount).toBe(0);
+      expect(rowOf(await tablist()).className).toContain("[&>:has(>[data-tab-row-actions]:empty)]:hidden");
+    });
+
+    it("changes tabs without mounting a block twice, and the buttons leave with their page", async () => {
+      const user = userEvent.setup();
+      mounts = 0;
+      open("/admin/inbox");
+      const button = await screen.findByRole("button", { name: "Soạn tin" });
+      const list = await tablist();
+      expect(mounts).toBe(1);
+      await user.click(within(list).getByRole("tab", { name: "Kho" }));
+      expect(button.isConnected).toBe(false);
+      // Until the next page is there the row keeps its looks, and what stands in for the page has its padding.
+      expect(rowOf(list).classList).toContain("h-14");
+      await screen.findByText("Khối trơn");
+      expect(await tablist()).toBe(list);
+      expect(screen.queryByRole("button", { name: "Soạn tin" })).toBeNull();
+
+      await user.click(within(list).getByRole("tab", { name: "Hộp thư" }));
+      await screen.findByRole("button", { name: "Soạn tin" });
+      expect(mounts).toBe(2);
+    });
+
+    it("keeps the white bar above ordinary pages, with their buttons too", async () => {
+      const user = userEvent.setup();
+      open("/admin/inbox");
+      await screen.findByRole("button", { name: "Soạn tin" });
+      const list = await tablist();
+      await user.click(within(list).getByRole("tab", { name: "Danh mục" }));
+      await screen.findByText("Bánh kem");
+      expect(await tablist()).toBe(list);
+      expect(rowOf(list).classList).not.toContain("h-14");
+      expect(list.parentElement!.classList).toContain("shadow-card");
+
+      await user.click(within(list).getByRole("tab", { name: "Ca làm" }));
+      const button = await screen.findByRole("button", { name: "Soạn tin" });
+      expect(rowOf(list).classList).not.toContain("h-14");
+      expect(rowOf(list).contains(button)).toBe(true);
+    });
+
+    it("draws the buttons in place when the page has no row of tabs", async () => {
+      open("/admin/inbox", [items[0]]);
+      const button = await screen.findByRole("button", { name: "Soạn tin" });
+      expect(screen.queryByRole("tablist", { name: "Cài đặt" })).toBeNull();
+      expect(button.previousElementSibling?.textContent).toBe("Khối, đã bấm 0");
+    });
   });
 
   it("leaves the title to the tab: a hidden h1, the count beside the open tab, buttons on the search row", async () => {

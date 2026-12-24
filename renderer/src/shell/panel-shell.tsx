@@ -299,6 +299,7 @@ export function PanelShell({
     pageId !== null ? activeClusterSlug(route, schema.data, schema.isPlaceholderData) : undefined;
   // A record page has its own row of tabs, and its trail leads back to the list: the group's tabs above would be a second row.
   const isRecordPage = schema.data?.page.kind === "view" || schema.data?.page.kind === "edit";
+  const cluster = clusterSlug !== undefined && !isRecordPage ? schema.data?.cluster : undefined;
   const signedIn = me.data !== undefined;
   const navigation = frame?.navigation ?? [];
   return (
@@ -367,10 +368,15 @@ export function PanelShell({
         }
       >
         <ClusterTabs
-          cluster={clusterSlug !== undefined && !isRecordPage ? schema.data?.cluster : undefined}
+          cluster={cluster}
           base={base}
           current={navKeyOf(route)}
-          full={schema.data !== undefined && !schema.isPlaceholderData && isFullPage(schema.data)}
+          full={
+            schema.data !== undefined &&
+            isFullPage(schema.data) &&
+            (!schema.isPlaceholderData || cluster !== undefined)
+          }
+          loading={schema.isPlaceholderData}
         >
           {children}
         </ClusterTabs>

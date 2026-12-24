@@ -7,6 +7,7 @@ import { pageHref } from "../router";
 import type { ClusterNav } from "../schema";
 import { BadgeTonesContext, badgeText, badgeTones } from "./nav-badge";
 import { TabGroupContext, type SetTabCount } from "./tab-group-context";
+import { TabRowSlotContext } from "./tab-row-actions";
 
 export interface ClusterTabsProps {
   /** The open page's cluster; undefined draws the page alone. */
@@ -14,13 +15,19 @@ export interface ClusterTabsProps {
   base: string;
   /** Resource or page slug of the route, matching `NavItem.page` of its tab. */
   current: string | null;
-  /** The open page fills the frame (isFullPage). */
+  /** The open page fills the frame (isFullPage). While the next one loads: the page before it, so the row changes once. */
   full: boolean;
+  /** The next page is loading: what stands in for it needs the padding that a full page does without. */
+  loading: boolean;
   children: ReactNode;
 }
 
-export function ClusterTabs({ cluster, base, current, full, children }: ClusterTabsProps) {
+/** The end of the row takes no room, not even the gap before it, on a page without buttons there. */
+const NO_EMPTY_END = "[&>:has(>[data-tab-row-actions]:empty)]:hidden";
+
+export function ClusterTabs({ cluster, base, current, full, loading, children }: ClusterTabsProps) {
   const id = useId();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const items = cluster?.layout === "tabs" ? cluster.sections.flatMap((section) => section.items) : [];
   // A single tab says nothing the menu item and the page title do not say.
   const hasTabs = items.length > 1;
@@ -65,16 +72,21 @@ export function ClusterTabs({ cluster, base, current, full, children }: ClusterT
               // Nothing to count needs no pill.
               count: badgeText(item.badge) || undefined,
             }))}
-            // The negative margins undo the 1px of the box, so the row does not move between a full page and a padded one.
-            className={cx(full && "-mt-px mb-0 -ml-px shrink-0 p-(--page-pad) pb-3")}
+            // Above a full page the row is the page's own toolbar: 56px high, from edge to edge, with a line under it, and
+            // the first label 16px from the edge, where the text of a list column starts.
+            surface={full ? "panel" : "canvas"}
+            trailing={<div ref={setSlot} data-tab-row-actions="" className="flex items-center gap-1.5" />}
+            className={cx(NO_EMPTY_END, full && "mb-0 h-14 shrink-0 bg-panel pr-4 pl-1")}
           />
         </BadgeTonesContext.Provider>
       )}
       <div
-        className={full ? "relative min-h-0 flex-1" : "contents"}
+        className={full ? cx("relative min-h-0 flex-1", loading && "p-(--page-pad)") : "contents"}
         {...(open !== null ? pageTabPanelProps(id, open) : {})}
       >
-        <TabGroupContext.Provider value={open === null ? null : setCount}>{children}</TabGroupContext.Provider>
+        <TabRowSlotContext.Provider value={hasTabs ? slot : undefined}>
+          <TabGroupContext.Provider value={open === null ? null : setCount}>{children}</TabGroupContext.Provider>
+        </TabRowSlotContext.Provider>
       </div>
     </div>
   );

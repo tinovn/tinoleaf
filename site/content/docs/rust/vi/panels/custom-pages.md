@@ -54,6 +54,16 @@ CustomPage::make("inbox", "Hộp thư")
 - **Props:** hàm nhận người dùng hiện tại ở mỗi lần gọi `_schema` và trả về một object JSON. Props đi tới trình duyệt, nên chỉ đưa thứ người này được xem.
 - **Sau khi đổi dữ liệu:** `useRouter().refresh()` của renderer nạp lại bản ghi, danh sách, số đếm và props của trang đang mở, ngay tại chỗ (từ `0.4.2`). Component không bị dựng lại nên thẻ đang chọn, chỗ cuộn và chữ đang gõ còn nguyên; biểu mẫu không bị nạp lại. Hàm trả promise, xong khi dữ liệu mới đã có, và dùng được ở trang chi tiết, trang danh sách và trang tuỳ biến.
 - **`.full()`:** vẽ trang không có tiêu đề và lề, chiếm hết chiều cao dưới thanh trên. Mô tả và nút đầu trang không được vẽ.
+- **Nút trên hàng thẻ:** trong một [nhóm trang dạng thẻ](/vi/docs/rust/0.x/panels#tabs), đặt nút của khối vào `<TabRowActions>` thì chúng hiện ở cuối hàng thẻ (từ `0.4.2`). Trang không có hàng thẻ thì nút hiện ngay chỗ khai. Nút vẫn thuộc component của bạn: dùng chung state và mất khi đổi thẻ. Trên trang `.full()`, hàng thẻ là thanh công cụ cao 56 px chạy hết bề rộng, chữ đầu cách mép 16 px.
+
+  ```tsx
+  import { TabRowActions } from "@tinoleaf/renderer";
+
+  <TabRowActions>
+    <Button onClick={compose}>Soạn tin</Button>
+  </TabRowActions>
+  ```
+
 - **ID của khối:** là tên component, thay `.` bằng `-`. Muốn hiện một component hai lần thì đặt ID riêng cho từng khối bằng `.app_block(id, component, props)`.
 - **Kiểm lúc khởi động:** tên component viết sai, hai khối trùng ID hoặc thiếu `.can_access(..)` làm ứng dụng dừng.
 

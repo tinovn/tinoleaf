@@ -9,5 +9,6 @@ export { useLocation, useRouter, type Location, type Router } from "./router";
 export { useLeaveGuard, type LeaveGuardOptions } from "./form/use-leave-guard";
 export type { UnsavedGuardController } from "./form/use-unsaved-guard";
 export type { HostSearch } from "./shell/use-global-search";
+export { TabRowActions } from "./shell/tab-row-actions";
 export { refreshNavigation } from "./shell/refresh-navigation";
 export type * from "./schema";

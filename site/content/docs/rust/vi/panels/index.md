@@ -121,6 +121,7 @@ Panel::make("admin")
 - **Trang nào thành thẻ:** mọi resource và trang tuỳ biến thêm vào cho tới `.end_tabs()`, hoặc tới `.tabs(..)`, `.navigation_group(..)`, `.cluster(..)` kế tiếp.
 - **Quyền:** mục mở thẻ đầu tiên người dùng được xem, và ẩn khi không còn thẻ nào.
 - **Số đếm:** mỗi thẻ hiện số của nó, mục menu hiện tổng.
+- **Trang chiếm hết màn (`.full()`):** hàng thẻ thành thanh công cụ liền khối của trang, và component của bạn đặt được nút vào cuối hàng bằng [`TabRowActions`](/vi/docs/rust/0.x/panels/custom-pages#app-blocks).
 - **Địa chỉ:** mỗi trang giữ URL riêng. `slug` của mục theo cùng các kiểm tra lúc khởi động như `cluster`.
 
 ## Trang chủ theo người dùng (`home`) {#home}

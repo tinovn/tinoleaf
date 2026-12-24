@@ -121,6 +121,7 @@ Panel::make("admin")
 - **What becomes a tab:** every resource and custom page added until `.end_tabs()`, or until the next `.tabs(..)`, `.navigation_group(..)`, or `.cluster(..)`.
 - **Permissions:** the item opens the first tab the user may see, and disappears when there is none.
 - **Badges:** each tab shows its own count, and the item shows their sum.
+- **Pages that fill the screen (`.full()`):** the row becomes the toolbar of the page, and your component can put buttons at its end with [`TabRowActions`](/docs/rust/0.x/panels/custom-pages#app-blocks).
 - **Addresses:** each page keeps its own URL. The item's slug follows the same startup checks as a cluster's.
 
 ## A home page per user (`home`) {#home}
